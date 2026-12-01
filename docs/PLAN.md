@@ -1,668 +1,383 @@
-# Kế hoạch dự án — Phần mềm quản lý nhân sự (HR Manager)
+# Kế hoạch dự án — Phân hệ "Lưu trữ, quản lý và khai thác thông tin nhân sự"
 
-> Phiên bản: 1.0 (bản nháp chờ người dùng duyệt) — Ngày: 2026-12-01
-> Người lập: planner. Người dùng chưa trả lời chi tiết yêu cầu, nên mọi chỗ chưa rõ đều được **giả định** (mục 4) và ghi vào **Câu hỏi mở** (mục 0). Nếu người dùng trả lời khác giả định, planner sẽ cập nhật PLAN trước khi coder làm task liên quan.
+> Phiên bản: 2.0 (viết lại, thay toàn bộ bản 1.0) — Ngày: 2026-12-01 — Người lập: planner
+> Bản 1.0 (chấm công, nghỉ phép, lương) đã **bỏ hoàn toàn**. Giai đoạn 1 chỉ làm phân hệ thông tin nhân sự.
+> Repo hiện chưa có code (chỉ `README.md`, `docs/`) — công nghệ chọn ở mục 5 giữ như bản cũ.
 
 ---
 
-## 0. Câu hỏi mở (cần người dùng trả lời)
+## 0. Câu hỏi mở (đang dùng giả định để không phải dừng)
 
-Mỗi câu kèm giả định đang dùng (tạm thời) để không phải dừng.
-
-| # | Câu hỏi | Giả định đang dùng | Ảnh hưởng tới task |
-|---|---------|--------------------|--------------------|
-| Q1 | Quy mô công ty? Khoảng bao nhiêu nhân viên, có nhiều chi nhánh không? | ≤ 500 nhân viên, 1 công ty, 1 chi nhánh | B02, toàn bộ |
-| Q2 | Chạy trên máy nội bộ (LAN) hay lên cloud? Có cần nhiều người dùng đồng thời cao không? | Một máy chủ nội bộ, SQLite, ≤ 50 người dùng đồng thời | B01, B02 |
-| Q3 | Ai duyệt đơn nghỉ phép: HR hay trưởng phòng? Có cần duyệt nhiều cấp không? | HR hoặc Admin duyệt, 1 cấp | B09, F08 |
-| Q4 | Chấm công thế nào: nhân viên tự bấm trên web, máy chấm công vân tay, hay HR nhập tay/nhập file? | Nhân viên tự bấm check-in/check-out trên web; HR có thể sửa | B07, F07 |
-| Q5 | Giờ làm việc chuẩn, ngày làm việc trong tuần? Có tính ngày lễ không? | 08:30–17:30, thứ 2 đến thứ 6; đi muộn nếu check-in sau 08:30; chưa tính ngày lễ | B07, B10 |
-| Q6 | "Lương cơ bản" chỉ là lưu mức lương, hay cần tính lương tháng (bảng lương)? Có tính thuế TNCN, BHXH, OT không? | Lưu lương cơ bản + phụ cấp (có lịch sử) VÀ tính bảng lương tháng đơn giản theo ngày công. KHÔNG tính thuế, bảo hiểm, OT | B10, B11 |
-| Q7 | Các loại nghỉ phép và số ngày mỗi năm? Có nghỉ nửa ngày không? Phép năm cũ có được chuyển sang năm sau không? | 3 loại: Phép năm (12 ngày, có lương), Nghỉ ốm (30 ngày, có lương), Nghỉ không lương (không giới hạn). Chỉ nghỉ theo ngày nguyên. Không chuyển phép | B08, B09 |
-| Q8 | Báo cáo nào là quan trọng nhất? Cần xuất Excel hay CSV là đủ? | 4 báo cáo: nhân sự theo phòng ban, chấm công tháng, nghỉ phép, tổng lương tháng. Xuất CSV (UTF-8 có BOM để Excel đọc được tiếng Việt) | B12, F10 |
-| Q9 | Nhân viên có được tự sửa hồ sơ của mình không? | Chỉ được sửa số điện thoại, địa chỉ, và đổi mật khẩu. Các trường khác do HR sửa | B06, F11 |
-| Q10 | Ngôn ngữ giao diện, có cần đa ngôn ngữ không? | Chỉ tiếng Việt | F01 |
-| Q11 | Có yêu cầu đăng nhập SSO/Google, quên mật khẩu qua email không? | Không. Chỉ email + mật khẩu; quên mật khẩu thì Admin/HR đặt lại | B03 |
-| Q12 | Có hạn chót / mốc phát hành không? | Chưa có; kế hoạch chia task để có bản chạy được sau nhóm BACKEND + FRONTEND cơ bản | — |
+| # | Câu hỏi | Giả định đang dùng | Ảnh hưởng |
+|---|---------|--------------------|-----------|
+| Q1 | Quy mô? Bao nhiêu nhân sự, bao nhiêu người dùng đồng thời? | ≤ 3.000 nhân sự, ≤ 30 người dùng đồng thời, 1 cơ sở dữ liệu | B01, hiệu năng |
+| Q2 | Danh mục đơn giản của hồ sơ chính (dân tộc, tôn giáo, chức vụ, loại nhân viên…) dùng **1 bảng danh mục dùng chung** (phân loại theo `type`) có được không? | Có — `LookupItem(type, code, name)`. Đơn vị và Khoa/phòng là bảng riêng (có phân cấp). Riêng mỗi **chức năng** vẫn có bảng danh mục riêng như yêu cầu | B02, B05 |
+| Q3 | Danh sách chức năng giai đoạn 1 và trường chi tiết của từng chức năng? | 9 chức năng ở mục 5.4.3 với trường đề xuất; bổ sung/sửa trường sau bằng quy trình mục 5.5 | B09–B11 |
+| Q4 | Mã CBVC có bắt buộc, duy nhất? "Mã 2" dùng làm gì? | Mã CBVC bắt buộc, duy nhất, ≤ 20 ký tự, nhập tay. Mã 2 tùy chọn, không duy nhất | B06 |
+| Q5 | Có cần nhập hàng loạt từ Excel hiện có không? | Không ở giai đoạn 1 (chỉ xuất Excel) | — |
+| Q6 | Nhân viên có tự xem/sửa hồ sơ của mình không? | Không. Chỉ người dùng nội bộ phòng TCCB/HR với 3 vai trò ADMIN/HR/VIEWER | B03 |
+| Q7 | Giới hạn tệp đính kèm/ảnh? Lưu ở đâu? | Ảnh JPG/PNG ≤ 2 MB; tệp đính kèm PDF/DOC(X)/XLS(X)/JPG/PNG ≤ 10 MB; lưu ổ đĩa máy chủ `backend/uploads/` | B07, B11 |
+| Q8 | Nhân sự nghỉ việc/chuyển đi xử lý thế nào? | Không xóa cứng; trường `status` = `WORKING` / `LEFT` + `leftDate`. Danh sách mặc định chỉ hiện `WORKING` | B06 |
+| Q9 | Triển khai LAN hay cloud? | Máy chủ nội bộ, SQLite; có thể chuyển PostgreSQL (mục 5.1) | B01 |
 
 ---
 
 ## 1. Mục tiêu
 
-**Ai dùng:** Quản trị viên (Admin), nhân viên phòng nhân sự (HR) và toàn bộ nhân viên của một công ty vừa và nhỏ.
-**Để làm gì:** Quản lý tập trung hồ sơ nhân viên, cơ cấu phòng ban/chức vụ, chấm công hằng ngày, đơn nghỉ phép, lương cơ bản và bảng lương tháng đơn giản, kèm báo cáo — thay cho bảng tính Excel rời rạc.
-**Thành công trông như thế nào:**
-- HR tạo được hồ sơ nhân viên kèm tài khoản đăng nhập trong ≤ 2 phút/người.
-- Nhân viên tự check-in/check-out và gửi đơn nghỉ phép mà không cần HR nhập hộ.
-- Cuối tháng HR tạo bảng lương tháng cho toàn công ty bằng 1 thao tác và xuất CSV.
-- Mỗi vai trò chỉ thấy và làm được đúng những gì ma trận phân quyền (mục 5.3) cho phép; mọi truy cập trái phép bị chặn ở backend (trả 401/403), không chỉ ẩn nút ở giao diện.
+**Ai dùng:** Cán bộ phòng Tổ chức cán bộ/Nhân sự (HR), quản trị viên hệ thống (Admin), lãnh đạo/người tra cứu (chỉ xem) của một đơn vị (bối cảnh y tế: khoa/phòng, CBVC, chuyên ngành y).
+**Để làm gì:** Lưu trữ tập trung hồ sơ nhân sự (thông tin chung + các chức năng chi tiết như bằng cấp, quá trình công tác, gia đình…), cập nhật qua một form có tab, và khai thác (tìm kiếm, lọc, xuất Excel, thống kê).
+**Thành công khi:**
+- HR nhập đầy đủ thông tin chính 1 nhân sự (không tính chức năng chi tiết) trong ≤ 3 phút trên 1 màn hình.
+- Tìm 1 nhân sự theo tên/mã trong danh sách 3.000 người, API trả ≤ 500 ms (p95, máy dev).
+- Thêm 1 chức năng mới (bảng danh mục + bảng dữ liệu + tab giao diện) chỉ cần làm theo checklist mục 5.5, **không sửa** code chung (router, form, trang hồ sơ).
+- Mọi thao tác ghi bị chặn ở backend (403) nếu vai trò không có quyền.
 
 ---
 
 ## 2. Phạm vi
 
 ### 2.1 Trong phạm vi
-1. Đăng nhập/đăng xuất bằng email + mật khẩu, đổi mật khẩu, Admin/HR đặt lại mật khẩu.
-2. Phân quyền 3 vai trò: `ADMIN`, `HR`, `EMPLOYEE`. Admin quản lý tài khoản & vai trò.
-3. Quản lý phòng ban (CRUD, trưởng phòng) và chức vụ (CRUD).
-4. Hồ sơ nhân viên: thêm, sửa, xem, tìm kiếm, lọc, phân trang, cho nghỉ việc (soft delete — đổi trạng thái, không xóa cứng).
-5. Chấm công: nhân viên check-in/check-out trên web (1 lần vào, 1 lần ra mỗi ngày); HR xem, thêm, sửa bản ghi chấm công.
-6. Nghỉ phép: loại nghỉ phép, số dư phép theo năm, gửi đơn, hủy đơn, HR duyệt/từ chối.
-7. Lương: lưu lương cơ bản + phụ cấp theo lịch sử hiệu lực; tính bảng lương tháng theo ngày công; chốt bảng lương; nhân viên xem phiếu lương của mình.
-8. Báo cáo: nhân sự theo phòng ban, chấm công tháng, nghỉ phép theo năm, tổng lương tháng; xuất CSV.
-9. Trang tổng quan (dashboard) theo vai trò.
-10. Dữ liệu mẫu (seed) để chạy thử.
+1. Đăng nhập (tên đăng nhập + mật khẩu), 3 vai trò `ADMIN`, `HR`, `VIEWER`; Admin quản lý tài khoản.
+2. Danh mục: Đơn vị trực thuộc, Khoa/phòng (thuộc đơn vị), danh mục dùng chung (LookupItem), danh mục riêng của từng chức năng — CRUD + ẩn/hiện.
+3. Hồ sơ chính (bảng `Employee`, đủ trường mục 5.4.2): thêm, sửa, xem, đánh dấu nghỉ việc; ảnh đại diện.
+4. 9 chức năng chi tiết (mỗi chức năng = 1 bảng danh mục + 1 bảng dữ liệu 1-n): Bằng cấp, Quá trình công tác, Khen thưởng, Kỷ luật, Tài sản, Nguồn thu nhập, Gia đình, Đảng/Đoàn, Tập tin đính kèm.
+5. Cơ chế **registry chức năng** để thêm chức năng mới theo mẫu thống nhất.
+6. Khai thác: danh sách có tìm kiếm/lọc/sắp xếp/phân trang; xem hồ sơ; xuất Excel danh sách (theo bộ lọc hiện tại); thống kê theo khoa/phòng, loại nhân viên, giới tính, nhóm tuổi.
+7. Nhật ký thay đổi (audit) cho mọi thao tác ghi; Admin xem được.
+8. Dữ liệu mẫu (seed).
 
-### 2.2 Ngoài phạm vi (phiên bản này)
-- Thuế TNCN, BHXH/BHYT/BHTN, làm thêm giờ (OT), thưởng, khấu trừ, chuyển khoản ngân hàng.
-- Tích hợp máy chấm công vân tay/khuôn mặt, chấm công theo GPS/IP.
-- Ca làm việc linh hoạt, nhiều ca/ngày, lịch ngày lễ.
-- Duyệt nghỉ phép nhiều cấp, nghỉ nửa ngày, chuyển phép sang năm sau.
-- Tuyển dụng, đánh giá KPI, đào tạo, hợp đồng lao động (chỉ lưu ngày vào làm/ngày nghỉ việc).
-- Upload ảnh đại diện/tài liệu đính kèm.
-- Gửi email/thông báo đẩy; quên mật khẩu qua email; SSO.
-- Đa công ty, đa chi nhánh, đa ngôn ngữ.
-- Ứng dụng di động native (chỉ web; màn hình của nhân viên dùng được trên điện thoại).
-- Nhập dữ liệu hàng loạt từ Excel.
-- Triển khai production (Docker, CI/CD) — chỉ cần chạy được ở môi trường dev/máy nội bộ.
+### 2.2 Ngoài phạm vi (giai đoạn 1)
+- Chấm công, nghỉ phép, lương, bảo hiểm, tuyển dụng, đào tạo, đánh giá KPI, hợp đồng (xem mục 2.3).
+- Nhập Excel hàng loạt; in mẫu lý lịch 2C/2a; báo cáo theo mẫu Bộ Y tế/Bộ Nội vụ.
+- Nhân viên tự phục vụ (self-service), SSO, quên mật khẩu qua email, gửi thông báo.
+- Đa ngôn ngữ (chỉ tiếng Việt), ứng dụng di động.
+- Phân quyền theo đơn vị/khoa (HR thấy toàn bộ dữ liệu).
+- Triển khai production (Docker, CI/CD, backup tự động).
+
+### 2.3 Phân hệ tương lai (chỉ ghi nhận, không thiết kế)
+Chấm công, Nghỉ phép, Lương & phụ cấp, Hợp đồng lao động, Đào tạo/bồi dưỡng, Thi đua – đánh giá, Báo cáo theo mẫu. Các phân hệ sẽ tham chiếu `Employee.id`; không thêm trường của chúng vào `Employee`.
 
 ---
 
 ## 3. User stories & tiêu chí nghiệm thu
 
-Ký hiệu ID story: `US-xx`. Cột "Task" ở mục 9 ánh xạ story → task.
+**US-01 Đăng nhập & phân quyền.** Là người dùng, tôi muốn đăng nhập để dùng đúng chức năng theo vai trò.
+- Given đúng tên đăng nhập/mật khẩu, tài khoản đang hoạt động → 200, nhận JWT (hạn 8 giờ).
+- Given sai thông tin → 401 "Tên đăng nhập hoặc mật khẩu không đúng" (không phân biệt sai trường nào). Tài khoản bị khóa → 403.
+- Given không token/token hết hạn → 401, frontend về `/login`. Given VIEWER gọi API ghi (POST/PUT/PATCH/DELETE) → 403. Given HR gọi API quản lý tài khoản/xem audit → 403.
 
-### 3.1 Xác thực & phân quyền
-**US-01 — Đăng nhập.** Là người dùng, tôi muốn đăng nhập bằng email và mật khẩu để dùng hệ thống theo vai trò của mình.
-- Given tài khoản đang hoạt động, When nhập đúng email + mật khẩu, Then nhận token, chuyển tới trang tổng quan đúng vai trò.
-- Given sai mật khẩu hoặc email không tồn tại, When đăng nhập, Then API trả 401 với cùng một thông báo "Email hoặc mật khẩu không đúng" (không tiết lộ email có tồn tại hay không).
-- Given tài khoản bị vô hiệu hóa (`isActive=false`) hoặc nhân viên đã nghỉ việc, When đăng nhập đúng mật khẩu, Then trả 403 "Tài khoản đã bị khóa".
-- Given cùng một email đăng nhập sai 5 lần trong 15 phút, When thử lần thứ 6, Then trả 429.
-- Given để trống email/mật khẩu hoặc email sai định dạng, When bấm Đăng nhập, Then form báo lỗi tại trường, không gọi API.
+**US-02 Quản lý danh mục.** Là HR, tôi muốn quản lý danh mục (đơn vị, khoa/phòng, danh mục dùng chung, danh mục chức năng) để nhập liệu bằng dropdown thống nhất.
+- Given mã mới → 201; mã trùng trong cùng danh mục → 409; thiếu mã/tên → 400.
+- Given mục danh mục đang được hồ sơ/bản ghi tham chiếu, When xóa → 409 "Đang được sử dụng (N bản ghi)"; được phép chuyển `isActive=false` (ẩn khỏi dropdown nhập mới, bản ghi cũ vẫn hiện tên).
+- Given xóa đơn vị còn khoa/phòng → 409.
 
-**US-02 — Bảo vệ truy cập.** Là Admin, tôi muốn mọi API và trang đều kiểm tra quyền để dữ liệu không bị lộ.
-- Given không có token hoặc token hết hạn (sau 8 giờ), When gọi API cần đăng nhập, Then trả 401; frontend xóa token và chuyển về trang đăng nhập.
-- Given EMPLOYEE, When gọi API chỉ dành cho HR/ADMIN (ví dụ `GET /api/employees`), Then trả 403.
-- Given EMPLOYEE, When gõ trực tiếp URL trang của HR (ví dụ `/employees`), Then hiển thị trang "Không có quyền truy cập" (403).
+**US-03 Thêm/sửa hồ sơ chính.** Là HR, tôi muốn nhập/sửa thông tin chung của nhân sự trên form có ảnh và tab "Thông tin 1", "Thông tin 2".
+- Given dữ liệu hợp lệ → 201/200; bắt buộc: họ tên, mã CBVC, giới tính, ngày sinh, khoa/phòng, loại nhân viên.
+- Given mã CBVC trùng → 409; số CCCD trùng → 409 (chỉ rõ trường).
+- Given ngày sinh tương lai hoặc tuổi < 18; ngày làm chính thức < ngày vào làm ban đầu; email sai định dạng; điện thoại không phải 10 chữ số bắt đầu bằng 0; CCCD không phải 9 hoặc 12 chữ số; id danh mục không tồn tại/không đúng `type` → 400 với lỗi theo trường.
+- Given đánh dấu nghỉ việc (`status=LEFT`, `leftDate` ≥ ngày vào làm) → 200; không có API xóa cứng nhân sự.
 
-**US-03 — Đổi/đặt lại mật khẩu.** Là người dùng, tôi muốn đổi mật khẩu; là Admin/HR, tôi muốn đặt lại mật khẩu cho nhân viên quên mật khẩu.
-- Given nhập đúng mật khẩu cũ và mật khẩu mới ≥ 8 ký tự có chữ và số, When lưu, Then trả 200 và đăng nhập bằng mật khẩu mới được.
-- Given mật khẩu cũ sai, Then trả 400; mật khẩu mới không đạt quy tắc, Then trả 400 kèm lỗi trường.
-- Given HR đặt lại mật khẩu cho EMPLOYEE, Then thành công; Given HR đặt lại mật khẩu cho ADMIN, Then trả 403.
+**US-04 Ảnh đại diện.** Là HR, tôi muốn tải ảnh của nhân sự.
+- Given JPG/PNG ≤ 2 MB → 200, ảnh hiển thị ở form và trang xem. Given sai định dạng hoặc > 2 MB → 400. Given tải ảnh mới → ảnh cũ bị xóa khỏi ổ đĩa.
 
-**US-04 — Quản lý tài khoản & vai trò.** Là Admin, tôi muốn xem danh sách tài khoản, đổi vai trò, khóa/mở khóa tài khoản.
-- Given Admin đổi vai trò một tài khoản từ EMPLOYEE thành HR, Then lần đăng nhập/gọi API tiếp theo của người đó có quyền HR.
-- Given Admin tự khóa hoặc tự hạ vai trò chính mình, Then trả 400 "Không thể thay đổi tài khoản của chính mình".
-- Given HR gọi API đổi vai trò, Then trả 403.
+**US-05 Chức năng chi tiết (áp dụng cho MỌI chức năng).** Là HR, tôi muốn thêm/sửa/xóa nhiều bản ghi của một chức năng cho một nhân sự trong tab tương ứng.
+- Given mở tab → thấy bảng các bản ghi của nhân sự đó (sắp xếp theo trường ngày giảm dần nếu có); rỗng → "Chưa có dữ liệu" + nút "Thêm".
+- Given thêm bản ghi hợp lệ (danh mục chọn từ dropdown có ô tìm kiếm) → 201; thiếu trường bắt buộc / danh mục không tồn tại hoặc đã ẩn → 400; nhân sự không tồn tại → 404.
+- Given sửa/xóa bản ghi thuộc nhân sự khác (id bản ghi không khớp `employeeId` trên URL) → 404.
+- Given xóa → hỏi xác nhận, xóa cứng bản ghi, ghi audit kèm dữ liệu cũ.
+- Given VIEWER mở tab → chỉ xem, không có nút thêm/sửa/xóa.
 
-### 3.2 Phòng ban & chức vụ
-**US-05 — Quản lý phòng ban.** Là HR, tôi muốn thêm/sửa/xóa phòng ban và chỉ định trưởng phòng.
-- Given mã phòng ban mới chưa tồn tại, When tạo, Then trả 201; Given mã đã tồn tại, Then trả 409.
-- Given thiếu tên hoặc mã, Then trả 400.
-- Given phòng ban còn nhân viên đang làm việc, When xóa, Then trả 409 "Phòng ban còn N nhân viên".
-- Given danh sách rỗng, Then giao diện hiển thị trạng thái rỗng kèm nút "Thêm phòng ban".
-- Trưởng phòng phải là nhân viên đang làm việc; nếu không, trả 400.
+**US-06 Tập tin đính kèm.** Là HR, tôi muốn đính kèm tài liệu (bằng, quyết định…) vào hồ sơ.
+- Given tệp đúng loại ≤ 10 MB + chọn loại tài liệu → 201; sai loại/quá cỡ → 400.
+- Given tải xuống → nhận đúng tệp với tên gốc; người chưa đăng nhập → 401. Given xóa bản ghi → tệp bị xóa khỏi ổ đĩa.
 
-**US-06 — Quản lý chức vụ.** Là HR, tôi muốn thêm/sửa/xóa chức vụ.
-- Tương tự US-05: mã trùng → 409; thiếu trường → 400; chức vụ đang được nhân viên dùng → không xóa được (409).
+**US-07 Thêm chức năng mới (kỹ thuật).** Là lập trình viên, tôi muốn thêm chức năng mới theo checklist.
+- Given làm đủ các bước mục 5.5 cho một chức năng mẫu → tab mới tự xuất hiện trên form, API CRUD + danh mục hoạt động, test chung (generic) tự chạy cho chức năng đó, không sửa file chung nào ngoài 2 file đăng ký (`registry.ts` backend, `schema.prisma`).
 
-### 3.3 Hồ sơ nhân viên
-**US-07 — Thêm nhân viên.** Là HR, tôi muốn tạo hồ sơ nhân viên và đồng thời tạo tài khoản đăng nhập.
-- Given dữ liệu hợp lệ, When lưu, Then tạo nhân viên với mã tự sinh dạng `NV0001` (tăng dần), tạo tài khoản role EMPLOYEE với mật khẩu tạm được trả về đúng 1 lần trong response, tạo số dư phép năm hiện tại cho mọi loại phép; trả 201.
-- Given email trùng (trong Employee hoặc User), hoặc số CCCD trùng, Then trả 409 chỉ rõ trường trùng.
-- Given thiếu trường bắt buộc (họ tên, email, ngày vào làm, phòng ban, chức vụ), ngày sinh trong tương lai, tuổi < 15, hoặc số điện thoại không phải 10 chữ số bắt đầu bằng 0, Then trả 400 với lỗi theo từng trường.
+**US-08 Tìm kiếm & danh sách.** Là người dùng (mọi vai trò), tôi muốn tìm và lọc nhân sự.
+- Given từ khóa → tìm không phân biệt hoa/thường trên họ tên, mã CBVC, mã 2, điện thoại, CCCD.
+- Lọc theo: đơn vị, khoa/phòng, loại nhân viên, chức vụ, chức danh nghề nghiệp, giới tính, trạng thái (mặc định `WORKING`), khoảng tuổi.
+- Phân trang `pageSize` mặc định 20, tối đa 100 (lớn hơn → giới hạn 100); có tổng số; sắp xếp theo họ tên/mã/ngày sinh.
+- Given không có kết quả → "Không tìm thấy nhân sự phù hợp" + nút xóa bộ lọc. Given lỗi mạng → thông báo lỗi + nút thử lại.
 
-**US-08 — Danh sách & tìm kiếm nhân viên.** Là HR, tôi muốn xem danh sách nhân viên, tìm theo tên/mã/email, lọc theo phòng ban/chức vụ/trạng thái.
-- Given 500 nhân viên, When mở danh sách, Then hiển thị trang 1 (20 dòng/trang mặc định, tối đa 100), có tổng số; API phản hồi ≤ 300 ms trên máy dev.
-- Given từ khóa "nguyễn", Then tìm không phân biệt hoa/thường trên họ tên, mã, email.
-- Given không có kết quả, Then hiển thị "Không tìm thấy nhân viên phù hợp" và nút xóa bộ lọc.
-- Mặc định chỉ hiện nhân viên trạng thái `ACTIVE`; lọc "Tất cả" để thấy nhân viên đã nghỉ.
+**US-09 Xem hồ sơ.** Là người dùng, tôi muốn xem toàn bộ hồ sơ một nhân sự (thông tin chính + các tab chức năng) ở chế độ chỉ đọc. Given id không tồn tại → trang 404.
 
-**US-09 — Sửa hồ sơ & cho nghỉ việc.** Là HR, tôi muốn sửa thông tin nhân viên và đánh dấu nhân viên nghỉ việc.
-- Given sửa hợp lệ, Then trả 200 và dữ liệu mới hiển thị ở trang chi tiết.
-- Given cho nghỉ việc với ngày nghỉ việc ≥ ngày vào làm, Then trạng thái thành `TERMINATED`, tài khoản bị khóa, các đơn phép `PENDING` của người đó bị chuyển `CANCELLED`.
-- Given ngày nghỉ việc < ngày vào làm, Then trả 400.
-- Không có API xóa cứng nhân viên.
+**US-10 Xuất Excel.** Là người dùng, tôi muốn xuất danh sách đang lọc ra Excel.
+- Given bộ lọc hiện tại → tải `.xlsx` tên `danh-sach-nhan-su-YYYYMMDD.xlsx`, có dòng tiêu đề tiếng Việt, ngày dạng `dd/MM/yyyy`, danh mục hiện **tên** (không hiện id); tối đa 5.000 dòng (vượt → 400 "Vui lòng thu hẹp bộ lọc").
+- Given không có kết quả → tệp chỉ có dòng tiêu đề.
 
-**US-10 — Xem/sửa hồ sơ của tôi.** Là nhân viên, tôi muốn xem hồ sơ của mình và cập nhật số điện thoại, địa chỉ.
-- Given EMPLOYEE gọi `PATCH /api/me/profile` với `phone`, `address`, Then trả 200.
-- Given gửi kèm trường khác (ví dụ `departmentId`), Then trường đó bị bỏ qua hoặc trả 400 (chọn: trả 400 "Trường không được phép").
-- Given EMPLOYEE gọi `GET /api/employees/{id}` của người khác, Then trả 403.
+**US-11 Thống kê.** Là người dùng, tôi muốn xem thống kê nhân sự đang làm việc.
+- Số lượng theo khoa/phòng, theo loại nhân viên, theo giới tính, theo nhóm tuổi (`<30`, `30–39`, `40–49`, `50–59`, `≥60`, tính theo ngày hiện tại giờ VN); có tổng; lọc theo đơn vị.
+- Given không có dữ liệu → hiển thị 0 / trạng thái rỗng, không lỗi. Tổng mỗi bảng thống kê = tổng nhân sự `WORKING` cùng bộ lọc.
 
-### 3.4 Chấm công
-**US-11 — Check-in/check-out.** Là nhân viên, tôi muốn bấm check-in khi đến và check-out khi về.
-- Given hôm nay chưa check-in, When bấm Check-in, Then tạo bản ghi ngày hôm nay (múi giờ Asia/Ho_Chi_Minh) với giờ vào = giờ máy chủ; nếu sau 08:30 thì trạng thái `LATE`, ngược lại `PRESENT`.
-- Given đã check-in hôm nay, When check-in lần nữa, Then trả 409.
-- Given chưa check-in, When check-out, Then trả 400; Given đã check-out, When check-out lần nữa, Then trả 409.
-- Given check-out thành công, Then số giờ làm = (giờ ra − giờ vào) − 1 giờ nghỉ trưa nếu khoảng làm việc bao trùm 12:00–13:00, làm tròn 2 chữ số thập phân.
-- Given lỗi mạng khi bấm, Then giao diện báo lỗi và cho bấm lại; nút bị vô hiệu trong khi đang gửi để tránh gửi đôi.
+**US-12 Nhật ký thay đổi.** Là Admin, tôi muốn biết ai đã sửa gì.
+- Given mọi thao tác tạo/sửa/xóa (hồ sơ, bản ghi chức năng, danh mục, tài khoản) → ghi `AuditLog` (người, thời điểm, bảng, id, hành động, dữ liệu trước/sau dạng JSON, chỉ các trường thay đổi khi sửa).
+- Admin xem danh sách audit lọc theo bảng/người/khoảng ngày/nhân sự; trên trang hồ sơ có mục "Lịch sử thay đổi" (chỉ Admin).
 
-**US-12 — Lịch sử chấm công của tôi.** Là nhân viên, tôi muốn xem lịch sử chấm công theo tháng.
-- Given chọn tháng, Then thấy danh sách ngày với giờ vào, giờ ra, số giờ, trạng thái, và tổng: số ngày công, số lần đi muộn.
-- Given tháng không có dữ liệu, Then hiển thị trạng thái rỗng.
-
-**US-13 — HR quản lý chấm công.** Là HR, tôi muốn xem chấm công của mọi người theo ngày/tháng, thêm hoặc sửa bản ghi (ví dụ nhân viên quên check-out).
-- Given HR sửa giờ vào/ra, Then số giờ và trạng thái được tính lại; bản ghi lưu `adjustedById` và ghi chú bắt buộc.
-- Given giờ ra ≤ giờ vào, Then trả 400. Given thêm bản ghi trùng (nhân viên, ngày), Then trả 409.
-- Given ngày trong tháng đã chốt bảng lương, Then không sửa được (409 "Tháng đã chốt lương").
-
-### 3.5 Nghỉ phép
-**US-14 — Gửi đơn nghỉ phép.** Là nhân viên, tôi muốn gửi đơn nghỉ phép và xem số ngày phép còn lại.
-- Given loại phép, từ ngày, đến ngày (ngày nguyên, ≥ hôm nay), lý do, When gửi, Then tạo đơn `PENDING`; số ngày = số ngày thứ 2–6 trong khoảng (tính cả 2 đầu).
-- Given đến ngày < từ ngày, hoặc khoảng nghỉ chỉ toàn thứ 7/CN (0 ngày), Then trả 400.
-- Given trùng khoảng với đơn khác đang `PENDING`/`APPROVED` của chính mình, Then trả 409.
-- Given loại phép có giới hạn và số ngày > số dư còn lại (trừ cả các đơn đang PENDING), Then trả 400 "Không đủ ngày phép (còn X ngày)".
-- Given đơn trải qua 2 năm, Then trả 400 (yêu cầu tách đơn).
-
-**US-15 — Hủy đơn.** Là nhân viên, tôi muốn hủy đơn của mình.
-- Given đơn `PENDING`, Then hủy được → `CANCELLED`.
-- Given đơn `APPROVED` và ngày bắt đầu > hôm nay, Then hủy được và hoàn lại số ngày đã dùng.
-- Given đơn `APPROVED` đã bắt đầu, hoặc đơn `REJECTED`/`CANCELLED`, Then trả 409. Given đơn của người khác, Then trả 403.
-
-**US-16 — Duyệt đơn.** Là HR, tôi muốn xem danh sách đơn chờ duyệt và duyệt/từ chối.
-- Given đơn `PENDING`, When duyệt, Then trạng thái `APPROVED`, `usedDays` của số dư tăng đúng số ngày, lưu người duyệt và thời điểm.
-- Given từ chối, Then bắt buộc nhập lý do (≥ 5 ký tự), trạng thái `REJECTED`.
-- Given đơn không còn `PENDING` (ví dụ đã bị hủy trong lúc HR đang xem), Then trả 409 và giao diện tải lại danh sách.
-- Given HR tự duyệt đơn của chính mình, Then trả 403 (đơn của HR do Admin hoặc HR khác duyệt).
-
-**US-17 — Số dư phép.** Là HR, tôi muốn xem và điều chỉnh số ngày phép được hưởng của nhân viên theo năm.
-- Given HR sửa `entitledDays` thành số < `usedDays`, Then trả 400.
-- Given sang năm mới, When HR bấm "Khởi tạo số dư năm YYYY" (hoặc lần đầu nhân viên truy cập năm đó), Then tạo số dư theo `defaultDaysPerYear` cho mọi nhân viên ACTIVE, không tạo trùng.
-
-### 3.6 Lương
-**US-18 — Lương cơ bản.** Là HR, tôi muốn đặt lương cơ bản và phụ cấp cho nhân viên, có lịch sử thay đổi.
-- Given lương cơ bản là số nguyên VND > 0, phụ cấp ≥ 0, ngày hiệu lực, When lưu, Then tạo bản ghi mới (không ghi đè bản cũ); lương hiện hành = bản ghi có `effectiveFrom` lớn nhất ≤ hôm nay.
-- Given trùng ngày hiệu lực với bản ghi đã có của cùng nhân viên, Then trả 409.
-- Given số âm, số thập phân, hoặc chữ, Then trả 400.
-- Given EMPLOYEE gọi API lương của người khác, Then trả 403.
-
-**US-19 — Bảng lương tháng.** Là HR, tôi muốn tạo bảng lương tháng cho toàn bộ nhân viên và chốt bảng lương.
-- Given tháng `YYYY-MM` chưa chốt, When bấm "Tính lương", Then với mỗi nhân viên làm việc ít nhất 1 ngày trong tháng tạo/cập nhật dòng lương `DRAFT`:
-  - `standardDays` = số ngày thứ 2–6 trong tháng;
-  - `workedDays` = số ngày có chấm công `PRESENT`/`LATE` và đã check-out (ngày chỉ có check-in không tính);
-  - `paidLeaveDays` = số ngày nghỉ phép `APPROVED` thuộc loại có lương rơi vào ngày thứ 2–6 trong tháng (ngày đã có chấm công thì không cộng trùng);
-  - `grossPay` = làm tròn tới đồng của `(baseSalary + allowance) × min(workedDays + paidLeaveDays, standardDays) / standardDays`, dùng lương hiện hành tại ngày cuối tháng.
-- Given nhân viên chưa có lương cơ bản, Then dòng đó có cảnh báo "Chưa có lương cơ bản" và `grossPay = 0`, không làm hỏng cả bảng.
-- Given bảng đã `FINALIZED`, When tính lại, Then trả 409.
-- Given chốt bảng lương, Then mọi dòng chuyển `FINALIZED`, không sửa được; chấm công trong tháng đó bị khóa (US-13).
-- Given tháng ở tương lai, Then trả 400.
-
-**US-20 — Phiếu lương của tôi.** Là nhân viên, tôi muốn xem phiếu lương các tháng đã chốt.
-- Given tháng đã chốt, Then thấy: lương cơ bản, phụ cấp, ngày công chuẩn, ngày công thực tế, ngày nghỉ có lương, tổng lương.
-- Given tháng chưa chốt (DRAFT), Then nhân viên KHÔNG thấy dòng đó.
-
-### 3.7 Báo cáo & tổng quan
-**US-21 — Báo cáo.** Là HR/Admin, tôi muốn xem báo cáo và xuất CSV.
-- Báo cáo nhân sự: số nhân viên ACTIVE theo phòng ban, theo chức vụ, số người vào làm/nghỉ việc trong khoảng thời gian chọn.
-- Báo cáo chấm công tháng: mỗi nhân viên — số ngày công, số lần đi muộn, số ngày vắng (ngày thứ 2–6 không chấm công, không nghỉ phép, tính tới hôm nay), tổng giờ.
-- Báo cáo nghỉ phép năm: mỗi nhân viên × loại phép — được hưởng, đã dùng, còn lại.
-- Báo cáo lương tháng: tổng lương theo phòng ban và toàn công ty.
-- Given bấm "Xuất CSV", Then tải file `.csv` UTF-8 có BOM, tên file dạng `bao-cao-cham-cong-2026-11.csv`, mở bằng Excel hiển thị đúng tiếng Việt.
-- Given không có dữ liệu, Then bảng hiển thị trạng thái rỗng; CSV chỉ có dòng tiêu đề.
-- Given EMPLOYEE gọi API báo cáo, Then trả 403.
-
-**US-22 — Trang tổng quan.** Là người dùng, tôi muốn thấy thông tin quan trọng ngay khi đăng nhập.
-- EMPLOYEE: trạng thái chấm công hôm nay + nút Check-in/Check-out, số ngày phép còn lại, đơn phép gần nhất.
-- HR/ADMIN: tổng nhân viên ACTIVE, số người đã check-in hôm nay, số người đi muộn hôm nay, số đơn phép chờ duyệt (bấm vào chuyển tới danh sách chờ duyệt).
+**US-13 Quản lý tài khoản.** Là Admin, tôi muốn tạo tài khoản, đổi vai trò, khóa/mở, đặt lại mật khẩu. Given Admin tự khóa/tự hạ quyền chính mình → 400. Mật khẩu ≥ 8 ký tự có chữ và số, nếu không → 400.
 
 ---
 
 ## 4. Giả định & ràng buộc
 
-### 4.1 Giả định
-- A1. Công ty ≤ 500 nhân viên, ≤ 50 người dùng đồng thời; 1 công ty, 1 chi nhánh (Q1, Q2).
-- A2. Múi giờ cố định `Asia/Ho_Chi_Minh`. Mọi "hôm nay" tính theo múi giờ này ở **backend**, không tin giờ của trình duyệt.
-- A3. Giờ làm 08:30–17:30, nghỉ trưa 12:00–13:00, làm thứ 2–6. Các giá trị này đặt trong file cấu hình/biến môi trường (`WORK_START=08:30`, ...) để đổi được mà không sửa code (Q5).
-- A4. Tiền tệ VND, lưu số nguyên (không số thập phân). Hiển thị dạng `15.000.000 ₫`.
-- A5. Mỗi nhân viên có tối đa 1 tài khoản; tài khoản Admin có thể không gắn với nhân viên.
-- A6. Seed tạo sẵn tài khoản `admin@hr.local` / `Admin@123` (chỉ dùng cho dev, ghi rõ trong README), 1 tài khoản HR, ~10 nhân viên mẫu, 4 phòng ban, 5 chức vụ, 3 loại phép, chấm công 1 tháng gần nhất.
-- A7. Định dạng ngày hiển thị `dd/MM/yyyy`; API dùng ISO 8601 (`YYYY-MM-DD` cho ngày, ISO datetime có offset cho thời điểm).
-- A8. Không có yêu cầu truy cập ngoài mạng nội bộ; HTTPS do hạ tầng triển khai lo (ngoài phạm vi).
+**Giả định:** A1 — các mục Q1–Q9. A2 — Múi giờ `Asia/Ho_Chi_Minh`; tuổi tính ở backend. A3 — Ngày hiển thị `dd/MM/yyyy`, API dùng `YYYY-MM-DD`. A4 — Seed: `admin`/`Admin@123` (chỉ dev), 1 HR, 1 VIEWER, 2 đơn vị, 8 khoa/phòng, danh mục dùng chung đầy đủ (54 dân tộc, tôn giáo phổ biến…), danh mục chức năng, 50 nhân sự mẫu có bản ghi chức năng.
 
-### 4.2 Ràng buộc kỹ thuật / phi chức năng
-- **Nền tảng:** Web. Trình duyệt Chrome, Edge, Firefox bản mới nhất. Màn hình HR/Admin tối ưu cho chiều rộng ≥ 1280px; màn hình nhân viên (tổng quan, chấm công, nghỉ phép, phiếu lương, hồ sơ) dùng được ở chiều rộng 375px không cuộn ngang.
-- **Hiệu năng:** với dữ liệu seed mở rộng 500 nhân viên × 12 tháng chấm công, API danh sách/báo cáo phản hồi ≤ 500 ms (p95) trên máy dev; tính bảng lương 500 người ≤ 5 giây.
-- **Bảo mật:**
-  - Mật khẩu băm bằng bcrypt (cost 10). Không bao giờ trả `passwordHash` trong API.
-  - JWT ký HS256, hết hạn 8 giờ, gửi qua header `Authorization: Bearer`. Secret lấy từ biến môi trường `JWT_SECRET`; server không khởi động nếu thiếu.
-  - Kiểm tra quyền ở backend cho mọi endpoint; EMPLOYEE chỉ truy cập dữ liệu của chính mình (so `employeeId` trong token).
-  - Validate mọi input bằng Zod; trả 400 với chi tiết lỗi theo trường.
-  - Giới hạn đăng nhập sai (US-01). CORS chỉ cho phép origin frontend cấu hình trong `.env`.
-- **Chất lượng:** TypeScript `strict` ở cả 2 phía; ESLint không lỗi; test backend bao phủ mọi tiêu chí nghiệm thu có mã HTTP ở mục 3.
-- **Môi trường:** Node.js 20 LTS, npm.
+**Phân quyền:**
+
+| Thao tác | ADMIN | HR | VIEWER |
+|----------|:-----:|:--:|:------:|
+| Xem danh sách, hồ sơ, thống kê, xuất Excel, tải tệp đính kèm | ✔ | ✔ | ✔ |
+| Thêm/sửa hồ sơ, bản ghi chức năng, ảnh, tệp | ✔ | ✔ | ✘ |
+| Quản lý danh mục | ✔ | ✔ | ✘ |
+| Tài khoản, xem audit | ✔ | ✘ | ✘ |
+
+**Ràng buộc phi chức năng:**
+- Web, Chrome/Edge/Firefox mới nhất, tối ưu chiều rộng ≥ 1280px.
+- Hiệu năng (seed mở rộng 3.000 nhân sự, mỗi người ~10 bản ghi chức năng): danh sách/tìm kiếm ≤ 500 ms p95; thống kê ≤ 1 s; xuất 3.000 dòng ≤ 5 s.
+- Bảo mật: bcrypt (cost 10); JWT HS256, `JWT_SECRET` bắt buộc (thiếu → không khởi động); kiểm tra quyền ở backend mọi endpoint; validate Zod; tệp tải lên đổi tên ngẫu nhiên (UUID), kiểm tra MIME + phần mở rộng, không phục vụ thư mục `uploads/` dạng tĩnh công khai (chỉ qua API có xác thực).
+- Chất lượng: TypeScript `strict`, ESLint sạch, test backend cho mọi tiêu chí có mã HTTP.
+- CSDL: chỉ dùng tính năng Prisma tương thích cả SQLite và PostgreSQL (không raw SQL đặc thù, enum lưu `String` + Zod). Tìm không phân biệt hoa/thường: lưu thêm cột `searchText` (chuẩn hóa chữ thường, bỏ dấu) vì SQLite không hỗ trợ `mode: insensitive`.
 
 ---
 
 ## 5. Kiến trúc
 
-### 5.1 Công nghệ đề xuất (repo đang trống nên tự chọn — ưu tiên đơn giản, một ngôn ngữ cho cả hai phía)
+### 5.1 Công nghệ
+| Lớp | Công nghệ |
+|-----|-----------|
+| Ngôn ngữ | TypeScript cả 2 phía, Node.js 20, npm workspaces (`backend`, `frontend`), `concurrently` |
+| Backend | Express 4, Prisma, SQLite (`backend/prisma/dev.db`), Zod, jsonwebtoken, bcryptjs, multer (upload), exceljs (xuất Excel), date-fns-tz |
+| Test backend | Vitest + Supertest, DB SQLite riêng cho test |
+| Frontend | React 18 + Vite, React Router 6, TanStack Query 5, React Hook Form + Zod, Tailwind CSS 3 |
+| Test frontend | Vitest + React Testing Library; Playwright smoke |
 
-| Lớp | Công nghệ | Lý do |
-|-----|-----------|-------|
-| Ngôn ngữ | TypeScript (cả backend & frontend) | Một ngôn ngữ, kiểu chặt, dễ cho agent |
-| Backend | Node.js 20 + Express 4 | Phổ biến, ít "phép màu" |
-| ORM / DB | Prisma + SQLite (file `backend/prisma/dev.db`) | Không cần cài DB server; đổi sang PostgreSQL chỉ cần đổi `provider` + `DATABASE_URL` |
-| Validate | Zod | Dùng chung cách validate, sinh lỗi theo trường |
-| Auth | jsonwebtoken + bcryptjs | Đơn giản, không phụ thuộc dịch vụ ngoài |
-| Ngày giờ | date-fns + date-fns-tz | Xử lý múi giờ VN, đếm ngày làm việc |
-| Test backend | Vitest + Supertest, DB SQLite riêng cho test | Nhanh, cùng hệ với frontend |
-| Frontend | React 18 + Vite | Khởi tạo nhanh, build nhanh |
-| Routing | React Router 6 | Chuẩn |
-| Gọi API / cache | TanStack Query 5 + `fetch` bọc trong `api/client.ts` | Quản lý loading/error/refetch sẵn |
-| Form | React Hook Form + Zod | Validate phía client cùng quy tắc |
-| Giao diện | Tailwind CSS 3 (không dùng thêm bộ component lớn) | Nhẹ; ui-ux-designer định nghĩa token trong `tailwind.config` |
-| Test frontend | Vitest + React Testing Library; Playwright cho E2E smoke | |
-| Monorepo | npm workspaces ở thư mục gốc (`backend`, `frontend`), `concurrently` để chạy cả hai | `npm run dev` một lệnh |
-
-Frontend gọi backend qua Vite proxy (`/api` → `http://localhost:4000`) khi dev, nên không vướng CORS lúc phát triển.
+**Chuyển PostgreSQL:** đổi `provider = "postgresql"` + `DATABASE_URL`, chạy `prisma migrate dev` tạo migration mới. Không cần sửa code nếu tuân thủ ràng buộc CSDL ở mục 4.
 
 ### 5.2 Cấu trúc thư mục
-
 ```
 hr-manager/
-├── package.json                # npm workspaces + scripts: dev, test, lint
-├── README.md                   # cách cài, chạy, tài khoản seed
-├── docs/
-│   ├── PLAN.md                 # file này
-│   ├── UI-SPEC.md              # do ui-ux-designer viết
-│   ├── API.md                  # tài liệu API chi tiết (task B13)
-│   └── REVIEW.md               # do tester viết
+├── package.json  README.md
+├── docs/  PLAN.md  UI-SPEC.md  REVIEW.md  ADD-FUNCTION.md (hướng dẫn mục 5.5, task B15)
 ├── backend/
-│   ├── package.json
-│   ├── tsconfig.json
-│   ├── vitest.config.ts
-│   ├── .env.example            # DATABASE_URL, JWT_SECRET, PORT, CORS_ORIGIN, WORK_START...
-│   ├── prisma/
-│   │   ├── schema.prisma
-│   │   ├── migrations/
-│   │   └── seed.ts
+│   ├── .env.example  prisma/{schema.prisma, migrations/, seed/ (index.ts + 1 file/danh mục)}
+│   ├── uploads/{photos,attachments}/        # gitignore
 │   ├── src/
-│   │   ├── server.ts           # khởi động HTTP
-│   │   ├── app.ts              # tạo Express app (dùng cho test)
-│   │   ├── config.ts           # đọc & kiểm tra env
-│   │   ├── lib/
-│   │   │   ├── prisma.ts
-│   │   │   ├── errors.ts       # AppError, mã lỗi
-│   │   │   ├── workdays.ts     # đếm ngày thứ 2–6, giờ VN
-│   │   │   ├── pagination.ts
-│   │   │   └── csv.ts
-│   │   ├── middleware/
-│   │   │   ├── auth.ts         # xác thực JWT -> req.user
-│   │   │   ├── rbac.ts         # requireRole(...)
-│   │   │   ├── validate.ts     # Zod cho body/query/params
-│   │   │   └── errorHandler.ts
-│   │   └── modules/
-│   │       ├── auth/           # routes.ts, service.ts, schemas.ts
-│   │       ├── users/
-│   │       ├── departments/
-│   │       ├── positions/
-│   │       ├── employees/
-│   │       ├── me/
-│   │       ├── attendance/
-│   │       ├── leave/
-│   │       ├── salary/
-│   │       ├── payroll/
-│   │       ├── reports/
-│   │       └── dashboard/
-│   └── tests/
-│       ├── helpers.ts          # reset DB, tạo user + token theo vai trò
-│       └── *.test.ts           # mỗi module một file
-└── frontend/
-    ├── package.json
-    ├── vite.config.ts          # proxy /api
-    ├── tailwind.config.ts
-    ├── index.html
-    ├── playwright.config.ts
-    ├── e2e/                    # Playwright smoke test
-    └── src/
-        ├── main.tsx
-        ├── App.tsx
-        ├── router.tsx          # định nghĩa route + guard theo vai trò
-        ├── api/                # client.ts + 1 file / module (employees.ts, leave.ts...)
-        ├── auth/               # AuthContext, useAuth, RequireAuth, RequireRole
-        ├── types/              # kiểu dữ liệu khớp API
-        ├── components/
-        │   ├── layout/         # AppLayout, Sidebar, Header
-        │   └── ui/             # Button, Input, Select, Table, Modal, Badge, EmptyState, Pagination, Toast...
-        ├── pages/
-        │   ├── auth/ dashboard/ employees/ departments/ positions/
-        │   ├── attendance/ leave/ salary/ payroll/ reports/ users/ profile/
-        │   └── errors/         # 403, 404
-        ├── utils/              # format tiền, ngày
-        └── test/               # setup RTL
+│   │   ├── app.ts server.ts config.ts
+│   │   ├── lib/        prisma.ts errors.ts pagination.ts audit.ts search-text.ts age.ts excel.ts upload.ts
+│   │   ├── middleware/ auth.ts rbac.ts validate.ts errorHandler.ts
+│   │   ├── modules/    auth/ users/ units/ departments/ lookups/ employees/ stats/ audit/
+│   │   └── functions/                       # PHÂN HỆ CHỨC NĂNG (registry)
+│   │       ├── types.ts                     # FunctionDefinition, FieldDef
+│   │       ├── build-schema.ts              # FieldDef[] -> Zod
+│   │       ├── router-factory.ts            # sinh route catalog + records
+│   │       ├── registry.ts                  # danh sách định nghĩa đã đăng ký
+│   │       └── defs/ qualifications.ts work-history.ts rewards.ts disciplines.ts
+│   │                 assets.ts incomes.ts family.ts party-union.ts attachments.ts
+│   └── tests/ helpers.ts  *.test.ts  functions.generic.test.ts (chạy lặp cho mọi def)
+└── frontend/src/
+    ├── api/ auth/ types/ utils/
+    ├── components/ layout/  ui/ (Button, Input, Combobox tìm kiếm, DateInput, Table, Modal, Tabs, Pagination, EmptyState, Toast, ConfirmDialog, PhotoUpload)
+    ├── features/functions/
+    │   ├── FunctionTab.tsx                  # bảng + modal form, sinh từ metadata
+    │   ├── FieldRenderer.tsx                # text/textarea/number/date/boolean/catalog/file
+    │   └── overrides.ts                     # (tùy chọn) component riêng theo key
+    └── pages/ login/ employees/ (List, Edit, View) catalogs/ stats/ users/ audit/ errors/
 ```
 
-### 5.3 Ma trận phân quyền
+### 5.3 Quy ước API
+- Tiền tố `/api`, JSON. Lỗi: `{ "error": { "code", "message" (tiếng Việt), "details": { field: msg } } }`. 500 không lộ stack.
+- Phân trang: `page`, `pageSize` → `{ data, total, page, pageSize }`.
 
-| Chức năng | ADMIN | HR | EMPLOYEE |
-|-----------|:-----:|:--:|:--------:|
-| Quản lý tài khoản, đổi vai trò, khóa tài khoản | ✔ | ✘ | ✘ |
-| Đặt lại mật khẩu | ✔ (mọi người) | ✔ (chỉ EMPLOYEE) | ✘ |
-| Phòng ban, chức vụ (CRUD) | ✔ | ✔ | Xem tên qua hồ sơ của mình |
-| Hồ sơ nhân viên (CRUD, nghỉ việc) | ✔ | ✔ | Chỉ xem của mình; sửa phone/address |
-| Chấm công: check-in/out bản thân | ✔ nếu gắn nhân viên | ✔ | ✔ |
-| Chấm công: xem/sửa của người khác | ✔ | ✔ | ✘ |
-| Nghỉ phép: gửi/hủy đơn bản thân | ✔ nếu gắn nhân viên | ✔ | ✔ |
-| Nghỉ phép: duyệt/từ chối, sửa số dư | ✔ | ✔ (trừ đơn của chính mình) | ✘ |
-| Lương cơ bản, bảng lương | ✔ | ✔ | Chỉ xem phiếu lương đã chốt của mình |
-| Báo cáo, xuất CSV | ✔ | ✔ | ✘ |
+### 5.4 Mô hình dữ liệu (Prisma)
+Quy ước: `id Int` tự tăng; mọi bảng có `createdAt`, `updatedAt`; bảng nghiệp vụ có `createdById?`, `updatedById?` (FK User). Enum = `String` + Zod.
 
-### 5.4 Mô hình dữ liệu (Prisma, SQLite)
+**5.4.1 Hệ thống & danh mục chung**
+- `User`: `username` (unique), `fullName`, `passwordHash`, `role` (`ADMIN`|`HR`|`VIEWER`), `isActive`.
+- `AuditLog`: `userId`, `action` (`CREATE`|`UPDATE`|`DELETE`), `entity` (tên bảng), `entityId`, `employeeId?` (để lọc theo nhân sự), `before?`/`after?` (JSON chuỗi), `createdAt`. Index (`entity`,`entityId`), (`employeeId`).
+- `Unit` (đơn vị trực thuộc): `code` unique, `name`, `sortOrder`, `isActive`.
+- `Department` (khoa/phòng): `unitId` FK, `code` unique, `name`, `sortOrder`, `isActive`.
+- `LookupItem` (danh mục dùng chung): `type`, `code`, `name`, `sortOrder`, `isActive`; unique(`type`,`code`). Các `type`: `POSITION` (chức vụ), `PROFESSIONAL_TITLE` (chức danh nghề nghiệp), `EMPLOYEE_TYPE` (loại nhân viên: viên chức, HĐ chuyên môn, HĐ phục vụ…), `LABOR_TYPE`, `MAIN_JOB`, `ETHNICITY`, `NATIONALITY`, `RELIGION`, `MARITAL_STATUS`, `EDUCATION_LEVEL` (trình độ văn hóa), `MEDICAL_SPECIALTY_TYPE`, `SPECIALTY_GROUP`, `STATE_MGMT_GROUP`, `LEADERSHIP_GROUP`, `ISSUE_PLACE` (nơi cấp CCCD). Danh sách `type` khai báo 1 chỗ: `backend/src/modules/lookups/types.ts`.
 
-Quy ước: `id` là `Int` tự tăng; mọi bảng có `createdAt`, `updatedAt` (trừ khi ghi khác). Enum lưu dạng `String` + kiểm tra bằng Zod (SQLite trong Prisma không hỗ trợ enum native) — giá trị hợp lệ ghi trong ngoặc.
+**5.4.2 `Employee` (hồ sơ chính)** — tab: [Đầu form] / [TT1] / [TT2]
+- [Đầu] `fullName`, `staffCode` (mã CBVC, unique), `code2?`, `alias?` (bí danh), `gender` (`MALE`|`FEMALE`), `dateOfBirth`, `photoPath?`, `unitId` FK Unit, `departmentId` FK Department, `positionId?`, `professionalTitleId?`, `employeeTypeId`, `laborTypeId?`, `mainJobId?` (các FK → LookupItem), `officialDate?` (ngày làm chính thức), `initialStartDate?` (ngày vào làm ban đầu), `status` (`WORKING`|`LEFT`), `leftDate?`.
+- [TT1] `email?`, `phone?`, `ethnicityId?`, `nationalityId?`, `religionId?`, `idNumber?` (CMND/CCCD, unique khi có), `idIssueDate?`, `idIssuePlaceId?`, `socialInsuranceNo?`, `socialInsuranceDate?`, `healthInsuranceNo?`, `maritalStatusId?`, `educationLevelId?`.
+- [TT2] `permanentAddress?`, `temporaryAddress?`, `hometown?` (quê quán), `birthPlace?`, `medicalSpecialtyTypeId?`, `specialtyGroupId?`, `stateMgmtGroupId?`, `leadershipGroupId?`, `note?`, `evaluation?` (nhận xét đánh giá).
+- Hệ thống: `searchText` (họ tên + mã + mã 2 + bí danh + điện thoại + CCCD, chữ thường bỏ dấu). Index: `departmentId`, `employeeTypeId`, `status`, `dateOfBirth`.
+- Ràng buộc: `departmentId` phải thuộc `unitId`; mỗi FK LookupItem phải đúng `type` (kiểm tra ở service).
 
-**User** — tài khoản đăng nhập
-- `email` (unique, lowercase), `passwordHash`, `role` (`ADMIN` | `HR` | `EMPLOYEE`), `isActive` (bool, mặc định true)
-- `employeeId` (Int?, unique, FK → Employee)
-- `failedLoginCount`, `lockedUntil` (DateTime?) — phục vụ giới hạn đăng nhập sai (hoặc giữ trong bộ nhớ; coder chọn, ghi trong README)
+**5.4.3 Chức năng chi tiết** — mỗi chức năng có 2 bảng theo mẫu:
+- Bảng danh mục `<Fn>Catalog`: `code` unique, `name`, `sortOrder`, `isActive`.
+- Bảng dữ liệu `<Fn>Record`: `employeeId` FK (onDelete Restrict), `catalogId` FK `<Fn>Catalog`, các trường riêng, `note?`, `createdById`, `updatedById`. Index `employeeId`.
 
-**Department** — phòng ban
-- `code` (unique, ≤ 20 ký tự), `name` (≤ 100), `description?`
-- `managerId` (Int?, FK → Employee)
+| key (URL) | Tab | Danh mục (ý nghĩa) | Trường riêng của bản ghi (đề xuất) |
+|-----------|-----|-------------------|-------------------------------|
+| `qualifications` | Bằng cấp | Loại bằng/trình độ (Tiến sĩ, CKII, Thạc sĩ, CKI, Đại học, Cao đẳng, Chứng chỉ…) | `major`* (chuyên ngành), `school`, `trainingMode` (chính quy/vừa làm vừa học…), `graduationYear`, `ranking`, `certificateNo`, `issueDate` |
+| `work-history` | Quá trình công tác | Loại quá trình (tuyển dụng, điều động, bổ nhiệm, biệt phái…) | `fromDate`*, `toDate`, `workplace`*, `positionText`, `decisionNo`, `decisionDate` |
+| `rewards` | Khen thưởng | Hình thức khen thưởng | `date`*, `level` (cấp khen), `decisionNo`, `content`* |
+| `disciplines` | Kỷ luật | Hình thức kỷ luật | `date`*, `decisionNo`, `reason`*, `endDate` |
+| `assets` | Tài sản | Loại tài sản (nhà, đất, xe…) | `description`*, `value` (VND, số nguyên ≥ 0), `declaredDate` |
+| `incomes` | Nguồn thu nhập | Loại thu nhập | `year`*, `amount`* (VND, số nguyên ≥ 0), `source` |
+| `family` | Gia đình | Quan hệ (cha, mẹ, vợ, chồng, con…) | `fullName`*, `birthYear`, `occupation`, `address`, `isDependent` (bool) |
+| `party-union` | Đảng/Đoàn | Loại (vào Đảng, Đảng chính thức, vào Đoàn, Công đoàn…) | `date`*, `place`, `cardNo`, `roleText` |
+| `attachments` | Tập tin đính kèm | Loại tài liệu | `fileName`* (tên gốc), `filePath`*, `mimeType`, `size`, `description` |
 
-**Position** — chức vụ
-- `code` (unique), `name`, `description?`
+`*` = bắt buộc; `catalogId` luôn bắt buộc. Tab "Thông tin 1/2" là phần của `Employee`, không phải chức năng.
 
-**Employee** — hồ sơ nhân viên
-- `code` (unique, `NV` + 4 chữ số, tự sinh), `fullName`, `gender` (`MALE` | `FEMALE` | `OTHER`), `dateOfBirth` (date)
-- `nationalId?` (unique, CCCD 12 chữ số), `email` (unique), `phone?`, `address?`
-- `departmentId` (FK), `positionId` (FK)
-- `hireDate` (date), `status` (`ACTIVE` | `TERMINATED`), `terminationDate?` (date)
+### 5.5 Registry chức năng & cách thêm chức năng mới
+`FunctionDefinition` (backend `functions/types.ts`) gồm: `key`, `label`, `catalogLabel`, `tabOrder`, `catalogModel`/`recordModel` (tên delegate Prisma), `fields: FieldDef[]` (`name`, `label`, `type`: `text|textarea|number|money|date|year|boolean|file`, `required`, `maxLength`, `min`/`max`, `showInList`), `defaultSort`, `hasFile?`.
+- `router-factory.ts` sinh route catalog + records (mục 5.6) từ định nghĩa, tự áp RBAC, validate (Zod sinh từ `fields`), audit, kiểm tra `catalogId` tồn tại & `isActive`, kiểm tra bản ghi thuộc `employeeId`.
+- `GET /api/functions` trả metadata (không gồm tên model) → frontend tự dựng tab, bảng, form, dropdown; frontend **không** cần định nghĩa riêng, trừ khi muốn giao diện đặc biệt (`overrides.ts`).
+- Test `functions.generic.test.ts` lặp qua `registry` và chạy bộ kiểm thử US-05 cho từng chức năng.
 
-**Attendance** — chấm công theo ngày
-- `employeeId` (FK), `date` (date, theo giờ VN) — unique(`employeeId`, `date`)
-- `checkIn` (DateTime?), `checkOut` (DateTime?), `workHours` (Float?)
-- `status` (`PRESENT` | `LATE`)
-- `note?`, `adjustedById?` (FK → User)
-
-**LeaveType** — loại nghỉ phép
-- `code` (unique: `ANNUAL`, `SICK`, `UNPAID`), `name`, `isPaid` (bool), `defaultDaysPerYear` (Int?, null = không giới hạn)
-
-**LeaveBalance** — số dư phép theo năm
-- `employeeId`, `leaveTypeId`, `year` — unique(`employeeId`, `leaveTypeId`, `year`)
-- `entitledDays` (Float), `usedDays` (Float, mặc định 0)
-- Chỉ tạo cho loại có giới hạn (`defaultDaysPerYear` khác null)
-
-**LeaveRequest** — đơn nghỉ phép
-- `employeeId`, `leaveTypeId`, `startDate`, `endDate` (date), `days` (Float), `reason`
-- `status` (`PENDING` | `APPROVED` | `REJECTED` | `CANCELLED`)
-- `reviewerId?` (FK → User), `reviewedAt?`, `reviewNote?`
-
-**Salary** — lương cơ bản (lịch sử, chỉ thêm, không sửa/xóa)
-- `employeeId`, `baseSalary` (Int, VND), `allowance` (Int, mặc định 0), `effectiveFrom` (date) — unique(`employeeId`, `effectiveFrom`)
-- `note?`, `createdById` (FK → User)
-
-**PayrollPeriod** — kỳ lương tháng
-- `month` (unique, chuỗi `YYYY-MM`), `status` (`DRAFT` | `FINALIZED`), `standardDays` (Int), `finalizedAt?`, `finalizedById?`
-
-**PayrollItem** — dòng lương của từng nhân viên trong kỳ
-- `periodId` (FK), `employeeId` (FK) — unique(`periodId`, `employeeId`)
-- `baseSalary`, `allowance`, `workedDays`, `paidLeaveDays`, `grossPay` (Int), `warning?` (chuỗi)
-
-Quan hệ chính: Department 1–n Employee; Position 1–n Employee; Employee 1–1 User; Employee 1–n Attendance / LeaveRequest / LeaveBalance / Salary / PayrollItem; PayrollPeriod 1–n PayrollItem.
-
-### 5.5 Quy ước API
-- Tiền tố `/api`. JSON. Mã HTTP: 200, 201, 204, 400, 401, 403, 404, 409, 429, 500.
-- Lỗi: `{ "error": { "code": "VALIDATION_ERROR", "message": "…tiếng Việt…", "details": { "field": "lỗi" } } }`.
-- Phân trang: query `page` (mặc định 1), `pageSize` (mặc định 20, tối đa 100) → `{ "data": [...], "total": 123, "page": 1, "pageSize": 20 }`.
-- Lỗi 500 không lộ stack trace ra response; ghi log ở server.
+**Checklist thêm chức năng mới** (ghi chi tiết trong `docs/ADD-FUNCTION.md`, task B15):
+1. `schema.prisma`: thêm 2 model `<Fn>Catalog`, `<Fn>Record` theo mẫu 5.4.3 + quan hệ ngược trong `Employee`; `npx prisma migrate dev --name add_<fn>`.
+2. Tạo `backend/src/functions/defs/<key>.ts` (copy mẫu `_template.ts`).
+3. Thêm 1 dòng import vào `backend/src/functions/registry.ts`.
+4. (Tùy chọn) seed danh mục: `backend/prisma/seed/<key>.ts`.
+5. Chạy `npm test -w backend` — test generic tự bao phủ chức năng mới. Tab tự xuất hiện trên frontend.
 
 ### 5.6 API chính
-
 | Method | Đường dẫn | Quyền | Mô tả |
 |--------|-----------|-------|-------|
-| GET | `/api/health` | công khai | Kiểm tra sống |
-| POST | `/api/auth/login` | công khai | Đăng nhập → `{ token, user }` |
-| GET | `/api/auth/me` | đã đăng nhập | Thông tin user + employee hiện tại |
-| POST | `/api/auth/change-password` | đã đăng nhập | Đổi mật khẩu |
-| GET | `/api/users` | ADMIN | Danh sách tài khoản (lọc role, isActive) |
-| PATCH | `/api/users/:id` | ADMIN | Đổi `role`, `isActive` |
-| POST | `/api/users/:id/reset-password` | ADMIN, HR* | Đặt lại mật khẩu → trả mật khẩu tạm (*HR chỉ với EMPLOYEE) |
-| GET/POST | `/api/departments` | ADMIN, HR | Danh sách (kèm số nhân viên) / tạo |
-| GET/PATCH/DELETE | `/api/departments/:id` | ADMIN, HR | Chi tiết / sửa / xóa |
-| GET/POST | `/api/positions` | ADMIN, HR | Danh sách / tạo |
-| PATCH/DELETE | `/api/positions/:id` | ADMIN, HR | Sửa / xóa |
-| GET | `/api/employees` | ADMIN, HR | Danh sách: `q`, `departmentId`, `positionId`, `status`, `page`, `pageSize`, `sort` |
-| POST | `/api/employees` | ADMIN, HR | Tạo nhân viên + tài khoản → `{ employee, tempPassword }` |
-| GET | `/api/employees/:id` | ADMIN, HR | Chi tiết (kèm phòng ban, chức vụ, lương hiện hành, tài khoản) |
-| PATCH | `/api/employees/:id` | ADMIN, HR | Sửa hồ sơ |
-| POST | `/api/employees/:id/terminate` | ADMIN, HR | Cho nghỉ việc `{ terminationDate }` |
-| GET | `/api/me/profile` | đã đăng nhập (có employee) | Hồ sơ của tôi |
-| PATCH | `/api/me/profile` | đã đăng nhập (có employee) | Sửa `phone`, `address` |
-| GET | `/api/attendance/today` | có employee | Trạng thái chấm công hôm nay của tôi |
-| POST | `/api/attendance/check-in` | có employee | Check-in |
-| POST | `/api/attendance/check-out` | có employee | Check-out |
-| GET | `/api/attendance/me?month=YYYY-MM` | có employee | Lịch sử của tôi + tổng hợp |
-| GET | `/api/attendance?date=` hoặc `?month=&employeeId=&departmentId=` | ADMIN, HR | Chấm công của mọi người |
-| POST | `/api/attendance` | ADMIN, HR | Thêm bản ghi thủ công |
-| PATCH | `/api/attendance/:id` | ADMIN, HR | Sửa giờ vào/ra (bắt buộc `note`) |
-| GET | `/api/leave-types` | đã đăng nhập | Danh sách loại phép |
-| GET | `/api/leave-balances/me?year=` | có employee | Số dư phép của tôi |
-| GET | `/api/leave-balances?year=&employeeId=` | ADMIN, HR | Số dư của mọi người |
-| PATCH | `/api/leave-balances/:id` | ADMIN, HR | Sửa `entitledDays` |
-| POST | `/api/leave-balances/init` | ADMIN, HR | Khởi tạo số dư cho năm `{ year }` (idempotent) |
-| GET | `/api/leave-requests/me` | có employee | Đơn của tôi |
-| POST | `/api/leave-requests` | có employee | Gửi đơn |
-| POST | `/api/leave-requests/:id/cancel` | chủ đơn | Hủy đơn |
-| GET | `/api/leave-requests?status=&employeeId=&from=&to=` | ADMIN, HR | Danh sách đơn |
-| POST | `/api/leave-requests/:id/approve` | ADMIN, HR | Duyệt |
-| POST | `/api/leave-requests/:id/reject` | ADMIN, HR | Từ chối `{ reviewNote }` |
-| GET | `/api/employees/:id/salaries` | ADMIN, HR | Lịch sử lương |
-| POST | `/api/employees/:id/salaries` | ADMIN, HR | Thêm mức lương mới |
-| GET | `/api/payroll/:month` | ADMIN, HR | Bảng lương tháng (404 nếu chưa tính) |
-| POST | `/api/payroll/:month/calculate` | ADMIN, HR | Tính/tính lại (409 nếu đã chốt) |
-| POST | `/api/payroll/:month/finalize` | ADMIN, HR | Chốt |
-| GET | `/api/payroll/me` | có employee | Phiếu lương đã chốt của tôi |
-| GET | `/api/reports/headcount?from=&to=` | ADMIN, HR | Báo cáo nhân sự |
-| GET | `/api/reports/attendance?month=` | ADMIN, HR | Báo cáo chấm công |
-| GET | `/api/reports/leave?year=` | ADMIN, HR | Báo cáo nghỉ phép |
-| GET | `/api/reports/payroll?month=` | ADMIN, HR | Báo cáo lương |
-| (mọi báo cáo) | thêm `&format=csv` | ADMIN, HR | Trả file CSV |
-| GET | `/api/dashboard` | đã đăng nhập | Số liệu tổng quan theo vai trò |
+| GET | `/api/health` | công khai | |
+| POST | `/api/auth/login`; GET `/api/auth/me`; POST `/api/auth/change-password` | — / đăng nhập | |
+| GET/POST, PATCH | `/api/users`, `/api/users/:id` (+ `/reset-password`) | ADMIN | Tài khoản |
+| GET/POST, PATCH/DELETE | `/api/units`, `/api/units/:id` | đọc: mọi vai trò; ghi: ADMIN, HR | Đơn vị |
+| GET/POST, PATCH/DELETE | `/api/departments` (`?unitId=`), `/api/departments/:id` | như trên | Khoa/phòng |
+| GET | `/api/lookups/types` | mọi vai trò | Danh sách `type` + nhãn |
+| GET/POST, PATCH/DELETE | `/api/lookups/:type` (`?q=&active=`), `/api/lookups/:type/:id` | như trên | Danh mục dùng chung |
+| GET | `/api/employees` | mọi vai trò | `q, unitId, departmentId, employeeTypeId, positionId, professionalTitleId, gender, status, ageFrom, ageTo, sort, page, pageSize` |
+| GET | `/api/employees/export` | mọi vai trò | Cùng bộ lọc → `.xlsx` |
+| POST / GET / PATCH | `/api/employees`, `/api/employees/:id` | ghi: ADMIN, HR | Hồ sơ chính (GET trả kèm tên danh mục) |
+| PUT / GET | `/api/employees/:id/photo` | ghi: ADMIN, HR | Tải lên (multipart) / lấy ảnh |
+| GET | `/api/functions` | mọi vai trò | Metadata registry |
+| GET/POST, PATCH/DELETE | `/api/functions/:key/catalog`, `/api/functions/:key/catalog/:id` | đọc: mọi vai trò; ghi: ADMIN, HR | Danh mục của chức năng |
+| GET/POST, PATCH/DELETE | `/api/employees/:id/functions/:key`, `/api/employees/:id/functions/:key/:recordId` | như trên | Bản ghi chức năng (POST/PATCH multipart nếu `hasFile`) |
+| GET | `/api/employees/:id/functions/attachments/:recordId/download` | mọi vai trò | Tải tệp |
+| GET | `/api/stats/summary?unitId=` | mọi vai trò | `{ total, byDepartment[], byEmployeeType[], byGender[], byAgeGroup[] }` |
+| GET | `/api/audit` (`?entity=&userId=&employeeId=&from=&to=`) | ADMIN | Nhật ký |
 
-"có employee" = tài khoản đã gắn với hồ sơ nhân viên; nếu không (ví dụ Admin thuần), trả 403 "Tài khoản chưa gắn hồ sơ nhân viên".
+`:key` không có trong registry → 404.
 
-### 5.7 Màn hình frontend (danh sách route — chi tiết do UI-SPEC định nghĩa)
-
-| Route | Vai trò | Nội dung |
-|-------|---------|----------|
-| `/login` | công khai | Đăng nhập |
-| `/` | tất cả | Tổng quan theo vai trò |
-| `/profile` | có employee | Hồ sơ của tôi + đổi mật khẩu |
-| `/attendance/me` | có employee | Chấm công của tôi |
-| `/leave/me` | có employee | Đơn phép & số dư của tôi |
-| `/payslips` | có employee | Phiếu lương của tôi |
-| `/employees`, `/employees/new`, `/employees/:id`, `/employees/:id/edit` | ADMIN, HR | Nhân viên |
-| `/departments`, `/positions` | ADMIN, HR | Phòng ban, chức vụ |
-| `/attendance` | ADMIN, HR | Chấm công toàn công ty |
-| `/leave/requests`, `/leave/balances` | ADMIN, HR | Duyệt đơn, số dư phép |
-| `/payroll` | ADMIN, HR | Bảng lương tháng |
-| `/reports` | ADMIN, HR | Báo cáo |
-| `/users` | ADMIN | Tài khoản & vai trò |
-| `/403`, `*` (404) | — | Trang lỗi |
+### 5.7 Màn hình (chi tiết trong UI-SPEC)
+`/login`; `/employees` (danh sách + lọc + xuất Excel); `/employees/new`, `/employees/:id/edit` (form "Cập nhật thông tin nhân viên": ảnh + thông tin chính ở đầu; tab Thông tin 1, Thông tin 2, rồi tab các chức năng theo `tabOrder`); `/employees/:id` (xem chỉ đọc, cùng bố cục); `/catalogs` (đơn vị, khoa/phòng, danh mục dùng chung, danh mục chức năng — một màn hình chung); `/stats`; `/users`, `/audit` (ADMIN); `/403`, `404`.
 
 ---
 
 ## 6. Danh sách task
 
-Quy ước:
-- Mỗi task một phiên làm việc của agent; chỉ sửa các file liệt kê (và file test tương ứng). Coder đánh dấu `[x]` khi xong và tiêu chí "Xong khi" đều đạt.
-- Mọi task BACKEND phải kèm test Vitest + Supertest trong `backend/tests/` cho tiêu chí của task; `npm test -w backend` phải xanh trước khi đánh dấu xong.
-- Task [FRONTEND] chỉ bắt đầu khi task [UI-DESIGN] tương ứng (ghi trong "Phụ thuộc") đã xong — `docs/UI-SPEC.md` có mục tương ứng.
-- Task [UI-DESIGN] do `ui-ux-designer` thực hiện, chỉ ghi vào `docs/UI-SPEC.md` (và `docs/mockups/` nếu cần); có thể làm song song với nhóm BACKEND sau khi PLAN được duyệt.
+Quy ước: mỗi task một phiên; task BACKEND kèm test Vitest/Supertest, `npm test -w backend` xanh mới đánh dấu `[x]`. Task [FRONTEND] chỉ bắt đầu khi task [UI-DESIGN] ghi ở "Phụ thuộc" xong. Task [UI-DESIGN] do `ui-ux-designer` làm, chỉ ghi `docs/UI-SPEC.md`, làm song song BACKEND.
 
 ### 6.1 [BACKEND]
+- [ ] B01 — Khởi tạo monorepo & backend
+  Phụ thuộc: — | Agent: coder | File: `package.json`, `.gitignore`, `backend/{package.json,tsconfig.json,vitest.config.ts,.env.example}`, `backend/src/{app,server,config}.ts`, `backend/src/lib/errors.ts`, `backend/src/middleware/errorHandler.ts`
+  Xong khi: `npm install` gốc chạy được; `GET /api/health` 200; route lạ 404 đúng định dạng lỗi; thiếu `JWT_SECRET` → thoát kèm thông báo; `.gitignore` loại `node_modules`, `.env`, `*.db`, `uploads/`; 1 test health xanh.
 
-- [ ] B01 — Khởi tạo monorepo và dự án backend
-  Phụ thuộc: — | Agent: coder | File: `package.json` (gốc, workspaces), `backend/package.json`, `backend/tsconfig.json`, `backend/vitest.config.ts`, `backend/.env.example`, `backend/src/{app,server,config}.ts`, `backend/src/middleware/errorHandler.ts`, `backend/src/lib/errors.ts`, `.gitignore`
-  Xong khi: `npm install` ở gốc chạy được; `npm run dev -w backend` khởi động cổng 4000; `GET /api/health` trả 200 `{status:"ok"}`; route không tồn tại trả 404 đúng định dạng lỗi (5.5); thiếu `JWT_SECRET` thì server thoát với thông báo rõ; 1 test Supertest cho health chạy xanh; `.gitignore` loại `node_modules`, `.env`, `*.db`.
+- [ ] B02 — Prisma schema lõi + helpers test
+  Phụ thuộc: B01 | Agent: coder | File: `backend/prisma/schema.prisma`, `backend/src/lib/{prisma,search-text,age}.ts`, `backend/src/modules/lookups/types.ts`, `backend/tests/helpers.ts`
+  Xong khi: có model User, AuditLog, Unit, Department, LookupItem, Employee đủ trường 5.4.1–5.4.2, unique/index đúng; migrate tạo DB; unit test `searchText("Nguyễn Văn Ấn")` = `"nguyen van an"` và `age()` đúng ở ranh giới sinh nhật (giờ VN); helpers reset DB + tạo user/token theo vai trò.
 
-- [ ] B02 — Prisma schema, migration và seed
-  Phụ thuộc: B01 | Agent: coder | File: `backend/prisma/schema.prisma`, `backend/prisma/seed.ts`, `backend/src/lib/prisma.ts`, `backend/tests/helpers.ts`
-  Xong khi: schema có đủ 11 model ở mục 5.4 với unique/FK đúng; `npx prisma migrate dev` tạo DB; `npm run seed -w backend` tạo dữ liệu theo A6 và chạy lại lần 2 không lỗi (idempotent); `tests/helpers.ts` có hàm reset DB test và tạo user + token theo vai trò; test kiểm tra seed tạo đủ 3 vai trò.
+- [ ] B03 — Xác thực, RBAC, quản lý tài khoản
+  Phụ thuộc: B02 | Agent: coder | File: `backend/src/modules/{auth,users}/*`, `backend/src/middleware/{auth,rbac,validate}.ts`
+  Xong khi: test US-01 (200, 401 cùng thông báo, 403 bị khóa, 401 token hết hạn, VIEWER ghi → 403, HR gọi `/api/users` → 403) và US-13 (tự khóa/tự hạ 400, mật khẩu yếu 400); không response nào chứa `passwordHash`.
 
-- [ ] B03 — Xác thực: đăng nhập, JWT, /me, đổi mật khẩu
-  Phụ thuộc: B02 | Agent: coder | File: `backend/src/modules/auth/*`, `backend/src/middleware/auth.ts`, `backend/src/middleware/validate.ts`
-  Xong khi: test bao phủ toàn bộ tiêu chí US-01 (200, 401 cùng thông báo, 403 tài khoản khóa, 429 sau 5 lần sai) và phần đổi mật khẩu của US-03; token hết hạn/sai chữ ký → 401; response không bao giờ chứa `passwordHash`.
+- [ ] B04 — Thư viện audit
+  Phụ thuộc: B03 | Agent: coder | File: `backend/src/lib/audit.ts`, `backend/src/modules/audit/*`
+  Xong khi: hàm `audit(tx, {...})` dùng trong transaction, UPDATE chỉ lưu trường thay đổi; tài khoản (B03) đã ghi audit; `GET /api/audit` lọc + phân trang; HR/VIEWER → 403 (US-12 phần API).
 
-- [ ] B04 — Phân quyền (RBAC) và quản lý tài khoản
-  Phụ thuộc: B03 | Agent: coder | File: `backend/src/middleware/rbac.ts`, `backend/src/modules/users/*`
-  Xong khi: có `requireRole(...)` và `requireEmployee` dùng lại được; test US-02 (401 không token, 403 sai vai trò), US-04 (Admin đổi vai trò, khóa; tự khóa/tự hạ → 400; HR → 403) và phần đặt lại mật khẩu của US-03 (HR đặt lại cho ADMIN → 403).
+- [ ] B05 — API Đơn vị, Khoa/phòng, Danh mục dùng chung
+  Phụ thuộc: B04 | Agent: coder | File: `backend/src/modules/{units,departments,lookups}/*`
+  Xong khi: test US-02: 201, mã trùng 409, thiếu trường 400, xóa khi đang dùng 409 kèm số bản ghi, xóa đơn vị còn khoa 409, `isActive=false` ẩn khỏi `?active=true`; `type` không hợp lệ 404; VIEWER ghi 403; có audit.
 
-- [ ] B05 — API phòng ban và chức vụ
-  Phụ thuộc: B04 | Agent: coder | File: `backend/src/modules/departments/*`, `backend/src/modules/positions/*`
-  Xong khi: test US-05, US-06: tạo 201, mã trùng 409, thiếu trường 400, xóa khi còn nhân viên ACTIVE 409, trưởng phòng không hợp lệ 400, EMPLOYEE gọi → 403; danh sách phòng ban có `employeeCount`.
+- [ ] B06 — API hồ sơ chính (CRUD + danh sách/tìm kiếm/lọc)
+  Phụ thuộc: B05 | Agent: coder | File: `backend/src/modules/employees/{routes,service,schemas}.ts`, `backend/src/lib/pagination.ts`
+  Xong khi: test US-03 (bắt buộc, 409 mã CBVC/CCCD, 400 theo từng quy tắc, khoa không thuộc đơn vị 400, LookupItem sai `type` 400, nghỉ việc), US-08 (tìm có/không dấu, mọi bộ lọc, tuổi, mặc định WORKING, pageSize>100 → 100, sắp xếp), US-09 (GET kèm tên danh mục, 404); `searchText` cập nhật khi sửa; audit kèm `employeeId`.
 
-- [ ] B06 — API hồ sơ nhân viên và hồ sơ của tôi
-  Phụ thuộc: B05 | Agent: coder | File: `backend/src/modules/employees/*`, `backend/src/modules/me/*`, `backend/src/lib/pagination.ts`
-  Xong khi: test US-07 (mã `NV0001` tăng dần, tạo tài khoản + `tempPassword`, tạo số dư phép, 409 email/CCCD trùng, 400 theo trường), US-08 (tìm không phân biệt hoa thường, lọc, phân trang, mặc định ACTIVE, `pageSize` > 100 bị giới hạn 100), US-09 (sửa, nghỉ việc → khóa tài khoản + hủy đơn PENDING, ngày sai 400), US-10 (sửa phone/address 200, trường cấm 400, xem người khác 403). Lưu ý: hủy đơn PENDING khi nghỉ việc chỉ cần cập nhật bảng LeaveRequest (model đã có từ B02).
+- [ ] B07 — Ảnh đại diện
+  Phụ thuộc: B06 | Agent: coder | File: `backend/src/lib/upload.ts`, `backend/src/modules/employees/photo.ts`
+  Xong khi: test US-04 (JPG/PNG ≤ 2 MB 200; sai loại/ > 2 MB 400; ảnh cũ bị xóa; GET không token 401; VIEWER PUT 403).
 
-- [ ] B07 — API chấm công
-  Phụ thuộc: B06 | Agent: coder | File: `backend/src/modules/attendance/*`, `backend/src/lib/workdays.ts`
-  Xong khi: test US-11 (PRESENT/LATE theo `WORK_START`, check-in đôi 409, check-out khi chưa check-in 400, check-out đôi 409, công thức giờ làm trừ nghỉ trưa), US-12 (lịch sử tháng + tổng), US-13 (HR thêm/sửa, giờ ra ≤ giờ vào 400, trùng 409, bắt buộc note, tính lại giờ/trạng thái). Thời gian "hiện tại" phải giả lập được trong test (inject clock hoặc `vi.useFakeTimers`); có unit test cho `workdays.ts` (đếm ngày thứ 2–6, ranh giới múi giờ VN lúc 00:30 và 23:30). Phần khóa tháng đã chốt lương làm ở B11.
+- [ ] B08 — Khung registry chức năng
+  Phụ thuộc: B04, B06 | Agent: coder | File: `backend/src/functions/{types,build-schema,router-factory,registry}.ts`, `backend/src/functions/defs/_template.ts`, `backend/tests/functions.generic.test.ts`
+  Xong khi: có 1 chức năng mẫu `qualifications` (2 model trong schema + def) chạy qua factory; `GET /api/functions` trả metadata; test generic lặp mọi def bao phủ US-05 (201, 400 thiếu trường/danh mục ẩn, 404 nhân sự, 404 bản ghi khác nhân sự, xóa có audit, VIEWER 403) và US-02 cho danh mục chức năng; `:key` lạ 404; unit test `build-schema` cho từng `type` field.
 
-- [ ] B08 — API loại phép và số dư phép
-  Phụ thuộc: B06 | Agent: coder | File: `backend/src/modules/leave/leaveTypes.*`, `backend/src/modules/leave/leaveBalances.*`
-  Xong khi: test US-17 (sửa `entitledDays` < `usedDays` → 400; `init` cho năm tạo đủ số dư cho nhân viên ACTIVE và gọi 2 lần không tạo trùng); EMPLOYEE chỉ xem được số dư của mình; `remaining = entitledDays − usedDays − tổng ngày các đơn PENDING` được trả kèm.
+- [ ] B09 — Chức năng nhóm 1: Quá trình công tác, Gia đình, Đảng/Đoàn
+  Phụ thuộc: B08 | Agent: coder | File: `schema.prisma` (6 model), `backend/src/functions/defs/{work-history,family,party-union}.ts`, `registry.ts`
+  Xong khi: test generic xanh cho 3 chức năng; thêm test riêng: `toDate` < `fromDate` → 400 (work-history).
 
-- [ ] B09 — API đơn nghỉ phép (gửi, hủy, duyệt, từ chối)
-  Phụ thuộc: B08 | Agent: coder | File: `backend/src/modules/leave/leaveRequests.*`
-  Xong khi: test toàn bộ tiêu chí US-14 (tính số ngày bỏ T7/CN, 0 ngày 400, ngày quá khứ 400, trùng 409, không đủ phép 400, qua năm 400), US-15 (hủy PENDING, hủy APPROVED tương lai hoàn ngày, các trường hợp 409/403), US-16 (duyệt cộng `usedDays` trong transaction, từ chối bắt buộc lý do ≥ 5 ký tự, đơn không còn PENDING 409, HR tự duyệt 403).
+- [ ] B10 — Chức năng nhóm 2: Khen thưởng, Kỷ luật, Tài sản, Nguồn thu nhập
+  Phụ thuộc: B08 | Agent: coder | File: `schema.prisma` (8 model), `backend/src/functions/defs/{rewards,disciplines,assets,incomes}.ts`, `registry.ts`
+  Xong khi: test generic xanh cho 4 chức năng; tiền âm/thập phân → 400.
 
-- [ ] B10 — API lương cơ bản
-  Phụ thuộc: B06 | Agent: coder | File: `backend/src/modules/salary/*`
-  Xong khi: test US-18 (tạo bản ghi mới không ghi đè, lương hiện hành đúng theo `effectiveFrom`, trùng ngày 409, số âm/thập phân/chữ 400, EMPLOYEE → 403); `GET /api/employees/:id` (B06) trả thêm `currentSalary`.
+- [ ] B11 — Chức năng Tập tin đính kèm (có file)
+  Phụ thuộc: B07, B08 | Agent: coder | File: `schema.prisma` (2 model), `backend/src/functions/defs/attachments.ts`, `router-factory.ts` (nhánh `hasFile`), `registry.ts`
+  Xong khi: test US-06 (đúng loại ≤ 10 MB 201; sai loại/quá cỡ 400; tải xuống đúng nội dung + header tên gốc UTF-8; không token 401; xóa bản ghi xóa tệp).
 
-- [ ] B11 — API bảng lương tháng
-  Phụ thuộc: B07, B09, B10 | Agent: coder | File: `backend/src/modules/payroll/*`, sửa nhỏ `backend/src/modules/attendance/service.ts` (khóa tháng đã chốt)
-  Xong khi: test US-19 với bộ dữ liệu cố định cho từng thành phần công thức (`standardDays`, `workedDays` bỏ ngày thiếu check-out, `paidLeaveDays` không cộng trùng ngày có chấm công và bỏ phép không lương, `min(...)`, làm tròn, dùng lương hiện hành ngày cuối tháng), nhân viên chưa có lương → cảnh báo + 0, tháng tương lai 400, tính lại sau chốt 409, sửa chấm công tháng đã chốt 409 (US-13); US-20 (EMPLOYEE chỉ thấy tháng FINALIZED của mình); tính 500 nhân viên ≤ 5 giây.
+- [ ] B12 — Xuất Excel
+  Phụ thuộc: B06 | Agent: coder | File: `backend/src/lib/excel.ts`, `backend/src/modules/employees/export.ts`
+  Xong khi: test US-10 (đọc lại tệp bằng exceljs: tiêu đề tiếng Việt, tên danh mục, ngày `dd/MM/yyyy`, đúng bộ lọc; rỗng chỉ tiêu đề; > 5.000 dòng 400); 3.000 dòng ≤ 5 s.
 
-- [ ] B12 — API báo cáo, xuất CSV và dashboard
-  Phụ thuộc: B11 | Agent: coder | File: `backend/src/modules/reports/*`, `backend/src/modules/dashboard/*`, `backend/src/lib/csv.ts`
-  Xong khi: test US-21 (4 báo cáo trả số liệu đúng với dữ liệu test cố định; `format=csv` trả `Content-Type: text/csv; charset=utf-8`, có BOM `﻿`, `Content-Disposition` đúng tên file; dữ liệu rỗng chỉ có header; giá trị chứa dấu phẩy/ngoặc kép được escape; EMPLOYEE → 403) và US-22 (số liệu dashboard cho EMPLOYEE và HR).
+- [ ] B13 — Thống kê
+  Phụ thuộc: B06 | Agent: coder | File: `backend/src/modules/stats/*`
+  Xong khi: test US-11 với dữ liệu cố định (đếm đúng từng nhóm, ranh giới tuổi 29/30 và 59/60, chỉ WORKING, lọc `unitId`, tổng mỗi nhóm = total, DB rỗng trả 0).
 
-- [ ] B13 — Tài liệu API, seed mở rộng và kiểm tra hiệu năng backend
-  Phụ thuộc: B12 | Agent: coder | File: `docs/API.md`, `backend/prisma/seed.ts` (thêm chế độ `SEED_LARGE=1`), `backend/tests/perf.test.ts`, `README.md`
-  Xong khi: `docs/API.md` liệt kê mọi endpoint ở 5.6 kèm ví dụ request/response và mã lỗi; `SEED_LARGE=1 npm run seed -w backend` tạo 500 nhân viên × 12 tháng chấm công; test hiệu năng (có thể bỏ qua mặc định, chạy bằng `npm run test:perf -w backend`) xác nhận danh sách nhân viên và báo cáo chấm công ≤ 500 ms; README có mục "Chạy backend"; toàn bộ `npm test -w backend` và `npm run lint -w backend` xanh.
+- [ ] B14 — Seed dữ liệu mẫu + seed mở rộng
+  Phụ thuộc: B09, B10, B11 | Agent: coder | File: `backend/prisma/seed/*`, `backend/package.json` (script `seed`, `seed:large`)
+  Xong khi: `npm run seed -w backend` tạo dữ liệu theo A4, chạy 2 lần không lỗi/không trùng; `seed:large` tạo 3.000 nhân sự để đo hiệu năng; test đo danh sách/tìm kiếm ≤ 500 ms, thống kê ≤ 1 s trên dữ liệu lớn.
 
-### 6.2 [UI-DESIGN]
-Tất cả do `ui-ux-designer`, ghi vào `docs/UI-SPEC.md`. Mỗi màn hình phải mô tả: bố cục, thành phần, dữ liệu hiển thị (map tới trường API ở 5.6), hành động, validate, và đủ các trạng thái **đang tải / rỗng / lỗi / không có quyền / thành công**, cùng hành vi ở 375px với màn hình của nhân viên.
+- [ ] B15 — Tài liệu thêm chức năng + nghiệm thu US-07
+  Phụ thuộc: B11 | Agent: coder | File: `docs/ADD-FUNCTION.md`, `README.md`
+  Xong khi: tài liệu ghi đủ checklist 5.5 kèm ví dụ; kiểm chứng bằng cách thêm thử chức năng giả trong nhánh/thư mục tạm theo đúng checklist → test generic xanh, rồi gỡ bỏ (ghi kết quả vào README mục "Mở rộng"); README có cách cài, chạy, tài khoản seed, chuyển PostgreSQL.
 
-- [ ] U01 — Design system và khung ứng dụng
-  Phụ thuộc: PLAN được duyệt | Agent: ui-ux-designer | File: `docs/UI-SPEC.md` (mục "Design tokens", "Thành phần dùng chung", "Layout")
-  Xong khi: có bảng token (màu chính/phụ/trạng thái, font, cỡ chữ, khoảng cách, bo góc) ánh xạ được sang `tailwind.config`; đặc tả các component dùng chung (Button, Input, Select, DatePicker dùng `input type=date`, Table, Pagination, Modal xác nhận, Badge trạng thái, Toast, EmptyState, Skeleton); layout có sidebar với danh sách menu theo từng vai trò (khớp 5.7), header hiển thị tên + vai trò + đăng xuất; layout di động (sidebar thu thành menu); độ tương phản chữ ≥ 4.5:1; định dạng tiền và ngày theo A4, A7.
-
-- [ ] U02 — Màn hình đăng nhập, tổng quan, hồ sơ của tôi, trang lỗi, tài khoản
-  Phụ thuộc: U01 | Agent: ui-ux-designer | File: `docs/UI-SPEC.md` (mục tương ứng)
-  Xong khi: đặc tả `/login` (lỗi trường, lỗi 401/403/429 hiển thị thông báo gì), `/` cho EMPLOYEE và HR/ADMIN (US-22), `/profile` (sửa phone/address, đổi mật khẩu với quy tắc mật khẩu), `/users` (bảng tài khoản, đổi vai trò, khóa/mở, đặt lại mật khẩu và hiển thị mật khẩu tạm 1 lần), `/403`, `/404`; hành vi khi token hết hạn.
-
-- [ ] U03 — Màn hình nhân viên, phòng ban, chức vụ
-  Phụ thuộc: U01 | Agent: ui-ux-designer | File: `docs/UI-SPEC.md`
-  Xong khi: đặc tả danh sách nhân viên (ô tìm kiếm có debounce 300 ms, bộ lọc, phân trang, cột hiển thị, trạng thái rỗng/không có kết quả), form thêm/sửa (thứ tự trường, trường bắt buộc, thông báo lỗi tiếng Việt cho từng quy tắc của US-07), modal hiển thị mật khẩu tạm sau khi tạo, trang chi tiết (tab: Thông tin, Chấm công, Nghỉ phép, Lương), luồng cho nghỉ việc có modal xác nhận; trang phòng ban và chức vụ (bảng + modal thêm/sửa, thông báo lỗi khi xóa bị 409).
-
-- [ ] U04 — Màn hình chấm công và nghỉ phép
-  Phụ thuộc: U01 | Agent: ui-ux-designer | File: `docs/UI-SPEC.md`
-  Xong khi: đặc tả `/attendance/me` (nút check-in/out lớn, trạng thái hôm nay, bảng tháng + tổng, 375px), `/attendance` (HR: chọn ngày/tháng, lọc phòng ban, modal sửa bản ghi bắt buộc ghi chú, ô bị khóa khi tháng đã chốt), `/leave/me` (thẻ số dư, form gửi đơn hiển thị số ngày tính được trước khi gửi, danh sách đơn + nút hủy theo điều kiện US-15), `/leave/requests` (hàng chờ duyệt, modal từ chối bắt buộc lý do, xử lý 409), `/leave/balances` (bảng sửa `entitledDays`, nút khởi tạo năm).
-
-- [ ] U05 — Màn hình lương, bảng lương, phiếu lương, báo cáo
-  Phụ thuộc: U01 | Agent: ui-ux-designer | File: `docs/UI-SPEC.md`
-  Xong khi: đặc tả tab Lương trong chi tiết nhân viên (lịch sử + form thêm mức lương), `/payroll` (chọn tháng, nút Tính lương / Chốt có modal xác nhận, bảng có cảnh báo dòng thiếu lương, tổng cuối bảng, trạng thái DRAFT/FINALIZED), `/payslips` (danh sách tháng + chi tiết phiếu lương, 375px), `/reports` (4 tab báo cáo, bộ lọc thời gian, nút Xuất CSV, trạng thái rỗng).
+### 6.2 [UI-DESIGN] (ui-ux-designer → `docs/UI-SPEC.md`)
+- [ ] U01 — Hệ thống thiết kế, layout, đăng nhập, trang lỗi
+  Phụ thuộc: PLAN được duyệt | Xong khi: có token màu/chữ/khoảng cách cho Tailwind, sidebar + header, trạng thái loading/rỗng/lỗi chuẩn, component Combobox tìm kiếm (gõ ≥ 1 ký tự lọc, điều hướng phím, hiển thị mục đã ẩn ở bản ghi cũ).
+- [ ] U02 — Danh sách nhân sự & bộ lọc & xuất Excel
+  Phụ thuộc: U01 | Xong khi: mô tả cột, bộ lọc, phân trang, trạng thái rỗng/lỗi, nút xuất, ẩn nút ghi với VIEWER.
+- [ ] U03 — Form "Cập nhật thông tin nhân viên" (đầu form + ảnh + tab TT1/TT2) và trang xem
+  Phụ thuộc: U01 | Xong khi: bố trí đủ mọi trường 5.4.2 theo nhóm, hiển thị lỗi theo trường, cảnh báo rời trang khi chưa lưu, chế độ chỉ đọc.
+- [ ] U04 — Tab chức năng chung (bảng + modal thêm/sửa + xác nhận xóa) và tab tệp đính kèm
+  Phụ thuộc: U03 | Xong khi: quy tắc hiển thị cho mỗi `type` field, cách cột được chọn (`showInList`), upload/tải tệp.
+- [ ] U05 — Quản lý danh mục, thống kê, tài khoản, audit
+  Phụ thuộc: U01 | Xong khi: màn hình danh mục chung (chọn nhóm danh mục bên trái, bảng bên phải), thống kê (bảng + biểu đồ cột/tròn đơn giản), users, audit (bảng + xem diff trước/sau).
 
 ### 6.3 [FRONTEND]
-Mọi task FRONTEND: dùng component trong `src/components/ui` (tạo ở F01/F03), gọi API qua `src/api/*` + TanStack Query, có test RTL cho logic chính (validate form, hiển thị theo quyền, trạng thái rỗng/lỗi). `npm test -w frontend` và `npm run build -w frontend` phải xanh trước khi đánh dấu xong.
+- [ ] F01 — Khởi tạo frontend
+  Phụ thuộc: B01 | Agent: coder | File: `frontend/{package.json,vite.config.ts,tailwind.config.ts,index.html}`, `frontend/src/{main,App}.tsx`
+  Xong khi: `npm run dev` gốc chạy cả 2 phía; proxy `/api` hoạt động; 1 test RTL xanh.
+- [ ] F02 — API client, xác thực, guard, layout, trang lỗi
+  Phụ thuộc: F01, B03, U01 | File: `frontend/src/{api/client.ts,auth/*,router.tsx,components/layout/*,pages/{login,errors}/*}`
+  Xong khi: đăng nhập/đăng xuất; 401 → về `/login`; route ADMIN với HR → trang 403; hook `useCan(action)` ẩn nút ghi với VIEWER.
+- [ ] F03 — Bộ component UI dùng chung
+  Phụ thuộc: F01, U01 | File: `frontend/src/components/ui/*`
+  Xong khi: test RTL cho Combobox (lọc theo từ khóa không dấu, chọn bằng phím, xóa chọn), Pagination, ConfirmDialog, DateInput (`dd/MM/yyyy` ↔ `YYYY-MM-DD`).
+- [ ] F04 — Trang danh sách nhân sự + xuất Excel
+  Phụ thuộc: F02, F03, B06, B12, U02 | File: `frontend/src/pages/employees/List.tsx`, `frontend/src/api/employees.ts`
+  Xong khi: bộ lọc đồng bộ URL query; phân trang; rỗng/lỗi + thử lại; nút xuất tải tệp theo bộ lọc hiện tại.
+- [ ] F05 — Form hồ sơ chính (tạo/sửa) + ảnh
+  Phụ thuộc: F03, B06, B07, U03 | File: `frontend/src/pages/employees/Edit.tsx`, `frontend/src/components/ui/PhotoUpload.tsx`
+  Xong khi: đủ trường, dropdown khoa/phòng lọc theo đơn vị đã chọn; lỗi 400/409 hiện tại trường; ảnh xem trước + kiểm tra ≤ 2 MB phía client; cảnh báo rời trang chưa lưu.
+- [ ] F06 — Tab chức năng sinh từ metadata
+  Phụ thuộc: F05, B08, U04 | File: `frontend/src/features/functions/{FunctionTab,FieldRenderer}.tsx`, `overrides.ts`, `frontend/src/api/functions.ts`
+  Xong khi: tab tự sinh theo `GET /api/functions` (`tabOrder`); thêm/sửa/xóa bản ghi; test RTL với metadata giả có đủ mọi `type` field; thêm def mới ở backend → tab xuất hiện không sửa frontend.
+- [ ] F07 — Tab tệp đính kèm
+  Phụ thuộc: F06, B11 | File: `FieldRenderer.tsx` (type `file`), `overrides.ts` nếu cần
+  Xong khi: upload có thanh tiến trình/khóa nút khi đang gửi, kiểm tra loại & ≤ 10 MB phía client, tải xuống đúng tên.
+- [ ] F08 — Trang xem hồ sơ (chỉ đọc) + lịch sử thay đổi
+  Phụ thuộc: F06, B04, U03 | File: `frontend/src/pages/employees/View.tsx`
+  Xong khi: VIEWER xem đủ thông tin & tab, không có nút ghi; ADMIN thấy "Lịch sử thay đổi"; id lạ → 404.
+- [ ] F09 — Quản lý danh mục
+  Phụ thuộc: F03, B05, B08, U05 | File: `frontend/src/pages/catalogs/*`
+  Xong khi: CRUD đơn vị, khoa/phòng, mọi `type` LookupItem và danh mục mọi chức năng (lấy từ metadata) trên 1 màn hình; lỗi 409 "đang sử dụng" hiển thị rõ; bật/tắt `isActive`.
+- [ ] F10 — Thống kê
+  Phụ thuộc: F02, B13, U05 | File: `frontend/src/pages/stats/*`
+  Xong khi: 4 nhóm thống kê + tổng, lọc đơn vị, trạng thái rỗng.
+- [ ] F11 — Tài khoản & nhật ký (ADMIN)
+  Phụ thuộc: F02, B03, B04, U05 | File: `frontend/src/pages/{users,audit}/*`
+  Xong khi: tạo/sửa vai trò/khóa/đặt lại mật khẩu; audit lọc + xem trước/sau.
+- [ ] F12 — Kiểm thử cuối & E2E smoke
+  Phụ thuộc: F04–F11, B14, B15 | File: `frontend/playwright.config.ts`, `frontend/e2e/*`
+  Xong khi: Playwright: đăng nhập HR → tạo nhân sự → thêm 1 bản ghi Bằng cấp + 1 tệp → tìm thấy trong danh sách → xuất Excel → xem thống kê; đăng nhập VIEWER không thấy nút ghi; `npm test` gốc (backend + frontend) và `npm run lint` đều xanh.
 
-- [ ] F01 — Khởi tạo dự án frontend và component UI cơ bản
-  Phụ thuộc: B01, U01 | Agent: coder | File: `frontend/package.json`, `frontend/vite.config.ts`, `frontend/tailwind.config.ts`, `frontend/index.html`, `frontend/src/{main,App}.tsx`, `frontend/src/api/client.ts`, `frontend/src/utils/format.ts`, `frontend/src/components/ui/*`, `frontend/src/test/setup.ts`, cập nhật `package.json` gốc (script `dev` chạy cả 2 bằng `concurrently`)
-  Xong khi: `npm run dev` ở gốc mở được frontend (5173) và backend (4000); proxy `/api/health` hoạt động; token Tailwind khớp U01; `client.ts` tự gắn Bearer token, chuyển lỗi về dạng `{code,message,details}`, khi nhận 401 thì phát sự kiện đăng xuất; `format.ts` có `formatVND`, `formatDate` kèm unit test; các component dùng chung theo U01 có ít nhất 1 test render mỗi cái.
-
-- [ ] F02 — Xác thực, guard theo vai trò, layout ứng dụng
-  Phụ thuộc: F01, B04, U02 | Agent: coder | File: `frontend/src/auth/*`, `frontend/src/router.tsx`, `frontend/src/components/layout/*`, `frontend/src/pages/auth/LoginPage.tsx`, `frontend/src/pages/errors/*`
-  Xong khi: đăng nhập đúng chuyển về `/`; sai hiển thị thông báo theo U02 cho 401/403/429; validate form trước khi gọi API; token lưu `localStorage` và khôi phục khi tải lại trang (gọi `/api/auth/me`); 401 từ bất kỳ API nào → đăng xuất và về `/login`; EMPLOYEE vào route HR → trang 403; sidebar chỉ hiện menu đúng vai trò; test RTL cho guard và menu theo 3 vai trò.
-
-- [ ] F03 — Trang tổng quan, hồ sơ của tôi, quản lý tài khoản
-  Phụ thuộc: F02, B06, B12, U02 | Agent: coder | File: `frontend/src/pages/dashboard/*`, `frontend/src/pages/profile/*`, `frontend/src/pages/users/*`, `frontend/src/api/{dashboard,me,users,auth}.ts`
-  Xong khi: dashboard hiển thị đúng số liệu theo vai trò (US-22), thẻ "đơn chờ duyệt" dẫn tới `/leave/requests`; `/profile` sửa phone/address và đổi mật khẩu với validate theo US-03; `/users` (ADMIN) đổi vai trò, khóa/mở, đặt lại mật khẩu hiển thị mật khẩu tạm 1 lần; lỗi 400 "tự thay đổi chính mình" hiển thị thông báo.
-
-- [ ] F04 — Trang phòng ban và chức vụ
-  Phụ thuộc: F02, B05, U03 | Agent: coder | File: `frontend/src/pages/departments/*`, `frontend/src/pages/positions/*`, `frontend/src/api/{departments,positions}.ts`
-  Xong khi: thêm/sửa/xóa hoạt động; lỗi 409 (mã trùng, còn nhân viên) hiển thị đúng thông báo; trạng thái rỗng có nút "Thêm"; modal xác nhận trước khi xóa.
-
-- [ ] F05 — Danh sách nhân viên
-  Phụ thuộc: F04, B06, U03 | Agent: coder | File: `frontend/src/pages/employees/EmployeeListPage.tsx`, `frontend/src/api/employees.ts`, `frontend/src/types/*`
-  Xong khi: tìm kiếm debounce 300 ms, lọc phòng ban/chức vụ/trạng thái, phân trang; tham số lọc phản ánh trên URL (tải lại trang giữ bộ lọc); trạng thái đang tải/rỗng/không có kết quả/lỗi theo U03.
-
-- [ ] F06 — Thêm/sửa/chi tiết nhân viên và cho nghỉ việc
-  Phụ thuộc: F05, B10, U03, U05 | Agent: coder | File: `frontend/src/pages/employees/{EmployeeFormPage,EmployeeDetailPage}.tsx`, `frontend/src/pages/employees/components/*`, `frontend/src/api/salary.ts`
-  Xong khi: form validate client đúng quy tắc US-07 và hiển thị lỗi 400/409 từ server tại trường tương ứng; tạo xong hiện modal mật khẩu tạm; trang chi tiết có các tab theo U03 (tab Chấm công/Nghỉ phép có thể chỉ hiển thị dữ liệu đọc từ API B07/B09 theo `employeeId`), tab Lương có lịch sử + form thêm mức lương (US-18); cho nghỉ việc có modal xác nhận và cập nhật trạng thái.
-
-- [ ] F07 — Chấm công (nhân viên và HR)
-  Phụ thuộc: F02, B07, U04 | Agent: coder | File: `frontend/src/pages/attendance/*`, `frontend/src/api/attendance.ts`
-  Xong khi: `/attendance/me` check-in/out cập nhật ngay trạng thái, nút bị vô hiệu khi đang gửi, lỗi mạng/409 hiển thị và cho thử lại, bảng tháng + tổng, hiển thị đúng ở 375px; `/attendance` HR lọc theo ngày/tháng/phòng ban, sửa/thêm bản ghi bắt buộc ghi chú, lỗi 409 tháng đã chốt hiển thị thông báo; dashboard EMPLOYEE (F03) dùng chung component nút check-in/out.
-
-- [ ] F08 — Nghỉ phép (nhân viên và HR)
-  Phụ thuộc: F02, B09, U04 | Agent: coder | File: `frontend/src/pages/leave/*`, `frontend/src/api/leave.ts`
-  Xong khi: `/leave/me` hiển thị số dư, form gửi đơn tính trước số ngày (bỏ T7/CN) và chặn khoảng sai, lỗi 400/409 từ server hiển thị rõ, nút hủy chỉ hiện khi đơn hủy được (US-15); `/leave/requests` duyệt/từ chối (lý do ≥ 5 ký tự), 409 → thông báo + tải lại danh sách; `/leave/balances` sửa `entitledDays` và khởi tạo năm.
-
-- [ ] F09 — Bảng lương và phiếu lương
-  Phụ thuộc: F02, B11, U05 | Agent: coder | File: `frontend/src/pages/payroll/*`, `frontend/src/pages/payslips/*`, `frontend/src/api/payroll.ts`
-  Xong khi: `/payroll` chọn tháng, Tính lương, Chốt (modal xác nhận), hiển thị cảnh báo dòng thiếu lương và tổng; sau chốt các nút tính lại bị ẩn/khóa; `/payslips` chỉ liệt kê tháng đã chốt, chi tiết phiếu lương đúng các trường US-20, hiển thị đúng ở 375px.
-
-- [ ] F10 — Báo cáo và xuất CSV
-  Phụ thuộc: F02, B12, U05 | Agent: coder | File: `frontend/src/pages/reports/*`, `frontend/src/api/reports.ts`
-  Xong khi: 4 tab báo cáo với bộ lọc theo US-21; nút Xuất CSV tải file đúng tên (dùng fetch có Bearer token rồi tạo Blob, không mở link trần làm mất token); trạng thái rỗng/lỗi.
-
-- [ ] F11 — Kiểm thử E2E, rà soát cuối và hướng dẫn chạy
-  Phụ thuộc: F03, F06, F07, F08, F09, F10, B13 | Agent: coder (sau đó tester review theo quy trình) | File: `frontend/playwright.config.ts`, `frontend/e2e/*.spec.ts`, `README.md`
-  Xong khi: Playwright chạy trên DB seed các kịch bản: (1) HR đăng nhập → tạo nhân viên → đăng nhập bằng tài khoản mới với mật khẩu tạm; (2) nhân viên check-in → check-out; (3) nhân viên gửi đơn phép → HR duyệt → số dư giảm; (4) HR tính & chốt lương tháng → nhân viên xem phiếu lương; (5) EMPLOYEE vào `/employees` thấy trang 403; (6) HR xuất CSV báo cáo chấm công. README có: yêu cầu môi trường, các lệnh `npm install`, `npm run dev`, `npm test`, `npm run e2e`, tài khoản seed. Tất cả lệnh test/lint/build ở cả hai workspace đều xanh.
-
----
-
-## 7. Thứ tự thực hiện đề xuất
-
-```
-B01 → B02 → B03 → B04 → B05 → B06 ─┬→ B07 ─────────┐
-                                   ├→ B08 → B09 ───┼→ B11 → B12 → B13
-                                   └→ B10 ─────────┘
-U01 → (U02, U03, U04, U05 song song)          [bắt đầu ngay sau khi PLAN được duyệt]
-F01 (cần B01, U01) → F02 (cần B04, U02) → F04 → F05 → F06
-                                        → F07, F08, F09, F10, F03 (khi backend tương ứng xong)
-Tất cả → F11 → tester (docs/REVIEW.md)
-```
-Thứ tự tuần tự an toàn cho một coder: B01, B02, B03, B04, B05, B06, B07, B08, B09, B10, B11, B12, B13, F01, F02, F04, F05, F06, F07, F08, F09, F10, F03, F11 (UI-DESIGN chạy song song bởi ui-ux-designer, phải xong U01 trước F01, U02 trước F02...). Không có phụ thuộc vòng.
-
----
-
-## 8. Định nghĩa "Hoàn thành" (Definition of Done) cho toàn dự án
-- Mọi task ở mục 6 được đánh dấu `[x]`.
-- `npm test`, `npm run lint`, `npm run build` ở thư mục gốc đều thành công; `npm run e2e` qua 6 kịch bản ở F11.
-- `docs/REVIEW.md` không còn lỗi mức Critical/High.
-- Không có secret thật trong repo (chỉ `.env.example`).
-
----
-
-## 9. Ánh xạ story → task (bao phủ tiêu chí nghiệm thu)
-
-| Story | Backend | UI-Design | Frontend |
-|-------|---------|-----------|----------|
-| US-01 Đăng nhập | B03 | U02 | F02, F11 |
-| US-02 Bảo vệ truy cập | B04 | U01, U02 | F02, F11 |
-| US-03 Đổi/đặt lại mật khẩu | B03, B04 | U02 | F03 |
-| US-04 Tài khoản & vai trò | B04 | U02 | F03 |
-| US-05 Phòng ban | B05 | U03 | F04 |
-| US-06 Chức vụ | B05 | U03 | F04 |
-| US-07 Thêm nhân viên | B06 | U03 | F06, F11 |
-| US-08 Danh sách nhân viên | B06, B13 | U03 | F05 |
-| US-09 Sửa & nghỉ việc | B06 | U03 | F06 |
-| US-10 Hồ sơ của tôi | B06 | U02 | F03 |
-| US-11 Check-in/out | B07 | U04 | F07, F11 |
-| US-12 Lịch sử chấm công | B07 | U04 | F07 |
-| US-13 HR chấm công | B07, B11 | U04 | F07 |
-| US-14 Gửi đơn phép | B09 | U04 | F08, F11 |
-| US-15 Hủy đơn | B09 | U04 | F08 |
-| US-16 Duyệt đơn | B09 | U04 | F08, F11 |
-| US-17 Số dư phép | B08 | U04 | F08 |
-| US-18 Lương cơ bản | B10 | U05 | F06 |
-| US-19 Bảng lương tháng | B11 | U05 | F09, F11 |
-| US-20 Phiếu lương | B11 | U05 | F09, F11 |
-| US-21 Báo cáo | B12, B13 | U05 | F10, F11 |
-| US-22 Tổng quan | B12 | U02 | F03, F07 |
-| Phi chức năng (hiệu năng, bảo mật) | B01, B03, B13 | U01 | F11 |
+### 6.4 Ánh xạ story → task
+US-01: B03, F02 · US-02: B05, B08, F09 · US-03: B06, F05 · US-04: B07, F05 · US-05: B08–B10, F06 · US-06: B11, F07 · US-07: B08, B15, F06 · US-08: B06, F04 · US-09: B06, F08 · US-10: B12, F04 · US-11: B13, F10 · US-12: B04, F08, F11 · US-13: B03, F11 · Hiệu năng: B12, B14 · Tổng kiểm: F12.
