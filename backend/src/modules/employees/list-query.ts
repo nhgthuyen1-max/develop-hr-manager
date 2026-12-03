@@ -3,9 +3,11 @@ import { z } from 'zod';
 import { getDb } from '../../db/connection';
 import { escapeLike } from '../../db/dialect';
 import { todayVN } from '../../lib/age';
+import { badRequest } from '../../lib/errors';
 import { normalize } from '../../lib/normalize';
 import { Page, PageParams, toPage } from '../../lib/pagination';
 import { normalizeStaffCode } from '../../lib/staff-code';
+import { isValidDate } from '../records/dynamic-validator';
 import { loadRefs, toSummary } from './service';
 
 const positiveInt = z.coerce.number().int('Giá trị không hợp lệ').positive('Giá trị không hợp lệ');
@@ -20,9 +22,14 @@ const SORTS = {
   '-dob': 'date_of_birth DESC',
 } as const;
 
+const flagParam = z.enum(['1', '0', 'true', 'false'], { error: 'Giá trị phải là 1 hoặc 0' }).transform((v) => v === '1' || v === 'true');
+
+/** `looseObject` giữ lại các khóa `ff.<fieldId>[.from|.to]` (bộ lọc theo trường chức năng, kiểm tra ở `buildDynamicFilters`). */
 export const listEmployeesQuerySchema = z
-  .object({
+  .looseObject({
     q: z.string().trim().optional(),
+    /** Tìm `q` cả trong nội dung bản ghi chức năng. */
+    inRecords: flagParam.optional(),
     unitId: positiveInt.optional(),
     departmentId: positiveInt.optional(),
     employeeTypeId: positiveInt.optional(),
@@ -59,7 +66,105 @@ export const dobEarliestExclusiveForAgeAtMost = (years: number, today = todayVN(
 const likeAll = (tokens: string[]) =>
   sql.join(tokens.map((t) => sql`search_text LIKE ${`%${escapeLike(t)}%`} ESCAPE '\\'`), sql` AND `);
 
-function baseQuery(query: ListEmployeesQuery) {
+type SqlCondition = ReturnType<typeof sql<boolean>>;
+
+const RECORD_ALIVE = sql`JOIN function_records r ON r.id = v.record_id AND r.deleted_at IS NULL
+  JOIN functions f ON f.id = r.function_id AND f.deleted_at IS NULL`;
+
+interface FieldFilterInput {
+  fieldId: number;
+  type: string;
+  plain?: string;
+  from?: string;
+  to?: string;
+}
+
+const FF_KEY = /^ff\.(\d+)(?:\.(from|to))?$/;
+
+function collectFieldFilters(query: Record<string, unknown>): Map<number, FieldFilterInput> {
+  const byField = new Map<number, FieldFilterInput>();
+  for (const [key, value] of Object.entries(query)) {
+    if (!key.startsWith('ff.')) continue;
+    const match = FF_KEY.exec(key);
+    if (!match) throw badRequest('Bộ lọc không hợp lệ', { [key]: 'Khóa lọc phải dạng ff.<fieldId>, ff.<fieldId>.from hoặc ff.<fieldId>.to' });
+    if (typeof value !== 'string') throw badRequest('Bộ lọc không hợp lệ', { [key]: 'Giá trị lọc không hợp lệ' });
+    const fieldId = Number(match[1]);
+    const entry = byField.get(fieldId) ?? { fieldId, type: '' };
+    if (match[2] === 'from') entry.from = value;
+    else if (match[2] === 'to') entry.to = value;
+    else entry.plain = value;
+    byField.set(fieldId, entry);
+  }
+  return byField;
+}
+
+/** Điều kiện trên `record_filter_values` của một trường; ném 400 theo `ff.<id>` nếu giá trị không hợp lệ. */
+function fieldCondition(input: FieldFilterInput): SqlCondition {
+  const key = `ff.${input.fieldId}`;
+  const fail = (message: string): never => { throw badRequest('Bộ lọc không hợp lệ', { [key]: message }); };
+  const parts: SqlCondition[] = [];
+  const rangeAllowed = input.type === 'number' || input.type === 'date';
+  if (!rangeAllowed && (input.from !== undefined || input.to !== undefined)) fail('Trường này không lọc theo khoảng');
+  if (input.type === 'text' && input.plain !== undefined) {
+    const text = normalize(input.plain);
+    if (!text) fail('Giá trị lọc không được rỗng');
+    parts.push(sql<boolean>`v.v_text LIKE ${`%${escapeLike(text)}%`} ESCAPE '\\'`);
+  } else if (input.type === 'catalog' && input.plain !== undefined) {
+    if (!/^\d+$/.test(input.plain)) fail('Mục danh mục không hợp lệ');
+    parts.push(sql<boolean>`v.v_num = ${Number(input.plain)}`);
+  } else if (input.type === 'checkbox' && input.plain !== undefined) {
+    if (!['true', 'false', '1', '0'].includes(input.plain)) fail('Giá trị phải là true hoặc false');
+    parts.push(sql<boolean>`v.v_num = ${input.plain === 'true' || input.plain === '1' ? 1 : 0}`);
+  } else if (input.type === 'number') {
+    const num = (raw: string): number => (raw.trim() !== '' && Number.isFinite(Number(raw)) ? Number(raw) : fail('Phải là số'));
+    if (input.plain !== undefined) parts.push(sql<boolean>`v.v_num = ${num(input.plain)}`);
+    if (input.from !== undefined) parts.push(sql<boolean>`v.v_num >= ${num(input.from)}`);
+    if (input.to !== undefined) parts.push(sql<boolean>`v.v_num <= ${num(input.to)}`);
+    if (input.from !== undefined && input.to !== undefined && num(input.from) > num(input.to)) fail('Giá trị "từ" không được lớn hơn "đến"');
+  } else if (input.type === 'date') {
+    const date = (raw: string): string => (isValidDate(raw) ? raw : fail('Ngày phải dạng YYYY-MM-DD hợp lệ'));
+    if (input.plain !== undefined) parts.push(sql<boolean>`v.v_date = ${date(input.plain)}`);
+    if (input.from !== undefined) parts.push(sql<boolean>`v.v_date >= ${date(input.from)}`);
+    if (input.to !== undefined) parts.push(sql<boolean>`v.v_date <= ${date(input.to)}`);
+    if (input.from !== undefined && input.to !== undefined && input.from > input.to) fail('Ngày "từ" không được sau ngày "đến"');
+  }
+  return sql<boolean>`EXISTS (SELECT 1 FROM record_filter_values v ${RECORD_ALIVE}
+    WHERE v.employee_id = employees.id AND v.field_id = ${input.fieldId} AND ${sql.join(parts, sql` AND `)})`;
+}
+
+/**
+ * Bộ lọc theo trường chức năng (US-11): mỗi trường là một điều kiện "có ít nhất 1 bản ghi thỏa";
+ * nhiều trường = AND. Trường không tồn tại/đã xóa/không `filterable` (hoặc chức năng đã xóa) → 400.
+ */
+async function buildDynamicFilters(query: Record<string, unknown>): Promise<SqlCondition[]> {
+  const inputs = collectFieldFilters(query);
+  if (inputs.size === 0) return [];
+  const { rows } = await sql<{ id: number; type: string; filterable: number }>`
+    SELECT ff.id, ff.type, ff.filterable FROM function_fields ff
+    JOIN functions f ON f.id = ff.function_id AND f.deleted_at IS NULL
+    WHERE ff.deleted_at IS NULL AND ff.id IN (${sql.join([...inputs.keys()])})`.execute(getDb());
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  return [...inputs.values()].map((input) => {
+    const field = byId.get(input.fieldId);
+    if (!field || field.filterable !== 1) {
+      throw badRequest('Bộ lọc không hợp lệ', { [`ff.${input.fieldId}`]: 'Trường không tồn tại hoặc không cho phép lọc' });
+    }
+    return fieldCondition({ ...input, type: field.type });
+  });
+}
+
+/** Nhân sự có ít nhất 1 bản ghi (chưa xóa, chức năng chưa xóa) chứa mọi từ khóa trong `search_text`. */
+function recordKeywordCondition(tokens: string[]): SqlCondition {
+  const likes = sql.join(tokens.map((t) => sql`r.search_text LIKE ${`%${escapeLike(t)}%`} ESCAPE '\\'`), sql` AND `);
+  return sql<boolean>`EXISTS (SELECT 1 FROM function_records r JOIN functions f ON f.id = r.function_id AND f.deleted_at IS NULL
+    WHERE r.employee_id = employees.id AND r.deleted_at IS NULL AND ${likes})`;
+}
+
+/**
+ * Truy vấn nền (lọc cố định + từ khóa + lọc chức năng) dùng chung cho danh sách và xuất Excel.
+ * Bọc trong `{ qb }` vì query builder của Kysely là thenable (không được trả thẳng từ hàm async).
+ */
+export async function buildEmployeeFilterQuery(query: ListEmployeesQuery) {
   let qb = getDb().selectFrom('employees').where('deleted_at', 'is', null);
   if (query.status !== 'ALL') qb = qb.where('status', '=', query.status);
   if (query.unitId !== undefined) qb = qb.where('unit_id', '=', query.unitId);
@@ -74,14 +179,16 @@ function baseQuery(query: ListEmployeesQuery) {
   if (keyword) {
     const tokens = keyword.split(' ');
     const code = normalizeStaffCode(query.q as string);
-    qb = qb.where(sql<boolean>`(${likeAll(tokens)} OR staff_code = ${code})`);
+    const inRecords = query.inRecords ? sql` OR ${recordKeywordCondition(tokens)}` : sql``;
+    qb = qb.where(sql<boolean>`(${likeAll(tokens)} OR staff_code = ${code}${inRecords})`);
   }
-  return qb;
+  for (const condition of await buildDynamicFilters(query)) qb = qb.where(condition);
+  return { qb };
 }
 
 /** Danh sách + tìm kiếm không dấu + lọc cố định (US-11). Mã CBVC khớp chính xác đứng đầu. */
 export async function listEmployees(query: ListEmployeesQuery, params: PageParams): Promise<Page<ReturnType<typeof toSummary>>> {
-  const qb = baseQuery(query);
+  const { qb } = await buildEmployeeFilterQuery(query);
   const { total } = await qb.select((eb) => eb.fn.countAll<number>().as('total')).executeTakeFirstOrThrow();
   let rowsQuery = qb.selectAll();
   if (query.q) rowsQuery = rowsQuery.orderBy(sql`CASE WHEN staff_code = ${normalizeStaffCode(query.q)} THEN 0 ELSE 1 END`);
