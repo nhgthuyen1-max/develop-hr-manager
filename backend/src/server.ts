@@ -2,6 +2,7 @@ import { createApp } from './app';
 import { ConfigError, loadConfigFromProcess } from './config';
 import { closeDb, openDb } from './db/connection';
 import { migrateToLatest } from './db/migrations';
+import { cleanupTemporaryFiles } from './lib/files';
 import { createLogger } from './logger';
 import { purgeExpiredSessions } from './middleware/session';
 
@@ -25,6 +26,18 @@ async function main(): Promise<void> {
   purgeExpiredSessions();
   const purgeTimer = setInterval(purgeExpiredSessions, 60 * 60 * 1000);
   purgeTimer.unref();
+
+  const runCleanup = (): void => {
+    cleanupTemporaryFiles(config).then(
+      (result) => {
+        if (result.orphanFiles + result.importDirs > 0) logger.info(result, 'Đã dọn tệp tạm');
+      },
+      (err) => logger.error({ err }, 'Dọn tệp tạm thất bại'),
+    );
+  };
+  runCleanup();
+  const cleanupTimer = setInterval(runCleanup, 60 * 60 * 1000);
+  cleanupTimer.unref();
 
   const app = createApp({ config, logger });
   const server = app.listen(config.port, config.host, () => {

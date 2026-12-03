@@ -297,6 +297,8 @@ function refsOf(row: DbRow, refs: RefMap, keys: ReadonlySet<string> | null): Rec
   return out;
 }
 
+const photoUrlOf = (row: DbRow): string | null => (row.photo_file_id === null ? null : `/api/employees/${row.id}/photo`);
+
 const SUMMARY_REFS: ReadonlySet<string> = new Set(['unitId', 'departmentId', 'employeeTypeId', 'positionId', 'professionalTitleId']);
 
 /** Dòng trong danh sách: thông tin chính + tên đơn vị/khoa/loại/chức vụ/chức danh. */
@@ -310,7 +312,7 @@ export function toSummary(row: DbRow, refs: RefMap) {
     dateOfBirth: row.date_of_birth as string,
     age: age(row.date_of_birth),
     status: row.status as string,
-    photoFileId: row.photo_file_id as number | null,
+    photoUrl: photoUrlOf(row),
     ...refsOf(row, refs, SUMMARY_REFS),
   };
 }
@@ -323,6 +325,7 @@ export function toDetail(row: DbRow, refs: RefMap) {
     ...rowToValues(row),
     age: age(row.date_of_birth),
     photoFileId: row.photo_file_id as number | null,
+    photoUrl: photoUrlOf(row),
     version: row.version as number,
     createdAt: row.created_at as string,
     updatedAt: row.updated_at as string,

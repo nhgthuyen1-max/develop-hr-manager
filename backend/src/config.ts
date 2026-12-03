@@ -22,6 +22,8 @@ export interface AppConfig {
   port: number;
   dataDir: string;
   logsDir: string;
+  uploadsDir: string;
+  importsDir: string;
   dbPath: string;
   sessionSecret: string;
   logLevel: string;
@@ -46,6 +48,8 @@ export function parseConfig(env: NodeJS.ProcessEnv): AppConfig {
     port: e.PORT,
     dataDir,
     logsDir: path.join(dataDir, 'logs'),
+    uploadsDir: path.join(dataDir, 'uploads'),
+    importsDir: path.join(dataDir, 'imports'),
     dbPath: path.join(dataDir, 'hr.db'),
     sessionSecret: e.SESSION_SECRET,
     logLevel: e.LOG_LEVEL,
