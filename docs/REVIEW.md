@@ -111,3 +111,87 @@ Sau khi coder sửa, tester kiểm lại H-01 và M-01 (lần 2/3).
 **Rà regression ở phần đã sửa:** không thấy hồi quy. Lưu ý (Low, không chặn): (a) `inspectZip` giải nén mỗi tệp thêm 1 lần trước exceljs (tăng CPU, tệp ≤ 10 MB nên chấp nhận); (b) `IpLoginThrottle` theo `req.ip` — nếu sau này đặt sau reverse proxy mà không cấu hình `trust proxy` thì mọi người dùng chung 1 IP; hiện LAN trực tiếp nên không ảnh hưởng.
 
 **Không có bug nào vượt 3 lần kiểm → không có `docs/BLOCKED-*.md`.**
+
+---
+
+# REVIEW — Frontend F01–F15 — Frontend vòng 1
+
+> Người kiểm: tester — Ngày: 2026-12-03 — Phạm vi: toàn bộ `frontend/` + `docs/ADMIN-GUIDE.md` (F15), đối chiếu PLAN 6.3 ("Xong khi" F04–F15), UI-SPEC, FRONTEND-NOTES.
+> Vòng kiểm: **1/3**. Số lần kiểm từng bug: xem bảng bên dưới (cột "Lần kiểm").
+
+## FE-1. Kết luận
+
+**PASS (vòng 1/3)** — không còn Critical/High. Còn 1 Medium và 5 Low (đều không chặn), không có bug nào vượt giới hạn kiểm → không có `docs/BLOCKED-*.md`.
+
+## FE-2. Kết quả chạy thật
+
+| Lệnh | Kết quả |
+|------|---------|
+| `npm run typecheck` | 0 lỗi (backend + frontend) |
+| `npm run lint` | 0 lỗi/cảnh báo (ESLint frontend, gồm `e2e/`) |
+| `npm test` | Backend 25 tệp/467 test xanh; Frontend **24 tệp/256 test xanh**. Có dòng "Not implemented: navigation to another Document" của jsdom (do `<a download>`/điều hướng, vô hại) |
+| `npm run test:e2e` (build + Playwright, Chromium có sẵn, trace off) | **9/9 xanh** (~11 s): tạo chức năng, thêm bản ghi kèm tệp, lọc/xuất/thống kê, Mã CBVC trùng và tra theo mã, đổi mã, nhập Excel (chặn .csv, lỗi dòng/cột, sao lưu trước nhập), chế độ "Chỉ cập nhật", phân quyền USER, xóa 2 bước + thùng rác |
+| `vite build` | Thành công; cảnh báo 1 chunk JS 582 kB (> 500 kB) — xem FE-L1 |
+
+Không thêm tệp test mới: các tiêu chí "Xong khi" đã có test RTL theo từng trang + 9 kịch bản E2E + 2 test axe; không tìm được lỗi cần test chứng minh.
+
+## FE-3. Đối chiếu "Xong khi" (F01–F15)
+
+| Task | Kết quả | Bằng chứng |
+|------|---------|-----------|
+| F01 | Đạt | build ra `frontend/dist`, backend phục vụ (E2E chạy trên bản build); test RTL xanh |
+| F02 | Đạt | `api/client.ts:57-120` gửi `X-Requested-With: hr-manager` + `credentials: same-origin`; `auth/guards.tsx` (401 → `/login?next`, đổi mật khẩu bắt buộc, `RequireAdmin` → `/403`); `ApiError{status,code}` |
+| F03 | Đạt | test Combobox/DateInput/Pagination/ConfirmDeleteDialog xanh |
+| F04 | Đạt | lọc nằm trên URL, `ff.<id>`, xuất tải tệp theo bộ lọc (E2E #3) |
+| F05 | Đạt | form RHF+Zod khớp backend, tra theo mã, ảnh (E2E #4, #5) |
+| F06–F07 | Đạt | trường động, tab bản ghi, 409 `VERSION_CONFLICT`, 503 giữ dữ liệu (E2E #2) |
+| F08 | Đạt | trang xem + lịch sử đổi mã |
+| F09–F10 | Đạt | thiết kế chức năng, danh mục chung; ADMIN-only (E2E #1, #9) |
+| F11 | Đạt | thống kê (E2E #3) |
+| F12 | Đạt | tài khoản/nhật ký/thùng rác/hệ thống |
+| F13 | Đạt | nhập Excel 3 bước, lịch sử nhập, banner cổng ghi (E2E #6, #7) |
+| F14 | Đạt | E2E 9 kịch bản xanh |
+| F15 | Đạt | `docs/ADMIN-GUIDE.md` có đủ mục: tài khoản, danh mục, Mã CBVC (không cấp lại…), kiểu trường/bắt buộc/lọc 8 trường, danh mục riêng, xóa 2 bước/thùng rác/hậu quả, giới hạn tìm kiếm-thống kê, nhập Excel 8.1–8.11 (Lưu thành .xlsx, 3 chế độ, tệp lỗi, sao lưu/khóa ghi/tự khôi phục, trạng thái), nhật ký, sao lưu, ví dụ "Chứng chỉ hành nghề" |
+
+## FE-4. Danh sách phát hiện
+
+Không có Critical/High.
+
+| Mức | Vị trí | Vấn đề | Cách tái hiện | Gợi ý sửa | Lần kiểm |
+|-----|--------|--------|---------------|-----------|----------|
+| Medium | `frontend/src/router.tsx` (không có `errorElement`), `src/main.tsx`/`App.tsx` (không có ErrorBoundary — `grep errorElement\|ErrorBoundary\|componentDidCatch src` rỗng) | Một lỗi ném trong lúc render (ví dụ dữ liệu API bất ngờ làm `.map` trên `undefined`) làm cả ứng dụng trắng trang hoặc hiện màn hình lỗi mặc định của React Router bằng tiếng Anh, mất dữ liệu đang nhập | Mock một response làm component ném khi render (vd. `GET /api/functions` trả `{}`), mở `/employees` | Thêm `errorElement` ở route gốc (và/hoặc ErrorBoundary quanh `AppLayout`) hiện `ErrorState` tiếng Việt + nút "Tải lại trang" | 1/3 |
+| Low | `frontend/src/components/ui/Modal.tsx:48-89` | Hộp thoại có focus trap và trả focus nhưng không làm nền `inert`/`aria-hidden`; trình đọc màn hình vẫn duyệt được nội dung phía sau | Mở bất kỳ modal, dùng screen reader duyệt ngoài hộp | Đặt `inert` (hoặc `aria-hidden`) cho `#root` khi có modal | 1/3 |
+| Low | Test a11y `src/a11y.test.tsx` | Mới có 2 trang (đăng nhập, Hệ thống) chạy axe, không đo `color-contrast` (jsdom) | Đọc tệp | Thêm axe cho danh sách, form hồ sơ, nhập Excel; kiểm tay tương phản | 1/3 |
+| Low | Build: `vite build` cảnh báo chunk 582 kB (gzip 176 kB) | Không tách mã theo route; LAN nên chấp nhận được | `npm run build -w frontend` | `React.lazy` cho nhóm `/admin/*`, `/import`, `/stats` | 1/3 |
+| Low | `api/client.ts` `stringifyDetails` | `details` ép về chuỗi nên mảng (vd. `columns` lỗi cấu trúc nhập) hiện thành một dòng nối dấu phẩy | Xem notes F13 | Giữ kiểu gốc cho khóa đã biết | 1/3 |
+| Low | `docs/FRONTEND-NOTES.md` (F04) | Tên trang "Danh sách nhân sự" thay vì "Nhân sự" của sơ đồ 8.3 | — | Cập nhật UI-SPEC cho khớp | 1/3 |
+
+## FE-5. Rà soát bảo mật
+
+- **XSS:** không có `dangerouslySetInnerHTML`/`innerHTML`/`eval`/`window.open` trong `src` (grep). Mọi dữ liệu người dùng (tên, danh mục, thông điệp lỗi backend, tên tệp) hiển thị qua JSX nên được React thoát ký tự. Không dùng `localStorage`/`sessionStorage` (phiên chỉ ở cookie). `<a href>` duy nhất là liên kết bỏ qua điều hướng `#main`. Tải xuống dùng blob + `<a download>` tạm, có `revokeObjectURL`.
+- **Open redirect:** `?next` đi qua `utils/safeNext.ts` (chặn `//`, `/\`, `scheme:`) ở `GuestOnly`.
+- **CSRF:** mọi request (fetch và XHR upload) gửi `X-Requested-With: hr-manager`, cookie `same-origin`; backend kiểm tra header.
+- **Phân quyền:** `RequireAdmin` bọc toàn bộ `/admin/*` (USER → `/403`, E2E #8 xác nhận); `useIsAdmin` ẩn menu quản trị, nút Xóa (hồ sơ, bản ghi), đổi Mã CBVC, chế độ nhập "Cập nhật/Chỉ cập nhật", bộ lọc người nhập, `backupPath`. Đây chỉ là lớp UI — backend vẫn là nơi cưỡng chế (đã có test backend). Đăng xuất/401 xóa toàn bộ cache (`clearSession`, `logout`) nên không rò dữ liệu sang người dùng khác trên cùng trình duyệt.
+- **Mật khẩu:** quy tắc đổi mật khẩu phía client (≥ 8, chữ + số, ≤ 128) khớp `backend/src/modules/auth/password.ts`.
+- **Ảnh/tệp:** `<img src=/api/employees/:id/photo>` dùng cookie; backend trả `Cache-Control: private, no-cache` nên đổi ảnh được làm mới.
+
+## FE-6. Các điểm "Chưa làm" trong FRONTEND-NOTES — có phải lỗi?
+
+| Mục | Kết luận |
+|-----|----------|
+| Responsive dưới 1024/1280 px (ẩn cột, nút "Bộ lọc (n)", cột Mã CBVC dính trái, menu "⋯", Combobox chọn nhóm) ở F04/F09/F10/F12 | Chấp nhận: UI dành cho máy tính trong LAN; bố cục vẫn tự xếp 1 cột/cuộn ngang, không mất chức năng |
+| Không có popover lịch ở ô ngày | Chấp nhận: nhập `dd/MM/yyyy` có kiểm tra |
+| Modal thay panel bên phải (nhật ký, lịch sử nhập) | Chấp nhận (khác bố cục, cùng nội dung) |
+| Tệp đính kèm hiện nhãn chung "Tệp đính kèm" thay tên tệp (F06) | Chấp nhận, ghi nhận lệch UI-SPEC 8.5; nguyên nhân ở API `GET /records` thiếu `fileName` (nếu muốn: backend thêm trường) |
+| Modal trường không vô hiệu sẵn Kiểu/Danh mục khi đã có dữ liệu (F09) | Chấp nhận: backend chặn 409 `FIELD_TYPE_LOCKED` và UI hiện rõ |
+| Tab chức năng khi sửa (F05 "để F07") | Đã làm ở F07 |
+| Lịch sử hồ sơ không lọc/xuất theo hành động; lọc nhập theo chức năng cụ thể; lọc/phân trang lỗi phía server | Chấp nhận (ngoài "Xong khi") |
+| Bộ lọc đơn vị của Thống kê không lên URL | Chấp nhận (Low, không ảnh hưởng chức năng) |
+| `jest-axe` chưa làm (F13) | Đã có từ F14 (2 trang) — xem Low ở FE-4 |
+| 503 ở các thao tác ghi khác (xóa, đổi mã, quản trị) chỉ hiện `message` thường, không có "Thử lại" | Chấp nhận: banner toàn cục + thông điệp backend đủ; dữ liệu nhập không mất |
+| Backend chưa có ESLint | Ngoài phạm vi frontend (đã ghi ở review backend L-03) |
+
+## FE-7. Ghi chú
+
+- Không có bug nào được kiểm lại; không có file `docs/BLOCKED-*.md`.
+- Chưa kiểm bằng screen reader/trình duyệt thật ngoài Chromium headless của E2E; chưa đo hiệu năng giao diện với dữ liệu lớn (backend đã có perf riêng).
