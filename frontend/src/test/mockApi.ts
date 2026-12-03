@@ -3,6 +3,8 @@ import { vi } from 'vitest';
 export interface MockCall {
   method: string;
   path: string;
+  /** Tham số query (không gồm khóa trống). */
+  query: Record<string, string>;
   body: unknown;
   headers: Record<string, string>;
 }
@@ -31,6 +33,7 @@ export function mockApi(handlers: Record<string, Handler | Response>) {
     const call: MockCall = {
       method,
       path,
+      query: Object.fromEntries(url.searchParams),
       body: typeof init?.body === 'string' ? JSON.parse(init.body) : init?.body,
       headers: (init?.headers ?? {}) as Record<string, string>,
     };

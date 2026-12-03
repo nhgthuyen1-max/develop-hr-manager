@@ -1,6 +1,6 @@
 # Ghi chú triển khai Frontend
 
-Cập nhật theo từng task (F01–F03 hoàn thành). Người đọc tiếp theo: coder làm F04+, tester.
+Cập nhật theo từng task (F01–F04 hoàn thành). Người đọc tiếp theo: coder làm F05+, tester.
 
 ## Lệch UI-SPEC/backend
 
@@ -57,3 +57,14 @@ Backend đã có sẵn (`backend/src/app.ts`): `express.static(frontend/dist)` +
 - Chưa có kiểm tra `jest-axe` (UI-SPEC 10.10) — chỉ dùng truy vấn theo role/label. Nên thêm ở F14.
 - Client gửi header `X-Requested-With` cho **mọi** request (kể cả GET) — vô hại, đơn giản hơn.
 - Nếu đăng xuất phía server lỗi (mạng), phiên phía client vẫn bị xóa và hiện toast lỗi.
+
+## F04 — Danh sách nhân sự
+
+- Tệp: `pages/employees/{List,ExportDialog}.tsx`, `features/dynamic/FunctionFilter.tsx`, `api/{employees,functions,lookups}.ts`, `components/ui/Select.tsx`. Test dùng chung mới: `test/fixtures.ts` (dữ liệu mẫu), `mockApi` ghi thêm `query` của mỗi lời gọi.
+- Mọi bộ lọc/sort/trang nằm trên URL (`useSearchParams`); `status=WORKING` là mặc định của backend nên **không** đưa lên URL. Đổi lọc xóa `page`. Ô tìm debounce 300 ms. Nút "Xóa bộ lọc" giữ lại `sort`.
+- Lọc theo chức năng dùng khóa `ff.<fieldId>` (catalog = id mục, checkbox = `true|false`, text = chuỗi) và `ff.<fieldId>.from|.to` (number/date). `describeFieldFilters` dựng chip từ URL + `/api/functions`, nên chip vẫn đúng khi tải lại trang.
+- Danh mục/đơn vị/khoa-phòng lấy bằng `?includeDeleted=true` (không dùng `active=true`) để giá trị hiện có của hồ sơ vẫn hiện "(đã ẩn)"/"(đã xóa)"; `Combobox` tự giấu mục ẩn khỏi danh sách chọn. Khoa/phòng gọi `/departments?unitId=` và bị khóa khi chưa chọn đơn vị.
+- Backend trả đối tượng tham chiếu là `unit`, `department`, `employeeType`, `position`, `professionalTitle` (khóa `…Id` bỏ hậu tố `Id`; `idIssuePlaceId` → `idIssuePlace`).
+- Xuất Excel dùng `fetch` → blob (`downloadBlob` trong `api/employees.ts`), tên tệp lấy từ `Content-Disposition` (`filename*` ưu tiên), không có thì `danh-sach-nhan-su-YYYYMMDD.xlsx`. `page/pageSize` không gửi khi xuất. Chặn trước ở client khi tổng > 5.000; tối đa 5 chức năng.
+- Tên trang giữ "Danh sách nhân sự" (test đăng nhập đã dựa vào tiêu đề này), không phải "Nhân sự" như sơ đồ 8.3.
+- Đơn giản hóa: chưa ẩn cột Chức vụ/Loại NV ở 1024–1279 px, chưa có nút "Bộ lọc (n)" gập dưới 1024 px, cột Mã CBVC chưa dính trái khi cuộn ngang (cùng ghi chú của `Table` ở F03). "Lọc theo chức năng" là khối mở ngay trong panel lọc chứ không phải popover nổi.

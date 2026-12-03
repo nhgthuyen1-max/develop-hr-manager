@@ -2,6 +2,7 @@ import { createBrowserRouter, createMemoryRouter, Navigate, type RouteObject } f
 import { GuestOnly, RequireAdmin, RequireAuth } from './auth/guards';
 import { AppLayout } from './components/layout/AppLayout';
 import { ForbiddenPage, NotFoundPage } from './pages/errors/ErrorPages';
+import { EmployeeListPage } from './pages/employees/List';
 import { ChangePasswordPage } from './pages/login/ChangePasswordPage';
 import { LoginPage } from './pages/login/LoginPage';
 import { PlaceholderPage } from './pages/placeholder/PlaceholderPage';
@@ -19,7 +20,7 @@ export const routes: RouteObject[] = [
         element: <AppLayout />,
         children: [
           { path: '/', element: <Navigate to="/employees" replace /> },
-          placeholder('/employees', 'Danh sách nhân sự'),
+          { path: '/employees', element: <EmployeeListPage /> },
           placeholder('/employees/new', 'Thêm nhân sự mới'),
           placeholder('/employees/code/:staffCode', 'Mở hồ sơ theo Mã CBVC'),
           placeholder('/employees/:id', 'Hồ sơ nhân sự'),

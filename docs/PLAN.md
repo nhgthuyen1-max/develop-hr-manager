@@ -580,7 +580,7 @@ Quy ước: mỗi task 1 phiên; task [BACKEND] kèm test, `npm test -w backend`
 - [x] F03 — Component UI dùng chung + hộp thoại xóa 2 bước
   Phụ thuộc: F01, U01 | Agent: coder | File: `frontend/src/components/ui/*`, `frontend/src/api/deleteRequests.ts`
   Xong khi: test RTL: Combobox (lọc không dấu, phím, xóa chọn), DateInput (`dd/MM/yyyy` ↔ `YYYY-MM-DD`, ngày sai báo lỗi), Pagination, ConfirmDeleteDialog (gọi delete-request, hiện impact, nút chỉ bật khi gõ khớp, gửi token, lỗi 400 hiển thị).
-- [ ] F04 — Trang danh sách nhân sự + lọc theo chức năng + xuất Excel
+- [x] F04 — Trang danh sách nhân sự + lọc theo chức năng + xuất Excel
   Phụ thuộc: F02, F03, B11, B12, U02 | Agent: coder | File: `frontend/src/pages/employees/List.tsx`, `frontend/src/features/dynamic/FunctionFilter.tsx`, `frontend/src/api/employees.ts`
   Xong khi: bộ lọc đồng bộ URL; cột đầu Mã CBVC; panel lọc động lấy trường `filterable` từ `/api/functions`; phân trang; rỗng/lỗi + thử lại; xuất tải tệp theo bộ lọc + chức năng chọn.
 - [ ] F05 — Form thông tin chung + ảnh + tra cứu theo Mã CBVC
