@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { fetchEmployeeAudit, type AuditAction, type AuditRow } from '../../api/audit';
 import { Button } from '../../components/ui/Button';
@@ -8,7 +8,7 @@ import { Pagination } from '../../components/ui/Pagination';
 import { Table, type TableColumn } from '../../components/ui/Table';
 import { formatDateTimeVN } from '../../utils/date';
 
-const ACTION_LABEL: Record<AuditAction, string> = {
+export const ACTION_LABEL: Record<AuditAction, string> = {
   CREATE: 'Tạo',
   UPDATE: 'Sửa',
   DELETE: 'Xóa',
@@ -18,10 +18,40 @@ const ACTION_LABEL: Record<AuditAction, string> = {
   LOGIN_FAILED: 'Đăng nhập sai',
   BACKUP: 'Sao lưu',
 };
-const ENTITY_LABEL: Record<string, string> = { employee: 'Hồ sơ', record: 'Bản ghi chức năng' };
+export const ENTITY_LABEL: Record<string, string> = {
+  employee: 'Hồ sơ',
+  record: 'Bản ghi chức năng',
+  function: 'Chức năng',
+  field: 'Trường',
+  catalog: 'Danh mục',
+  catalogItem: 'Mục danh mục',
+  lookup: 'Danh mục chung',
+  unit: 'Đơn vị',
+  department: 'Khoa/phòng',
+  user: 'Tài khoản',
+  import: 'Phiên nhập',
+  backup: 'Sao lưu',
+};
 
 /** Khóa JSON của nhật ký → nhãn tiếng Việt hay gặp (khóa khác hiện nguyên). */
-const KEY_LABEL: Record<string, string> = { staffCode: 'Mã CBVC', fullName: 'Họ tên', photoFileId: 'Ảnh đại diện', functionId: 'Chức năng' };
+const KEY_LABEL: Record<string, string> = {
+  staffCode: 'Mã CBVC',
+  fullName: 'Họ tên',
+  photoFileId: 'Ảnh đại diện',
+  functionId: 'Chức năng',
+  fileName: 'Tên tệp',
+  target: 'Đối tượng nhập',
+  mode: 'Chế độ nhập',
+  created: 'Thêm mới',
+  updated: 'Cập nhật',
+  unchanged: 'Không đổi',
+  skipped: 'Bỏ qua',
+  backupId: 'Mã bản sao lưu',
+  reason: 'Lý do',
+  message: 'Thông báo',
+  row: 'Dòng lỗi',
+  method: 'Cách hoàn tác',
+};
 
 const show = (value: unknown): string => (value === null || value === undefined || value === '' ? '—' : typeof value === 'object' ? JSON.stringify(value) : String(value));
 
@@ -47,10 +77,12 @@ export function staffCodeChange(row: AuditRow): string | null {
   return row.entity === 'employee' && row.action === 'UPDATE' && typeof before === 'string' && typeof after === 'string' && before !== after ? `Mã CBVC: ${before} → ${after}` : null;
 }
 
-function DiffDialog({ row, onClose }: { row: AuditRow; onClose: () => void }) {
+/** Bảng trước/sau của một dòng nhật ký; `extra` hiện phía trên bảng (liên kết, ghi chú). */
+export function DiffDialog({ row, onClose, extra }: { row: AuditRow; onClose: () => void; extra?: ReactNode }) {
   const changes = changedValues(row);
   return (
     <Modal title="Thay đổi" size="md" onClose={onClose} footer={<Button variant="primary" onClick={onClose}>Đóng</Button>}>
+      {extra}
       {changes.length === 0 ? (
         <p>Không có chi tiết thay đổi.</p>
       ) : (

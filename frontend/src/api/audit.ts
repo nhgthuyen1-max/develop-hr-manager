@@ -22,3 +22,18 @@ export interface AuditRow {
 /** Nhật ký thay đổi của một hồ sơ (chỉ ADMIN gọi được). */
 export const fetchEmployeeAudit = (employeeId: number, page: number, pageSize: number): Promise<Page<AuditRow>> =>
   apiFetch('/audit', { query: { employeeId, page, pageSize } });
+
+export interface AuditFilters {
+  entity?: string;
+  action?: AuditAction;
+  userId?: number;
+  employeeId?: number;
+  staffCode?: string;
+  /** `YYYY-MM-DD` giờ VN. */
+  from?: string;
+  to?: string;
+}
+
+/** Nhật ký toàn hệ thống (chỉ ADMIN) với bộ lọc. */
+export const fetchAudit = (filters: AuditFilters, page: number, pageSize: number): Promise<Page<AuditRow>> =>
+  apiFetch('/audit', { query: { ...filters, page, pageSize } });

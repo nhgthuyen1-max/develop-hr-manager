@@ -1,6 +1,6 @@
 # Ghi chú triển khai Frontend
 
-Cập nhật theo từng task (F01–F11 hoàn thành). Người đọc tiếp theo: coder làm F12+, tester.
+Cập nhật theo từng task (F01–F12 hoàn thành). Người đọc tiếp theo: coder làm F13+, tester.
 
 ## Lệch UI-SPEC/backend
 
@@ -137,3 +137,12 @@ Backend đã có sẵn (`backend/src/app.ts`): `express.static(frontend/dist)` +
 - Backend trả `byGender`/`byAgeGroup` đã đủ mọi nhóm (kể cả 0) nên bảng giới tính/tuổi luôn đủ dòng; khoa/phòng và loại NV chỉ có dòng có người. Tổng 0 → thông báo "Chưa có nhân sự đang làm việc" (không phải lỗi).
 - Thẻ theo trường: chỉ liệt kê chức năng có trường `catalog` + `filterable` (từ `/api/functions`, đã loại chức năng tắt); mặc định chọn chức năng/trường đầu tiên; không có → "Chưa có trường danh mục nào cho phép lọc". Lỗi thẻ này không ảnh hưởng thẻ khác; summary lỗi thì 4 thẻ cố định cùng báo lỗi (cùng một request).
 - Bộ lọc đơn vị chỉ giữ trong state (chưa đưa lên URL).
+
+## F12 — Tài khoản, nhật ký, thùng rác, hệ thống
+
+- Tệp: `pages/admin/{users/{UsersPage,UserModals},audit/AuditPage,trash/TrashPage,system/SystemPage}.tsx`, `api/{users,trash,system}.ts`, `api/audit.ts` (thêm `fetchAudit`), `utils/format.ts` (`formatBytes`). Kiểm thử: `*.test.tsx` cạnh từng trang. `api/system.ts` có sẵn `useSystemStatus(interval)` + `SYSTEM_STATUS_QUERY_KEY` để F13 dùng cho `SystemStatusBanner`.
+- Tài khoản: tìm (debounce 300 ms, gửi `q`), phân trang; thêm/sửa/khóa-mở khóa/đặt lại mật khẩu; không có xóa. Dòng của chính mình: nút Khóa và ô Vai trò/"Đang hoạt động" trong modal sửa bị vô hiệu kèm chú thích; các chặn khác (khóa ADMIN cuối cùng) do backend trả 400 `message` hiện trong hộp. Lỗi 400/409 có `details` hiện dưới từng ô qua `toSubmitError`.
+- Nhật ký: bộ lọc nằm trên URL (`entity, action, userId, employeeId, staffCode, from, to, page, pageSize`); `employeeId` chỉ lọc qua URL (hiện dòng "Đang lọc theo hồ sơ #id"). Danh sách người thực hiện lấy từ `/users?pageSize=100` (tối đa 100 tài khoản). Chi tiết dùng lại `DiffDialog` của `EmployeeHistory` (nay export, cùng `ACTION_LABEL`/`ENTITY_LABEL`; nhãn entity `import` là "Phiên nhập" để khác hành động "Nhập Excel"). Nhật ký `IMPORT` hiện "tệp: thêm N, cập nhật M", `IMPORT_ROLLBACK` hiện thông báo; chi tiết có liên kết `/import/history?job=<entityId>` — **F13 cần hỗ trợ tham số `job` để mở sẵn phiên đó**. Backend không trả `importJobId` riêng nên dùng `entityId` của dòng `entity=import`.
+- Thùng rác: lọc `entity` trên URL, khôi phục qua hộp 1 bước, lỗi 409 hiện trong hộp (hộp giữ mở), thành công thì invalidate toàn bộ cache (khôi phục có thể làm hồ sơ/chức năng/danh mục xuất hiện lại ở nhiều nơi). Hồ sơ hiện "Mã CBVC — Họ tên" nhờ `label` của backend.
+- Hệ thống: thẻ cổng ghi thăm dò 15 s khi `OPEN`, 5 s khi khác; `RESTORE_FAILED` hiện đường dẫn + `restore.cmd "<đường dẫn>"` có nút Sao chép (`navigator.clipboard`); `importJobId` (ADMIN) → liên kết phiên nhập. Sao lưu ngay: 201 → dòng mới tô nền xanh (không tự tắt sau 2 s), toast; 503 `IMPORT_IN_PROGRESS` → câu "Hệ thống đang nhập dữ liệu, không sao lưu được lúc này. Thử lại sau.". Tải xuống qua `downloadBlob` (lần đầu toast cảnh báo bảo quản an toàn). Khối "thông tin máy chủ" chỉ có phiên bản từ `/api/health` (giờ sao lưu tự động/số bản giữ không có trong API).
+- Chưa làm: bảng nhật ký chưa có lọc/xuất nâng cao ngoài danh sách trên; panel chi tiết nhật ký là modal ở mọi kích thước; thao tác tài khoản chưa thu vào menu "⋯" ở < 1024 px.

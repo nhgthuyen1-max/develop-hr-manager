@@ -12,6 +12,10 @@ import { FunctionDetailPage } from './pages/admin/functions/FunctionDetail';
 import { FunctionListPage } from './pages/admin/functions/FunctionList';
 import { LookupsPage } from './pages/admin/lookups/LookupsPage';
 import { StatsPage } from './pages/stats/StatsPage';
+import { AuditPage } from './pages/admin/audit/AuditPage';
+import { SystemPage } from './pages/admin/system/SystemPage';
+import { TrashPage } from './pages/admin/trash/TrashPage';
+import { UsersPage } from './pages/admin/users/UsersPage';
 import { PlaceholderPage } from './pages/placeholder/PlaceholderPage';
 
 const placeholder = (path: string, title: string): RouteObject => ({ path, element: <PlaceholderPage title={title} /> });
@@ -41,10 +45,10 @@ export const routes: RouteObject[] = [
               { path: '/admin/functions', element: <FunctionListPage /> },
               { path: '/admin/functions/:id', element: <FunctionDetailPage /> },
               { path: '/admin/lookups', element: <LookupsPage /> },
-              placeholder('/admin/users', 'Tài khoản'),
-              placeholder('/admin/audit', 'Nhật ký'),
-              placeholder('/admin/trash', 'Thùng rác'),
-              placeholder('/admin/system', 'Hệ thống'),
+              { path: '/admin/users', element: <UsersPage /> },
+              { path: '/admin/audit', element: <AuditPage /> },
+              { path: '/admin/trash', element: <TrashPage /> },
+              { path: '/admin/system', element: <SystemPage /> },
             ],
           },
         ],

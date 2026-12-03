@@ -604,7 +604,7 @@ Quy ước: mỗi task 1 phiên; task [BACKEND] kèm test, `npm test -w backend`
 - [x] F11 — Thống kê
   Phụ thuộc: F02, B13, U06 | Agent: coder | File: `frontend/src/pages/stats/*`
   Xong khi: 4 nhóm cố định + tổng, lọc đơn vị, chọn trường danh mục lọc của chức năng để thống kê, trạng thái rỗng.
-- [ ] F12 — Tài khoản, nhật ký, thùng rác, sao lưu (ADMIN)
+- [x] F12 — Tài khoản, nhật ký, thùng rác, sao lưu (ADMIN)
   Phụ thuộc: F03, B03, B04, B05, B19, B22, U06 | Agent: coder | File: `frontend/src/pages/admin/{users,audit,trash,system}/*`
   Xong khi: CRUD tài khoản/khóa/đặt lại mật khẩu; audit lọc (theo Mã CBVC, hành động gồm `IMPORT`, `IMPORT_ROLLBACK`) + diff; thùng rác lọc theo loại + khôi phục (lỗi 409 hiển thị), hồ sơ hiện Mã CBVC; danh sách bản sao lưu có cột/lọc "Loại" (gồm "Trước khi nhập" + liên kết phiên nhập), "Sao lưu ngay" (503 khi đang nhập hiển thị đúng thông báo), tải xuống; ô trạng thái cổng ghi từ `/api/system/status`.
 - [ ] F13 — Trang nhập dữ liệu, lịch sử nhập & xử lý cổng ghi toàn cục
