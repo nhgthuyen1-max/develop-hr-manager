@@ -1,0 +1,17 @@
+node_modules/
+.env
+*.db
+*.db-*
+*.db.*
+release/
+dist/
+coverage/
+# Dữ liệu chạy thật
+data/
+DATA_DIR/
+uploads/
+backups/
+imports/
+logs/
+*.log
+RESTORE_REQUIRED.json
