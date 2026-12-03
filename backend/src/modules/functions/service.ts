@@ -135,11 +135,12 @@ function groupBy<T>(rows: T[], key: (row: T) => number): Map<number, T[]> {
 }
 
 /** Chức năng chưa xóa + trường chưa xóa + danh mục chưa xóa (kèm mọi mục, cả mục ẩn/đã xóa) — 4 truy vấn. */
-export async function listDefinitions(options: { includeInactive: boolean }): Promise<FunctionDefinition[]> {
+export async function listDefinitions(options: { includeInactive: boolean; functionId?: number }): Promise<FunctionDefinition[]> {
   const db = getDb();
   const active = options.includeInactive ? sql`1 = 1` : sql`is_active = 1`;
+  const onlyFunction = options.functionId === undefined ? sql`1 = 1` : sql`id = ${options.functionId}`;
   const { rows: functions } = await sql<DbRow>`
-    SELECT * FROM functions WHERE deleted_at IS NULL AND ${active} ORDER BY sort_order, id`.execute(db);
+    SELECT * FROM functions WHERE deleted_at IS NULL AND ${active} AND ${onlyFunction} ORDER BY sort_order, id`.execute(db);
   if (functions.length === 0) return [];
   const ids = sql.join(functions.map((f) => f.id));
   const { rows: fields } = await sql<DbRow>`
