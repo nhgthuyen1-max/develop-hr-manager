@@ -1,0 +1,166 @@
+import { useMemo, useRef, useState } from 'react';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useQueryClient } from '@tanstack/react-query';
+import { Controller, useForm, type Resolver } from 'react-hook-form';
+import { isApiError } from '../../api/client';
+import { errorMessage } from '../../api/errors';
+import type { FunctionDefinition } from '../../api/functions';
+import { createRecord, fetchRecords, recordsKey, updateRecord, type RecordDto } from '../../api/records';
+import { Button } from '../../components/ui/Button';
+import { Modal } from '../../components/ui/Modal';
+import { useToast } from '../../components/ui/Toast';
+import { VersionConflictDialog } from '../../components/ui/VersionConflictDialog';
+import { buildZod, toFormValues, toRecordData, type RecordFormValues } from './buildZod';
+import { catalogFor, FieldInput } from './FieldInput';
+
+const LARGE_FORM_FIELDS = 8;
+const VERSION_CONFLICT = 'VERSION_CONFLICT';
+
+interface RecordFormModalProps {
+  employeeId: number;
+  definition: FunctionDefinition;
+  /** Có = sửa bản ghi này; không có = thêm mới. */
+  record?: RecordDto;
+  onClose: () => void;
+}
+
+/** Thêm/sửa một bản ghi chức năng: mỗi trường là `FieldInput`, kiểm tra bằng `buildZod`, lỗi 400 map theo `key`. */
+export function RecordFormModal({ employeeId, definition, record, onClose }: RecordFormModalProps) {
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const fields = definition.fields;
+  const schema = useMemo(() => buildZod(fields), [fields]);
+  const [current, setCurrent] = useState<RecordDto | undefined>(record);
+  const [generalError, setGeneralError] = useState<string | null>(null);
+  const [conflict, setConflict] = useState(false);
+  const [reloading, setReloading] = useState(false);
+  const invalidDates = useRef(new Set<string>());
+
+  const { control, handleSubmit, reset, setError, formState } = useForm<RecordFormValues>({
+    defaultValues: toFormValues(fields, record?.data),
+    resolver: zodResolver(schema) as unknown as Resolver<RecordFormValues>,
+    mode: 'onBlur',
+    reValidateMode: 'onChange',
+  });
+
+  const editing = current !== undefined;
+  const title = `${editing ? 'Sửa' : 'Thêm'} ${definition.name}`;
+  const knownKeys = useMemo(() => new Set(fields.map((field) => field.key)), [fields]);
+  const afterSave = (message: string) => {
+    void queryClient.invalidateQueries({ queryKey: recordsKey(employeeId, definition.id) });
+    toast.success(message);
+    onClose();
+  };
+
+  const submit = handleSubmit(async (values) => {
+    const badDate = fields.find((field) => invalidDates.current.has(field.key));
+    if (badDate) {
+      setError(badDate.key, { type: 'manual', message: `${badDate.label}: ngày không hợp lệ (dd/MM/yyyy)` });
+      return;
+    }
+    setGeneralError(null);
+    const data = toRecordData(fields, values);
+    try {
+      if (current) {
+        await updateRecord(employeeId, current.id, data, current.version);
+        afterSave('Đã lưu bản ghi');
+      } else {
+        await createRecord(employeeId, definition.id, data);
+        afterSave('Đã thêm bản ghi');
+      }
+    } catch (cause) {
+      if (isApiError(cause) && cause.status === 409 && cause.code === VERSION_CONFLICT) {
+        setConflict(true);
+        return;
+      }
+      if (!isApiError(cause)) {
+        setGeneralError(errorMessage(cause));
+        return;
+      }
+      const leftover: string[] = [];
+      for (const [key, message] of Object.entries(cause.details)) {
+        if (knownKeys.has(key)) setError(key, { type: 'server', message });
+        else leftover.push(message);
+      }
+      const hasFieldErrors = Object.keys(cause.details).some((key) => knownKeys.has(key));
+      setGeneralError(leftover.length > 0 ? leftover.join('. ') : hasFieldErrors ? null : errorMessage(cause));
+    }
+  });
+
+  const reloadRecord = async () => {
+    if (!current) return;
+    setReloading(true);
+    try {
+      const fresh = (await fetchRecords(employeeId, definition.id)).find((candidate) => candidate.id === current.id);
+      void queryClient.invalidateQueries({ queryKey: recordsKey(employeeId, definition.id) });
+      if (!fresh) {
+        toast.error('Bản ghi không còn tồn tại (có thể đã bị xóa).');
+        onClose();
+        return;
+      }
+      setCurrent(fresh);
+      reset(toFormValues(fields, fresh.data));
+      setConflict(false);
+      setGeneralError(null);
+    } catch (cause) {
+      setGeneralError(errorMessage(cause));
+      setConflict(false);
+    } finally {
+      setReloading(false);
+    }
+  };
+
+  const busy = formState.isSubmitting;
+  return (
+    <>
+      <Modal
+        title={title}
+        size={fields.length > LARGE_FORM_FIELDS ? 'lg' : 'md'}
+        busy={busy}
+        onClose={onClose}
+        footer={
+          <>
+            <Button onClick={onClose} disabled={busy}>Hủy</Button>
+            <Button variant="primary" type="submit" form="record-form" loading={busy} loadingText="Đang lưu…">
+              Lưu
+            </Button>
+          </>
+        }
+      >
+        <form id="record-form" noValidate onSubmit={(event) => void submit(event)} className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
+          {generalError && (
+            <p role="alert" className="rounded border border-danger-700 bg-danger-50 p-3 text-danger-700 sm:col-span-2">
+              {generalError}
+            </p>
+          )}
+          {fields.length === 0 && <p className="text-ink-600 sm:col-span-2">Chức năng này chưa có trường nào.</p>}
+          {fields.map((field) => (
+            <Controller
+              key={field.key}
+              control={control}
+              name={field.key}
+              render={({ field: controlled, fieldState }) => (
+                <div className={field.type === 'text' && field.options.multiline ? 'sm:col-span-2' : undefined}>
+                  <FieldInput
+                    id={`record-${field.key}`}
+                    field={field}
+                    catalog={field.type === 'catalog' ? catalogFor(definition.catalogs, field) : undefined}
+                    value={controlled.value}
+                    error={fieldState.error?.message}
+                    onBlur={controlled.onBlur}
+                    onChange={controlled.onChange}
+                    onDateValidity={(valid) => {
+                      if (valid) invalidDates.current.delete(field.key);
+                      else invalidDates.current.add(field.key);
+                    }}
+                  />
+                </div>
+              )}
+            />
+          ))}
+        </form>
+      </Modal>
+      {conflict && <VersionConflictDialog subject="bản ghi" busy={reloading} onReload={() => void reloadRecord()} onKeep={() => setConflict(false)} />}
+    </>
+  );
+}

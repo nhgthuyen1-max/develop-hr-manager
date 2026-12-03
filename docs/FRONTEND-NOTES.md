@@ -1,6 +1,6 @@
 # Ghi chú triển khai Frontend
 
-Cập nhật theo từng task (F01–F06 hoàn thành). Người đọc tiếp theo: coder làm F07+, tester.
+Cập nhật theo từng task (F01–F07 hoàn thành). Người đọc tiếp theo: coder làm F08+, tester.
 
 ## Lệch UI-SPEC/backend
 
@@ -92,3 +92,14 @@ Backend đã có sẵn (`backend/src/app.ts`): `express.static(frontend/dist)` +
 - Tải lên dùng `XMLHttpRequest` (`uploadWithProgress` trong `api/client.ts`) vì `fetch` không báo tiến trình gửi; vẫn gửi header CSRF, chuẩn hóa lỗi thành `ApiError` và báo cho listener toàn cục. Kiểm tra client: đuôi PDF/DOC/DOCX/XLS/XLSX/JPG/JPEG/PNG và ≤ 10 MB (backend còn kiểm tra chữ ký tệp).
 - `api/employees.ts` không còn chứa `downloadBlob/saveBlob/fileNameFromDisposition`: đã chuyển sang `api/download.ts` (dùng chung với tải tệp).
 - Giá trị `FileDownloadButton`/`FieldDisplay` kiểu file cần `<ToastProvider>` (báo lỗi tải). Trong ô bảng truyền `compact` để cắt dòng.
+
+## F07 — Tab bản ghi chức năng
+
+- Tệp: `features/dynamic/{RecordTab,RecordFormModal}.tsx`, `api/records.ts`; `Table` có thêm prop `skeletonRows` (tab dùng 3 hàng theo 8.5). Kiểm thử: `features/dynamic/RecordTab.test.tsx` (chạy qua `renderApp('/employees/1/edit')`).
+- `RecordTab({ employeeId, definition, readOnly })`: cột = trường `showInList` (thứ tự backend đã sắp theo `sort_order`), thứ tự hàng do backend trả (trường ngày đầu tiên giảm dần). `readOnly` (dùng ở F08) ẩn Thêm/Sửa/Xóa. Chức năng `isActive=false` chỉ xem + chú thích "Chức năng đang tắt, chỉ xem" — thực tế `GET /api/functions` (không `includeInactive`) đã không trả chức năng tắt cho người dùng thường, nên nhánh này chỉ phòng hờ.
+- Bản ghi tải **lazy**: trang sửa chỉ mount `RecordTab` của tab đã mở (giữ mount sau khi mở để không mất trạng thái); số lượng "(n)" cạnh tên tab lấy từ cache bằng `useLoadedRecordCounts` (query `enabled:false`, không tự gọi API) nên chỉ hiện sau khi tab đó được mở.
+- **Bố cục:** form thông tin chung (`<form>`) chỉ bọc 2 tab "Thông tin"; các tab chức năng nằm **ngoài** `<form>` vì `RecordFormModal` có form riêng và React lan sự kiện submit/phím qua portal — nếu lồng sẽ vừa kích hoạt `Ctrl+S`/submit của hồ sơ. Khi đang ở tab chức năng, form hồ sơ được ẩn (`hidden`) nhưng vẫn mount nên không mất dữ liệu đang nhập.
+- Thêm bản ghi: `POST /employees/:id/records {functionId, data}` (không gửi `version`); sửa: `PATCH …/records/:recordId {data, version}` (không gửi `functionId`). Backend yêu cầu `version` khi sửa, trả `409 VERSION_CONFLICT`; "Tải lại bản ghi" refetch cả danh sách của chức năng, tìm bản ghi theo id (không còn → toast + đóng), nạp lại form và dùng `version` mới.
+- Lỗi 400: `details[key]` khớp `key` trường → ô tương ứng; khóa không có trong form → khối lỗi đầu hộp. 
+- Xóa: `ConfirmDeleteDialog` entity `record` (confirmText `XOA` do backend trả), chỉ ADMIN (`useIsAdmin`); hộp tự báo toast thành công, `onDeleted` chỉ invalidate cache.
+- Số hiển thị theo `vi-VN` nên năm hiện "2.020" (đúng mục 8.5 "phân cách nghìn"); có thể đổi nếu muốn năm không có dấu chấm (cần cờ trong `options` — backend chưa có).

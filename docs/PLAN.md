@@ -589,7 +589,7 @@ Quy ước: mỗi task 1 phiên; task [BACKEND] kèm test, `npm test -w backend`
 - [x] F06 — Bộ dựng trường động (input, hiển thị, Zod phía client)
   Phụ thuộc: F03, B09, U04 | Agent: coder | File: `frontend/src/features/dynamic/{FieldInput,FieldDisplay,buildZod}.tsx`, `frontend/src/components/ui/FileUpload.tsx`, `frontend/src/api/functions.ts`
   Xong khi: test RTL với định nghĩa giả đủ 6 kiểu: render đúng input, validate client khớp quy tắc backend (bắt buộc, min/max, độ dài), mục danh mục đã ẩn hiện "(đã ẩn)", tệp upload có tiến trình + kiểm tra loại/≤ 10 MB, tải xuống đúng tên.
-- [ ] F07 — Tab bản ghi chức năng trên form & trang xem
+- [x] F07 — Tab bản ghi chức năng trên form & trang xem
   Phụ thuộc: F05, F06, B10 | Agent: coder | File: `frontend/src/features/dynamic/{RecordTab,RecordFormModal}.tsx`, `frontend/src/api/records.ts`
   Xong khi: tab sinh theo `/api/functions` (thứ tự `sort_order`); thêm/sửa bản ghi, lỗi 400 theo `key`, 409 `version`; xóa chỉ ADMIN qua ConfirmDeleteDialog; ADMIN thêm trường mới → tải lại trang thấy cột/ô mới, không sửa code.
 - [ ] F08 — Trang xem hồ sơ + lịch sử thay đổi

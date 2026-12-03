@@ -29,11 +29,13 @@ export interface TableProps<Row> {
   sort?: TableSort | null;
   onSort?: (sortKey: string) => void;
   onRowClick?: (row: Row) => void;
+  /** Số hàng skeleton khi đang tải lần đầu (mặc định 8). */
+  skeletonRows?: number;
 }
 
-const SKELETON_ROWS = 8;
+const DEFAULT_SKELETON_ROWS = 8;
 
-export function Table<Row>({ caption, columns, rows, rowKey, loading, error, onRetry, empty, sort, onSort, onRowClick }: TableProps<Row>) {
+export function Table<Row>({ caption, columns, rows, rowKey, loading, error, onRetry, empty, sort, onSort, onRowClick, skeletonRows = DEFAULT_SKELETON_ROWS }: TableProps<Row>) {
   if (error !== undefined && error !== null) return <ErrorState title={`Không tải được ${caption.toLowerCase()}`} error={error} onRetry={onRetry} />;
   if (!loading && rows.length === 0 && empty) return <>{empty}</>;
 
@@ -71,7 +73,7 @@ export function Table<Row>({ caption, columns, rows, rowKey, loading, error, onR
               <tr>
                 <td colSpan={columns.length} className="sr-only" role="status">Đang tải dữ liệu…</td>
               </tr>
-              {Array.from({ length: SKELETON_ROWS }, (_, index) => (
+              {Array.from({ length: skeletonRows }, (_, index) => (
                 <tr key={index} className="h-10 border-t border-line">
                   {columns.map((column) => (
                     <td key={column.key} className="px-3"><Skeleton /></td>

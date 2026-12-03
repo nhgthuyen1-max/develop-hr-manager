@@ -8,6 +8,7 @@ import { isApiError } from '../../api/client';
 import { createEmployee, fetchEmployee, updateEmployee, type EmployeeDetail } from '../../api/employees';
 import { errorMessage } from '../../api/errors';
 import { useFunctions } from '../../api/functions';
+import { useLoadedRecordCounts } from '../../api/records';
 import { useIsAdmin } from '../../auth/AuthProvider';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { Button } from '../../components/ui/Button';
@@ -18,6 +19,7 @@ import { panelId, tabId, Tabs, type TabItem } from '../../components/ui/Tabs';
 import { useToast } from '../../components/ui/Toast';
 import { useUnsavedChangesGuard } from '../../components/ui/UnsavedChangesGuard';
 import { VersionConflictDialog } from '../../components/ui/VersionConflictDialog';
+import { RecordTab } from '../../features/dynamic/RecordTab';
 import { ResourceNotFound } from '../errors/ErrorPages';
 import { ChangeStaffCodeDialog } from './ChangeStaffCodeDialog';
 import { EmployeeField, fieldDomId, gridClass } from './EmployeeFields';
@@ -92,6 +94,7 @@ function EmployeeForm({ mode, initial }: { mode: Mode; initial?: EmployeeDetail 
   const { errors, isDirty, isSubmitting } = formState;
 
   const [tab, setTab] = useState<string>('info1');
+  const [visited, setVisited] = useState<Set<string>>(() => new Set(['info1']));
   const [generalError, setGeneralError] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
   const [reloading, setReloading] = useState(false);
@@ -112,7 +115,7 @@ function EmployeeForm({ mode, initial }: { mode: Mode; initial?: EmployeeDetail 
   const focusFirstError = (keys: string[]) => {
     const first = keys[0];
     if (!first) return;
-    setTab(tabOfField(first));
+    changeTab(tabOfField(first));
     setFocusKey({ key: first });
   };
 
@@ -195,15 +198,32 @@ function EmployeeForm({ mode, initial }: { mode: Mode; initial?: EmployeeDetail 
     toast.success(`Đã đổi Mã CBVC thành ${updated.staffCode}`);
   };
 
-  const functionTabs: TabItem[] = mode === 'create' ? (functions.data ?? []).map((definition) => ({ key: `fn-${definition.id}`, label: definition.name, disabled: true, title: FUNCTION_TAB_HINT })) : [];
+  const definitions = functions.data ?? [];
+  const counts = useLoadedRecordCounts(employee?.id ?? 0, employee ? definitions.map((definition) => definition.id) : []);
+  const functionTabs: TabItem[] = definitions.map((definition) => {
+    const count = counts.get(definition.id);
+    return {
+      key: `fn-${definition.id}`,
+      label: count === undefined ? definition.name : `${definition.name} (${count})`,
+      disabled: mode === 'create',
+      title: mode === 'create' ? FUNCTION_TAB_HINT : undefined,
+    };
+  });
   const tabItems: TabItem[] = [
     ...INFO_TABS.map((info) => ({ key: info.key, label: info.label, hasError: errorKeys.some((key) => tabOfField(key) === info.key) })),
     ...functionTabs,
   ];
+  const onInfoTab = tab === 'info1' || tab === 'info2';
+  const changeTab = (key: string) => {
+    setTab(key);
+    setVisited((current) => new Set(current).add(key));
+  };
 
   const title = mode === 'create' ? 'Thêm nhân sự mới' : `${employee?.staffCode ?? ''} — ${employee?.fullName ?? ''}`;
   const staffCodeError = errors.staffCode?.message as string | undefined;
   const editing = mode === 'edit';
+
+  const submitForm = handleSubmit(onValid, (invalid) => focusFirstError(FIELD_ORDER.filter((key) => key in invalid)));
 
   return (
     <FormProvider {...form}>
@@ -212,50 +232,52 @@ function EmployeeForm({ mode, initial }: { mode: Mode; initial?: EmployeeDetail 
         Danh sách
       </Link>
       <PageHeader title={title} />
-      <form
-        noValidate
-        aria-label="Hồ sơ nhân sự"
-        onSubmit={(event) => void handleSubmit(onValid, (invalid) => focusFirstError(FIELD_ORDER.filter((key) => key in invalid)))(event)}
-        onKeyDown={(event) => {
-          if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
-            event.preventDefault();
-            void handleSubmit(onValid, (invalid) => focusFirstError(FIELD_ORDER.filter((key) => key in invalid)))();
-          }
-        }}
-      >
-        <p className="mb-3 text-sm text-ink-600">Trường có dấu <span className="text-danger-700">*</span> là bắt buộc.</p>
-        {generalError && (
-          <p role="alert" className="mb-3 rounded border border-danger-700 bg-danger-50 p-3 text-danger-700">
-            {generalError}
-          </p>
-        )}
-        {errorKeys.length > 0 && (
-          <div role="alert" className="mb-3 rounded border border-danger-700 bg-danger-50 p-3 text-danger-700">
-            <p className="font-semibold">Có {errorKeys.length} lỗi cần sửa</p>
-            <ul className="mt-1 list-inside list-disc">
-              {errorKeys.map((key) => (
-                <li key={key}>
-                  <button type="button" className="underline" onClick={() => focusFirstError([key])}>
-                    {ALL_FIELDS.find((spec) => spec.key === key)?.label ?? 'Mã CBVC'}
-                  </button>
-                  : {errors[key]?.message as string}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
+      <div className="flex flex-col gap-4 lg:flex-row">
+        <PhotoUpload
+          employeeId={employee?.id ?? null}
+          photoUrl={employee?.photoUrl ?? null}
+          fullName={fullNameValue ?? ''}
+          onUploaded={() => employee && void queryClient.invalidateQueries({ queryKey: employeeQueryKey(employee.id) })}
+        />
+        <div className="min-w-0 flex-1">
+          <Tabs label="Nhóm thông tin hồ sơ" idPrefix={TAB_PREFIX} items={tabItems} value={tab} onChange={changeTab} />
 
-        <div className="flex flex-col gap-4 lg:flex-row">
-          <PhotoUpload
-            employeeId={employee?.id ?? null}
-            photoUrl={employee?.photoUrl ?? null}
-            fullName={fullNameValue ?? ''}
-            onUploaded={() => employee && void queryClient.invalidateQueries({ queryKey: employeeQueryKey(employee.id) })}
-          />
-          <div className="min-w-0 flex-1">
-            <Tabs label="Nhóm thông tin hồ sơ" idPrefix={TAB_PREFIX} items={tabItems} value={tab} onChange={setTab} />
+          {/* Form chỉ bọc các tab thông tin chung; tab chức năng (có form/hộp thoại riêng) nằm ngoài để sự kiện submit/phím không lan sang đây. */}
+          <form
+            noValidate
+            aria-label="Hồ sơ nhân sự"
+            hidden={!onInfoTab}
+            onSubmit={(event) => void submitForm(event)}
+            onKeyDown={(event) => {
+              if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+                event.preventDefault();
+                void submitForm();
+              }
+            }}
+          >
+            <p className="my-3 text-sm text-ink-600">Trường có dấu <span className="text-danger-700">*</span> là bắt buộc.</p>
+            {generalError && (
+              <p role="alert" className="mb-3 rounded border border-danger-700 bg-danger-50 p-3 text-danger-700">
+                {generalError}
+              </p>
+            )}
+            {errorKeys.length > 0 && (
+              <div role="alert" className="mb-3 rounded border border-danger-700 bg-danger-50 p-3 text-danger-700">
+                <p className="font-semibold">Có {errorKeys.length} lỗi cần sửa</p>
+                <ul className="mt-1 list-inside list-disc">
+                  {errorKeys.map((key) => (
+                    <li key={key}>
+                      <button type="button" className="underline" onClick={() => focusFirstError([key])}>
+                        {ALL_FIELDS.find((spec) => spec.key === key)?.label ?? 'Mã CBVC'}
+                      </button>
+                      : {errors[key]?.message as string}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             {INFO_TABS.map((info) => (
-              <div key={info.key} role="tabpanel" id={panelId(TAB_PREFIX, info.key)} aria-labelledby={tabId(TAB_PREFIX, info.key)} hidden={tab !== info.key} className="pt-4">
+              <div key={info.key} role="tabpanel" id={panelId(TAB_PREFIX, info.key)} aria-labelledby={tabId(TAB_PREFIX, info.key)} hidden={tab !== info.key}>
                 {info.groups.map((group, index) => (
                   <fieldset key={group.title} className="mb-5 min-w-0">
                     <legend className="mb-2 border-b border-line pb-1 font-semibold text-ink-700">{group.title}</legend>
@@ -298,17 +320,33 @@ function EmployeeForm({ mode, initial }: { mode: Mode; initial?: EmployeeDetail 
                 ))}
               </div>
             ))}
-          </div>
-        </div>
+            <div className="sticky bottom-0 z-10 mt-4 flex flex-wrap justify-end gap-2 border-t border-line bg-surface py-3">
+              <Button onClick={() => navigate('/employees')}>Hủy</Button>
+              {editing && employee && <Button onClick={() => navigate(`/employees/${employee.id}`)}>Xem hồ sơ</Button>}
+              <Button type="submit" variant="primary" loading={isSubmitting} loadingText="Đang lưu…">
+                Lưu
+              </Button>
+            </div>
+          </form>
 
-        <div className="sticky bottom-0 z-10 mt-4 flex flex-wrap justify-end gap-2 border-t border-line bg-surface py-3">
-          <Button onClick={() => navigate('/employees')}>Hủy</Button>
-          {editing && employee && <Button onClick={() => navigate(`/employees/${employee.id}`)}>Xem hồ sơ</Button>}
-          <Button type="submit" variant="primary" loading={isSubmitting} loadingText="Đang lưu…">
-            Lưu
-          </Button>
+          {employee &&
+            definitions
+              .filter((definition) => visited.has(`fn-${definition.id}`))
+              .map((definition) => {
+                const key = `fn-${definition.id}`;
+                return (
+                  <div key={key} role="tabpanel" id={panelId(TAB_PREFIX, key)} aria-labelledby={tabId(TAB_PREFIX, key)} hidden={tab !== key} className="pt-4">
+                    <RecordTab employeeId={employee.id} definition={definition} />
+                  </div>
+                );
+              })}
+          {!onInfoTab && employee && (
+            <div className="mt-4 flex justify-end gap-2 border-t border-line py-3">
+              <Button onClick={() => navigate(`/employees/${employee.id}`)}>Xem hồ sơ</Button>
+            </div>
+          )}
         </div>
-      </form>
+      </div>
 
       {conflict && <VersionConflictDialog subject="hồ sơ" busy={reloading} onReload={() => void reloadEmployee()} onKeep={() => setConflict(false)} />}
       {changingCode && employee && (
