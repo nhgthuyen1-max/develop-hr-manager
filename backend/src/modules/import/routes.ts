@@ -4,6 +4,7 @@ import type { Logger } from 'pino';
 import { z } from 'zod';
 import type { AppConfig } from '../../config';
 import { asyncHandler } from '../../lib/async-handler';
+import { todayVN } from '../../lib/age';
 import { XLSX_MIME } from '../../lib/excel';
 import { badRequest, conflict, notFound } from '../../lib/errors';
 import { parsePagination } from '../../lib/pagination';
@@ -19,6 +20,9 @@ import {
 import { buildTemplate } from './template';
 import type { ImportTestHooks } from './types';
 import { MB } from './xlsx-reader';
+
+/** Ngày hiện tại theo giờ Việt Nam, dạng YYYYMMDD (hậu tố tên tệp biểu mẫu). */
+const compactToday = (): string => todayVN().replaceAll('-', '');
 
 const functionParams = z.object({
   functionId: z.coerce.number({ error: 'functionId không hợp lệ' }).int('functionId không hợp lệ').positive('functionId không hợp lệ'),
@@ -89,7 +93,7 @@ export function createImportsRouter(config: AppConfig, routerDeps: ImportsRouter
 
   router.get('/templates/employees', asyncHandler(async (_req, res) => {
     const columns = await buildEmployeeColumns();
-    sendTemplate(res, 'mau-nhap-nhan-su.xlsx', await buildTemplate({ target: 'employees', columns, maxRows: config.importMaxRows }));
+    sendTemplate(res, `mau-nhap-ho-so-${compactToday()}.xlsx`, await buildTemplate({ target: 'employees', columns, maxRows: config.importMaxRows }));
   }));
 
   router.get('/templates/functions/:functionId', validateParams(functionParams), asyncHandler(async (req, res) => {
@@ -101,7 +105,7 @@ export function createImportsRouter(config: AppConfig, routerDeps: ImportsRouter
     }
     const columns = buildFunctionColumns(definition);
     const buffer = await buildTemplate({ target: 'function', functionCode: definition.code, columns, maxRows: config.importMaxRows });
-    sendTemplate(res, `mau-nhap-${safeFileName(definition.code)}.xlsx`, buffer);
+    sendTemplate(res, `mau-nhap-${safeFileName(definition.code)}-${compactToday()}.xlsx`, buffer);
   }));
 
   router.post(

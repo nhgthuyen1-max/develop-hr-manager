@@ -86,7 +86,7 @@ describe('B15 biểu mẫu chức năng (US-17)', () => {
     const { fn } = await createFunction([{ label: 'Đính kèm tùy chọn', key: 'dinhkem', type: 'file' }]);
     const { workbook, res } = await open(`/api/imports/templates/functions/${fn.id}`);
     expect(res.headers['content-type']).toContain('spreadsheetml.sheet');
-    expect(res.headers['content-disposition']).toContain(`mau-nhap-bang_cap_${seq}.xlsx`);
+    expect(res.headers['content-disposition']).toMatch(new RegExp(`mau-nhap-bang_cap_${seq}-\\d{8}\\.xlsx`));
     const sheet = workbook.getWorksheet('Dữ liệu')!;
     expect(rowValues(sheet, 1)).toEqual([
       'Mã CBVC *', 'Loại bằng *', 'Chuyên ngành *', 'Nơi đào tạo', 'Năm tốt nghiệp', 'Ngày cấp', 'Bản chính',
@@ -250,7 +250,7 @@ describe('B15 biểu mẫu hồ sơ', () => {
 
   it('đúng danh sách cột 5.9.2, bắt buộc đúng 7 cột, mọi USER tải được', async () => {
     const { workbook, res } = await open('/api/imports/templates/employees');
-    expect(res.headers['content-disposition']).toContain('mau-nhap-nhan-su.xlsx');
+    expect(res.headers['content-disposition']).toMatch(/mau-nhap-ho-so-\d{8}\.xlsx/);
     const sheet = workbook.getWorksheet('Dữ liệu')!;
     expect(rowValues(sheet, 2)).toEqual(EXPECTED_KEYS);
     expect(EMPLOYEE_IMPORT_KEYS).toEqual(EXPECTED_KEYS);
