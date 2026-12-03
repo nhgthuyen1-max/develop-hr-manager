@@ -8,6 +8,7 @@ import { loadUser } from './middleware/auth';
 import { requireCsrfHeader } from './middleware/csrf';
 import { apiNotFound, createErrorHandler } from './middleware/errorHandler';
 import { createSessionMiddleware } from './middleware/session';
+import { createAuditRouter } from './modules/audit/routes';
 import { createAuthRouter } from './modules/auth/routes';
 import { createUsersRouter } from './modules/users/routes';
 
@@ -34,6 +35,7 @@ export function createApp({ config, logger }: AppDeps): Express {
   });
   api.use('/auth', createAuthRouter());
   api.use('/users', createUsersRouter());
+  api.use('/audit', createAuditRouter());
   api.use(apiNotFound);
   app.use('/api', api);
 

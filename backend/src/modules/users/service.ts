@@ -1,5 +1,6 @@
 import { sql } from 'kysely';
 import { getDb } from '../../db/connection';
+import { audit } from '../../lib/audit';
 import type { Role, UsersTable } from '../../db/schema';
 import { badRequest, conflict, notFound } from '../../lib/errors';
 import { Page, PageParams, toPage } from '../../lib/pagination';
@@ -29,6 +30,17 @@ export function toPublicUser(row: UserRow): PublicUser {
     isActive: row.is_active === 1,
     mustChangePassword: row.must_change_password === 1,
     createdAt: row.created_at,
+  };
+}
+
+/** Dạng ghi vào nhật ký: không chứa mật khẩu/hash, bỏ thông tin không đổi nghĩa (id, ngày tạo). */
+export function auditView(user: PublicUser): Record<string, unknown> {
+  return {
+    username: user.username,
+    fullName: user.fullName,
+    role: user.role,
+    isActive: user.isActive,
+    mustChangePassword: user.mustChangePassword,
   };
 }
 
@@ -62,7 +74,7 @@ export interface CreateUserInput {
   role: Role;
 }
 
-export async function createUser(input: CreateUserInput): Promise<PublicUser> {
+export async function createUser(actorId: number, input: CreateUserInput): Promise<PublicUser> {
   const db = getDb();
   const existing = await db
     .selectFrom('users')
@@ -71,17 +83,28 @@ export async function createUser(input: CreateUserInput): Promise<PublicUser> {
     .executeTakeFirst();
   if (existing) throw conflict('Tên đăng nhập đã tồn tại', { username: 'Tên đăng nhập đã tồn tại' });
 
-  const row = await db
-    .insertInto('users')
-    .values({
-      username: input.username,
-      full_name: input.fullName,
-      password_hash: await hashPassword(input.password),
-      role: input.role,
-      must_change_password: 1,
-    })
-    .returningAll()
-    .executeTakeFirstOrThrow();
+  const passwordHash = await hashPassword(input.password);
+  const row = await db.transaction().execute(async (tx) => {
+    const created = await tx
+      .insertInto('users')
+      .values({
+        username: input.username,
+        full_name: input.fullName,
+        password_hash: passwordHash,
+        role: input.role,
+        must_change_password: 1,
+      })
+      .returningAll()
+      .executeTakeFirstOrThrow();
+    await audit(tx, {
+      userId: actorId,
+      action: 'CREATE',
+      entity: 'user',
+      entityId: created.id,
+      after: auditView(toPublicUser(created)),
+    });
+    return created;
+  });
   return toPublicUser(row);
 }
 
@@ -133,6 +156,14 @@ export async function updateUser(
         .where('id', '=', targetId)
         .returningAll()
         .executeTakeFirstOrThrow();
+      await audit(tx, {
+        userId: actorId,
+        action: 'UPDATE',
+        entity: 'user',
+        entityId: targetId,
+        before: auditView(toPublicUser(target)),
+        after: auditView(toPublicUser(updated)),
+      });
       return updated;
     });
 
@@ -141,20 +172,39 @@ export async function updateUser(
 }
 
 /** Đặt lại mật khẩu: bắt đổi ở lần đăng nhập sau, hủy mọi phiên cũ, xóa trạng thái khóa. */
-export async function resetPassword(targetId: number, newPassword: string): Promise<PublicUser> {
+export async function resetPassword(
+  actorId: number,
+  targetId: number,
+  newPassword: string,
+): Promise<PublicUser> {
+  const passwordHash = await hashPassword(newPassword);
   const row = await getDb()
-    .updateTable('users')
-    .set({
-      password_hash: await hashPassword(newPassword),
-      must_change_password: 1,
-      failed_count: 0,
-      locked_until: null,
-      updated_at: nowIso(),
-    })
-    .where('id', '=', targetId)
-    .returningAll()
-    .executeTakeFirst();
-  if (!row) throw notFound('Không tìm thấy tài khoản');
+    .transaction()
+    .execute(async (tx) => {
+      const before = await tx.selectFrom('users').selectAll().where('id', '=', targetId).executeTakeFirst();
+      if (!before) throw notFound('Không tìm thấy tài khoản');
+      const updated = await tx
+        .updateTable('users')
+        .set({
+          password_hash: passwordHash,
+          must_change_password: 1,
+          failed_count: 0,
+          locked_until: null,
+          updated_at: nowIso(),
+        })
+        .where('id', '=', targetId)
+        .returningAll()
+        .executeTakeFirstOrThrow();
+      await audit(tx, {
+        userId: actorId,
+        action: 'UPDATE',
+        entity: 'user',
+        entityId: targetId,
+        before: { ...auditView(toPublicUser(before)), passwordReset: false },
+        after: { ...auditView(toPublicUser(updated)), passwordReset: true },
+      });
+      return updated;
+    });
   destroyUserSessions(targetId);
   return toPublicUser(row);
 }

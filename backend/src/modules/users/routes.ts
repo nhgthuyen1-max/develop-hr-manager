@@ -30,7 +30,7 @@ export function createUsersRouter(): Router {
     '/',
     validateBody(createUserSchema),
     asyncHandler(async (req, res) => {
-      res.status(201).json(await createUser(req.body));
+      res.status(201).json(await createUser(currentUser(req).id, req.body));
     }),
   );
 
@@ -49,7 +49,7 @@ export function createUsersRouter(): Router {
     validateParams(idParamSchema),
     validateBody(resetPasswordSchema),
     asyncHandler(async (req, res) => {
-      res.json(await resetPassword(Number(req.params.id), req.body.newPassword));
+      res.json(await resetPassword(currentUser(req).id, Number(req.params.id), req.body.newPassword));
     }),
   );
 

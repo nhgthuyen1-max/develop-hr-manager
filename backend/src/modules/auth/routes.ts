@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { getDb } from '../../db/connection';
+import { audit } from '../../lib/audit';
 import { AppError, badRequest } from '../../lib/errors';
 import { asyncHandler } from '../../lib/async-handler';
 import { currentUser, requireAuth } from '../../middleware/auth';
@@ -54,6 +55,13 @@ export function createAuthRouter(): Router {
       const passwordOk = await verifyPassword(password, user?.password_hash ?? DUMMY_HASH);
       if (!user || !passwordOk) {
         throttle.recordFailure(username);
+        await audit(getDb(), {
+          userId: user?.id ?? null,
+          action: 'LOGIN_FAILED',
+          entity: 'user',
+          entityId: user?.id ?? null,
+          after: { username, ip: req.ip ?? null },
+        });
         throw invalidCredentials();
       }
       if (user.is_active !== 1) {
@@ -103,16 +111,30 @@ export function createAuthRouter(): Router {
       if (currentPassword === newPassword) {
         throw badRequest('Mật khẩu mới phải khác mật khẩu cũ', { newPassword: 'Mật khẩu mới phải khác mật khẩu cũ' });
       }
+      const passwordHash = await hashPassword(newPassword);
       const updated = await getDb()
-        .updateTable('users')
-        .set({
-          password_hash: await hashPassword(newPassword),
-          must_change_password: 0,
-          updated_at: new Date().toISOString(),
-        })
-        .where('id', '=', userId)
-        .returningAll()
-        .executeTakeFirstOrThrow();
+        .transaction()
+        .execute(async (tx) => {
+          const changed = await tx
+            .updateTable('users')
+            .set({
+              password_hash: passwordHash,
+              must_change_password: 0,
+              updated_at: new Date().toISOString(),
+            })
+            .where('id', '=', userId)
+            .returningAll()
+            .executeTakeFirstOrThrow();
+          await audit(tx, {
+            userId,
+            action: 'UPDATE',
+            entity: 'user',
+            entityId: userId,
+            before: { passwordChanged: false, mustChangePassword: row.must_change_password === 1 },
+            after: { passwordChanged: true, mustChangePassword: false },
+          });
+          return changed;
+        });
       destroyUserSessions(userId, req.sessionID); // đăng xuất các thiết bị khác
       res.json({ user: toPublicUser(updated) });
     }),
