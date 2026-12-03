@@ -1,0 +1,350 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { Clock, Info, TriangleAlert } from 'lucide-react';
+import { isApiError, isGateError } from '../../api/client';
+import { errorMessage } from '../../api/errors';
+import { commitImport, downloadErrorFile, fetchImportDetail, type ImportDetail, type PreviewRow, type PreviewStatus, type ValidateResult } from '../../api/imports';
+import { saveBlob } from '../../api/download';
+import { Button } from '../../components/ui/Button';
+import { Modal } from '../../components/ui/Modal';
+import { useToast } from '../../components/ui/Toast';
+import { formatNumber } from '../../utils/format';
+import { ImportErrorsTable } from './ImportErrorsTable';
+import { ImportOutcomeView, type Outcome } from './ImportOutcome';
+
+/** Phiên kiểm tra hết hạn sau 30 phút kể từ lúc nhận kết quả. */
+export const SESSION_TTL_S = 30 * 60;
+/** Quá mốc này, chữ tiến trình đổi từ "sao lưu" sang "ghi" (chỉ là ước lượng — backend không báo pha). */
+export const BACKUP_PHASE_S = 5;
+export const LARGE_FILE_ROWS = 2000;
+const RECHECK_ATTEMPTS = 3;
+let recheckDelayMs = 5_000;
+/** Chỉnh khoảng chờ giữa các lần kiểm tra lại sau khi mất kết nối (dùng trong kiểm thử). */
+export const setRecheckDelay = (ms: number): void => {
+  recheckDelayMs = ms;
+};
+
+export const BACKUP_NOTICE = 'Hệ thống sẽ sao lưu toàn bộ dữ liệu trước khi ghi và tạm dừng thao tác lưu của mọi người trong khoảng ≤ 20 giây.';
+
+const PREVIEW_LABEL: Record<PreviewStatus, string> = { OK: 'Hợp lệ', ERROR: 'Lỗi', DUPLICATE: 'Trùng — bỏ qua', CREATE: 'Thêm mới', UPDATE: 'Cập nhật', UNCHANGED: 'Không đổi' };
+
+export const progressLabel = (elapsedS: number): string => (elapsedS < BACKUP_PHASE_S ? 'Đang sao lưu dữ liệu…' : 'Đang ghi dữ liệu…');
+const formatClock = (seconds: number): string => `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+
+function useCountdown(totalS: number, active: boolean): number {
+  const [left, setLeft] = useState(totalS);
+  useEffect(() => {
+    if (!active) return;
+    const timer = window.setInterval(() => setLeft((value) => Math.max(0, value - 1)), 1000);
+    return () => window.clearInterval(timer);
+  }, [active]);
+  return left;
+}
+
+function useElapsed(active: boolean): number {
+  const [elapsed, setElapsed] = useState(0);
+  useEffect(() => {
+    if (!active) return;
+    setElapsed(0);
+    const timer = window.setInterval(() => setElapsed((value) => value + 1), 1000);
+    return () => window.clearInterval(timer);
+  }, [active]);
+  return elapsed;
+}
+
+/** Số dòng sẽ ghi: hồ sơ = thêm + cập nhật; chức năng = thêm mới. */
+export const rowsToWrite = (result: Pick<ValidateResult, 'target' | 'toCreate' | 'toUpdate'>): number =>
+  result.target === 'employees' ? result.toCreate + result.toUpdate : result.toCreate;
+
+function StatCards({ result }: { result: ValidateResult }) {
+  const cards: Array<{ label: string; value: number; danger?: boolean }> = [
+    { label: 'Tổng dòng', value: result.totalRows },
+    { label: 'Hợp lệ', value: result.validRows },
+    { label: 'Lỗi', value: result.errorRows, danger: result.errorRows > 0 },
+    { label: 'Trùng', value: result.duplicateRows },
+    { label: 'Thêm mới', value: result.toCreate },
+    ...(result.target === 'employees' ? [{ label: 'Cập nhật', value: result.toUpdate }, { label: 'Không đổi', value: result.unchanged }] : []),
+  ];
+  return (
+    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7" aria-label="Số liệu kiểm tra">
+      {cards.map((card) => (
+        <li key={card.label} className={`rounded-md border p-3 ${card.danger ? 'border-danger-700 bg-danger-50 text-danger-700' : 'border-line bg-surface'}`}>
+          <p className="text-sm">{card.label}</p>
+          <p className="text-xl font-semibold tabular-nums">{formatNumber(card.value)}</p>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function PreviewTable({ rows }: { rows: PreviewRow[] }) {
+  if (rows.length === 0) return null;
+  const keys = [...new Set(rows.flatMap((row) => Object.keys(row.values)))];
+  return (
+    <div className="overflow-x-auto rounded-md border border-line bg-surface">
+      <table className="w-full text-left text-sm">
+        <caption className="p-2 text-left font-medium text-ink-600">Xem trước {rows.length} dòng đầu</caption>
+        <thead className="bg-canvas text-ink-600">
+          <tr>
+            <th scope="col" className="px-2 py-1">Dòng</th>
+            <th scope="col" className="px-2 py-1">Trạng thái</th>
+            {keys.map((key) => <th key={key} scope="col" className="px-2 py-1">{key}</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.row} className="border-t border-line align-top">
+              <td className="px-2 py-1">{row.row}</td>
+              <td className="px-2 py-1 whitespace-nowrap" title={row.errors.join('; ') || undefined}>{PREVIEW_LABEL[row.status]}</td>
+              {keys.map((key) => <td key={key} className="px-2 py-1">{row.values[key] ?? '—'}</td>)}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+interface ConfirmProps {
+  result: ValidateResult;
+  fileName: string;
+  onCancel: () => void;
+  onConfirm: () => void;
+}
+
+function ConfirmDialog({ result, fileName, onCancel, onConfirm }: ConfirmProps) {
+  const skipped = result.duplicatePolicy === 'SKIP' ? result.duplicateRows : 0;
+  return (
+    <Modal
+      title="Xác nhận nhập dữ liệu"
+      role="alertdialog"
+      onClose={onCancel}
+      footer={
+        <>
+          <Button onClick={onCancel}>Hủy</Button>
+          <Button variant="primary" onClick={onConfirm}>Nhập dữ liệu</Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-3">
+        <p>
+          Sẽ thêm mới {formatNumber(result.toCreate)}
+          {result.target === 'employees' && <>, cập nhật {formatNumber(result.toUpdate)}</>}, bỏ qua {formatNumber(skipped)} (trùng). Tệp: {fileName}
+        </p>
+        <p className="flex items-start gap-2"><Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />{BACKUP_NOTICE}</p>
+        {result.totalRows > LARGE_FILE_ROWS && (
+          <p className="flex items-start gap-2 text-warn-700"><TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />Tệp lớn: nên nhập ngoài giờ cao điểm.</p>
+        )}
+      </div>
+    </Modal>
+  );
+}
+
+const sleep = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
+
+/** Từ chi tiết phiên (sau khi mất kết nối) suy ra kết quả; `null` nếu vẫn đang chạy. */
+function outcomeFromDetail(detail: ImportDetail): Outcome | null {
+  switch (detail.status) {
+    case 'COMMITTED':
+      return { kind: 'success', result: { created: detail.created, updated: detail.updated, unchanged: detail.unchanged, skipped: detail.skipped, backupId: detail.backupId ?? '' } };
+    case 'ROLLED_BACK':
+    case 'FAILED':
+      return { kind: 'rolledBack', systemError: detail.status === 'FAILED', row: detail.failedRow === null ? '' : String(detail.failedRow), column: '', message: detail.message ?? 'Nhập thất bại, dữ liệu đã được khôi phục.', backupId: detail.backupId ?? '', canDownloadErrors: detail.filesAvailable };
+    case 'RESTORE_FAILED':
+      return { kind: 'restoreFailed', backupPath: detail.backupPath };
+    case 'EXPIRED':
+      return { kind: 'expired' };
+    default:
+      return null;
+  }
+}
+
+interface Props {
+  result: ValidateResult;
+  file: File;
+  /** Về bước ② (giữ các tùy chọn đã chọn). */
+  onBack: () => void;
+  /** Cập nhật số liệu khi dữ liệu đổi giữa 2 bước. */
+  onResult: (result: ValidateResult) => void;
+}
+
+/** Bước ③: kết quả kiểm tra, xác nhận nhập, tiến trình và kết quả cuối. */
+export function ImportResult({ result, file, onBack, onResult }: Props) {
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const [confirming, setConfirming] = useState(false);
+  const [committing, setCommitting] = useState(false);
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  const secondsLeft = useCountdown(SESSION_TTL_S, outcome === null && !committing);
+  const expired = secondsLeft === 0;
+  const elapsed = useElapsed(committing);
+  const toWrite = rowsToWrite(result);
+  const locked = result.errorRows > 0 || expired || toWrite === 0;
+
+  useEffect(() => {
+    if (!committing) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [committing]);
+
+  const refreshCaches = useCallback(() => {
+    for (const key of ['employees', 'employee', 'records', 'stats', 'employee-by-code', 'audit']) void queryClient.invalidateQueries({ queryKey: [key] });
+  }, [queryClient]);
+
+  const recheckAfterDisconnect = useCallback(async () => {
+    setOutcome({ kind: 'unknown', checking: true });
+    for (let attempt = 0; attempt < RECHECK_ATTEMPTS; attempt += 1) {
+      await sleep(recheckDelayMs);
+      try {
+        const next = outcomeFromDetail(await fetchImportDetail(result.importId, 1, 1));
+        if (next) {
+          if (next.kind === 'success') refreshCaches();
+          if (mounted.current) setOutcome(next);
+          return;
+        }
+      } catch {
+        /* vẫn mất mạng: thử tiếp */
+      }
+    }
+    if (mounted.current) setOutcome({ kind: 'unknown', checking: false, note: 'Không kiểm tra được kết quả sau nhiều lần thử.' });
+  }, [result.importId, refreshCaches]);
+
+  /** 409 "dữ liệu đã đổi": lấy số liệu và lỗi mới của phiên rồi quay về bước ③. */
+  const reloadAfterChange = useCallback(async (message: string) => {
+    try {
+      const detail = await fetchImportDetail(result.importId, 1, 100);
+      onResult({ ...result, errorRows: detail.errorRows, validRows: detail.validRows, duplicateRows: detail.duplicateRows, totalRows: detail.totalRows, errors: detail.errors.data, errorsTruncated: detail.errors.total > detail.errors.data.length, warnings: detail.warnings });
+      setNotice(`Dữ liệu đã thay đổi từ lúc kiểm tra. ${message}`);
+      setOutcome(null);
+    } catch {
+      setOutcome({ kind: 'closed', message: 'Dữ liệu đã thay đổi từ lúc kiểm tra. Hãy tải tệp lên lại.' });
+    }
+  }, [result, onResult]);
+
+  const handleCommitError = useCallback(async (cause: unknown) => {
+    if (!isApiError(cause)) return setOutcome({ kind: 'closed', message: errorMessage(cause) });
+    if (cause.isNetworkError) return recheckAfterDisconnect();
+    const { details } = cause;
+    if (cause.code === 'IMPORT_ROLLED_BACK') {
+      return setOutcome({ kind: 'rolledBack', systemError: cause.status === 500, row: details.row ?? '', column: details.column ?? '', message: details.message ?? cause.message, backupId: details.backupId ?? '', canDownloadErrors: Boolean(details.errorFile) });
+    }
+    if (cause.code === 'IMPORT_BACKUP_FAILED') return setOutcome({ kind: 'backupFailed', reason: details.reason ?? '' });
+    if (cause.code === 'IMPORT_RESTORE_FAILED') return setOutcome({ kind: 'restoreFailed', backupPath: details.backupPath, restoreCommand: details.restoreCommand });
+    if (cause.code === 'IMPORT_DATA_CHANGED' || cause.code === 'IMPORT_HAS_ERRORS') return reloadAfterChange(cause.message);
+    if (cause.status === 410) return setOutcome({ kind: 'expired' });
+    if (isGateError(cause)) return setOutcome({ kind: 'busy', message: 'Có người khác đang nhập dữ liệu. Phiên của bạn vẫn còn hiệu lực — thử lại sau ít phút.' });
+    if (cause.status === 404) return setOutcome({ kind: 'notFound' });
+    if (cause.status === 403) return setOutcome({ kind: 'forbidden' });
+    if (cause.status === 409) return setOutcome({ kind: 'closed', message: cause.message });
+    return setOutcome({ kind: 'closed', message: cause.message });
+  }, [recheckAfterDisconnect, reloadAfterChange]);
+
+  const runCommit = async () => {
+    setConfirming(false);
+    setOutcome(null);
+    setNotice(null);
+    setCommitting(true);
+    try {
+      const committed = await commitImport(result.importId);
+      refreshCaches();
+      setOutcome({ kind: 'success', result: committed });
+    } catch (cause) {
+      await handleCommitError(cause);
+    } finally {
+      if (mounted.current) setCommitting(false);
+    }
+  };
+
+  const downloadErrors = async () => {
+    setDownloadError(null);
+    try {
+      const downloaded = await downloadErrorFile(result.importId);
+      saveBlob(downloaded.blob, downloaded.fileName ?? `loi-nhap-${result.importId.slice(0, 8)}.xlsx`);
+    } catch (cause) {
+      const gone = isApiError(cause) && cause.status === 410;
+      const message = gone ? 'Tệp lỗi đã bị dọn (quá 24 giờ). Hãy tải tệp lên kiểm tra lại.' : errorMessage(cause);
+      setDownloadError(message);
+      toast.error(message);
+    }
+  };
+
+  if (committing) {
+    return (
+      <div role="status" className="flex flex-col items-start gap-2 rounded-md border border-line bg-surface p-6">
+        <p className="text-lg font-semibold">{progressLabel(elapsed)} <span className="font-normal text-ink-600">({elapsed} s)</span></p>
+        <p>Vui lòng không đóng trang này.</p>
+      </div>
+    );
+  }
+
+  if (outcome) {
+    return (
+      <ImportOutcomeView
+        outcome={outcome}
+        target={result.target}
+        onRetryCommit={() => void runCommit()}
+        onDownloadErrors={() => void downloadErrors()}
+        onRecheck={onBack}
+      />
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-lg font-semibold">Kết quả kiểm tra: {file.name}</h2>
+        <p className="flex items-center gap-1 text-ink-600">
+          <Clock className="h-4 w-4" aria-hidden="true" />
+          {expired ? 'Phiên kiểm tra đã hết hạn, hãy tải tệp lên lại.' : `Hết hạn sau ${formatClock(secondsLeft)}`}
+        </p>
+      </div>
+      {notice && <p role="alert" className="rounded border border-warn-500 bg-warn-50 p-2">{notice}</p>}
+      <StatCards result={result} />
+      {result.warnings.map((warning) => (
+        <p key={warning} className="flex items-start gap-2 rounded border border-warn-500 bg-warn-50 p-2"><TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />{warning}</p>
+      ))}
+      {result.errors.length > 0 && (
+        <section aria-label="Lỗi theo dòng" className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-semibold">Lỗi theo dòng</h3>
+            <Button onClick={() => void downloadErrors()}>Tải tệp lỗi</Button>
+          </div>
+          <p className="text-sm text-ink-600">Tệp lỗi có thêm cột &quot;Lỗi&quot; ở cuối. Sửa xong, tải chính tệp đó lên lại.</p>
+          {result.errorsTruncated && <p className="text-sm">Chỉ hiển thị 1.000 lỗi đầu. Hãy sửa rồi kiểm tra lại, hoặc tải tệp lỗi để xem đủ.</p>}
+          {downloadError && <p role="alert" className="text-danger-700">{downloadError}</p>}
+          <ImportErrorsTable errors={result.errors} />
+        </section>
+      )}
+      <PreviewTable rows={result.preview.slice(0, 20)} />
+      <div className="flex flex-wrap items-start justify-between gap-3 border-t border-line pt-3">
+        <Button onClick={onBack}>Kiểm tra lại với tệp khác</Button>
+        <div className="flex flex-col items-end gap-1">
+          <Button variant="primary" disabled={locked} aria-describedby="import-lock-reason" onClick={() => setConfirming(true)}>
+            Xác nhận nhập {formatNumber(toWrite)} dòng
+          </Button>
+          {locked && (
+            <p id="import-lock-reason" className="max-w-md text-right text-sm text-ink-600">
+              {result.errorRows > 0
+                ? `Còn ${formatNumber(result.errorRows)} dòng lỗi. Hãy sửa tệp rồi kiểm tra lại — hệ thống nhập toàn bộ hoặc không dòng nào.`
+                : expired
+                  ? 'Phiên kiểm tra đã hết hạn, hãy tải tệp lên lại.'
+                  : 'Không có dòng nào để nhập.'}
+            </p>
+          )}
+        </div>
+      </div>
+      {confirming && <ConfirmDialog result={result} fileName={file.name} onCancel={() => setConfirming(false)} onConfirm={() => void runCommit()} />}
+    </div>
+  );
+}

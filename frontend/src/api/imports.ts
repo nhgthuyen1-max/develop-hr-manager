@@ -1,0 +1,153 @@
+import { apiFetch } from './client';
+import { downloadBlob, saveBlob, type DownloadedFile } from './download';
+import type { Page } from './employees';
+import { todayCompact } from '../utils/date';
+
+export type ImportTarget = 'employees' | 'function';
+export type ImportMode = 'CREATE' | 'UPDATE' | 'UPSERT';
+export type DuplicatePolicy = 'SKIP' | 'ALLOW';
+export type ImportStatus = 'VALIDATED' | 'COMMITTING' | 'COMMITTED' | 'ROLLED_BACK' | 'FAILED' | 'RESTORE_FAILED' | 'EXPIRED';
+
+/** Một lỗi ô/dòng; `row` là số hàng thật trong Excel. */
+export interface RowIssue {
+  row: number;
+  column: string;
+  key: string;
+  label: string;
+  value: string | null;
+  message: string;
+}
+
+export type PreviewStatus = 'OK' | 'ERROR' | 'DUPLICATE' | 'CREATE' | 'UPDATE' | 'UNCHANGED';
+
+export interface PreviewRow {
+  row: number;
+  status: PreviewStatus;
+  values: Record<string, string | null>;
+  errors: string[];
+}
+
+export interface ValidateResult {
+  importId: string;
+  status: ImportStatus;
+  target: ImportTarget;
+  mode: ImportMode;
+  duplicatePolicy: DuplicatePolicy;
+  totalRows: number;
+  validRows: number;
+  errorRows: number;
+  duplicateRows: number;
+  toCreate: number;
+  toUpdate: number;
+  unchanged: number;
+  warnings: string[];
+  errors: RowIssue[];
+  errorsTruncated: boolean;
+  preview: PreviewRow[];
+}
+
+export interface ValidateParams {
+  target: ImportTarget;
+  functionId?: number;
+  mode: ImportMode;
+  duplicatePolicy: DuplicatePolicy;
+}
+
+export interface CommitResult {
+  created: number;
+  updated: number;
+  unchanged: number;
+  skipped: number;
+  backupId: string;
+}
+
+export interface ImportSummary {
+  id: string;
+  target: ImportTarget;
+  functionId: number | null;
+  mode: ImportMode;
+  duplicatePolicy: DuplicatePolicy;
+  fileName: string;
+  status: ImportStatus;
+  totalRows: number;
+  validRows: number;
+  errorRows: number;
+  duplicateRows: number;
+  created: number;
+  updated: number;
+  unchanged: number;
+  skipped: number;
+  createdAt: string;
+  expiresAt: string | null;
+  committedAt: string | null;
+  finishedAt: string | null;
+}
+
+export interface ImportHistoryRow extends ImportSummary {
+  user: { id: number; fullName: string };
+  functionName: string | null;
+}
+
+export interface ImportDetail extends ImportSummary {
+  backupId: string | null;
+  failedRow: number | null;
+  rollbackMethod: 'TRANSACTION' | 'SNAPSHOT' | string | null;
+  message: string | null;
+  /** Chỉ ADMIN. */
+  backupPath?: string;
+  warnings: string[];
+  filesAvailable: boolean;
+  errors: Page<RowIssue>;
+}
+
+export interface HistoryFilters {
+  userId?: number;
+  target?: ImportTarget;
+  status?: ImportStatus;
+  from?: string;
+  to?: string;
+}
+
+export const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
+
+export const templatePath = (target: ImportTarget, functionId?: number): string =>
+  target === 'employees' ? '/imports/templates/employees' : `/imports/templates/functions/${functionId}`;
+
+/** Tải biểu mẫu và lưu xuống máy; tên lấy từ `Content-Disposition`, không có thì tự đặt. */
+export async function downloadTemplate(target: ImportTarget, functionId?: number, functionCode?: string): Promise<void> {
+  const file = await downloadBlob(templatePath(target, functionId));
+  const fallback = target === 'employees' ? `mau-nhap-ho-so-${todayCompact()}.xlsx` : `mau-nhap-${functionCode ?? functionId}-${todayCompact()}.xlsx`;
+  saveBlob(file.blob, file.fileName ?? fallback);
+}
+
+export const errorFilePath = (importId: string): string => `/imports/${encodeURIComponent(importId)}/error-file`;
+
+export const downloadErrorFile = (importId: string): Promise<DownloadedFile> => downloadBlob(errorFilePath(importId));
+
+export function validateImport(file: File, params: ValidateParams): Promise<ValidateResult> {
+  const form = new FormData();
+  form.append('file', file);
+  form.append('target', params.target);
+  if (params.functionId !== undefined) form.append('functionId', String(params.functionId));
+  form.append('mode', params.mode);
+  form.append('duplicatePolicy', params.duplicatePolicy);
+  return apiFetch('/imports/validate', { method: 'POST', body: form });
+}
+
+export const commitImport = (importId: string): Promise<CommitResult> => apiFetch(`/imports/${encodeURIComponent(importId)}/commit`, { method: 'POST' });
+
+export const fetchImportDetail = (importId: string, page = 1, pageSize = 100): Promise<ImportDetail> =>
+  apiFetch(`/imports/${encodeURIComponent(importId)}`, { query: { page, pageSize } });
+
+export const fetchImports = (filters: HistoryFilters, page: number, pageSize: number): Promise<Page<ImportHistoryRow>> =>
+  apiFetch('/imports', { query: { ...filters, page, pageSize } });
+
+export const STATUS_LABEL: Record<ImportStatus, string> = {
+  VALIDATED: 'Chờ xác nhận',
+  COMMITTING: 'Đang nhập',
+  COMMITTED: 'Thành công',
+  ROLLED_BACK: 'Đã khôi phục',
+  FAILED: 'Thất bại',
+  RESTORE_FAILED: 'Khôi phục thất bại',
+  EXPIRED: 'Hết hạn',
+};

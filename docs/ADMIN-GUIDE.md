@@ -1,0 +1,313 @@
+# Hướng dẫn sử dụng dành cho quản trị viên (ADMIN)
+
+Tài liệu này dành cho người giữ vai trò **ADMIN** của hệ thống quản lý nhân sự. Cách cài đặt trên máy chủ Windows nằm ở tài liệu của cán bộ IT (`docs/INSTALL-WINDOWS.md`).
+
+Menu bên trái có nhóm **QUẢN TRỊ** (chỉ ADMIN thấy): Chức năng, Danh mục, Tài khoản, Nhật ký, Thùng rác, Hệ thống. Người dùng thường (USER) chỉ thấy Nhân sự, Nhập từ Excel, Thống kê.
+
+| Thao tác | ADMIN | USER |
+|----------|:-----:|:----:|
+| Xem danh sách, hồ sơ, thống kê, xuất Excel, tải tệp | có | có |
+| Thêm/sửa hồ sơ, ảnh, bản ghi chức năng, tải tệp lên | có | có |
+| Đổi Mã CBVC của hồ sơ đã có | có | không |
+| Nhập Excel: bản ghi chức năng; hồ sơ chế độ "Chỉ thêm mới"; xem lịch sử nhập của mình | có | có |
+| Nhập hồ sơ chế độ "Chỉ cập nhật" / "Thêm mới hoặc cập nhật"; xem lịch sử nhập của mọi người | có | không |
+| Mọi thao tác xóa, thùng rác, khôi phục | có | không |
+| Chức năng, trường, danh mục, tài khoản, nhật ký, sao lưu | có | không |
+
+---
+
+## 1. Đăng nhập lần đầu và quản lý tài khoản
+
+- Tài khoản `admin` được tạo khi cài đặt, **mật khẩu ngẫu nhiên chỉ in ra một lần** trong màn hình cài đặt. Hãy ghi lại. Ở lần đăng nhập đầu hệ thống bắt đổi mật khẩu.
+- Mật khẩu hợp lệ: từ 8 đến 128 ký tự, có cả chữ và số.
+- Vào **Tài khoản** để:
+  - **Thêm tài khoản**: tên đăng nhập (3–50 ký tự: chữ, số, dấu chấm, gạch dưới, gạch ngang), họ tên, mật khẩu ban đầu, vai trò (ADMIN hoặc USER). Người dùng mới phải đổi mật khẩu ở lần đăng nhập đầu.
+  - **Sửa**: đổi họ tên, vai trò. Không thể tự hạ quyền của chính mình.
+  - **Khóa / Mở khóa**: tài khoản bị khóa không đăng nhập được. Không thể tự khóa chính mình.
+  - **Đặt lại mật khẩu**: đặt mật khẩu mới khi người dùng quên; họ sẽ phải đổi lại khi đăng nhập.
+- Nhập sai mật khẩu nhiều lần sẽ bị khóa tạm thời (hệ thống báo thời gian chờ). Mọi lần đăng nhập sai được ghi vào Nhật ký.
+- Nên có ít nhất hai tài khoản ADMIN để phòng khi một người vắng mặt.
+
+## 2. Danh mục chung
+
+Vào **Danh mục**. Chọn nhóm ở bên trái (Đơn vị, Khoa/phòng, Chức vụ, Chức danh nghề nghiệp, Loại nhân viên, Loại lao động, Công việc chính, Dân tộc, Quốc tịch, Tôn giáo, Nơi cấp giấy tờ, Tình trạng hôn nhân, Trình độ văn hóa, Loại chuyên khoa, Nhóm chuyên khoa, Nhóm quản lý nhà nước, Nhóm lãnh đạo), thêm/sửa mục ở bên phải.
+
+- Mỗi mục có **Mã** (không đổi được sau khi tạo), **Tên**, thứ tự và công tắc **hiển thị**.
+- **Khoa/phòng** luôn thuộc một đơn vị; nhân viên chỉ chọn được khoa/phòng của đơn vị mình.
+- **Mã là khóa nhập liệu**: biểu mẫu Excel dùng mã này. Vì vậy không đổi mã mục đang dùng (hệ thống cũng không cho đổi).
+- Muốn ngừng dùng một mục mà vẫn giữ dữ liệu cũ: **tắt hiển thị** thay vì xóa. Hồ sơ đã dùng mục đó vẫn hiện "(đã ẩn)", chỉ là không chọn được cho dữ liệu mới.
+- Xóa một mục đang được dùng, hoặc xóa đơn vị còn khoa/phòng, bị từ chối kèm lý do. Xóa luôn qua 2 bước (mục 7).
+
+## 3. Mã CBVC
+
+Mã CBVC là **định danh nghiệp vụ chính** của mỗi nhân sự.
+
+- **Bắt buộc**, tối đa 20 ký tự. Hệ thống tự cắt khoảng trắng hai đầu và đổi thành **IN HOA** (nhập `nv001` thì lưu `NV001`).
+- **Duy nhất, không phân biệt hoa/thường**: `NV001` và `nv001` là một mã. Nhập trùng sẽ báo "Mã CBVC đã tồn tại".
+- **Duy nhất kể cả hồ sơ đã xóa**: mã của hồ sơ nằm trong Thùng rác vẫn bị giữ. Nếu cần dùng lại, hãy khôi phục hồ sơ đó từ Thùng rác.
+- **Không cấp lại**: mã cũ sau khi đổi mã cũng không được gán cho người khác.
+- **Đổi mã** (chỉ ADMIN): mở hồ sơ ở chế độ sửa, bấm **Đổi mã** cạnh ô Mã CBVC, nhập mã mới, xác nhận. Hệ quả:
+  - Toàn bộ bản ghi chức năng, ảnh, tệp, lịch sử vẫn gắn với đúng người (hệ thống liên kết bằng mã số nội bộ, không bằng Mã CBVC).
+  - Mỗi lần đổi được ghi vào lịch sử hồ sơ và Nhật ký.
+  - Tìm kiếm và nhập Excel từ nay dùng mã mới; mã cũ không dùng lại được. Các tệp Excel đã chuẩn bị sẵn với mã cũ sẽ báo lỗi, cần cập nhật mã.
+  - Nhập Excel chế độ cập nhật **không** đổi được Mã CBVC.
+- **Dùng mã để làm gì**: ô "Mở theo Mã CBVC" trên thanh trên cùng (phím `/` để nhảy tới ô này) mở thẳng hồ sơ; địa chỉ `/employees/code/<mã>` cũng vậy. Ô tìm kiếm ở danh sách đưa người có đúng mã lên đầu. Nhập Excel xác định người theo cột Mã CBVC; xuất Excel có cột Mã CBVC đầu tiên.
+
+## 4. Tạo chức năng và trường
+
+"Chức năng" là một nhóm dữ liệu gắn với nhân sự, ví dụ Khen thưởng, Kỷ luật, Chứng chỉ hành nghề. Mỗi chức năng hiện thành một tab trong hồ sơ. Bạn tạo thêm chức năng và trường **mà không cần sửa code**.
+
+Vào **Chức năng** rồi **Thêm chức năng**: nhập tên, (tùy chọn) mã chức năng, thứ tự tab và mô tả. Mã dùng trong tên tệp biểu mẫu nhập và **không đổi được** sau khi tạo; nếu để trống, hệ thống tự sinh từ tên. Sau khi tạo, bạn vào trang thiết kế gồm 3 tab: **Trường**, **Danh mục**, **Xem trước**. Công tắc **Đang dùng** ẩn/hiện chức năng với người dùng.
+
+### 4.1 Các kiểu trường
+
+| Kiểu | Dùng cho | Tùy chọn |
+|------|----------|----------|
+| Văn bản | Số quyết định, nơi cấp, ghi chú | Nhiều dòng, độ dài tối đa (500 ký tự một dòng; 4.000 nhiều dòng) |
+| Số | Số tiền, số năm | Số nguyên, nhỏ nhất, lớn nhất |
+| Ngày | Ngày cấp, ngày hết hạn | Nhập và hiển thị `dd/MM/yyyy` |
+| Danh mục | Chọn một mục trong danh sách riêng của chức năng | Chọn danh mục (xem mục 5) |
+| Hộp chọn | Có/không | |
+| Tệp đính kèm | Bản scan văn bằng, quyết định | PDF, DOC, DOCX, XLS, XLSX, JPG, PNG, tối đa 10 MB |
+
+### 4.2 Các tùy chọn chung của trường
+
+- **Nhãn**: tên hiển thị. **Khóa (key)** được sinh từ nhãn và **không đổi** sau khi tạo (dùng làm mã kỹ thuật cho biểu mẫu Excel và dữ liệu).
+- **Bắt buộc**: khi lưu bản ghi phải có giá trị. Nếu bật "bắt buộc" cho trường đã có dữ liệu, hệ thống cảnh báo **số bản ghi cũ đang thiếu giá trị** (các bản ghi đó vẫn giữ nguyên, nhưng lần sửa sau sẽ bị yêu cầu điền).
+- **Cho phép lọc**: trường được đưa vào bộ lọc "Lọc theo chức năng" ở danh sách nhân sự và (với trường Danh mục) vào thống kê. **Mỗi chức năng tối đa 8 trường cho phép lọc**, tổng tối đa 40 trường; trang thiết kế hiển thị "n/40 trường, n/8 trường lọc". Bật/tắt lọc trên trường đã có dữ liệu sẽ dựng lại chỉ mục lọc, có thể mất vài giây.
+- **Hiện ở bảng**: trường xuất hiện thành cột trong bảng bản ghi của tab. Nên chỉ chọn 3–5 trường quan trọng nhất.
+- **Thứ tự**: dùng nút **Chuyển lên / Chuyển xuống** để sắp xếp; thứ tự này quyết định thứ tự trên form, bảng và cột trong biểu mẫu Excel.
+
+### 4.3 Vì sao không đổi được kiểu trường
+
+Dữ liệu của mọi bản ghi được lưu theo từng kiểu (ví dụ danh mục lưu mã mục, ngày lưu theo chuẩn năm-tháng-ngày, tệp lưu mã tệp). Đổi kiểu sau khi đã có dữ liệu sẽ làm giá trị cũ vô nghĩa, nên hệ thống từ chối (lỗi 409). Nếu nhầm kiểu: tạo trường mới đúng kiểu, nhập lại hoặc chuyển dữ liệu, rồi xóa trường cũ.
+
+### 4.4 Xem trước
+
+Tab **Xem trước** hiển thị form đúng như người dùng sẽ thấy. Hãy kiểm tra trước khi thông báo cho người dùng.
+
+## 5. Danh mục riêng của chức năng
+
+Trường kiểu **Danh mục** chọn từ danh sách riêng của chính chức năng (khác với Danh mục chung ở mục 2).
+
+1. Trong trang thiết kế chức năng, mở tab **Danh mục**, bấm **Thêm danh mục** và đặt tên (ví dụ "Loại chứng chỉ").
+2. Chọn danh mục, bấm **Thêm mục**, nhập **Mã** (không đổi được, nên đặt ngắn, không dấu, ví dụ `CCHN`) và **Tên**.
+3. Ở tab **Trường**, thêm trường kiểu Danh mục và chọn danh mục vừa tạo.
+
+Mục không bao giờ bị xóa cứng, nên dữ liệu cũ luôn hiển thị được tên. Dùng công tắc **Hiển thị** để ngừng cho chọn mục đó cho dữ liệu mới (dữ liệu cũ hiện "(đã ẩn)"). Không đổi mã mục đang dùng trong biểu mẫu Excel đã phát cho người khác.
+
+## 6. Tìm kiếm và thống kê trên dữ liệu chức năng: những giới hạn cần biết
+
+Dữ liệu chức năng lưu dạng linh hoạt, nên có giới hạn so với thông tin chung:
+
+- **Lọc** chỉ dùng được với các trường đã bật **Cho phép lọc** (tối đa 8 trường mỗi chức năng).
+- **Thống kê theo chức năng** chỉ áp dụng cho trường kiểu **Danh mục** có bật "Cho phép lọc". Bốn nhóm thống kê cố định (khoa/phòng, loại nhân viên, giới tính, nhóm tuổi) chỉ tính nhân sự đang làm việc.
+- **Sắp xếp** danh sách nhân sự chỉ theo các cột thông tin chung, không theo trường chức năng.
+- **Tìm kiếm văn bản trong bản ghi**: ô Tìm kiếm của danh sách chỉ quét nội dung các bản ghi khi bạn bật **Tìm cả trong dữ liệu chức năng**. Việc này chậm hơn tìm theo tên/mã, nên bật khi cần.
+- **Xuất Excel**: tối đa 5.000 nhân sự một lần và tối đa 5 chức năng đính kèm (mỗi chức năng thành một sheet). Hãy lọc nhỏ lại nếu vượt giới hạn.
+- Tìm theo văn bản không phân biệt hoa/thường và dấu tiếng Việt.
+
+## 7. Xóa 2 bước, Thùng rác và hậu quả khi xóa
+
+Mọi thao tác xóa (hồ sơ, bản ghi, chức năng, trường, danh mục, mục danh mục, đơn vị, khoa/phòng, mục danh mục chung) **chỉ ADMIN** làm được và luôn qua hai bước:
+
+1. **Bước 1**: hộp thoại nêu **tác động** (ví dụ "sẽ ẩn 120 bản ghi"). Đọc kỹ rồi bấm **Tiếp tục**. Nếu có ràng buộc (ví dụ đơn vị còn khoa/phòng) hệ thống báo lý do và không cho tiếp tục.
+2. **Bước 2**: gõ lại đúng chuỗi xác nhận hiển thị trên hộp thoại (mã hoặc khóa của mục cần xóa; riêng bản ghi là `XOA`), rồi bấm **Xóa khỏi danh sách**. Phiên xác nhận hết hạn sau **5 phút**; hết hạn thì bấm **Làm lại từ đầu**.
+
+Xóa ở đây là **xóa mềm**: dữ liệu vẫn nằm trong hệ thống và khôi phục được. Hệ thống không có xóa vĩnh viễn qua giao diện.
+
+### 7.1 Thùng rác
+
+Vào **Thùng rác**: lọc theo loại, bấm **Khôi phục** ở dòng cần lấy lại. Hồ sơ hiện kèm Mã CBVC. Khôi phục có thể bị từ chối (409) nếu xung đột, ví dụ khôi phục trường khi đã có trường khác cùng khóa đang hoạt động.
+
+### 7.2 Hậu quả khi xóa
+
+| Xóa | Hậu quả | Khôi phục |
+|-----|---------|-----------|
+| Hồ sơ | Hồ sơ và mọi bản ghi của nó biến mất khỏi danh sách, thống kê, xuất. **Mã CBVC vẫn bị giữ**, không cấp lại | Thùng rác |
+| Bản ghi chức năng | Biến mất khỏi tab, lọc, xuất | Thùng rác |
+| Chức năng | Tab biến mất khỏi mọi hồ sơ, kèm toàn bộ bản ghi của chức năng | Thùng rác |
+| **Trường đã có dữ liệu** | Trường biến mất khỏi form, bảng, bộ lọc, xuất Excel và biểu mẫu nhập. **Giá trị đã nhập vẫn được giữ trong cơ sở dữ liệu** (không hiển thị, không kiểm tra) để khôi phục được | Thùng rác (chỉ khi chưa có trường khác cùng khóa) |
+| Danh mục / mục danh mục riêng | Danh mục đang gắn với trường thì không xóa được (409). Xóa mục: dữ liệu cũ vẫn phân giải được tên | Thùng rác |
+
+Lưu ý: sau khi xóa trường, các biểu mẫu Excel đã tải trước đó có thể còn cột của trường này; cột không còn tồn tại sẽ không được nhập (xem mục 8.9).
+
+## 8. Nhập dữ liệu từ Excel (`.xlsx`)
+
+Menu **Nhập từ Excel** (cả ADMIN và USER dùng được, với quyền khác nhau như bảng đầu tài liệu). Quy trình luôn gồm: **tải biểu mẫu → điền → kiểm tra → xác nhận**.
+
+### 8.1 Chỉ nhận tệp `.xlsx`
+
+Hệ thống **chỉ nhận `.xlsx`**. Tệp `.xls` (Excel cũ), `.csv` hay định dạng khác bị từ chối ngay khi chọn tệp (không gửi lên máy chủ), kèm hướng dẫn. Cách chuyển:
+
+1. Mở tệp `.xls` hoặc `.csv` bằng Excel.
+2. Chọn **Tệp (File) → Lưu thành (Save As)**.
+3. Ở ô loại tệp chọn **Excel Workbook (*.xlsx)** rồi lưu.
+4. Tải tệp `.xlsx` mới lên.
+
+Giới hạn: **tối đa 10.000 dòng và 10 MB** mỗi tệp. Tệp vượt giới hạn cần chia nhỏ.
+
+### 8.2 Chọn đối tượng và tải biểu mẫu
+
+Bước ① chọn **Hồ sơ nhân sự (thông tin chung)** hoặc một **Chức năng**, rồi bấm **Tải biểu mẫu**. Chức năng không nhập được hiển thị mờ kèm lý do. Chức năng có **trường tệp bắt buộc** không hỗ trợ nhập từ Excel. Trường tệp **không** có cột trong biểu mẫu (tệp phải tải lên từng bản ghi trên giao diện).
+
+Biểu mẫu có các sheet:
+
+- **Dữ liệu**: nơi bạn điền. **Hàng 1** là tên cột (cột bắt buộc có dấu `*`); **hàng 2** là mã kỹ thuật; **dữ liệu bắt đầu từ hàng 3**. **Không sửa, không xóa, không chèn thêm hai hàng tiêu đề và không đổi thứ tự/xóa cột.**
+- **Hướng dẫn**: quy tắc chung và mô tả từng cột.
+- **Danh mục**: bảng **Mã** và **Tên** của mọi danh mục dùng trong biểu mẫu (đơn vị, khoa/phòng, chức vụ… hoặc danh mục riêng của chức năng).
+- `_meta` (ẩn): thông tin để hệ thống nhận biết biểu mẫu thuộc đối tượng nào và phiên bản định nghĩa nào. Đừng xóa.
+
+### 8.3 Cách điền
+
+- **Mã CBVC** (cột đầu) là bắt buộc ở mọi dòng; hệ thống chuẩn hóa như ở mục 3.
+- Cột danh mục: nhập **MÃ** (không phải tên) lấy từ sheet **Danh mục**, ví dụ `CCHN`, không phải "Chứng chỉ hành nghề khám bệnh". Mã không phân biệt hoa/thường nhưng phải tồn tại.
+- Cột ngày: nhập `dd/MM/yyyy` (ví dụ `15/05/1990`) hoặc ô kiểu ngày của Excel.
+- Giới tính, đơn vị, khoa/phòng, loại nhân viên… theo sheet Danh mục. Khoa/phòng phải thuộc đúng đơn vị đã nhập.
+- Hộp chọn: điền giá trị có/không theo mô tả trong sheet Hướng dẫn.
+- Công thức trong ô không được chấp nhận (chỉ nhập giá trị).
+
+### 8.4 Ba chế độ nhập hồ sơ nhân sự
+
+| Chế độ | Ý nghĩa | Ai dùng |
+|--------|---------|---------|
+| **Chỉ thêm mới** (mặc định) | Mã CBVC chưa có thì tạo hồ sơ; đã có (kể cả khác hoa/thường, kể cả hồ sơ đã xóa hoặc mã cũ đã đổi) thì báo lỗi dòng | ADMIN, USER |
+| **Chỉ cập nhật** | Mã CBVC phải đã có; ghi đè những ô có giá trị | Chỉ ADMIN |
+| **Thêm mới hoặc cập nhật** | Có mã thì cập nhật, chưa có thì thêm mới | Chỉ ADMIN |
+
+Nhập **bản ghi chức năng** chỉ **thêm mới**: không sửa hay xóa bản ghi đã có.
+
+### 8.5 Ô trống khi cập nhật
+
+Khi cập nhật hồ sơ (chế độ cập nhật hoặc thêm-hoặc-cập-nhật), **ô trống hoặc cột để trống = giữ nguyên** giá trị cũ. Nhập Excel **không thể xóa** giá trị; muốn xóa hãy sửa trên form hồ sơ. Chế độ cập nhật cũng không đổi được Mã CBVC. Vì vậy với biểu mẫu cập nhật, chỉ cần điền Mã CBVC và các cột muốn đổi.
+
+### 8.6 Toàn bộ hoặc không, và xử lý trùng
+
+- Bước **Kiểm tra tệp** không ghi gì vào dữ liệu. Còn **bất kỳ dòng lỗi nào** thì nút **Xác nhận nhập** bị khóa. Hệ thống nhập **toàn bộ hoặc không dòng nào**, không nhập một phần.
+- Màn hình kết quả có các thẻ số liệu: tổng dòng, hợp lệ, lỗi, trùng, thêm mới, cập nhật, không đổi; bảng lỗi (Dòng, Cột, Giá trị, Lỗi) có phân trang và lọc theo cột; xem trước 20 dòng.
+- **Trùng** (bản ghi chức năng): dòng trùng hoàn toàn với bản ghi đã có của nhân sự đó, hoặc trùng một dòng khác trong tệp, được đánh dấu "Trùng" và **mặc định bị bỏ qua** (không phải lỗi). Tick **Vẫn nhập dòng trùng** nếu bạn thực sự muốn thêm.
+- Phiên kiểm tra hết hạn sau **30 phút**; hết hạn phải tải tệp lên lại.
+
+### 8.7 Đọc và dùng tệp lỗi
+
+Bấm **Tải tệp lỗi** để nhận tệp Excel chứa các dòng lỗi kèm cột "Lỗi" giải thích. Cách dùng: sửa trực tiếp theo thông báo (thường là mã danh mục sai, ngày sai định dạng, thiếu Mã CBVC, khoa/phòng không thuộc đơn vị), **giữ nguyên hàng 1–2**, rồi bấm **Kiểm tra lại với tệp khác** và tải tệp đã sửa. Lặp lại tới khi 0 lỗi.
+
+### 8.8 Sao lưu tự động, tạm khóa ghi, tự khôi phục
+
+Khi bấm **Xác nhận nhập** (rồi **Nhập dữ liệu**), hệ thống:
+
+1. **Tạm dừng thao tác lưu của mọi người** (cổng ghi đóng). Người khác vẫn xem được; nếu bấm lưu sẽ thấy thông báo hệ thống đang nhập, form giữ nguyên dữ liệu đã gõ và có nút **Thử lại**. Với tệp 10.000 dòng, thời gian khóa **tối đa khoảng 20 giây**; tệp nhỏ chỉ vài giây.
+2. Kiểm tra lại dữ liệu lần cuối.
+3. **Sao lưu toàn bộ cơ sở dữ liệu** (bản "Trước khi nhập").
+4. Ghi dữ liệu. Nếu **bất kỳ dòng nào lỗi**, hệ thống dừng ngay và **tự đưa dữ liệu về trạng thái trước khi nhập**; không dòng nào được giữ lại.
+5. Mở lại cổng ghi.
+
+Chỉ **một** lượt nhập chạy tại một thời điểm; người thứ hai nhận thông báo "đang có người nhập" và thử lại sau. Màn hình **Hệ thống** có ô **Trạng thái ghi** cho biết ai đang nhập.
+
+**Nên nhập tệp lớn (hàng nghìn dòng) ngoài giờ cao điểm** để tránh làm người khác chờ.
+
+### 8.9 Các trạng thái của một phiên nhập và việc cần làm
+
+Xem ở **Nhập từ Excel → Lịch sử nhập**.
+
+| Trạng thái | Ý nghĩa | Việc cần làm |
+|------------|---------|--------------|
+| Chờ xác nhận | Đã kiểm tra, chưa ghi | Xác nhận hoặc bỏ |
+| Đang nhập | Đang ghi | Chờ |
+| Thành công | Đã ghi; có mã bản sao lưu trước khi nhập | Kiểm tra dữ liệu ở danh sách/hồ sơ |
+| **Đã khôi phục** | Gặp lỗi khi ghi; **không dòng nào được ghi, dữ liệu đã trở về trước khi nhập** | Mở phiên, đọc dòng/cột gây lỗi, **Tải tệp lỗi**, sửa tệp rồi **Kiểm tra lại**. Không cần khôi phục thủ công |
+| **Thất bại** | Không tạo được bản sao lưu trước khi nhập, **chưa ghi gì** | Thử lại; nếu vẫn lỗi, kiểm tra dung lượng ổ đĩa của máy chủ hoặc báo IT |
+| **Khôi phục thất bại** | **Lỗi nghiêm trọng**: nhập lỗi và hệ thống không tự đưa dữ liệu về được. Hệ thống chuyển **chế độ bảo trì** (không ai lưu được) và giữ nguyên bản sao lưu | **Báo IT ngay.** IT dùng lệnh `restore.cmd "<đường dẫn bản sao lưu>"` (màn hình **Hệ thống** và màn hình kết quả hiển thị đường dẫn và lệnh, có nút sao chép). Đừng thử nhập lại cho đến khi IT xác nhận đã khôi phục |
+| Hết hạn | Quá 30 phút chưa xác nhận | Tải tệp lên lại |
+
+Các lỗi khác khi xác nhận: **409** dữ liệu thay đổi giữa lúc kiểm tra và xác nhận (xem danh sách lỗi mới và kiểm tra lại); **410** phiên đã hết hạn; **429** thao tác quá nhanh (đợi rồi thử lại); lỗi mạng giữa chừng (hệ thống tự kiểm tra kết quả, vào Lịch sử nhập để xác nhận).
+
+### 8.10 Biểu mẫu cũ sau khi đổi trường
+
+Biểu mẫu mang "dấu vân tay" của định nghĩa lúc tải. Nếu sau đó bạn thêm/xóa/đổi trường, khi tải tệp cũ hệ thống cảnh báo **"Biểu mẫu cũ, định nghĩa đã thay đổi"**. Cột vẫn được ghép theo **mã kỹ thuật ở hàng 2**: cột còn tồn tại vẫn nhập được, cột của trường đã xóa bị bỏ qua, trường mới bắt buộc sẽ báo thiếu. Cách an toàn nhất: **tải lại biểu mẫu mới** sau mỗi lần đổi trường và chuyển dữ liệu sang. Biểu mẫu của chức năng khác (hoặc của hồ sơ nhân sự) bị từ chối: "Biểu mẫu không đúng đối tượng/chức năng".
+
+### 8.11 Tra lịch sử nhập và Nhật ký
+
+- **Lịch sử nhập** (`/import/history`): USER thấy phiên của mình; ADMIN thấy của mọi người và lọc theo người, theo trạng thái. Mở một phiên để xem số liệu, lỗi, tải tệp lỗi.
+- **Nhật ký** ghi mỗi lần nhập thành công là hành động **Nhập Excel** (`IMPORT`, kèm tên tệp, số dòng thêm/cập nhật) và mỗi lần tự khôi phục là **Hoàn tác nhập Excel** (`IMPORT_ROLLBACK`, kèm lý do). Lọc theo hành động này ở trang Nhật ký để rà soát.
+
+## 9. Nhật ký
+
+Vào **Nhật ký**: mọi thay đổi quan trọng (tạo, sửa, xóa, khôi phục, nhập Excel, hoàn tác nhập, đăng nhập sai, sao lưu) kèm người thực hiện và thời gian. Có thể:
+
+- Lọc theo **người**, **hành động**, **đối tượng**, khoảng thời gian và theo **Mã CBVC**.
+- Mở một dòng để xem **giá trị trước/sau** từng trường. Các lần **đổi Mã CBVC** hiển thị mã cũ → mã mới.
+- Lịch sử thay đổi của từng hồ sơ cũng nằm ở trang xem hồ sơ (ADMIN).
+
+Nhật ký chỉ đọc, không sửa hay xóa được.
+
+## 10. Sao lưu và khôi phục
+
+Vào **Hệ thống**.
+
+- **Sao lưu tự động hằng ngày** lúc 23:00 (đổi bằng `BACKUP_TIME` trong `.env`). Bản chụp được lấy khi hệ thống vẫn chạy bình thường, kèm các tệp đính kèm mới. Giữ 30 bản gần nhất (`BACKUP_KEEP`).
+- **Sao lưu ngay**: bấm nút để tạo bản **Thủ công**. Khi hệ thống đang nhập Excel, nút báo "đang nhập dữ liệu, thử lại sau".
+- Danh sách bản sao lưu có cột **Loại** và bộ lọc:
+  - **Hằng ngày**, **Thủ công**.
+  - **Trước khi nhập**: do hệ thống tự tạo ngay trước mỗi lần nhập Excel, có liên kết tới phiên nhập tương ứng. Giữ **10 bản** gần nhất (`IMPORT_BACKUP_KEEP`), xoay vòng riêng, không làm mất các bản hằng ngày. Trang có thể mở sẵn bộ lọc này bằng địa chỉ `/admin/system?kind=PRE_IMPORT` (liên kết "Xem bản sao lưu" trên màn hình kết quả nhập).
+- Mỗi bản có nút **tải xuống**. Nên định kỳ chép các bản sao lưu ra ổ ngoài hoặc máy khác.
+- **Trạng thái ghi**: `OPEN` (bình thường), đang nhập, đang khôi phục, hoặc **bảo trì: khôi phục thất bại** (xem mục 8.9).
+
+**Khôi phục dữ liệu** (do cán bộ IT, trên máy chủ): chạy `restore.cmd <tệp-sao-lưu.db>` (nhận cả bản trong thư mục `backups\pre-import\`). Lệnh dừng dịch vụ, giữ lại cơ sở dữ liệu hiện tại dưới tên `hr.db.before-restore`, chép bản sao lưu vào, kiểm tra tính toàn vẹn rồi khởi động lại dịch vụ. Khôi phục đưa dữ liệu về đúng thời điểm của bản sao lưu: mọi thay đổi sau đó sẽ mất, nên hãy báo mọi người trước.
+
+## 11. Ví dụ từng bước: chức năng "Chứng chỉ hành nghề" và nhập dữ liệu từ Excel
+
+Mục tiêu: theo dõi chứng chỉ hành nghề của nhân viên với 3 thông tin: **Loại chứng chỉ** (chọn từ danh sách), **Số chứng chỉ** (bắt buộc) và **Bản scan** (không bắt buộc).
+
+### Bước 1. Tạo chức năng
+
+1. Menu **Chức năng → Thêm chức năng**.
+2. Tên chức năng: `Chứng chỉ hành nghề`. Để trống mã (hệ thống tự sinh). Bấm **Lưu**. Hệ thống mở trang thiết kế của chức năng.
+
+### Bước 2. Tạo danh mục riêng "Loại chứng chỉ"
+
+1. Tab **Danh mục → Thêm danh mục**, tên `Loại chứng chỉ`, **Lưu**.
+2. Chọn danh mục, **Thêm mục**: mã `CCHN`, tên `Chứng chỉ hành nghề khám bệnh`.
+3. **Thêm mục** lần nữa: mã `CCDUOC`, tên `Chứng chỉ hành nghề dược`.
+
+### Bước 3. Thêm 3 trường
+
+Tab **Trường → Thêm trường**:
+
+1. Nhãn `Loại chứng chỉ`, kiểu **Danh mục**, chọn danh mục `Loại chứng chỉ`, tick **Bắt buộc** và **Cho phép lọc** (để lọc nhân sự theo loại chứng chỉ và thống kê). **Lưu**.
+2. Nhãn `Số chứng chỉ`, kiểu **Văn bản**, tick **Bắt buộc**. **Lưu**.
+3. Nhãn `Bản scan`, kiểu **Tệp đính kèm**, **không** tick Bắt buộc. **Lưu**. (Nếu để bắt buộc, chức năng sẽ không nhập được bằng Excel.)
+
+Tab **Xem trước** hiển thị form để kiểm tra. Tiêu đề tab chuyển thành "Trường (3)".
+
+### Bước 4. Nhập tay thử một bản ghi
+
+Mở một hồ sơ nhân sự, chọn tab **Chứng chỉ hành nghề**, **Thêm bản ghi**, chọn loại, nhập số, (tùy chọn) đính kèm bản scan. Nhân viên của bạn làm tương tự.
+
+### Bước 5. Nhập hàng loạt từ Excel
+
+1. Menu **Nhập từ Excel**. Ở bước ①, chọn **Chức năng: Chứng chỉ hành nghề**, bấm **Tải biểu mẫu**. Biểu mẫu có các cột Mã CBVC, Loại chứng chỉ, Số chứng chỉ (không có cột Bản scan vì là trường tệp).
+2. Mở biểu mẫu bằng Excel. Từ **hàng 3** điền mỗi dòng một chứng chỉ, ví dụ:
+
+   | Mã CBVC | Loại chứng chỉ | Số chứng chỉ |
+   |---------|----------------|--------------|
+   | NV001 | CCHN | CCHN-0001 |
+   | NV002 | CCDUOC | CCD-0002 |
+   | NV002 | CCHN | CCHN-0003 |
+
+   Cột Loại chứng chỉ nhập **mã** (`CCHN`, `CCDUOC`) theo sheet **Danh mục**. Lưu tệp ở dạng `.xlsx`.
+3. Bước ②: kéo thả tệp vào vùng tải lên (hoặc **Chọn tệp**). Nếu chọn nhầm `.csv`, hệ thống chặn và nhắc "Lưu thành .xlsx". Bấm **Kiểm tra tệp**.
+4. Nếu có lỗi (ví dụ một dòng ghi mã `SAI`), bảng lỗi chỉ rõ **dòng** và **cột**, nút **Xác nhận nhập** bị khóa. Sửa tệp (bấm **Tải tệp lỗi** nếu cần), chọn **Kiểm tra lại với tệp khác**, tải tệp đã sửa và kiểm tra cho tới khi 0 lỗi.
+5. Bấm **Xác nhận nhập 3 dòng**. Hộp thoại nêu số dòng sẽ thêm, thông báo hệ thống **sao lưu toàn bộ dữ liệu và tạm dừng lưu của mọi người tối đa khoảng 20 giây**. Bấm **Nhập dữ liệu**.
+6. Kết quả "Đã nhập xong: thêm mới 3…" kèm mã bản sao lưu trước khi nhập.
+7. Kiểm tra: mở hồ sơ NV001, tab Chứng chỉ hành nghề thấy bản ghi; ở danh sách nhân sự dùng **Lọc theo chức năng → Chứng chỉ hành nghề → Loại chứng chỉ → Chứng chỉ hành nghề dược** sẽ ra đúng những người có loại này; ở **Hệ thống** lọc loại **Trước khi nhập** thấy bản sao lưu vừa tạo; ở **Nhật ký** lọc hành động **Nhập Excel** thấy phiên vừa rồi.
+
+Nếu việc nhập gặp sự cố giữa chừng, hãy xem bảng trạng thái ở mục 8.9.
+
+## 12. Danh sách kiểm tra định kỳ cho ADMIN
+
+- Hằng tuần: xem **Hệ thống** để bảo đảm bản sao lưu hằng ngày vẫn được tạo; chép một bản ra nơi an toàn.
+- Khi có người nghỉ việc: **Khóa** tài khoản (không xóa) để giữ lịch sử.
+- Trước khi đổi/xóa trường hoặc danh mục: xem phần tác động ở hộp xóa, tải lại biểu mẫu Excel mới sau khi đổi.
+- Trước khi nhập tệp lớn: báo mọi người, chọn ngoài giờ cao điểm, và chắc chắn bản sao lưu gần nhất ở mục **Hệ thống** hợp lệ.
+- Sau mỗi lần nhập: rà phần **Lịch sử nhập** và **Nhật ký** (hành động Nhập Excel / Hoàn tác nhập Excel).

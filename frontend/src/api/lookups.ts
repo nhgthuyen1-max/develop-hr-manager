@@ -1,0 +1,56 @@
+import { useQuery } from '@tanstack/react-query';
+import type { ComboboxOption } from '../components/ui/Combobox';
+import { apiFetch } from './client';
+
+/** Mục của đơn vị, khoa/phòng, danh mục chung (backend `CodeListItem`). */
+export interface CodeItem {
+  id: number;
+  code: string;
+  name: string;
+  sortOrder: number;
+  isActive: boolean;
+  deleted: boolean;
+}
+
+export interface Department extends CodeItem {
+  unitId: number;
+}
+
+/** Loại danh mục chung dùng trong form hồ sơ (khớp `LOOKUP_TYPES` của backend). */
+export type LookupType =
+  | 'POSITION'
+  | 'PROFESSIONAL_TITLE'
+  | 'EMPLOYEE_TYPE'
+  | 'LABOR_TYPE'
+  | 'MAIN_JOB'
+  | 'ETHNICITY'
+  | 'NATIONALITY'
+  | 'RELIGION'
+  | 'ISSUE_PLACE'
+  | 'MARITAL_STATUS'
+  | 'EDUCATION_LEVEL'
+  | 'MEDICAL_SPECIALTY_TYPE'
+  | 'SPECIALTY_GROUP'
+  | 'STATE_MGMT_GROUP'
+  | 'LEADERSHIP_GROUP';
+
+// Lấy cả mục ẩn/đã xóa để giá trị hiện tại của hồ sơ vẫn hiện "(đã ẩn)"/"(đã xóa)"; Combobox tự giấu chúng khỏi danh sách chọn.
+const WITH_HIDDEN = { includeDeleted: true } as const;
+
+export const fetchUnits = async (): Promise<CodeItem[]> => (await apiFetch<{ data: CodeItem[] }>('/units', { query: WITH_HIDDEN })).data;
+
+export const fetchDepartments = async (unitId: number): Promise<Department[]> =>
+  (await apiFetch<{ data: Department[] }>('/departments', { query: { ...WITH_HIDDEN, unitId } })).data;
+
+export const fetchLookupItems = async (type: LookupType): Promise<CodeItem[]> =>
+  (await apiFetch<{ data: CodeItem[] }>(`/lookups/${type}`, { query: WITH_HIDDEN })).data;
+
+export const toOptions = (items: CodeItem[] | undefined): ComboboxOption[] =>
+  (items ?? []).map((item) => ({ value: item.id, label: item.name, code: item.code, isActive: item.isActive, deleted: item.deleted }));
+
+export const useUnits = () => useQuery({ queryKey: ['units'], queryFn: fetchUnits });
+
+export const useDepartments = (unitId: number | null) =>
+  useQuery({ queryKey: ['departments', unitId], queryFn: () => fetchDepartments(unitId as number), enabled: unitId !== null });
+
+export const useLookupItems = (type: LookupType) => useQuery({ queryKey: ['lookups', type], queryFn: () => fetchLookupItems(type) });

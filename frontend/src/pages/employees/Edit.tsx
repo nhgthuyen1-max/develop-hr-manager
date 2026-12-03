@@ -1,0 +1,365 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { ArrowLeft } from 'lucide-react';
+import { FormProvider, useForm, type Resolver } from 'react-hook-form';
+import { GATE_SAVE_MESSAGE, isApiError, isGateError } from '../../api/client';
+import { createEmployee, employeeQueryKey, fetchEmployee, updateEmployee, type EmployeeDetail } from '../../api/employees';
+import { errorMessage } from '../../api/errors';
+import { useFunctions } from '../../api/functions';
+import { useLoadedRecordCounts } from '../../api/records';
+import { useIsAdmin } from '../../auth/AuthProvider';
+import { PageHeader } from '../../components/layout/PageHeader';
+import { Button } from '../../components/ui/Button';
+import { ErrorState, Skeleton } from '../../components/ui/EmptyState';
+import { Input } from '../../components/ui/Input';
+import { PhotoUpload } from '../../components/ui/PhotoUpload';
+import { panelId, tabId, Tabs, type TabItem } from '../../components/ui/Tabs';
+import { useToast } from '../../components/ui/Toast';
+import { useUnsavedChangesGuard } from '../../components/ui/UnsavedChangesGuard';
+import { VersionConflictDialog } from '../../components/ui/VersionConflictDialog';
+import { RecordTab } from '../../features/dynamic/RecordTab';
+import { ResourceNotFound } from '../errors/ErrorPages';
+import { ChangeStaffCodeDialog } from './ChangeStaffCodeDialog';
+import { EmployeeField, fieldDomId, gridClass } from './EmployeeFields';
+import {
+  ALL_FIELDS,
+  buildEmployeeSchema,
+  cleanStaffCode,
+  INFO_TABS,
+  isVersionConflict,
+  splitServerErrors,
+  STAFF_CODE_MAX,
+  tabOfField,
+  toFormValues,
+  toPayload,
+  type EmployeeFormValues,
+} from './employeeForm';
+
+const TAB_PREFIX = 'employee-form';
+const KNOWN_KEYS: ReadonlySet<string> = new Set(['staffCode', ...ALL_FIELDS.map((spec) => spec.key)]);
+const FIELD_ORDER = ['staffCode', ...ALL_FIELDS.map((spec) => spec.key)];
+const FUNCTION_TAB_HINT = 'Lưu hồ sơ trước khi thêm dữ liệu này.';
+
+/** `/employees/new` và `/employees/:id/edit`. */
+export function EmployeeEditPage() {
+  const { id } = useParams();
+  if (id === undefined) return <EmployeeForm mode="create" />;
+  return <EmployeeEditLoader id={Number(id)} />;
+}
+
+function EmployeeEditLoader({ id }: { id: number }) {
+  const query = useQuery({ queryKey: employeeQueryKey(id), queryFn: () => fetchEmployee(id), enabled: Number.isInteger(id) && id > 0 });
+  if (!Number.isInteger(id) || id <= 0 || (isApiError(query.error) && query.error.status === 404)) {
+    return <ResourceNotFound title="Không tìm thấy hồ sơ" description="Hồ sơ không tồn tại hoặc đã bị xóa." />;
+  }
+  if (query.isError) return <ErrorState title="Không tải được hồ sơ" error={query.error} onRetry={() => void query.refetch()} />;
+  if (!query.data) {
+    return (
+      <>
+        <PageHeader title="Sửa hồ sơ nhân sự" />
+        <div role="status" aria-busy="true" className="flex flex-col gap-3">
+          <span className="sr-only">Đang tải dữ liệu…</span>
+          <Skeleton className="h-10 w-full" />
+          <Skeleton className="h-64 w-full" />
+        </div>
+      </>
+    );
+  }
+  return <EmployeeForm key={query.data.id} mode="edit" initial={query.data} />;
+}
+
+type Mode = 'create' | 'edit';
+
+function EmployeeForm({ mode, initial }: { mode: Mode; initial?: EmployeeDetail }) {
+  const navigate = useNavigate();
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const isAdmin = useIsAdmin();
+  const functions = useFunctions();
+  const schema = useMemo(() => buildEmployeeSchema(mode), [mode]);
+
+  const [employee, setEmployee] = useState<EmployeeDetail | undefined>(initial);
+  const baseline = useRef<EmployeeFormValues | null>(initial ? toFormValues(initial) : null);
+  const form = useForm<EmployeeFormValues>({
+    defaultValues: toFormValues(initial),
+    resolver: zodResolver(schema) as unknown as Resolver<EmployeeFormValues>,
+    mode: 'onBlur',
+    reValidateMode: 'onChange',
+  });
+  const { handleSubmit, register, reset, setError, setValue, watch, formState } = form;
+  const { errors, isDirty, isSubmitting } = formState;
+
+  const [tab, setTab] = useState<string>('info1');
+  const [visited, setVisited] = useState<Set<string>>(() => new Set(['info1']));
+  const [generalError, setGeneralError] = useState<string | null>(null);
+  const [conflict, setConflict] = useState(false);
+  const [reloading, setReloading] = useState(false);
+  const [changingCode, setChangingCode] = useState(false);
+  const [focusKey, setFocusKey] = useState<{ key: string } | null>(null);
+  const invalidDates = useRef(new Set<string>());
+  const guard = useUnsavedChangesGuard(isDirty);
+
+  const staffCodeValue = watch('staffCode') as string;
+  const fullNameValue = watch('fullName') as string;
+  const errorKeys = FIELD_ORDER.filter((key) => errors[key]);
+
+  useEffect(() => {
+    if (!focusKey) return;
+    document.getElementById(fieldDomId(focusKey.key))?.focus();
+  }, [focusKey]);
+
+  const focusFirstError = (keys: string[]) => {
+    const first = keys[0];
+    if (!first) return;
+    changeTab(tabOfField(first));
+    setFocusKey({ key: first });
+  };
+
+  const onDateValidity = (key: string, valid: boolean) => {
+    if (valid) invalidDates.current.delete(key);
+    else invalidDates.current.add(key);
+  };
+
+  const applyServerError = (error: unknown) => {
+    const { fields, general } = splitServerErrors(error, KNOWN_KEYS);
+    for (const [key, message] of Object.entries(fields)) setError(key, { type: 'server', message });
+    setGeneralError(general);
+    focusFirstError(FIELD_ORDER.filter((key) => key in fields));
+  };
+
+  const onValid = async (values: EmployeeFormValues) => {
+    if (invalidDates.current.size > 0) {
+      const key = FIELD_ORDER.find((candidate) => invalidDates.current.has(candidate)) as string;
+      setError(key, { type: 'manual', message: 'Ngày không hợp lệ (dd/MM/yyyy)' });
+      focusFirstError([key]);
+      return;
+    }
+    setGeneralError(null);
+    try {
+      if (mode === 'create') {
+        const created = await createEmployee({ staffCode: cleanStaffCode(values.staffCode as string), ...toPayload(values, null) });
+        queryClient.setQueryData(employeeQueryKey(created.id), created);
+        void queryClient.invalidateQueries({ queryKey: ['employees'] });
+        reset(toFormValues(created));
+        toast.success(`Đã lưu hồ sơ ${created.staffCode} — ${created.fullName}`);
+        guard.bypass(() => navigate(`/employees/${created.id}/edit`, { replace: true }));
+        return;
+      }
+      const current = employee as EmployeeDetail;
+      const payload = toPayload(values, baseline.current);
+      if (Object.keys(payload).length === 0) {
+        toast.info('Không có thay đổi để lưu.');
+        return;
+      }
+      const updated = await updateEmployee(current.id, { ...payload, version: current.version });
+      acceptSaved(updated);
+      toast.success(`Đã lưu hồ sơ ${updated.staffCode} — ${updated.fullName}`);
+    } catch (cause) {
+      if (isVersionConflict(cause)) setConflict(true);
+      else if (isGateError(cause)) toast.error(GATE_SAVE_MESSAGE, { label: 'Thử lại', onClick: () => void submitForm() });
+      else applyServerError(cause);
+    }
+  };
+
+  /** Cập nhật cache + trạng thái form sau khi hồ sơ được lưu hoặc tải lại. */
+  const acceptSaved = (saved: EmployeeDetail) => {
+    queryClient.setQueryData(employeeQueryKey(saved.id), saved);
+    void queryClient.invalidateQueries({ queryKey: ['employees'] });
+    setEmployee(saved);
+    baseline.current = toFormValues(saved);
+    reset(baseline.current);
+  };
+
+  const reloadEmployee = async () => {
+    if (!employee) return;
+    setReloading(true);
+    try {
+      acceptSaved(await fetchEmployee(employee.id));
+      setConflict(false);
+      setGeneralError(null);
+    } catch (cause) {
+      setGeneralError(errorMessage(cause));
+      setConflict(false);
+    } finally {
+      setReloading(false);
+    }
+  };
+
+  const onStaffCodeChanged = (updated: EmployeeDetail) => {
+    setChangingCode(false);
+    queryClient.setQueryData(employeeQueryKey(updated.id), updated);
+    void queryClient.invalidateQueries({ queryKey: ['employees'] });
+    setEmployee(updated);
+    if (baseline.current) baseline.current = { ...baseline.current, staffCode: updated.staffCode };
+    form.resetField('staffCode', { defaultValue: updated.staffCode });
+    toast.success(`Đã đổi Mã CBVC thành ${updated.staffCode}`);
+  };
+
+  const definitions = functions.data ?? [];
+  const counts = useLoadedRecordCounts(employee?.id ?? 0, employee ? definitions.map((definition) => definition.id) : []);
+  const functionTabs: TabItem[] = definitions.map((definition) => {
+    const count = counts.get(definition.id);
+    return {
+      key: `fn-${definition.id}`,
+      label: count === undefined ? definition.name : `${definition.name} (${count})`,
+      disabled: mode === 'create',
+      title: mode === 'create' ? FUNCTION_TAB_HINT : undefined,
+    };
+  });
+  const tabItems: TabItem[] = [
+    ...INFO_TABS.map((info) => ({ key: info.key, label: info.label, hasError: errorKeys.some((key) => tabOfField(key) === info.key) })),
+    ...functionTabs,
+  ];
+  const onInfoTab = tab === 'info1' || tab === 'info2';
+  const changeTab = (key: string) => {
+    setTab(key);
+    setVisited((current) => new Set(current).add(key));
+  };
+
+  const title = mode === 'create' ? 'Thêm nhân sự mới' : `${employee?.staffCode ?? ''} — ${employee?.fullName ?? ''}`;
+  const staffCodeError = errors.staffCode?.message as string | undefined;
+  const editing = mode === 'edit';
+
+  const submitForm = handleSubmit(onValid, (invalid) => focusFirstError(FIELD_ORDER.filter((key) => key in invalid)));
+
+  return (
+    <FormProvider {...form}>
+      <Link to="/employees" className="mb-2 inline-flex items-center gap-1 text-primary-700 hover:underline">
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+        Danh sách
+      </Link>
+      <PageHeader title={title} />
+      <div className="flex flex-col gap-4 lg:flex-row">
+        <PhotoUpload
+          employeeId={employee?.id ?? null}
+          photoUrl={employee?.photoUrl ?? null}
+          fullName={fullNameValue ?? ''}
+          onUploaded={() => employee && void queryClient.invalidateQueries({ queryKey: employeeQueryKey(employee.id) })}
+        />
+        <div className="min-w-0 flex-1">
+          <Tabs label="Nhóm thông tin hồ sơ" idPrefix={TAB_PREFIX} items={tabItems} value={tab} onChange={changeTab} />
+
+          {/* Form chỉ bọc các tab thông tin chung; tab chức năng (có form/hộp thoại riêng) nằm ngoài để sự kiện submit/phím không lan sang đây. */}
+          <form
+            noValidate
+            aria-label="Hồ sơ nhân sự"
+            hidden={!onInfoTab}
+            onSubmit={(event) => void submitForm(event)}
+            onKeyDown={(event) => {
+              if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+                event.preventDefault();
+                void submitForm();
+              }
+            }}
+          >
+            <p className="my-3 text-sm text-ink-600">Trường có dấu <span className="text-danger-700">*</span> là bắt buộc.</p>
+            {generalError && (
+              <p role="alert" className="mb-3 rounded border border-danger-700 bg-danger-50 p-3 text-danger-700">
+                {generalError}
+              </p>
+            )}
+            {errorKeys.length > 0 && (
+              <div role="alert" className="mb-3 rounded border border-danger-700 bg-danger-50 p-3 text-danger-700">
+                <p className="font-semibold">Có {errorKeys.length} lỗi cần sửa</p>
+                <ul className="mt-1 list-inside list-disc">
+                  {errorKeys.map((key) => (
+                    <li key={key}>
+                      <button type="button" className="underline" onClick={() => focusFirstError([key])}>
+                        {ALL_FIELDS.find((spec) => spec.key === key)?.label ?? 'Mã CBVC'}
+                      </button>
+                      : {errors[key]?.message as string}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {INFO_TABS.map((info) => (
+              <div key={info.key} role="tabpanel" id={panelId(TAB_PREFIX, info.key)} aria-labelledby={tabId(TAB_PREFIX, info.key)} hidden={tab !== info.key}>
+                {info.groups.map((group, index) => (
+                  <fieldset key={group.title} className="mb-5 min-w-0">
+                    <legend className="mb-2 border-b border-line pb-1 font-semibold text-ink-700">{group.title}</legend>
+                    <div className={gridClass()}>
+                      {info.key === 'info1' && index === 0 && (
+                        <div className="flex flex-col gap-1">
+                          <div className="flex items-end gap-2">
+                            <Input
+                              {...register('staffCode', { onBlur: (event) => setValue('staffCode', cleanStaffCode(event.target.value), { shouldDirty: true }) })}
+                              id={fieldDomId('staffCode')}
+                              label="Mã CBVC"
+                              required
+                              maxLength={STAFF_CODE_MAX}
+                              showCounter={!editing}
+                              value={staffCodeValue ?? ''}
+                              readOnly={editing}
+                              error={staffCodeError}
+                              hint={editing ? (isAdmin ? undefined : 'Chỉ quản trị viên được đổi Mã CBVC.') : 'Duy nhất, không phân biệt hoa/thường, không dùng lại kể cả khi hồ sơ đã xóa.'}
+                              wrapperClassName="flex-1"
+                              className="font-mono uppercase"
+                            />
+                            {editing && isAdmin && (
+                              <Button onClick={() => setChangingCode(true)} className="mb-px">
+                                Đổi mã
+                              </Button>
+                            )}
+                          </div>
+                          {staffCodeError?.includes('Thùng rác') && isAdmin && (
+                            <Link to="/admin/trash?entity=employee" className="text-primary-700 hover:underline">
+                              Mở Thùng rác
+                            </Link>
+                          )}
+                        </div>
+                      )}
+                      {group.fields.map((spec) => (
+                        <EmployeeField key={spec.key} spec={spec} onDateValidity={onDateValidity} />
+                      ))}
+                    </div>
+                  </fieldset>
+                ))}
+              </div>
+            ))}
+            <div className="sticky bottom-0 z-10 mt-4 flex flex-wrap justify-end gap-2 border-t border-line bg-surface py-3">
+              <Button onClick={() => navigate('/employees')}>Hủy</Button>
+              {editing && employee && <Button onClick={() => navigate(`/employees/${employee.id}`)}>Xem hồ sơ</Button>}
+              <Button type="submit" variant="primary" loading={isSubmitting} loadingText="Đang lưu…">
+                Lưu
+              </Button>
+            </div>
+          </form>
+
+          {employee &&
+            definitions
+              .filter((definition) => visited.has(`fn-${definition.id}`))
+              .map((definition) => {
+                const key = `fn-${definition.id}`;
+                return (
+                  <div key={key} role="tabpanel" id={panelId(TAB_PREFIX, key)} aria-labelledby={tabId(TAB_PREFIX, key)} hidden={tab !== key} className="pt-4">
+                    <RecordTab employeeId={employee.id} definition={definition} />
+                  </div>
+                );
+              })}
+          {!onInfoTab && employee && (
+            <div className="mt-4 flex justify-end gap-2 border-t border-line py-3">
+              <Button onClick={() => navigate(`/employees/${employee.id}`)}>Xem hồ sơ</Button>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {conflict && <VersionConflictDialog subject="hồ sơ" busy={reloading} onReload={() => void reloadEmployee()} onKeep={() => setConflict(false)} />}
+      {changingCode && employee && (
+        <ChangeStaffCodeDialog
+          employee={employee}
+          onClose={() => setChangingCode(false)}
+          onChanged={onStaffCodeChanged}
+          onVersionConflict={() => {
+            setChangingCode(false);
+            setConflict(true);
+          }}
+        />
+      )}
+      {guard.dialog}
+    </FormProvider>
+  );
+}

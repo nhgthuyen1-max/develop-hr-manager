@@ -571,49 +571,49 @@ Quy ước: mỗi task 1 phiên; task [BACKEND] kèm test, `npm test -w backend`
   Phụ thuộc: U01, U02 | Xong khi: `/import` dạng 3 bước: (1) chọn đối tượng (Hồ sơ nhân sự / danh sách chức năng, chức năng không hỗ trợ nhập hiện mờ kèm lý do) + nút "Tải biểu mẫu" + tóm tắt quy tắc (Mã CBVC bắt buộc, mã danh mục, `dd/MM/yyyy`, **chỉ tệp `.xlsx`** — `.xls`/`.csv` phải "Lưu thành .xlsx", giới hạn 10.000 dòng/10 MB, toàn bộ hoặc không, có sao lưu trước khi ghi); (2) vùng kéo thả/chọn tệp chỉ `.xlsx` (`accept=".xlsx"`), thông báo khi chọn tệp khác, chọn chế độ hồ sơ (CREATE mặc định; UPDATE/UPSERT chỉ hiện với ADMIN, có mô tả "ô trống = giữ nguyên"), tùy chọn "Vẫn nhập dòng trùng" (chức năng), nút "Kiểm tra" + trạng thái đang xử lý; (3) kết quả: thẻ số liệu (tổng, hợp lệ, lỗi, trùng, thêm mới, cập nhật, không đổi), bảng lỗi (Dòng, Cột, Giá trị, Lỗi) phân trang + lọc theo cột, xem trước 20 dòng, "Tải tệp lỗi", nút "Xác nhận nhập N dòng" khóa khi có lỗi (kèm giải thích), hộp thoại xác nhận nêu số thêm/cập nhật/bỏ qua, **thông báo "Hệ thống sẽ sao lưu toàn bộ dữ liệu trước khi ghi và tạm dừng thao tác lưu của mọi người trong khoảng ≤ 20 giây"** và cảnh báo tệp lớn, đồng hồ hết hạn 30 phút; tiến trình sau khi xác nhận ("Đang sao lưu dữ liệu…" → "Đang ghi…"); màn hình kết quả: thành công (liên kết về danh sách, mã bản sao lưu), **đã khôi phục** (nêu dòng/cột gây lỗi, "không dòng nào được ghi, dữ liệu đã trở về trước khi nhập", nút "Tải tệp lỗi", "Kiểm tra lại"), sao lưu thất bại (500, chưa ghi gì), khôi phục thất bại (500, lỗi nghiêm trọng, hướng dẫn liên hệ IT); trạng thái lỗi 415 (sai định dạng), 400 (cấu trúc), 409 (dữ liệu đổi — hiện lỗi mới), 410 (tải lên lại), 503 `IMPORT_IN_PROGRESS` (người khác đang nhập), 429, lỗi mạng; `/import/history` (cột, lọc theo trạng thái gồm "Đã khôi phục"/"Thất bại"/"Khôi phục thất bại"); vị trí nút "Nhập từ Excel" trên danh sách nhân sự và mục menu sidebar.
 
 ### 6.3 [FRONTEND]
-- [ ] F01 — Khởi tạo frontend
+- [x] F01 — Khởi tạo frontend
   Phụ thuộc: B01 | Agent: coder | File: `frontend/{package.json,vite.config.ts,tailwind.config.ts,index.html}`, `frontend/src/{main,App}.tsx`
   Xong khi: `npm run dev` gốc chạy cả 2 phía, proxy `/api`; `npm run build` ra `frontend/dist` được backend phục vụ; 1 test RTL xanh.
-- [ ] F02 — API client, xác thực, guard, layout, trang lỗi
+- [x] F02 — API client, xác thực, guard, layout, trang lỗi
   Phụ thuộc: F01, B03, U01 | Agent: coder | File: `frontend/src/{api/client.ts,auth/*,router.tsx,components/layout/*,pages/{login,errors}/*}`
   Xong khi: client gửi cookie + header CSRF; đăng nhập/đăng xuất/đổi mật khẩu bắt buộc; 401 → `/login`; USER vào `/admin/*` → 403; hook `useIsAdmin()` ẩn nút quản trị/xóa; client ném lỗi có `status` + `code` để các trang xử lý (503 được xử lý tập trung ở F13).
-- [ ] F03 — Component UI dùng chung + hộp thoại xóa 2 bước
+- [x] F03 — Component UI dùng chung + hộp thoại xóa 2 bước
   Phụ thuộc: F01, U01 | Agent: coder | File: `frontend/src/components/ui/*`, `frontend/src/api/deleteRequests.ts`
   Xong khi: test RTL: Combobox (lọc không dấu, phím, xóa chọn), DateInput (`dd/MM/yyyy` ↔ `YYYY-MM-DD`, ngày sai báo lỗi), Pagination, ConfirmDeleteDialog (gọi delete-request, hiện impact, nút chỉ bật khi gõ khớp, gửi token, lỗi 400 hiển thị).
-- [ ] F04 — Trang danh sách nhân sự + lọc theo chức năng + xuất Excel
+- [x] F04 — Trang danh sách nhân sự + lọc theo chức năng + xuất Excel
   Phụ thuộc: F02, F03, B11, B12, U02 | Agent: coder | File: `frontend/src/pages/employees/List.tsx`, `frontend/src/features/dynamic/FunctionFilter.tsx`, `frontend/src/api/employees.ts`
   Xong khi: bộ lọc đồng bộ URL; cột đầu Mã CBVC; panel lọc động lấy trường `filterable` từ `/api/functions`; phân trang; rỗng/lỗi + thử lại; xuất tải tệp theo bộ lọc + chức năng chọn.
-- [ ] F05 — Form thông tin chung + ảnh + tra cứu theo Mã CBVC
+- [x] F05 — Form thông tin chung + ảnh + tra cứu theo Mã CBVC
   Phụ thuộc: F03, B07, B08, U03 | Agent: coder | File: `frontend/src/pages/employees/{Edit,ByCode}.tsx`, `frontend/src/components/ui/PhotoUpload.tsx`, `frontend/src/components/layout/*` (ô "Mở theo Mã CBVC")
   Xong khi: đủ trường; khoa/phòng lọc theo đơn vị; lỗi 400/409 hiện tại trường (gồm "Mã CBVC là bắt buộc", "Mã CBVC đã tồn tại"); Mã CBVC chỉ đọc với USER khi sửa, ADMIN đổi qua hộp xác nhận (test RTL: USER không thấy nút "Đổi mã"); 409 `version` hiện hộp thoại tải lại; ảnh xem trước + kiểm tra ≤ 2 MB phía client; cảnh báo rời trang; `/employees/code/:staffCode` và ô tra cứu chuyển tới hồ sơ, 404 hiện trang lỗi.
-- [ ] F06 — Bộ dựng trường động (input, hiển thị, Zod phía client)
+- [x] F06 — Bộ dựng trường động (input, hiển thị, Zod phía client)
   Phụ thuộc: F03, B09, U04 | Agent: coder | File: `frontend/src/features/dynamic/{FieldInput,FieldDisplay,buildZod}.tsx`, `frontend/src/components/ui/FileUpload.tsx`, `frontend/src/api/functions.ts`
   Xong khi: test RTL với định nghĩa giả đủ 6 kiểu: render đúng input, validate client khớp quy tắc backend (bắt buộc, min/max, độ dài), mục danh mục đã ẩn hiện "(đã ẩn)", tệp upload có tiến trình + kiểm tra loại/≤ 10 MB, tải xuống đúng tên.
-- [ ] F07 — Tab bản ghi chức năng trên form & trang xem
+- [x] F07 — Tab bản ghi chức năng trên form & trang xem
   Phụ thuộc: F05, F06, B10 | Agent: coder | File: `frontend/src/features/dynamic/{RecordTab,RecordFormModal}.tsx`, `frontend/src/api/records.ts`
   Xong khi: tab sinh theo `/api/functions` (thứ tự `sort_order`); thêm/sửa bản ghi, lỗi 400 theo `key`, 409 `version`; xóa chỉ ADMIN qua ConfirmDeleteDialog; ADMIN thêm trường mới → tải lại trang thấy cột/ô mới, không sửa code.
-- [ ] F08 — Trang xem hồ sơ + lịch sử thay đổi
+- [x] F08 — Trang xem hồ sơ + lịch sử thay đổi
   Phụ thuộc: F07, B04, U03 | Agent: coder | File: `frontend/src/pages/employees/View.tsx`
   Xong khi: chỉ đọc đủ thông tin + tab, tiêu đề "Mã CBVC — Họ tên"; ADMIN thấy lịch sử (gồm các lần đổi mã) và nút xóa hồ sơ (2 bước); id lạ/đã xóa → 404.
-- [ ] F09 — Thiết kế chức năng (ADMIN)
+- [x] F09 — Thiết kế chức năng (ADMIN)
   Phụ thuộc: F06, B09, U05 | Agent: coder | File: `frontend/src/pages/admin/functions/*`
   Xong khi: tạo/sửa chức năng; thêm/sửa trường (form đổi theo kiểu, chọn danh mục của chức năng), kéo thả thứ tự lưu được; quản lý danh mục/mục; xem trước form dùng `FieldInput`; hiển thị cảnh báo 409 đổi kiểu và số bản ghi thiếu khi bật bắt buộc; xóa 2 bước cho chức năng/trường/danh mục/mục.
-- [ ] F10 — Danh mục chung (đơn vị, khoa/phòng, lookup)
+- [x] F10 — Danh mục chung (đơn vị, khoa/phòng, lookup)
   Phụ thuộc: F03, B06, U06 | Agent: coder | File: `frontend/src/pages/admin/lookups/*`
   Xong khi: chọn nhóm bên trái, CRUD bên phải, bật/tắt hiển thị, xóa 2 bước với impact, lỗi 409 rõ ràng.
-- [ ] F11 — Thống kê
+- [x] F11 — Thống kê
   Phụ thuộc: F02, B13, U06 | Agent: coder | File: `frontend/src/pages/stats/*`
   Xong khi: 4 nhóm cố định + tổng, lọc đơn vị, chọn trường danh mục lọc của chức năng để thống kê, trạng thái rỗng.
-- [ ] F12 — Tài khoản, nhật ký, thùng rác, sao lưu (ADMIN)
+- [x] F12 — Tài khoản, nhật ký, thùng rác, sao lưu (ADMIN)
   Phụ thuộc: F03, B03, B04, B05, B19, B22, U06 | Agent: coder | File: `frontend/src/pages/admin/{users,audit,trash,system}/*`
   Xong khi: CRUD tài khoản/khóa/đặt lại mật khẩu; audit lọc (theo Mã CBVC, hành động gồm `IMPORT`, `IMPORT_ROLLBACK`) + diff; thùng rác lọc theo loại + khôi phục (lỗi 409 hiển thị), hồ sơ hiện Mã CBVC; danh sách bản sao lưu có cột/lọc "Loại" (gồm "Trước khi nhập" + liên kết phiên nhập), "Sao lưu ngay" (503 khi đang nhập hiển thị đúng thông báo), tải xuống; ô trạng thái cổng ghi từ `/api/system/status`.
-- [ ] F13 — Trang nhập dữ liệu, lịch sử nhập & xử lý cổng ghi toàn cục
+- [x] F13 — Trang nhập dữ liệu, lịch sử nhập & xử lý cổng ghi toàn cục
   Phụ thuộc: F02, F03, F04, B15, B16, B17, B22, U07 | Agent: coder | File: `frontend/src/pages/import/{ImportPage,ImportResult,ImportHistory}.tsx`, `frontend/src/api/{imports,system}.ts`, `frontend/src/api/client.ts` (xử lý 503 tập trung), `frontend/src/router.tsx`, `frontend/src/components/layout/*` (mục menu, `SystemStatusBanner`), `frontend/src/pages/employees/List.tsx` (nút "Nhập từ Excel")
   Xong khi: test RTL (mock API): chọn đối tượng → tải biểu mẫu đúng URL, chức năng không hỗ trợ (409) hiện mờ kèm lý do; chặn phía client tệp không phải `.xlsx` (kể cả `.xls`, `.csv`) hoặc > 10 MB (không gửi request, hiện hướng dẫn "Lưu thành .xlsx"); 415 từ server hiển thị cùng hướng dẫn; UPDATE/UPSERT chỉ hiện với ADMIN; lỗi cấu trúc 400 hiển thị `details`; bảng lỗi phân trang + lọc cột; nút xác nhận khóa khi `errorRows > 0`; hộp thoại xác nhận nêu số thêm/cập nhật/bỏ qua và thông báo sao lưu + tạm khóa ghi; tiến trình "Đang sao lưu…/Đang ghi…"; kết quả 200 hiện `backupId`; `IMPORT_ROLLED_BACK` (409/500) hiện dòng/cột lỗi, "không dòng nào được ghi" và nút tải tệp lỗi; `IMPORT_BACKUP_FAILED`, `IMPORT_RESTORE_FAILED` hiện đúng thông điệp; 409 (hiện lỗi mới), 410 (yêu cầu tải lên lại), 503 `IMPORT_IN_PROGRESS`, 429, lỗi mạng (nút thử lại); "Tải tệp lỗi"; lịch sử (USER chỉ của mình, ADMIN lọc theo người, lọc trạng thái); sau commit thành công invalidate cache TanStack Query của danh sách/hồ sơ/bản ghi; **toàn cục**: client gặp 503 `IMPORT_IN_PROGRESS`/`MAINTENANCE*` → bật `SystemStatusBanner`, thăm dò `/api/system/status` mỗi 5 s và tự ẩn khi `OPEN`; test RTL: lưu form hồ sơ nhận 503 → giá trị đã nhập trên form vẫn còn, toast + nút "Thử lại", thử lại sau khi `OPEN` gửi đúng dữ liệu.
-- [ ] F14 — Kiểm thử cuối & E2E smoke
+- [x] F14 — Kiểm thử cuối & E2E smoke
   Phụ thuộc: F04–F13, B18, B20 | Agent: coder | File: `frontend/playwright.config.ts`, `frontend/e2e/*`
   Xong khi: Playwright trên bản build (1 tiến trình): ADMIN tạo chức năng "Chứng chỉ hành nghề" (3 trường gồm danh mục + file không bắt buộc, 1 trường lọc) → USER tạo nhân sự, thêm bản ghi + tệp → lọc theo trường mới tìm thấy → xuất Excel có sheet chức năng → thống kê; USER tạo nhân sự trùng Mã CBVC khác hoa/thường → thấy lỗi "Mã CBVC đã tồn tại"; USER mở hồ sơ bằng ô "Mở theo Mã CBVC"; ADMIN đổi Mã CBVC → bản ghi chức năng vẫn còn, tìm theo mã mới thấy; USER tải biểu mẫu "Chứng chỉ hành nghề" (không có cột tệp), chọn tệp `.csv` → bị chặn kèm hướng dẫn "Lưu thành .xlsx"; tải lên tệp `.xlsx` 3 dòng có 1 mã danh mục sai → thấy lỗi đúng dòng/cột, nút xác nhận khóa, tải tệp lỗi → sửa → kiểm tra 0 lỗi → xác nhận → bản ghi hiện trên tab và lọc tìm thấy, `/admin/system` (ADMIN) có bản sao lưu loại "Trước khi nhập"; ADMIN nhập hồ sơ chế độ "Chỉ cập nhật" 2 nhân sự bằng tệp `.xlsx` → giá trị đổi, ô trống giữ nguyên; USER không thấy menu quản trị/nút xóa/nút đổi mã/chế độ cập nhật; ADMIN xóa trường (2 bước) rồi khôi phục từ thùng rác; `npm test` và `npm run lint` gốc xanh (gồm test khôi phục giữa chừng của B16/B17/B22).
-- [ ] F15 — Hướng dẫn sử dụng cho ADMIN
+- [x] F15 — Hướng dẫn sử dụng cho ADMIN
   Phụ thuộc: F14 | Agent: coder | File: `docs/ADMIN-GUIDE.md`
   Xong khi: có các mục: tài khoản; danh mục chung; **Mã CBVC** (bắt buộc, duy nhất kể cả hồ sơ đã xóa, không phân biệt hoa/thường, không cấp lại, cách đổi mã và hệ quả, dùng mã để tra cứu/nhập/xuất); tạo chức năng và trường (ý nghĩa từng kiểu, "bắt buộc", "cho phép lọc" và giới hạn 8 trường, "hiện ở bảng", vì sao không đổi được kiểu); danh mục riêng; xóa 2 bước, thùng rác, hậu quả khi xóa trường đã có dữ liệu; giới hạn tìm kiếm/thống kê trên dữ liệu chức năng; **nhập dữ liệu từ Excel `.xlsx`** (chỉ nhận `.xlsx` — cách "Lưu thành .xlsx" từ tệp `.xls`/`.csv`; tải biểu mẫu, ý nghĩa 2 hàng tiêu đề và sheet Hướng dẫn/Danh mục, nhập MÃ danh mục, ngày `dd/MM/yyyy`, 3 chế độ nhập hồ sơ và ai được dùng, ô trống khi cập nhật, toàn bộ hoặc không, xử lý trùng, đọc và dùng tệp lỗi, giới hạn 10.000 dòng/10 MB, trường tệp không nhập được, biểu mẫu cũ sau khi đổi trường, **sao lưu tự động trước khi ghi, tạm khóa ghi với mọi người trong lúc nhập (≤ 20 s với 10.000 dòng), tự khôi phục khi lỗi, ý nghĩa các trạng thái "Đã khôi phục"/"Thất bại"/"Khôi phục thất bại" và việc cần làm**, nhập tệp lớn ngoài giờ cao điểm, tra lịch sử nhập và nhật ký `IMPORT`/`IMPORT_ROLLBACK`); nhật ký; sao lưu/khôi phục (gồm bản sao lưu "Trước khi nhập"); ví dụ từng bước tạo chức năng "Chứng chỉ hành nghề" rồi nhập dữ liệu cho nó từ Excel.
 

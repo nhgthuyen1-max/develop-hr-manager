@@ -1,0 +1,127 @@
+import { Link } from 'react-router-dom';
+import { CheckCircle2, TriangleAlert } from 'lucide-react';
+import type { CommitResult } from '../../api/imports';
+import { useIsAdmin } from '../../auth/AuthProvider';
+import { Button } from '../../components/ui/Button';
+import { CopyButton } from '../../components/ui/CopyButton';
+import { formatNumber } from '../../utils/format';
+
+/** Kết quả sau khi bấm xác nhận nhập (UI-SPEC 8.10). */
+export type Outcome =
+  | { kind: 'success'; result: CommitResult }
+  | { kind: 'rolledBack'; systemError: boolean; row: string; column: string; message: string; backupId: string; canDownloadErrors: boolean }
+  | { kind: 'backupFailed'; reason: string }
+  | { kind: 'restoreFailed'; backupPath?: string; restoreCommand?: string }
+  | { kind: 'expired' }
+  | { kind: 'closed'; message: string }
+  | { kind: 'busy'; message: string }
+  | { kind: 'notFound' }
+  | { kind: 'forbidden' }
+  | { kind: 'unknown'; checking: boolean; note?: string };
+
+interface Props {
+  outcome: Outcome;
+  target: 'employees' | 'function';
+  onRetryCommit: () => void;
+  onDownloadErrors: () => void;
+  /** Về bước ② giữ nguyên tùy chọn. */
+  onRecheck: () => void;
+}
+
+function Box({ tone, role, title, children }: { tone: 'ok' | 'warn' | 'danger'; role: 'status' | 'alert'; title: string; children?: React.ReactNode }) {
+  const style = { ok: 'border-success-700 bg-success-50', warn: 'border-warn-500 bg-warn-50', danger: 'border-danger-700 bg-danger-50' }[tone];
+  const Icon = tone === 'ok' ? CheckCircle2 : TriangleAlert;
+  return (
+    <div role={role} className={`flex flex-col gap-2 rounded-md border p-4 ${style}`}>
+      <p className="flex items-center gap-2 text-lg font-semibold"><Icon className="h-5 w-5 shrink-0" aria-hidden="true" />{title}</p>
+      {children}
+    </div>
+  );
+}
+
+export function ImportOutcomeView({ outcome, target, onRetryCommit, onDownloadErrors, onRecheck }: Props) {
+  const isAdmin = useIsAdmin();
+  const backToStart = <Button onClick={onRecheck}>Tải tệp lên lại</Button>;
+
+  switch (outcome.kind) {
+    case 'success': {
+      const { result } = outcome;
+      return (
+        <Box tone="ok" role="status" title={`Đã nhập xong: thêm mới ${formatNumber(result.created)}, cập nhật ${formatNumber(result.updated)}, không đổi ${formatNumber(result.unchanged)}, bỏ qua ${formatNumber(result.skipped)}.`}>
+          <p>
+            Bản sao lưu trước khi nhập: <code className="font-mono">{result.backupId}</code>
+            {isAdmin && <> — <Link className="text-primary-700 hover:underline" to="/admin/system?kind=PRE_IMPORT">Xem bản sao lưu</Link></>}
+          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <Link to="/employees" className="inline-flex h-9 items-center rounded bg-primary-600 px-4 font-medium text-white hover:bg-primary-700">
+              {target === 'employees' ? 'Về danh sách nhân sự' : 'Về danh sách nhân sự để xem dữ liệu'}
+            </Link>
+            <Button onClick={onRecheck}>Nhập tệp khác</Button>
+            <Link className="text-primary-700 hover:underline" to="/import/history">Xem lịch sử nhập</Link>
+          </div>
+        </Box>
+      );
+    }
+    case 'rolledBack':
+      return (
+        <Box tone="warn" role="alert" title={`Nhập thất bại${outcome.row ? ` tại dòng ${outcome.row}` : ''} — dữ liệu đã được khôi phục`}>
+          <p>Không dòng nào được ghi, dữ liệu đã trở về như trước khi nhập.</p>
+          <p>{outcome.row ? `Dòng ${outcome.row}${outcome.column ? `, cột ${outcome.column}` : ''}: ` : ''}{outcome.message}</p>
+          {outcome.systemError && <p>Đây là lỗi hệ thống, hãy thử lại; nếu lặp lại hãy báo bộ phận IT.</p>}
+          <div className="flex flex-wrap gap-3">
+            {outcome.canDownloadErrors && <Button variant="primary" onClick={onDownloadErrors}>Tải tệp lỗi</Button>}
+            <Button onClick={onRecheck}>Kiểm tra lại</Button>
+          </div>
+        </Box>
+      );
+    case 'backupFailed':
+      return (
+        <Box tone="danger" role="alert" title="Không tạo được bản sao lưu trước khi nhập; chưa ghi dữ liệu nào.">
+          {outcome.reason && <p>Lý do: {outcome.reason}</p>}
+          <p>Báo bộ phận IT nếu lặp lại.</p>
+          <div><Button variant="primary" onClick={onRetryCommit}>Thử lại</Button></div>
+        </Box>
+      );
+    case 'restoreFailed':
+      return (
+        <Box tone="danger" role="alert" title="Lỗi nghiêm trọng: không khôi phục được dữ liệu sau khi nhập thất bại.">
+          <p>Hệ thống đã chuyển sang chế độ bảo trì. <strong>Hãy liên hệ bộ phận IT ngay.</strong></p>
+          {outcome.backupPath && (
+            <p className="flex flex-wrap items-center gap-2 text-sm">
+              Bản sao lưu: <code className="font-mono">{outcome.backupPath}</code>
+              <CopyButton label="Sao chép lệnh khôi phục" text={outcome.restoreCommand ?? `restore.cmd "${outcome.backupPath}"`} />
+            </p>
+          )}
+        </Box>
+      );
+    case 'expired':
+      return (
+        <Box tone="warn" role="alert" title="Phiên kiểm tra đã hết hạn, hãy tải tệp lên lại.">
+          {backToStart}
+        </Box>
+      );
+    case 'closed':
+      return (
+        <Box tone="warn" role="alert" title={outcome.message}>
+          {backToStart}
+        </Box>
+      );
+    case 'busy':
+      return (
+        <Box tone="warn" role="alert" title={outcome.message}>
+          <div><Button variant="primary" onClick={onRetryCommit}>Thử lại</Button></div>
+        </Box>
+      );
+    case 'notFound':
+      return <Box tone="warn" role="alert" title="Không tìm thấy phiên kiểm tra.">{backToStart}</Box>;
+    case 'forbidden':
+      return <Box tone="danger" role="alert" title="Bạn không có quyền xác nhận phiên này.">{backToStart}</Box>;
+    case 'unknown':
+      return (
+        <Box tone="warn" role="alert" title={outcome.checking ? 'Mất kết nối trong lúc nhập. Kết quả chưa rõ — đang kiểm tra…' : 'Chưa xác định được kết quả nhập.'}>
+          {outcome.note && <p>{outcome.note}</p>}
+          {!outcome.checking && <Link className="text-primary-700 hover:underline" to="/import/history">Mở lịch sử nhập để xem kết quả</Link>}
+        </Box>
+      );
+  }
+}

@@ -1,0 +1,183 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { TriangleAlert } from 'lucide-react';
+import { confirmDelete, requestDelete, type DeleteRequestResult, type DeleteTarget } from '../../api/deleteRequests';
+import { errorMessage } from '../../api/errors';
+import { isApiError } from '../../api/client';
+import { Button } from './Button';
+import { Input } from './Input';
+import { Modal } from './Modal';
+import { useToast } from './Toast';
+
+export interface ConfirmDeleteDialogProps {
+  target: DeleteTarget;
+  /** Mô tả đối tượng cho tiêu đề, vd "hồ sơ CB001 — Nguyễn Thị Ánh". */
+  title: string;
+  onClose: () => void;
+  /** Gọi sau khi xóa thành công (để invalidate cache); hộp thoại tự đóng sau đó. */
+  onDeleted: () => void;
+}
+
+/** Hạn dùng của token xóa phía backend (5 phút). */
+export const DELETE_TOKEN_TTL_S = 5 * 60;
+export const EXPIRED_MESSAGE = 'Phiên xác nhận đã hết hạn hoặc không hợp lệ. Hãy đóng và thực hiện lại.';
+
+type Phase = 'loading' | 'step1' | 'step2' | 'submitting';
+
+const formatCountdown = (seconds: number): string =>
+  `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+
+/**
+ * Xóa 2 bước (chỉ ADMIN): mở hộp → gọi delete-request → hộp 1 (tác động) → hộp 2 (gõ lại mã) → DELETE.
+ * Là xóa mềm: mục chuyển vào Thùng rác, khôi phục được.
+ */
+export function ConfirmDeleteDialog({ target, title, onClose, onDeleted }: ConfirmDeleteDialogProps) {
+  const toast = useToast();
+  const [phase, setPhase] = useState<Phase>('loading');
+  const [request, setRequest] = useState<DeleteRequestResult | null>(null);
+  const [typed, setTyped] = useState('');
+  const [error, setError] = useState<{ message: string; status: number; expired?: boolean } | null>(null);
+  const [secondsLeft, setSecondsLeft] = useState(DELETE_TOKEN_TTL_S);
+  const confirmInputRef = useRef<HTMLInputElement>(null);
+
+  const start = useCallback(() => {
+    setPhase('loading');
+    setRequest(null);
+    setTyped('');
+    setError(null);
+    setSecondsLeft(DELETE_TOKEN_TTL_S);
+    requestDelete(target)
+      .then((result) => {
+        setRequest(result);
+        setPhase('step1');
+      })
+      .catch((cause: unknown) => {
+        setError({ message: errorMessage(cause), status: isApiError(cause) ? cause.status : 0 });
+        setPhase('step1');
+      });
+  }, [target]);
+
+  useEffect(() => {
+    start();
+  }, [start]);
+
+  useEffect(() => {
+    if (phase !== 'step2' && phase !== 'submitting') return;
+    const timer = window.setInterval(() => setSecondsLeft((left) => Math.max(0, left - 1)), 1000);
+    return () => window.clearInterval(timer);
+  }, [phase]);
+
+  const expired = secondsLeft === 0 && (phase === 'step2' || phase === 'submitting');
+  const matches = request !== null && typed === request.confirmText;
+
+  const submit = async () => {
+    if (!request || !matches) return;
+    setPhase('submitting');
+    setError(null);
+    try {
+      await confirmDelete(target, request.token, typed);
+      toast.success(`Đã xóa ${title} khỏi danh sách. Có thể khôi phục từ Thùng rác.`);
+      onDeleted();
+      onClose();
+    } catch (cause) {
+      const status = isApiError(cause) ? cause.status : 0;
+      setError({ message: status === 400 ? EXPIRED_MESSAGE : errorMessage(cause), status, expired: status === 400 });
+      setPhase(status === 409 ? 'step1' : 'step2');
+    }
+  };
+
+  const canContinue = request !== null && error === null;
+  const canRetryStart = request === null && error !== null && error.status !== 409;
+  const retryLabel = error?.status === 503 ? 'Thử lại' : 'Xóa khỏi danh sách';
+
+  const cancel = (
+    <Button onClick={onClose} disabled={phase === 'submitting'}>
+      {phase === 'step1' && !canContinue ? 'Đóng' : 'Hủy'}
+    </Button>
+  );
+
+  if (phase === 'loading') {
+    return (
+      <Modal key="step1" role="alertdialog" size="sm" title={`Xóa ${title}?`} onClose={onClose} footer={cancel}>
+        <p role="status">Đang kiểm tra tác động…</p>
+      </Modal>
+    );
+  }
+
+  if (phase === 'step1') {
+    return (
+      <Modal
+        key="step1"
+        role="alertdialog"
+        size="sm"
+        title={`Xóa ${title}?`}
+        onClose={onClose}
+        footer={
+          <>
+            {cancel}
+            {canRetryStart && <Button variant="secondary" onClick={start}>Thử lại</Button>}
+            {canContinue && (
+              <Button variant="primary" onClick={() => setPhase('step2')}>
+                Tiếp tục
+              </Button>
+            )}
+          </>
+        }
+      >
+        <div className="flex gap-3">
+          <TriangleAlert className="h-6 w-6 shrink-0 text-warn-500" aria-hidden="true" />
+          <div className="space-y-2">
+            {error && <p role="alert" className="text-danger-700">{error.message}</p>}
+            {request && !error && (
+              <>
+                <p><span className="font-semibold">Tác động:</span> {request.impact}</p>
+                <p className="text-ink-600">Mục xóa sẽ được chuyển vào Thùng rác, có thể khôi phục.</p>
+              </>
+            )}
+          </div>
+        </div>
+      </Modal>
+    );
+  }
+
+  return (
+    <Modal
+      key="step2"
+      role="alertdialog"
+      size="sm"
+      title="Xác nhận xóa"
+      busy={phase === 'submitting'}
+      initialFocusRef={confirmInputRef}
+      onClose={onClose}
+      footer={
+        <>
+          {cancel}
+          {error?.expired || expired ? (
+            <Button variant="primary" onClick={start}>Làm lại từ đầu</Button>
+          ) : (
+            <Button variant="danger" disabled={!matches} loading={phase === 'submitting'} loadingText="Đang xóa…" onClick={submit}>
+              {retryLabel}
+            </Button>
+          )}
+        </>
+      }
+    >
+      <div className="space-y-3">
+        <p>
+          Gõ lại <code className="rounded bg-canvas px-1 font-mono font-semibold">{request?.confirmText}</code> vào ô dưới để xác nhận.
+        </p>
+        <Input
+          ref={confirmInputRef}
+          label="Nhập lại để xác nhận"
+          value={typed}
+          autoComplete="off"
+          disabled={phase === 'submitting'}
+          onChange={(event) => setTyped(event.target.value)}
+        />
+        <p className="text-xs text-ink-500" aria-live="off">
+          {expired ? 'Phiên xác nhận đã hết hạn.' : `Hết hạn sau ${formatCountdown(secondsLeft)}`}
+        </p>
+        {(error || expired) && <p role="alert" className="text-danger-700">{expired ? EXPIRED_MESSAGE : error?.message}</p>}
+      </div>
+    </Modal>
+  );
+}
