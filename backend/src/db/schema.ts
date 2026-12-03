@@ -54,6 +54,7 @@ export interface AuditLogsTable {
   entity: string;
   entity_id: number | null;
   employee_id: number | null;
+  import_job_id: number | null;
   before: string | null;
   after: string | null;
   created_at: Timestamp;
@@ -228,6 +229,50 @@ export interface RecordFilterValuesTable {
   v_date: string | null;
 }
 
+export type ImportTarget = 'EMPLOYEE' | 'FUNCTION_RECORD';
+export type ImportMode = 'CREATE' | 'UPDATE' | 'UPSERT';
+export type ImportStatus =
+  | 'VALIDATED'
+  | 'COMMITTING'
+  | 'COMMITTED'
+  | 'ROLLED_BACK'
+  | 'FAILED'
+  | 'RESTORE_FAILED'
+  | 'EXPIRED';
+
+export interface ImportJobsTable {
+  id: Generated<number>;
+  uuid: string;
+  user_id: number;
+  target: ImportTarget;
+  function_id: number | null;
+  mode: ColumnType<ImportMode, ImportMode | undefined, ImportMode>;
+  duplicate_policy: ColumnType<'SKIP' | 'ALLOW', 'SKIP' | 'ALLOW' | undefined, 'SKIP' | 'ALLOW'>;
+  original_name: string;
+  size: number;
+  status: ColumnType<ImportStatus, ImportStatus | undefined, ImportStatus>;
+  total_rows: Flag;
+  valid_rows: Flag;
+  error_rows: Flag;
+  duplicate_rows: Flag;
+  created_count: Flag;
+  updated_count: Flag;
+  unchanged_count: Flag;
+  skipped_count: Flag;
+  definition_hash: string | null;
+  backup_id: string | null;
+  backup_path: string | null;
+  pre_fingerprint: string | null;
+  failed_row: number | null;
+  rollback_method: 'TRANSACTION' | 'SNAPSHOT' | null;
+  message: string | null;
+  created_at: Timestamp;
+  expires_at: string;
+  commit_started_at: string | null;
+  committed_at: string | null;
+  finished_at: string | null;
+}
+
 export interface Database {
   users: UsersTable;
   sessions: SessionsTable;
@@ -245,4 +290,5 @@ export interface Database {
   function_fields: FunctionFieldsTable;
   function_records: FunctionRecordsTable;
   record_filter_values: RecordFilterValuesTable;
+  import_jobs: ImportJobsTable;
 }

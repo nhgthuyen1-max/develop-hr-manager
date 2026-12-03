@@ -11,6 +11,8 @@ export interface AuditEntry {
   entity: string;
   entityId?: number | null;
   employeeId?: number | null;
+  /** Phiên nhập Excel sinh ra thay đổi này (nếu có). */
+  importJobId?: number | null;
   before?: AuditData | null;
   after?: AuditData | null;
 }
@@ -54,6 +56,7 @@ export async function audit(db: AuditExecutor, entry: AuditEntry): Promise<boole
       entity: entry.entity,
       entity_id: entry.entityId ?? null,
       employee_id: entry.employeeId ?? null,
+      import_job_id: entry.importJobId ?? null,
       before: before ? JSON.stringify(before) : null,
       after: after ? JSON.stringify(after) : null,
     })
