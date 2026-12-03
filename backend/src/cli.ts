@@ -2,10 +2,11 @@ import { ConfigError, loadConfigFromProcess } from './config';
 import { closeDb, openDb } from './db/connection';
 import { migrateWithBackup } from './db/migrate-safely';
 import { backup } from './lib/backup';
+import { restoreOffline } from './lib/offline-restore';
 import { auditBackup } from './modules/system/backup-service';
 import { isSeedMode, runSeed, SeedMode } from './db/seed';
 
-const USAGE = 'Cách dùng: node dist/cli.js <backup|migrate|seed [demo|large]>\n';
+const USAGE = 'Cách dùng: node dist/cli.js <backup|migrate|seed [demo|large]|restore <tệp.db>>\n';
 
 async function runBackup(config: ReturnType<typeof loadConfigFromProcess>): Promise<void> {
   const result = await backup(config, { kind: 'MANUAL' });
@@ -26,8 +27,16 @@ async function runSeedCommand(config: ReturnType<typeof loadConfigFromProcess>, 
   for (const line of await runSeed(config, mode)) process.stdout.write(`${line}\n`);
 }
 
+/** Khôi phục khi dịch vụ đã dừng: không mở kết nối CSDL của ứng dụng (restore.cmd gọi lệnh này). */
+function runRestore(config: ReturnType<typeof loadConfigFromProcess>, backupFile: string): void {
+  const result = restoreOffline(config, backupFile);
+  if (result.previousDbPath) process.stdout.write(`CSDL cũ được giữ tại: ${result.previousDbPath}\n`);
+  process.stdout.write(`integrity_check = ok. Đã khôi phục từ: ${backupFile}\n`);
+  if (result.markerRemoved) process.stdout.write('Đã xóa RESTORE_REQUIRED.json.\n');
+}
+
 async function main(command: string | undefined, argument: string | undefined): Promise<number> {
-  if (command !== 'backup' && command !== 'migrate' && command !== 'seed') {
+  if (command !== 'backup' && command !== 'migrate' && command !== 'seed' && command !== 'restore') {
     process.stderr.write(USAGE);
     return 2;
   }
@@ -35,7 +44,15 @@ async function main(command: string | undefined, argument: string | undefined): 
     process.stderr.write(USAGE);
     return 2;
   }
+  if (command === 'restore' && !argument) {
+    process.stderr.write(USAGE);
+    return 2;
+  }
   const config = loadConfigFromProcess();
+  if (command === 'restore') {
+    runRestore(config, argument as string);
+    return 0;
+  }
   openDb(config.dbPath);
   try {
     if (command === 'migrate') await runMigrate(config);
