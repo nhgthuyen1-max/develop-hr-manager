@@ -483,7 +483,8 @@ Quy ước: mỗi task 1 phiên; task [BACKEND] kèm test, `npm test -w backend`
   Ghi chú B04: `audit(db|tx, entry)` trả false (không ghi) khi UPDATE không đổi gì; `import_job_id` chưa có (thêm ở migration 003/B14); ghi audit cho tạo/sửa/reset/đổi mật khẩu tài khoản (entity `user`, không chứa mật khẩu/hash) và `LOGIN_FAILED` (không ghi lần bị khóa 429); bộ lọc `from/to` tính theo ngày giờ VN, thêm lọc `action` và `employeeId`; `GET /api/audit` trả thêm `staffCode`, `employeeName`, `username`.
   Phụ thuộc: B03 | Agent: coder | File: `backend/src/lib/audit.ts`, `backend/src/modules/audit/*`
   Xong khi: `audit(tx, …)` gọi trong transaction, UPDATE chỉ lưu trường đổi; tài khoản và đăng nhập thất bại đã ghi; `GET /api/audit` lọc + phân trang; USER 403; không có route sửa/xóa audit (US-15 phần API).
-- [ ] B05 — Xóa an toàn 2 bước, xóa mềm, thùng rác (khung chung)
+- [x] B05 — Xóa an toàn 2 bước, xóa mềm, thùng rác (khung chung)
+  Ghi chú B05: registry ở `lib/soft-delete.ts` (`registerSoftDeleteEntity`, `routePath` cho `DELETE /api/<routePath>/:id` dùng chung; đối tượng có route lồng như `lookups/:type/:id` tự khai báo route riêng và gọi `softDeleteRow`); mẫu `unit` đăng ký ở `modules/delete-requests/entities.ts` (B06 bổ sung ràng buộc khoa/phòng, 409); token chỉ bị đốt khi xóa thành công (sai `confirmText` không đốt token); mọi lỗi token đều 400 cùng thông điệp; `entity` lạ/chưa đăng ký → 400; `GET /api/trash` không có `entity` thì gộp mọi loại đã đăng ký.
   Phụ thuộc: B04 | Agent: coder | File: `backend/src/lib/{confirm-token,soft-delete}.ts`, `backend/src/modules/{delete-requests,trash}/*`
   Xong khi: registry nội bộ `entity → {table, confirmText(row), impact(row), onDelete, canRestore}`; test US-10 với entity `unit` mẫu: token đúng → xóa mềm + audit; sai `confirmText`, token hết hạn (giả lập đồng hồ), dùng lại, khác entity/id/người → 400 và không xóa; USER 403; khôi phục 200 + audit.
 - [ ] B06 — API đơn vị, khoa/phòng, danh mục dùng chung

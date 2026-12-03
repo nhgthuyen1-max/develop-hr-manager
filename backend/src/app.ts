@@ -9,6 +9,8 @@ import { requireCsrfHeader } from './middleware/csrf';
 import { apiNotFound, createErrorHandler } from './middleware/errorHandler';
 import { createSessionMiddleware } from './middleware/session';
 import { createAuditRouter } from './modules/audit/routes';
+import { createDeleteRequestsRouter, createDeleteRouter } from './modules/delete-requests/routes';
+import { createTrashRouter } from './modules/trash/routes';
 import { createAuthRouter } from './modules/auth/routes';
 import { createUsersRouter } from './modules/users/routes';
 
@@ -36,6 +38,9 @@ export function createApp({ config, logger }: AppDeps): Express {
   api.use('/auth', createAuthRouter());
   api.use('/users', createUsersRouter());
   api.use('/audit', createAuditRouter());
+  api.use('/delete-requests', createDeleteRequestsRouter());
+  api.use('/trash', createTrashRouter());
+  api.use(createDeleteRouter());
   api.use(apiNotFound);
   app.use('/api', api);
 
