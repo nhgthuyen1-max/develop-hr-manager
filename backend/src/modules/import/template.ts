@@ -187,13 +187,18 @@ function addMetaSheet(workbook: ExcelJS.Workbook, spec: TemplateSpec, createdAt:
   });
 }
 
-/** Dựng biểu mẫu `.xlsx` theo định nghĩa hiện hành: Dữ liệu, Hướng dẫn, Danh mục và `_meta` (ẩn). */
-export async function buildTemplate(spec: TemplateSpec, now: Date = new Date()): Promise<Buffer> {
+/** Workbook biểu mẫu: Dữ liệu, Hướng dẫn, Danh mục và `_meta` (ẩn). Tệp lỗi dùng lại rồi điền dữ liệu vào sheet "Dữ liệu". */
+export function buildTemplateWorkbook(spec: TemplateSpec, now: Date = new Date()): { workbook: ExcelJS.Workbook; dataSheet: ExcelJS.Worksheet } {
   const workbook = createWorkbook();
   const dataSheet = addDataSheet(workbook, spec);
   addGuideSheet(workbook, dataSheet, spec.columns);
   const positions = addCatalogSheet(workbook, spec.columns);
   addValidations(dataSheet, spec, positions);
   addMetaSheet(workbook, spec, now);
-  return workbookToBuffer(workbook);
+  return { workbook, dataSheet };
+}
+
+/** Dựng biểu mẫu `.xlsx` theo định nghĩa hiện hành. */
+export async function buildTemplate(spec: TemplateSpec, now: Date = new Date()): Promise<Buffer> {
+  return workbookToBuffer(buildTemplateWorkbook(spec, now).workbook);
 }

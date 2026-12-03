@@ -21,6 +21,7 @@ import { createEmployeesRouter } from './modules/employees/routes';
 import { createFilesRouter } from './modules/files/routes';
 import { createFunctionsRouter } from './modules/functions/routes';
 import { createImportsRouter } from './modules/import/routes';
+import type { ImportTestHooks } from './modules/import/types';
 import { createLookupsRouter } from './modules/lookups/routes';
 import { createRecordsRouter } from './modules/records/routes';
 import { createSystemRouter } from './modules/system/routes';
@@ -43,10 +44,12 @@ function databaseStatus(): 'ok' | 'error' {
 export interface AppDeps {
   config: AppConfig;
   logger: Logger;
+  /** Móc kiểm thử cho phần nhập Excel (chỉ có hiệu lực khi `NODE_ENV=test`). */
+  importTestHooks?: ImportTestHooks;
 }
 
 /** Tạo ứng dụng Express: /api/* + tệp tĩnh frontend (fallback index.html cho route SPA). */
-export function createApp({ config, logger }: AppDeps): Express {
+export function createApp({ config, logger, importTestHooks }: AppDeps): Express {
   const app = express();
   app.disable('x-powered-by');
   app.use(helmet({ contentSecurityPolicy: false, hsts: false }));
@@ -70,7 +73,7 @@ export function createApp({ config, logger }: AppDeps): Express {
   api.use('/employees/:id/records', createRecordsRouter());
   api.use('/employees', createEmployeesRouter(config));
   api.use('/files', createFilesRouter(config));
-  api.use('/imports', createImportsRouter(config));
+  api.use('/imports', createImportsRouter(config, { logger, testHooks: importTestHooks }));
   api.use(createFunctionsRouter());
   api.use('/stats', createStatsRouter());
   api.use('/system', createSystemRouter(config));

@@ -92,6 +92,11 @@ async function buildContext(tx: Tx, functionId: number, recordId: number | null,
   return { fields, items: await loadItems(tx, fields), files: await loadFiles(tx, fileIdsOf(fields, inputData, existing)), recordId, };
 }
 
+/** Nạp ngữ cảnh kiểm tra của một chức năng để dùng lại cho nhiều bản ghi (nhập Excel). */
+export async function loadRecordContext(tx: Tx, functionId: number): Promise<ValidatorContext> {
+  return buildContext(tx, functionId, null, {}, {});
+}
+
 // ---------- ghi ----------
 
 /** Gắn tệp của giá trị mới vào bản ghi; tệp bị thay/gỡ được nhả để job dọn tệp mồ côi xử lý. */
@@ -111,11 +116,25 @@ async function reindex(tx: Tx, ctx: ValidatorContext, row: DbRow, data: RecordDa
 const searchTextOf = (ctx: ValidatorContext, data: RecordData): string =>
   buildRecordSearchText(ctx.fields, data, ctx.items, ctx.files);
 
+export interface CreateRecordOptions {
+  /** Phiên nhập Excel sinh ra bản ghi (ghi vào nhật ký). */
+  importJobId?: number;
+  /** Ngữ cảnh đã nạp sẵn (`loadRecordContext`) để khỏi nạp lại cho từng dòng. */
+  context?: ValidatorContext;
+}
+
 /** Tạo bản ghi trong transaction của người gọi (dùng chung cho API và nhập Excel). */
-export async function createRecordInTx(tx: Tx, actorId: number, employeeId: number, functionId: number, input: unknown): Promise<DbRow> {
+export async function createRecordInTx(
+  tx: Tx,
+  actorId: number,
+  employeeId: number,
+  functionId: number,
+  input: unknown,
+  options: CreateRecordOptions = {},
+): Promise<DbRow> {
   await requireEmployee(tx, employeeId);
   await requireFunction(tx, functionId, true);
-  const ctx = await buildContext(tx, functionId, null, input, {});
+  const ctx = options.context ?? (await buildContext(tx, functionId, null, input, {}));
   const data = assertValidRecordData(ctx, input);
   const row = await untyped(tx)
     .insertInto('function_records')
@@ -131,7 +150,10 @@ export async function createRecordInTx(tx: Tx, actorId: number, employeeId: numb
     .executeTakeFirstOrThrow();
   await syncFiles(tx, ctx, row.id, {}, data);
   await reindex(tx, ctx, row, data);
-  await audit(tx, { userId: actorId, action: 'CREATE', entity: 'record', entityId: row.id, employeeId, after: recordAuditView(row) });
+  await audit(tx, {
+    userId: actorId, action: 'CREATE', entity: 'record', entityId: row.id, employeeId,
+    importJobId: options.importJobId, after: recordAuditView(row),
+  });
   return row as DbRow;
 }
 

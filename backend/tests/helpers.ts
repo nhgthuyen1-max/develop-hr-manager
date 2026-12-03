@@ -11,6 +11,7 @@ import { migrateToLatest } from '../src/db/migrations';
 import type { Role } from '../src/db/schema';
 import { CSRF_HEADER, CSRF_VALUE } from '../src/middleware/csrf';
 import { hashPassword } from '../src/modules/auth/password';
+import type { ImportTestHooks } from '../src/modules/import/types';
 
 export const TEST_PASSWORD = 'Passw0rd1';
 export const TEST_SESSION_SECRET = 'test-secret-'.padEnd(40, 'x');
@@ -32,7 +33,7 @@ export interface TestContext {
 }
 
 /** DB tạm (tệp trong thư mục tạm, đã migrate) + app Express dùng chung kết nối getDb(). */
-export async function createTestContext(): Promise<TestContext> {
+export async function createTestContext(options: { importTestHooks?: ImportTestHooks } = {}): Promise<TestContext> {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hr-test-'));
   const config = parseConfig({
     SESSION_SECRET: TEST_SESSION_SECRET,
@@ -42,7 +43,7 @@ export async function createTestContext(): Promise<TestContext> {
   });
   openDb(config.dbPath);
   await migrateToLatest(getDb());
-  const app = createApp({ config, logger: pino({ level: 'silent' }) });
+  const app = createApp({ config, logger: pino({ level: 'silent' }), importTestHooks: options.importTestHooks });
 
   let counter = 0;
   const insertUser: TestContext['insertUser'] = async (role, overrides = {}) => {
