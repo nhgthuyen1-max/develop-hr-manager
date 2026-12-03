@@ -1,8 +1,10 @@
 import { createApp } from './app';
 import { ConfigError, loadConfigFromProcess } from './config';
+import { closeDb, openDb } from './db/connection';
+import { migrateToLatest } from './db/migrations';
 import { createLogger } from './logger';
 
-function main(): void {
+async function main(): Promise<void> {
   let config;
   try {
     config = loadConfigFromProcess();
@@ -15,11 +17,24 @@ function main(): void {
   }
 
   const logger = createLogger(config);
+  const db = openDb(config.dbPath);
+  const applied = await migrateToLatest(db);
+  if (applied.length > 0) logger.info({ applied }, 'Đã chạy migration');
+
   const app = createApp({ config, logger });
-  app.listen(config.port, config.host, () => {
+  const server = app.listen(config.port, config.host, () => {
     logger.info({ host: config.host, port: config.port }, 'HR Manager đang chạy');
     process.stdout.write(`HR Manager đang chạy tại http://${config.host}:${config.port}\n`);
   });
+
+  const shutdown = (): void => {
+    server.close(() => void closeDb().finally(() => process.exit(0)));
+  };
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
 }
 
-main();
+main().catch((err) => {
+  process.stderr.write(`Không khởi động được: ${err instanceof Error ? err.message : String(err)}\n`);
+  process.exit(1);
+});

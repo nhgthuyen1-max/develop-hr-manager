@@ -22,6 +22,7 @@ export interface AppConfig {
   port: number;
   dataDir: string;
   logsDir: string;
+  dbPath: string;
   sessionSecret: string;
   logLevel: string;
   frontendDist: string;
@@ -45,6 +46,7 @@ export function parseConfig(env: NodeJS.ProcessEnv): AppConfig {
     port: e.PORT,
     dataDir,
     logsDir: path.join(dataDir, 'logs'),
+    dbPath: path.join(dataDir, 'hr.db'),
     sessionSecret: e.SESSION_SECRET,
     logLevel: e.LOG_LEVEL,
     frontendDist: path.resolve(e.FRONTEND_DIST ?? path.join(__dirname, '../../frontend/dist')),

@@ -1,0 +1,182 @@
+import type { ColumnType, Generated } from 'kysely';
+
+/** Kiểu Kysely cho các bảng 5.4.1–5.4.2. Cột có DEFAULT ở DB đánh dấu Generated. */
+type Timestamp = ColumnType<string, string | undefined, string>;
+type Flag = ColumnType<number, number | undefined, number>;
+
+export type Role = 'ADMIN' | 'USER';
+export type Gender = 'MALE' | 'FEMALE';
+export type EmployeeStatus = 'WORKING' | 'LEFT';
+export type AuditAction =
+  | 'CREATE'
+  | 'UPDATE'
+  | 'DELETE'
+  | 'RESTORE'
+  | 'LOGIN_FAILED'
+  | 'BACKUP'
+  | 'IMPORT'
+  | 'IMPORT_ROLLBACK';
+
+interface AuditColumns {
+  created_at: Timestamp;
+  created_by: number | null;
+  updated_at: Timestamp;
+  updated_by: number | null;
+  deleted_at: string | null;
+  deleted_by: number | null;
+}
+
+export interface UsersTable {
+  id: Generated<number>;
+  username: string;
+  full_name: string;
+  password_hash: string;
+  role: Role;
+  is_active: Flag;
+  must_change_password: Flag;
+  failed_count: Flag;
+  locked_until: string | null;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+
+export interface SessionsTable {
+  sid: string;
+  user_id: number | null;
+  data: string;
+  expires_at: number;
+}
+
+export interface AuditLogsTable {
+  id: Generated<number>;
+  user_id: number | null;
+  action: AuditAction;
+  entity: string;
+  entity_id: number | null;
+  employee_id: number | null;
+  before: string | null;
+  after: string | null;
+  created_at: Timestamp;
+}
+
+export interface DeleteTokensTable {
+  id: Generated<number>;
+  token_hash: string;
+  user_id: number;
+  entity: string;
+  entity_id: number;
+  confirm_text: string;
+  expires_at: number;
+  used_at: number | null;
+}
+
+export interface UnitsTable extends AuditColumns {
+  id: Generated<number>;
+  code: string;
+  name: string;
+  sort_order: Flag;
+  is_active: Flag;
+}
+
+export interface DepartmentsTable extends AuditColumns {
+  id: Generated<number>;
+  unit_id: number;
+  code: string;
+  name: string;
+  sort_order: Flag;
+  is_active: Flag;
+}
+
+export interface LookupItemsTable extends AuditColumns {
+  id: Generated<number>;
+  type: string;
+  code: string;
+  name: string;
+  sort_order: Flag;
+  is_active: Flag;
+}
+
+export interface FilesTable {
+  id: Generated<number>;
+  uuid: string;
+  original_name: string;
+  mime: string;
+  size: number;
+  kind: 'PHOTO' | 'ATTACHMENT';
+  record_id: number | null;
+  created_by: number | null;
+  created_at: Timestamp;
+}
+
+export interface EmployeesTable extends AuditColumns {
+  id: Generated<number>;
+  // Định danh & công tác
+  full_name: string;
+  staff_code: string;
+  code2: string | null;
+  alias: string | null;
+  gender: Gender;
+  date_of_birth: string;
+  photo_file_id: number | null;
+  unit_id: number;
+  department_id: number;
+  position_id: number | null;
+  professional_title_id: number | null;
+  employee_type_id: number;
+  labor_type_id: number | null;
+  main_job_id: number | null;
+  official_date: string | null;
+  start_date: string | null;
+  status: ColumnType<EmployeeStatus, EmployeeStatus | undefined, EmployeeStatus>;
+  left_date: string | null;
+  // Liên hệ & giấy tờ
+  email: string | null;
+  phone: string | null;
+  ethnicity_id: number | null;
+  nationality_id: number | null;
+  religion_id: number | null;
+  id_number: string | null;
+  id_issue_date: string | null;
+  id_issue_place_id: number | null;
+  social_insurance_no: string | null;
+  social_insurance_date: string | null;
+  health_insurance_no: string | null;
+  marital_status_id: number | null;
+  education_level_id: number | null;
+  // Địa chỉ & phân nhóm
+  permanent_address: string | null;
+  temporary_address: string | null;
+  hometown: string | null;
+  birth_place: string | null;
+  medical_specialty_type_id: number | null;
+  specialty_group_id: number | null;
+  state_mgmt_group_id: number | null;
+  leadership_group_id: number | null;
+  note: string | null;
+  evaluation: string | null;
+  // Hệ thống
+  search_text: string;
+  version: ColumnType<number, number | undefined, number>;
+}
+
+export interface StaffCodeHistoryTable {
+  id: Generated<number>;
+  employee_id: number;
+  old_code: string;
+  new_code: string;
+  changed_by: number | null;
+  changed_at: Timestamp;
+}
+
+export interface Database {
+  users: UsersTable;
+  sessions: SessionsTable;
+  audit_logs: AuditLogsTable;
+  delete_tokens: DeleteTokensTable;
+  units: UnitsTable;
+  departments: DepartmentsTable;
+  lookup_items: LookupItemsTable;
+  files: FilesTable;
+  employees: EmployeesTable;
+  staff_code_history: StaffCodeHistoryTable;
+}

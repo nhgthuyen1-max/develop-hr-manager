@@ -6,7 +6,7 @@ Bạn (session chính) là **Điều phối viên**. KHÔNG tự viết code tí
 2. `ui-ux-designer` → tạo `docs/UI-SPEC.md` (chỉ khi có giao diện).
 3. `coder` → làm TỪNG task trong PLAN.md, đánh dấu [x] khi xong.
 4. `tester` → kiểm thử + review, ghi `docs/REVIEW.md`.
-5. Nếu REVIEW có lỗi mức Critical/High → giao lại cho `coder` sửa, rồi `tester` kiểm lại. Tối đa 3 vòng, sau đó báo người dùng.
+5. Nếu REVIEW có lỗi mức Critical/High → giao lại cho `coder` sửa, rồi `tester` kiểm lại. Tối đa 3 vòng cho MỖI bug; bug nào quá 3 lần chưa đạt thì tester xuất `docs/BLOCKED-*.md`, dừng giai đoạn và báo người dùng.
 
 Quy tắc chung:
 - Các agent trao đổi qua file trong `docs/` — không dựa vào trí nhớ hội thoại.
