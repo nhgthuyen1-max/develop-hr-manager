@@ -1,10 +1,11 @@
-import { Kysely, RawBuilder, sql } from 'kysely';
+import { RawBuilder, sql } from 'kysely';
 import { z } from 'zod';
 import { getDb } from '../db/connection';
 import { audit, AuditData } from './audit';
 import { isUniqueViolation } from './db-errors';
 import { conflict, notFound } from './errors';
 import type { DbRow, Tx } from './soft-delete';
+import { untyped } from './untyped-db';
 
 /**
  * Các bảng "danh sách có mã" dùng chung một khuôn: đơn vị, khoa/phòng, mục danh mục chung
@@ -81,7 +82,6 @@ export const toItem = (row: DbRow): CodeListItem => ({
 });
 
 const nowIso = (): string => new Date().toISOString();
-const anyDb = (db: Tx | ReturnType<typeof getDb>): Kysely<any> => db as unknown as Kysely<any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 function scopeCondition(scope: ScopeValues): RawBuilder<unknown> {
   const parts = Object.entries(scope).map(([column, value]) => sql`${sql.ref(column)} = ${value}`);
@@ -138,7 +138,7 @@ export async function createItem(
       .transaction()
       .execute(async (tx) => {
         await assertCodeFree(tx, spec, scope, input.code);
-        const row = await anyDb(tx)
+        const row = await untyped(tx)
           .insertInto(spec.table)
           .values({
             ...scope,
@@ -186,7 +186,7 @@ export async function updateItem(
       if (input.name !== undefined) changes.name = input.name;
       if (input.sortOrder !== undefined) changes.sort_order = input.sortOrder;
       if (input.isActive !== undefined) changes.is_active = input.isActive ? 1 : 0;
-      const after = await anyDb(tx)
+      const after = await untyped(tx)
         .updateTable(spec.table)
         .set(changes)
         .where('id', '=', id)

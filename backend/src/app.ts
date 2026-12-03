@@ -13,6 +13,7 @@ import { createDeleteRequestsRouter, createDeleteRouter } from './modules/delete
 import { createTrashRouter } from './modules/trash/routes';
 import { createAuthRouter } from './modules/auth/routes';
 import { createDepartmentsRouter } from './modules/departments/routes';
+import { createEmployeesRouter } from './modules/employees/routes';
 import { createLookupsRouter } from './modules/lookups/routes';
 import { createUnitsRouter } from './modules/units/routes';
 import { createUsersRouter } from './modules/users/routes';
@@ -43,6 +44,7 @@ export function createApp({ config, logger }: AppDeps): Express {
   api.use('/units', createUnitsRouter());
   api.use('/departments', createDepartmentsRouter());
   api.use('/lookups', createLookupsRouter());
+  api.use('/employees', createEmployeesRouter());
   api.use('/audit', createAuditRouter());
   api.use('/delete-requests', createDeleteRequestsRouter());
   api.use('/trash', createTrashRouter());
