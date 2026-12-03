@@ -467,8 +467,9 @@ Lý do:
 Quy ước: mỗi task 1 phiên; task [BACKEND] kèm test, `npm test -w backend` xanh mới đánh `[x]`. [UI-DESIGN] do `ui-ux-designer` làm, chỉ ghi `docs/UI-SPEC.md`, song song với BACKEND. [FRONTEND] chỉ bắt đầu khi task UI ghi ở "Phụ thuộc" xong. Thứ tự làm backend theo mục 6.5 (B19 và B22 phải xong trước B16).
 
 ### 6.1 [BACKEND]
-- [ ] B01 — Khởi tạo monorepo & khung Express
+- [x] B01 — Khởi tạo monorepo & khung Express
   Phụ thuộc: — | Agent: coder | File: `package.json`, `.gitignore`, `backend/{package.json,tsconfig.json,vitest.config.ts,.env.example}`, `backend/src/{server,app,config}.ts`, `backend/src/lib/errors.ts`, `backend/src/middleware/errorHandler.ts`
+  Ghi chú B01: thêm `backend/src/logger.ts` (pino ra tệp), `backend/tests/app.test.ts`; `SESSION_SECRET` yêu cầu ≥ 32 ký tự; `tsconfig` dùng `module/moduleResolution=node16` (TS mới bỏ `node10`); chạy được trên Node 22 (môi trường dev), vẫn tương thích Node 20.
   Xong khi: `GET /api/health` 200; `/api/xyz` 404 đúng định dạng lỗi; route không phải `/api` trả `frontend/dist/index.html` nếu tồn tại; thiếu `SESSION_SECRET` → thoát kèm thông báo; log pino ra `DATA_DIR/logs`; `.gitignore` loại `node_modules`, `.env`, `*.db*`, `release/`, dữ liệu.
 - [ ] B02 — Lớp CSDL, migration lõi, tiện ích
   Phụ thuộc: B01 | Agent: coder | File: `backend/src/db/{connection,dialect,schema}.ts`, `backend/src/db/migrations/001_core.ts`, `backend/src/lib/{normalize,staff-code,age,pagination}.ts`, `backend/src/modules/lookups/types.ts`, `backend/tests/helpers.ts`

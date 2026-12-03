@@ -1,0 +1,43 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import express, { Express } from 'express';
+import helmet from 'helmet';
+import type { Logger } from 'pino';
+import type { AppConfig } from './config';
+import { apiNotFound, createErrorHandler } from './middleware/errorHandler';
+
+const APP_VERSION = '0.1.0';
+
+export interface AppDeps {
+  config: AppConfig;
+  logger: Logger;
+}
+
+/** Tạo ứng dụng Express: /api/* + tệp tĩnh frontend (fallback index.html cho route SPA). */
+export function createApp({ config, logger }: AppDeps): Express {
+  const app = express();
+  app.disable('x-powered-by');
+  app.use(helmet({ contentSecurityPolicy: false, hsts: false }));
+  app.use(express.json({ limit: '1mb' }));
+
+  const api = express.Router();
+  api.get('/health', (_req, res) => {
+    res.json({ status: 'ok', version: APP_VERSION });
+  });
+  api.use(apiNotFound);
+  app.use('/api', api);
+
+  // Kiểm tra thư mục dist ở mỗi request để frontend build xong sau vẫn được phục vụ.
+  const indexHtml = path.join(config.frontendDist, 'index.html');
+  const staticFiles = express.static(config.frontendDist, { index: false });
+  app.use((req, res, next) => {
+    if ((req.method !== 'GET' && req.method !== 'HEAD') || !fs.existsSync(indexHtml)) return next();
+    staticFiles(req, res, (err) => {
+      if (err) return next(err);
+      res.sendFile(indexHtml);
+    });
+  });
+
+  app.use(createErrorHandler(logger));
+  return app;
+}
