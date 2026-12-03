@@ -1,4 +1,43 @@
 # hr-manager
+
+Phân hệ lưu trữ, quản lý và khai thác thông tin nhân sự (Node.js + Express + SQLite, giao diện React). Tài liệu: kế hoạch `docs/PLAN.md`, giao diện `docs/UI-SPEC.md`, hướng dẫn ADMIN `docs/ADMIN-GUIDE.md`, cài đặt Windows `docs/INSTALL-WINDOWS.md`.
+
+## Chạy môi trường phát triển
+
+Yêu cầu **Node.js 22 trở lên** (xem `docs/INSTALL-WINDOWS.md`: Node 20 không dùng được với `better-sqlite3` 13 và vitest 5) và npm.
+
+```bash
+npm ci                              # cài phụ thuộc (workspaces backend + frontend)
+cp backend/.env.example backend/.env   # rồi điền SESSION_SECRET (>= 32 ký tự ngẫu nhiên), ví dụ:
+node -p "require('crypto').randomBytes(32).toString('hex')"
+npm run seed -w backend             # migration + tài khoản admin + danh mục + 9 chức năng; IN MẬT KHẨU admin MỘT LẦN
+npm run dev                         # API http://localhost:8080 + giao diện http://localhost:5173 (proxy /api)
+```
+
+Mở http://localhost:5173 và đăng nhập. Muốn có dữ liệu thử: `npm run seed:demo -w backend` (thêm 50 nhân sự mẫu).
+
+### Tài khoản seed
+
+| Tên đăng nhập | Vai trò | Mật khẩu |
+|---------------|---------|----------|
+| `admin` | ADMIN | **Ngẫu nhiên, in ra một lần** ở lệnh `seed` (ghi lại; hệ thống bắt đổi ở lần đăng nhập đầu). Chạy `seed` lại không tạo mật khẩu mới. Quên mật khẩu khi dev: xóa `backend/data/hr.db*` rồi seed lại |
+
+Seed chỉ tạo `admin`. Tài khoản `USER` do ADMIN tạo ở màn hình **Tài khoản** sau khi đăng nhập.
+
+### Lệnh thường dùng
+
+| Lệnh | Tác dụng |
+|------|----------|
+| `npm run typecheck` / `npm run lint` / `npm test` | Kiểm kiểu, ESLint (frontend), test backend + frontend |
+| `npm run build` | Build frontend rồi backend (`frontend/dist`, `backend/dist`); chạy thật: `node backend/dist/server.js` (phục vụ cả giao diện ở cổng `PORT`) |
+| `npm run test:e2e` | Build rồi chạy Playwright (frontend) |
+| `npm run release` | Đóng gói `release/hr-manager-<ver>/` + `.zip` để cài trên Windows (B20) |
+| `npm run release:verify` | Giải nén zip và chạy server thật từ bản release để kiểm tra |
+
+## Đóng gói và cài đặt trên Windows
+
+`npm run release` tạo thư mục + zip (gồm `node_modules` production và `scripts\windows\*.cmd`). Cách cài, sao lưu/khôi phục, nâng cấp, NSSM, HTTPS và sự cố: `docs/INSTALL-WINDOWS.md`.
+
 ## Dữ liệu mẫu (seed)
 
 Chạy trong thư mục gốc (cần `.env` có `SESSION_SECRET`, hoặc đặt biến môi trường; `DATA_DIR` chọn nơi chứa `hr.db`):
