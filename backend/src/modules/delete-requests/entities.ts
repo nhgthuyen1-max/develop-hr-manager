@@ -1,3 +1,4 @@
+import { registerFunctionEntities } from '../functions/entity';
 import { registerEmployeeEntity } from '../employees/entity';
 import { registerDepartmentEntity } from '../departments/entity';
 import { registerLookupEntity } from '../lookups/entity';
@@ -12,4 +13,5 @@ export function registerBuiltInEntities(): void {
   registerDepartmentEntity();
   registerLookupEntity();
   registerEmployeeEntity();
+  registerFunctionEntities();
 }

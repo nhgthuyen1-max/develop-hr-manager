@@ -1,9 +1,11 @@
 import { Kysely, Migrator, MigrationProvider, Migration } from 'kysely';
 import { migration001Core } from './001_core';
+import { migration002Functions } from './002_functions';
 
 /** Tên migration tăng dần theo thứ tự chữ cái; thêm migration mới vào cuối. */
 const migrations: Record<string, Migration> = {
   '001_core': migration001Core,
+  '002_functions': migration002Functions,
 };
 
 const provider: MigrationProvider = {

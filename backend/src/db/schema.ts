@@ -168,6 +168,66 @@ export interface StaffCodeHistoryTable {
   changed_at: Timestamp;
 }
 
+export type FieldType = 'text' | 'number' | 'date' | 'catalog' | 'checkbox' | 'file';
+
+export interface FunctionsTable extends AuditColumns {
+  id: Generated<number>;
+  code: string;
+  name: string;
+  description: string | null;
+  sort_order: Flag;
+  is_active: Flag;
+}
+
+export interface FunctionCatalogsTable extends AuditColumns {
+  id: Generated<number>;
+  function_id: number;
+  name: string;
+}
+
+export interface FunctionCatalogItemsTable extends AuditColumns {
+  id: Generated<number>;
+  catalog_id: number;
+  code: string;
+  name: string;
+  sort_order: Flag;
+  is_active: Flag;
+}
+
+export interface FunctionFieldsTable extends AuditColumns {
+  id: Generated<number>;
+  function_id: number;
+  key: string;
+  label: string;
+  type: FieldType;
+  required: Flag;
+  sort_order: Flag;
+  filterable: Flag;
+  show_in_list: Flag;
+  /** JSON text: multiline, maxLength, integer, min, max, catalogId. */
+  options: ColumnType<string, string | undefined, string>;
+}
+
+export interface FunctionRecordsTable extends AuditColumns {
+  id: Generated<number>;
+  function_id: number;
+  employee_id: number;
+  /** JSON text { key: value }. */
+  data: ColumnType<string, string | undefined, string>;
+  search_text: ColumnType<string, string | undefined, string>;
+  version: ColumnType<number, number | undefined, number>;
+}
+
+export interface RecordFilterValuesTable {
+  id: Generated<number>;
+  record_id: number;
+  field_id: number;
+  employee_id: number;
+  v_text: string | null;
+  v_num: number | null;
+  v_date: string | null;
+}
+
 export interface Database {
   users: UsersTable;
   sessions: SessionsTable;
@@ -179,4 +239,10 @@ export interface Database {
   files: FilesTable;
   employees: EmployeesTable;
   staff_code_history: StaffCodeHistoryTable;
+  functions: FunctionsTable;
+  function_catalogs: FunctionCatalogsTable;
+  function_catalog_items: FunctionCatalogItemsTable;
+  function_fields: FunctionFieldsTable;
+  function_records: FunctionRecordsTable;
+  record_filter_values: RecordFilterValuesTable;
 }

@@ -11,7 +11,11 @@ export function registerEmployeeEntity(): void {
     routePath: 'employees',
     label: (row) => `${row.staff_code} — ${row.full_name}`,
     confirmText: (row) => String(row.staff_code),
-    impact: async (_tx, row) => `Hồ sơ "${row.full_name}" (Mã CBVC ${row.staff_code}) sẽ bị ẩn khỏi mọi danh sách và thống kê`,
+    impact: async (tx, row) => {
+      const { rows } = await sql<{ n: number }>`
+        SELECT COUNT(*) AS n FROM function_records WHERE employee_id = ${row.id} AND deleted_at IS NULL`.execute(tx);
+      return `Hồ sơ "${row.full_name}" (Mã CBVC ${row.staff_code}) có ${rows[0].n} bản ghi chức năng; hồ sơ và các bản ghi sẽ bị ẩn khỏi mọi danh sách và thống kê`;
+    },
     canRestore: async (tx, row) => {
       if (row.id_number === null) return;
       const { rows } = await sql`
