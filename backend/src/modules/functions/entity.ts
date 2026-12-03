@@ -4,6 +4,7 @@ import { conflict } from '../../lib/errors';
 import { DbRow, registerSoftDeleteEntity, Tx } from '../../lib/soft-delete';
 import { catalogAuditView } from './catalogs-service';
 import { fieldAuditView } from './fields-service';
+import { rebuildFieldIndex } from '../records/indexer';
 import { MAX_FIELDS_PER_FUNCTION, MAX_FILTERABLE_FIELDS } from './schemas';
 import { countRecordsByValue, countRecordsUsingItem, formatCount } from './shared';
 import { functionAuditView } from './service';
@@ -62,6 +63,8 @@ function registerField(): void {
         const catalogId = JSON.parse(row.options ?? '{}').catalogId;
         await assertParentAlive(tx, 'function_catalogs', catalogId, 'Danh mục của trường đã bị xóa, hãy khôi phục danh mục trước');
       }
+      // Bản ghi lưu khi trường đang bị xóa không cập nhật chỉ mục của trường này → dựng lại.
+      if (row.filterable === 1) await rebuildFieldIndex(tx, row as Parameters<typeof rebuildFieldIndex>[1], true);
     },
     auditView: fieldAuditView,
   });

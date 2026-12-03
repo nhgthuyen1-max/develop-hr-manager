@@ -15,6 +15,7 @@ import {
   parseFieldOptions,
 } from './schemas';
 import type { createFieldSchema, updateFieldSchema } from './schemas';
+import { rebuildFieldIndex } from '../records/indexer';
 import { countRecordsByValue } from './shared';
 import { isReservedKey, slugify, uniqueSlug } from './slug';
 
@@ -205,6 +206,7 @@ export async function updateField(actorId: number, id: number, input: z.infer<ty
         .where('id', '=', id)
         .returningAll()
         .executeTakeFirstOrThrow();
+      if (after.filterable !== before.filterable) await rebuildFieldIndex(tx, after as Parameters<typeof rebuildFieldIndex>[1], after.filterable === 1);
       await audit(tx, {
         userId: actorId, action: 'UPDATE', entity: 'field', entityId: id,
         before: fieldAuditView(before), after: fieldAuditView(after),

@@ -56,7 +56,7 @@ describe('US-10 bước 1: POST /api/delete-requests', () => {
   it('entity lạ → 400; chưa đăng ký → 400; id không tồn tại/đã xóa → 404; USER → 403; chưa đăng nhập → 401', async () => {
     const unit = await makeUnit();
     expect((await requestDelete(admin.agent, unit.id, 'xyz')).status).toBe(400);
-    expect((await requestDelete(admin.agent, unit.id, 'record')).status).toBe(400); // hợp lệ theo PLAN nhưng chưa đăng ký (B10 sẽ đăng ký)
+    expect((await requestDelete(admin.agent, unit.id, 'user')).status).toBe(400); // tên hợp lệ về cú pháp nhưng chưa đăng ký vào khung xóa
     expect((await requestDelete(admin.agent, 999999)).status).toBe(404);
     expect((await admin.agent.post('/api/delete-requests').send({ entity: 'unit' })).status).toBe(400);
     const user = await ctx.loginAs('USER');

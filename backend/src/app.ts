@@ -17,6 +17,7 @@ import { createEmployeesRouter } from './modules/employees/routes';
 import { createFilesRouter } from './modules/files/routes';
 import { createFunctionsRouter } from './modules/functions/routes';
 import { createLookupsRouter } from './modules/lookups/routes';
+import { createRecordsRouter } from './modules/records/routes';
 import { createUnitsRouter } from './modules/units/routes';
 import { createUsersRouter } from './modules/users/routes';
 
@@ -46,6 +47,7 @@ export function createApp({ config, logger }: AppDeps): Express {
   api.use('/units', createUnitsRouter());
   api.use('/departments', createDepartmentsRouter());
   api.use('/lookups', createLookupsRouter());
+  api.use('/employees/:id/records', createRecordsRouter());
   api.use('/employees', createEmployeesRouter(config));
   api.use('/files', createFilesRouter(config));
   api.use(createFunctionsRouter());
