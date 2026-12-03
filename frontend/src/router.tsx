@@ -8,6 +8,8 @@ import { EmployeeListPage } from './pages/employees/List';
 import { EmployeeViewPage } from './pages/employees/View';
 import { ChangePasswordPage } from './pages/login/ChangePasswordPage';
 import { LoginPage } from './pages/login/LoginPage';
+import { FunctionDetailPage } from './pages/admin/functions/FunctionDetail';
+import { FunctionListPage } from './pages/admin/functions/FunctionList';
 import { PlaceholderPage } from './pages/placeholder/PlaceholderPage';
 
 const placeholder = (path: string, title: string): RouteObject => ({ path, element: <PlaceholderPage title={title} /> });
@@ -34,8 +36,8 @@ export const routes: RouteObject[] = [
           {
             element: <RequireAdmin />,
             children: [
-              placeholder('/admin/functions', 'Chức năng'),
-              placeholder('/admin/functions/:id', 'Thiết kế chức năng'),
+              { path: '/admin/functions', element: <FunctionListPage /> },
+              { path: '/admin/functions/:id', element: <FunctionDetailPage /> },
               placeholder('/admin/lookups', 'Danh mục'),
               placeholder('/admin/users', 'Tài khoản'),
               placeholder('/admin/audit', 'Nhật ký'),

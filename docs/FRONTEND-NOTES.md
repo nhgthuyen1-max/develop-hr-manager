@@ -1,6 +1,6 @@
 # Ghi chú triển khai Frontend
 
-Cập nhật theo từng task (F01–F08 hoàn thành). Người đọc tiếp theo: coder làm F09+, tester.
+Cập nhật theo từng task (F01–F09 hoàn thành). Người đọc tiếp theo: coder làm F10+, tester.
 
 ## Lệch UI-SPEC/backend
 
@@ -112,3 +112,12 @@ Backend đã có sẵn (`backend/src/app.ts`): `express.static(frontend/dist)` +
 - Xóa hồ sơ: `ConfirmDeleteDialog` entity `employee`, gõ lại Mã CBVC; xong → `/employees`, invalidate danh sách, đánh dấu cache hồ sơ cũ (không refetch ngay) để mở lại gặp 404. Toast do hộp thoại phát ("Đã xóa hồ sơ … khỏi danh sách. Có thể khôi phục từ Thùng rác.") khác câu "Đã chuyển hồ sơ CB001 vào Thùng rác" của 8.6 — chấp nhận.
 - id không phải số hoặc 404 → `ResourceNotFound` "Không tìm thấy hồ sơ (có thể đã bị xóa)"; lỗi khác → `ErrorState` + Thử lại.
 - Chưa làm: lọc/xuất nhật ký theo hành động ở tab lịch sử (chỉ phân trang), hiển thị tệp đính kèm bằng tên gốc (xem F06).
+
+## F09 — Thiết kế chức năng (ADMIN)
+
+- Tệp: `pages/admin/functions/{FunctionList,FunctionDetail,FunctionFormModal,FieldsTab,FieldModal,CatalogsTab,PreviewTab}.tsx`, `api/functionAdmin.ts`, `components/ui/Switch.tsx`, `pages/admin/formErrors.ts` (`toSubmitError`: gom `details` theo khóa ô; dùng lại ở F10/F12). Kiểm thử: `pages/admin/functions/functions.test.tsx`.
+- Danh sách lấy `GET /functions?includeInactive=true` (khóa cache `['functions','admin']`, nằm dưới `['functions']` nên mọi mutation chỉ cần invalidate `FUNCTIONS_QUERY_KEY` để cả form hồ sơ lẫn trang này tải lại). Mã chức năng tự sinh bằng `slugify` (bản sao của backend) cho tới khi người dùng tự gõ mã; khi sửa mã chỉ đọc.
+- Trường: thứ tự lưu ngay `PUT /functions/:id/fields/order` (đủ mọi `fieldIds`), kéo thả HTML5 trên hàng + nút ↑/↓ (`aria-label` "Chuyển lên/xuống: <nhãn>"); lỗi → toast, thứ tự trở lại như cũ. `options` chỉ gửi khóa hợp lệ với kiểu đang chọn.
+- **Lệch UI-SPEC 8.8:** backend không cho biết trường đã có dữ liệu hay chưa nên modal **không vô hiệu sẵn** ô Kiểu/Danh mục; chỉ ghi chú "Nếu trường đã có dữ liệu thì không đổi được…" và hiện 409 `FIELD_TYPE_LOCKED` thành khối lỗi (modal giữ mở). Cảnh báo bật Bắt buộc lấy từ `warnings[]` của PATCH → toast thông tin.
+- Danh mục: danh sách trái + bảng mục phải (switch `isActive`, chip "Đã ẩn", mã chỉ nhập khi tạo). Mục đã xóa mềm không hiện trong bảng. Xóa danh mục/mục/trường/chức năng dùng `ConfirmDeleteDialog` (entity `catalog|catalogItem|field|function`).
+- Chưa làm: cột "Danh mục" ở danh sách chỉ đếm số danh mục (không liệt kê); tab Danh mục chưa chuyển 1 cột riêng cho < 1024 px (lưới `lg:` tự xếp 1 cột); không có nút "Thử lại" riêng cho 503 trong modal (xử lý 503 toàn cục là F13, lỗi hiện ngay trong modal, dữ liệu nhập giữ nguyên).
