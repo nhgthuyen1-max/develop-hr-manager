@@ -4,7 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft } from 'lucide-react';
 import { FormProvider, useForm, type Resolver } from 'react-hook-form';
-import { isApiError } from '../../api/client';
+import { GATE_SAVE_MESSAGE, isApiError, isGateError } from '../../api/client';
 import { createEmployee, employeeQueryKey, fetchEmployee, updateEmployee, type EmployeeDetail } from '../../api/employees';
 import { errorMessage } from '../../api/errors';
 import { useFunctions } from '../../api/functions';
@@ -158,6 +158,7 @@ function EmployeeForm({ mode, initial }: { mode: Mode; initial?: EmployeeDetail 
       toast.success(`Đã lưu hồ sơ ${updated.staffCode} — ${updated.fullName}`);
     } catch (cause) {
       if (isVersionConflict(cause)) setConflict(true);
+      else if (isGateError(cause)) toast.error(GATE_SAVE_MESSAGE, { label: 'Thử lại', onClick: () => void submitForm() });
       else applyServerError(cause);
     }
   };

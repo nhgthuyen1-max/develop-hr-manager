@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Copy, DatabaseBackup } from 'lucide-react';
+import { DatabaseBackup } from 'lucide-react';
 import { isApiError } from '../../../api/client';
 import { downloadBlob, saveBlob } from '../../../api/download';
 import { errorMessage } from '../../../api/errors';
@@ -9,6 +9,7 @@ import { fetchHealth } from '../../../api/health';
 import { backupDownloadPath, createBackup, fetchBackups, useSystemStatus, type BackupInfo, type BackupKind, type SystemStatus } from '../../../api/system';
 import { PageHeader } from '../../../components/layout/PageHeader';
 import { Button } from '../../../components/ui/Button';
+import { CopyButton } from '../../../components/ui/CopyButton';
 import { EmptyState } from '../../../components/ui/EmptyState';
 import { Select } from '../../../components/ui/Select';
 import { Table, type TableColumn } from '../../../components/ui/Table';
@@ -24,22 +25,6 @@ const KIND_LABEL: Record<BackupKind, string> = { DAILY: 'Hằng ngày', MANUAL: 
 const KIND_OPTIONS = [{ value: '', label: 'Tất cả' }, ...(Object.keys(KIND_LABEL) as BackupKind[]).map((value) => ({ value, label: KIND_LABEL[value] }))];
 
 const timeOf = (iso?: string): string => (iso ? formatDateTimeVN(iso).slice(-5) : '');
-
-function CopyButton({ text, label }: { text: string; label: string }) {
-  const toast = useToast();
-  return (
-    <Button
-      size="sm"
-      aria-label={label}
-      icon={<Copy className="h-4 w-4" aria-hidden="true" />}
-      onClick={() => {
-        navigator.clipboard?.writeText(text).then(() => toast.info('Đã sao chép.'), () => toast.error('Không sao chép được, hãy chọn và sao chép thủ công.'));
-      }}
-    >
-      Sao chép
-    </Button>
-  );
-}
 
 /** Thẻ trạng thái cổng ghi (từ `/api/system/status`). */
 function GateCard({ status }: { status: SystemStatus | undefined }) {

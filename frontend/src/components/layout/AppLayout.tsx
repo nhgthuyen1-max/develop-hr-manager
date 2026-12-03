@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { Menu } from 'lucide-react';
 import { Sidebar } from './Sidebar';
+import { SystemStatusBanner } from './SystemStatusBanner';
 import { StaffCodeBox } from './StaffCodeBox';
 import { UserMenu } from './UserMenu';
 
@@ -55,7 +56,10 @@ export function AppLayout({ children }: { children?: ReactNode }) {
           <UserMenu />
         </header>
         <main id="main" tabIndex={-1} className="flex-1 overflow-y-auto p-3 focus:outline-none sm:p-6">
-          <div className="mx-auto max-w-[1600px]">{children ?? <Outlet />}</div>
+          <div className="mx-auto max-w-[1600px]">
+            <SystemStatusBanner />
+            {children ?? <Outlet />}
+          </div>
         </main>
       </div>
     </div>

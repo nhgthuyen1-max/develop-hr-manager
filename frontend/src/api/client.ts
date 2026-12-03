@@ -25,6 +25,15 @@ export class ApiError extends Error {
 
 export const isApiError = (value: unknown): value is ApiError => value instanceof ApiError;
 
+/** Mã 503 của cổng ghi (đang nhập dữ liệu, đang khôi phục, khôi phục thất bại). */
+export const GATE_ERROR_CODES: readonly string[] = ['IMPORT_IN_PROGRESS', 'MAINTENANCE', 'MAINTENANCE_RESTORE_FAILED'];
+
+/** Lỗi do cổng ghi đóng: người dùng giữ nguyên dữ liệu đang nhập và thử lại sau. */
+export const isGateError = (value: unknown): boolean => isApiError(value) && value.status === 503 && GATE_ERROR_CODES.includes(value.code);
+
+/** Câu hiển thị khi lưu bị cổng ghi chặn (UI-SPEC 5.4). */
+export const GATE_SAVE_MESSAGE = 'Chưa lưu được: hệ thống đang nhập dữ liệu. Dữ liệu của bạn vẫn còn trên màn hình.';
+
 type Query = Record<string, string | number | boolean | null | undefined>;
 
 export interface RequestOptions {

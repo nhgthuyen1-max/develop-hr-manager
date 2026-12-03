@@ -16,11 +16,10 @@ import { AuditPage } from './pages/admin/audit/AuditPage';
 import { SystemPage } from './pages/admin/system/SystemPage';
 import { TrashPage } from './pages/admin/trash/TrashPage';
 import { UsersPage } from './pages/admin/users/UsersPage';
-import { PlaceholderPage } from './pages/placeholder/PlaceholderPage';
+import { ImportHistoryPage } from './pages/import/ImportHistory';
+import { ImportPage } from './pages/import/ImportPage';
 
-const placeholder = (path: string, title: string): RouteObject => ({ path, element: <PlaceholderPage title={title} /> });
-
-/** Cây route theo UI-SPEC 4.1. Màn hình của F04+ tạm là `PlaceholderPage` cho tới khi làm task đó. */
+/** Cây route theo UI-SPEC 4.1. */
 export const routes: RouteObject[] = [
   { element: <GuestOnly />, children: [{ path: '/login', element: <LoginPage /> }] },
   {
@@ -36,8 +35,8 @@ export const routes: RouteObject[] = [
           { path: '/employees/code/:staffCode', element: <EmployeeByCodePage /> },
           { path: '/employees/:id', element: <EmployeeViewPage /> },
           { path: '/employees/:id/edit', element: <EmployeeEditPage /> },
-          placeholder('/import', 'Nhập từ Excel'),
-          placeholder('/import/history', 'Lịch sử nhập'),
+          { path: '/import', element: <ImportPage /> },
+          { path: '/import/history', element: <ImportHistoryPage /> },
           { path: '/stats', element: <StatsPage /> },
           {
             element: <RequireAdmin />,

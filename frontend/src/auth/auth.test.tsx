@@ -117,6 +117,7 @@ describe('guard', () => {
       'GET /auth/me': notLoggedIn,
       'GET /health': health,
       'POST /auth/login': jsonResponse(200, { user: normalUser }),
+      'GET /functions': jsonResponse(200, { data: [] }),
     });
     const user = userEvent.setup();
     const { router } = renderApp('/import');
@@ -128,7 +129,7 @@ describe('guard', () => {
     await user.type(screen.getByLabelText(/Tên đăng nhập/), 'user1');
     await user.type(screen.getByLabelText(/^Mật khẩu/), 'Matkhau123');
     await user.click(screen.getByRole('button', { name: 'Đăng nhập' }));
-    expect(await screen.findByRole('heading', { name: 'Nhập từ Excel' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Nhập dữ liệu từ Excel' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/import');
   });
 

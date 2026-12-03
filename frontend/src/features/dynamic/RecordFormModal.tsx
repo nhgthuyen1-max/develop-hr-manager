@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { Controller, useForm, type Resolver } from 'react-hook-form';
-import { isApiError } from '../../api/client';
+import { GATE_SAVE_MESSAGE, isApiError, isGateError } from '../../api/client';
 import { errorMessage } from '../../api/errors';
 import type { FunctionDefinition } from '../../api/functions';
 import { createRecord, fetchRecords, recordsKey, updateRecord, type RecordDto } from '../../api/records';
@@ -52,6 +52,7 @@ export function RecordFormModal({ employeeId, definition, record, onClose }: Rec
     onClose();
   };
 
+  const submitRef = useRef<() => Promise<void>>();
   const submit = handleSubmit(async (values) => {
     const badDate = fields.find((field) => invalidDates.current.has(field.key));
     if (badDate) {
@@ -73,6 +74,10 @@ export function RecordFormModal({ employeeId, definition, record, onClose }: Rec
         setConflict(true);
         return;
       }
+      if (isGateError(cause)) {
+        toast.error(GATE_SAVE_MESSAGE, { label: 'Thử lại', onClick: () => void submitRef.current?.() });
+        return;
+      }
       if (!isApiError(cause)) {
         setGeneralError(errorMessage(cause));
         return;
@@ -86,6 +91,7 @@ export function RecordFormModal({ employeeId, definition, record, onClose }: Rec
       setGeneralError(leftover.length > 0 ? leftover.join('. ') : hasFieldErrors ? null : errorMessage(cause));
     }
   });
+  submitRef.current = () => submit();
 
   const reloadRecord = async () => {
     if (!current) return;
