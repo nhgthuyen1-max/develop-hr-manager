@@ -192,10 +192,18 @@ export async function buildEmployeeFilterQuery(query: ListEmployeesQuery) {
 }
 
 /** Danh sách + tìm kiếm không dấu + lọc cố định (US-11). Mã CBVC khớp chính xác đứng đầu. */
+/** Bộ lọc nặng (từ khóa hoặc lọc theo trường chức năng): mỗi lượt quét tốn kém nên tổng số được đếm cùng lượt quét. */
+const isHeavyFilter = (query: ListEmployeesQuery): boolean =>
+  Boolean(query.q) || Object.keys(query).some((key) => key.startsWith('ff.'));
+
 export async function listEmployees(query: ListEmployeesQuery, params: PageParams): Promise<Page<ReturnType<typeof toSummary>>> {
   const { qb } = await buildEmployeeFilterQuery(query);
-  const { total } = await qb.select((eb) => eb.fn.countAll<number>().as('total')).executeTakeFirstOrThrow();
-  let rowsQuery = qb.selectAll();
+  const countTogether = isHeavyFilter(query);
+  const countAll = async (): Promise<number> =>
+    Number((await qb.select((eb) => eb.fn.countAll<number>().as('total')).executeTakeFirstOrThrow()).total);
+  // Danh sách không lọc: đếm riêng nhanh hơn (quét chỉ mục). Có lọc nặng: window function tránh chạy bộ lọc lần thứ hai.
+  let total = countTogether ? 0 : await countAll();
+  let rowsQuery = qb.selectAll().select((eb) => (countTogether ? eb.fn.countAll<number>().over() : sql<number>`0`).as('total_count'));
   if (query.q) rowsQuery = rowsQuery.orderBy(sql`CASE WHEN staff_code = ${normalizeStaffCode(query.q)} THEN 0 ELSE 1 END`);
   const rows = await rowsQuery
     .orderBy(sql.raw(SORTS[query.sort]))
@@ -203,6 +211,10 @@ export async function listEmployees(query: ListEmployeesQuery, params: PageParam
     .limit(params.pageSize)
     .offset(params.offset)
     .execute();
+  if (countTogether) {
+    // Trang vượt quá cuối danh sách không có dòng nào mang tổng số nên đếm riêng.
+    total = rows.length > 0 ? Number(rows[0].total_count) : params.offset > 0 ? await countAll() : 0;
+  }
   const refs = await loadRefs(rows);
-  return toPage(rows.map((r) => toSummary(r, refs)), Number(total), params);
+  return toPage(rows.map((r) => toSummary(r, refs)), total, params);
 }

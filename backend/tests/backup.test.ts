@@ -250,7 +250,7 @@ describe('B19 cli.ts', () => {
       encoding: 'utf8',
     });
 
-  it('migrate tạo DB, backup tạo bản sao lưu mở được, lệnh lạ/seed trả mã lỗi', () => {
+  it('migrate tạo DB, backup tạo bản sao lưu mở được, lệnh lạ trả mã lỗi, seed chạy được', () => {
     const dataDir = path.join(ctx.tmpDir, 'cli-data');
     const migrate = run(dataDir, 'migrate');
     expect(migrate.status, migrate.stderr).toBe(0);
@@ -266,6 +266,6 @@ describe('B19 cli.ts', () => {
 
     expect(run(dataDir, 'xyz').status).toBe(2);
     expect(run(dataDir).status).toBe(2);
-    expect(run(dataDir, 'seed').status).toBe(1);
+    expect(run(dataDir, 'seed').status).toBe(0); // seed khả dụng từ B18 (chi tiết ở tests/seed.test.ts)
   }, 60000);
 });
