@@ -132,6 +132,9 @@ describe('US-02 quản lý tài khoản', () => {
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ total: 1, page: 1, pageSize: 1 });
     expect(res.body.data[0].username).toBe('timkiem01');
+    const wildcard = await agent.get('/api/users?q=%25');
+    expect(wildcard.status).toBe(200);
+    expect(wildcard.body.total).toBe(0);
     const big = await agent.get('/api/users?pageSize=1000');
     expect(big.body.pageSize).toBe(100);
   });

@@ -1,5 +1,6 @@
 import { sql } from 'kysely';
 import { getDb } from '../../db/connection';
+import { escapeLike } from '../../db/dialect';
 import { audit } from '../../lib/audit';
 import type { Role, UsersTable } from '../../db/schema';
 import { badRequest, conflict, notFound } from '../../lib/errors';
@@ -50,9 +51,12 @@ export async function listUsers(params: PageParams, q?: string): Promise<Page<Pu
   const db = getDb();
   let query = db.selectFrom('users');
   if (q) {
-    const pattern = `%${q.toLowerCase()}%`;
+    const pattern = `%${escapeLike(q.toLowerCase())}%`;
     query = query.where((eb) =>
-      eb.or([eb(sql`lower(username)`, 'like', pattern), eb(sql`lower(full_name)`, 'like', pattern)]),
+      eb.or([
+        sql<boolean>`lower(username) LIKE ${pattern} ESCAPE '\\'`,
+        sql<boolean>`lower(full_name) LIKE ${pattern} ESCAPE '\\'`,
+      ]),
     );
   }
   const { total } = await query
