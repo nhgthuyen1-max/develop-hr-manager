@@ -1,6 +1,6 @@
 # Ghi chú triển khai Frontend
 
-Cập nhật theo từng task (F01–F05 hoàn thành). Người đọc tiếp theo: coder làm F06+, tester.
+Cập nhật theo từng task (F01–F06 hoàn thành). Người đọc tiếp theo: coder làm F07+, tester.
 
 ## Lệch UI-SPEC/backend
 
@@ -81,3 +81,14 @@ Backend đã có sẵn (`backend/src/app.ts`): `express.static(frontend/dist)` +
 - Ảnh: kiểm tra JPG/PNG ≤ 2 MB ở client, xem trước bằng `URL.createObjectURL`, `PUT /employees/:id/photo` (multipart `file`) tự gửi khi chọn; chưa có ảnh → chữ cái đầu. `photoUrl` của backend là `/api/employees/:id/photo` (cookie phiên đủ để `<img>` tải).
 - `/employees/code/:staffCode`: chuẩn hóa (trim + hoa) rồi `GET /employees/by-code/:code`, `replace` sang `/employees/:id`, 404 hoặc mã > 20 ký tự → trang "Không tìm thấy hồ sơ" (nút về `/employees?q=<mã>`), không gọi API khi mã quá dài.
 - Đơn giản hóa: không có popover lịch ở ô ngày (như F03); `Ctrl+S` gắn ở cấp `<form>` (chỉ khi focus nằm trong form).
+
+## F06 — Bộ dựng trường động
+
+- Tệp: `features/dynamic/{FieldInput,FieldDisplay,buildZod}`, `components/ui/{FileUpload,FileDownloadButton,NumberInput,Checkbox}.tsx`, `api/{functions,files,download}.ts`. Tệp kiểm thử: `features/dynamic/dynamic.test.tsx`.
+- Biểu diễn giá trị **trong form** (`FieldValue`): text/number/date = chuỗi (số giữ nguyên chuỗi gõ để không nuốt số 0 đầu), catalog/file = id số hoặc `null`, checkbox = boolean. `toFormValues(fields, data)` (API → form) và `toRecordData(fields, values)` (form → `data` gửi backend: bỏ trường trống, parse số, trim text, checkbox luôn gửi boolean) là cặp chuyển đổi duy nhất; F07 dùng lại.
+- `buildZod(fields)` bám đúng `dynamic-validator.ts`: bắt buộc `"<nhãn> là bắt buộc"`, text ≤ min(`maxLength`, 500 một dòng / 4.000 nhiều dòng), số `phải là số` / `phải là số nguyên` / `phải ≥ min` / `phải ≤ max`, ngày phải có thật. Checkbox bắt buộc chỉ cần là boolean (chưa tick = `false` vẫn hợp lệ). Thông điệp ngày dùng "dd/MM/yyyy" thay cho "YYYY-MM-DD" của backend vì người dùng thấy dạng đó.
+- Catalog: `FieldInput` nhận `catalog` (danh mục của trường, tìm bằng `catalogFor(definition.catalogs, field)`); `Combobox` giấu mục ẩn/đã xóa khỏi danh sách chọn nhưng giữ nguyên giá trị hiện có và hiện "(đã ẩn)"/"(đã xóa)". `FieldDisplay` chỉ thêm "(đã xóa)" (backend không trả mục ẩn ở dạng khác với "isActive").
+- **Lệch UI-SPEC 8.5 (tệp đính kèm):** bản ghi chỉ lưu `fileId` và `GET /api/records` không trả tên tệp, nên bảng/trang xem hiện nhãn chung "Tệp đính kèm" (nút tải); tên gốc chỉ biết ngay sau khi vừa tải lên (hiện trong `FileUpload`) và khi tải xuống (lấy từ `Content-Disposition`, `filename*=UTF-8''` ưu tiên). Muốn hiện tên ở bảng cần backend trả `fileName` trong bản ghi.
+- Tải lên dùng `XMLHttpRequest` (`uploadWithProgress` trong `api/client.ts`) vì `fetch` không báo tiến trình gửi; vẫn gửi header CSRF, chuẩn hóa lỗi thành `ApiError` và báo cho listener toàn cục. Kiểm tra client: đuôi PDF/DOC/DOCX/XLS/XLSX/JPG/JPEG/PNG và ≤ 10 MB (backend còn kiểm tra chữ ký tệp).
+- `api/employees.ts` không còn chứa `downloadBlob/saveBlob/fileNameFromDisposition`: đã chuyển sang `api/download.ts` (dùng chung với tải tệp).
+- Giá trị `FileDownloadButton`/`FieldDisplay` kiểu file cần `<ToastProvider>` (báo lỗi tải). Trong ô bảng truyền `compact` để cắt dòng.

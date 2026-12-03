@@ -63,17 +63,26 @@ function stringifyDetails(details: unknown): Record<string, string> {
   return Object.fromEntries(Object.entries(details).map(([key, value]) => [key, String(value)]));
 }
 
-async function toApiError(response: Response): Promise<ApiError> {
-  type Payload = { error?: { code?: string; message?: string; details?: unknown } };
-  const payload: Payload | null = await response.json().catch(() => null);
+type ErrorPayload = { error?: { code?: string; message?: string; details?: unknown } } | null;
+
+function buildApiError(status: number, payload: ErrorPayload, retryAfterS?: number): ApiError {
   const error = payload?.error;
   return new ApiError(
-    response.status,
-    error?.code ?? `HTTP_${response.status}`,
+    status,
+    error?.code ?? `HTTP_${status}`,
     error?.message ?? 'Hệ thống gặp lỗi. Thử lại sau; nếu vẫn lỗi hãy báo bộ phận IT.',
     stringifyDetails(error?.details),
-    parseRetryAfter(response),
+    retryAfterS,
   );
+}
+
+async function toApiError(response: Response): Promise<ApiError> {
+  const payload: ErrorPayload = await response.json().catch(() => null);
+  return buildApiError(response.status, payload, parseRetryAfter(response));
+}
+
+function notify(error: ApiError, request: { method: string; path: string }): void {
+  listeners.forEach((listener) => listener(error, request));
 }
 
 /** Gửi request và trả về `Response` thành công; ném `ApiError` khi lỗi (đã thông báo cho listener). */
@@ -103,7 +112,7 @@ export async function apiRequest(path: string, options: RequestOptions = {}): Pr
     if (cause instanceof DOMException && cause.name === 'AbortError') throw cause;
     error = new ApiError(0, 'NETWORK_ERROR', NETWORK_ERROR_MESSAGE);
   }
-  listeners.forEach((listener) => listener(error, { method, path }));
+  notify(error, { method, path });
   throw error;
 }
 
@@ -112,4 +121,42 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
   const response = await apiRequest(path, options);
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
+}
+
+/**
+ * Tải lên `FormData` bằng XHR để có tiến trình (`fetch` không báo tiến trình gửi). Trả JSON của phản hồi;
+ * lỗi được chuẩn hóa thành `ApiError` và báo cho listener như `apiRequest`.
+ */
+export function uploadWithProgress<T>(path: string, body: FormData, onProgress: (fraction: number) => void, method: 'POST' | 'PUT' = 'POST'): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const fail = (error: ApiError) => {
+      notify(error, { method, path });
+      reject(error);
+    };
+    const xhr = new XMLHttpRequest();
+    xhr.open(method, buildUrl(path));
+    xhr.setRequestHeader(CSRF_HEADER, CSRF_VALUE);
+    xhr.setRequestHeader('Accept', 'application/json');
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable && event.total > 0) onProgress(event.loaded / event.total);
+    };
+    xhr.onerror = () => fail(new ApiError(0, 'NETWORK_ERROR', NETWORK_ERROR_MESSAGE));
+    xhr.onload = () => {
+      const payload = ((): unknown => {
+        try {
+          return JSON.parse(xhr.responseText);
+        } catch {
+          return null;
+        }
+      })();
+      if (xhr.status >= 200 && xhr.status < 300) {
+        onProgress(1);
+        resolve(payload as T);
+        return;
+      }
+      const retry = Number(xhr.getResponseHeader?.('Retry-After'));
+      fail(buildApiError(xhr.status, payload as ErrorPayload, Number.isFinite(retry) && retry > 0 ? retry : undefined));
+    };
+    xhr.send(body);
+  });
 }

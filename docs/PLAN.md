@@ -586,7 +586,7 @@ Quy ước: mỗi task 1 phiên; task [BACKEND] kèm test, `npm test -w backend`
 - [x] F05 — Form thông tin chung + ảnh + tra cứu theo Mã CBVC
   Phụ thuộc: F03, B07, B08, U03 | Agent: coder | File: `frontend/src/pages/employees/{Edit,ByCode}.tsx`, `frontend/src/components/ui/PhotoUpload.tsx`, `frontend/src/components/layout/*` (ô "Mở theo Mã CBVC")
   Xong khi: đủ trường; khoa/phòng lọc theo đơn vị; lỗi 400/409 hiện tại trường (gồm "Mã CBVC là bắt buộc", "Mã CBVC đã tồn tại"); Mã CBVC chỉ đọc với USER khi sửa, ADMIN đổi qua hộp xác nhận (test RTL: USER không thấy nút "Đổi mã"); 409 `version` hiện hộp thoại tải lại; ảnh xem trước + kiểm tra ≤ 2 MB phía client; cảnh báo rời trang; `/employees/code/:staffCode` và ô tra cứu chuyển tới hồ sơ, 404 hiện trang lỗi.
-- [ ] F06 — Bộ dựng trường động (input, hiển thị, Zod phía client)
+- [x] F06 — Bộ dựng trường động (input, hiển thị, Zod phía client)
   Phụ thuộc: F03, B09, U04 | Agent: coder | File: `frontend/src/features/dynamic/{FieldInput,FieldDisplay,buildZod}.tsx`, `frontend/src/components/ui/FileUpload.tsx`, `frontend/src/api/functions.ts`
   Xong khi: test RTL với định nghĩa giả đủ 6 kiểu: render đúng input, validate client khớp quy tắc backend (bắt buộc, min/max, độ dài), mục danh mục đã ẩn hiện "(đã ẩn)", tệp upload có tiến trình + kiểm tra loại/≤ 10 MB, tải xuống đúng tên.
 - [ ] F07 — Tab bản ghi chức năng trên form & trang xem

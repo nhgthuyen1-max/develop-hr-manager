@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { exportEmployees, EXPORT_MAX_EMPLOYEES, EXPORT_MAX_FUNCTIONS, EXPORT_TOO_MANY_MESSAGE, saveBlob, type ListParams } from '../../api/employees';
+import { exportEmployees, EXPORT_MAX_EMPLOYEES, EXPORT_MAX_FUNCTIONS, EXPORT_TOO_MANY_MESSAGE, type ListParams } from '../../api/employees';
+import { saveBlob } from '../../api/download';
 import { errorMessage } from '../../api/errors';
 import type { FunctionDefinition } from '../../api/functions';
 import { Button } from '../../components/ui/Button';

@@ -34,3 +34,9 @@ export function todayCompact(now: Date = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}`;
 }
+
+/** `YYYY-MM-DD` có thật trong lịch (31/02 → false). */
+export function isValidDateIso(value: string): boolean {
+  const match = ISO_RE.exec(value);
+  return match !== null && isRealDate(Number(match[1]), Number(match[2]), Number(match[3]));
+}

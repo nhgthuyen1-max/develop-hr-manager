@@ -59,5 +59,7 @@ export const fetchFunctions = async (): Promise<FunctionDefinition[]> => (await 
 /** Định nghĩa chức năng động (đọc cho mọi người dùng). `staleTime` 60 s do cấu hình QueryClient chung. */
 export const useFunctions = () => useQuery({ queryKey: FUNCTIONS_QUERY_KEY, queryFn: fetchFunctions });
 
-export const catalogOf = (definition: FunctionDefinition, field: FunctionField): Catalog | undefined =>
-  definition.catalogs.find((catalog) => catalog.id === field.options.catalogId);
+export const findCatalog = (catalogs: Catalog[], field: FunctionField): Catalog | undefined =>
+  catalogs.find((catalog) => catalog.id === field.options.catalogId);
+
+export const catalogOf = (definition: FunctionDefinition, field: FunctionField): Catalog | undefined => findCatalog(definition.catalogs, field);
