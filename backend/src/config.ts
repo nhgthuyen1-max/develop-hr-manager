@@ -15,6 +15,11 @@ const envSchema = z.object({
   FRONTEND_DIST: z.string().optional(),
   IMPORT_MAX_ROWS: z.coerce.number().int().positive().default(10000),
   IMPORT_MAX_MB: z.coerce.number().positive().default(10),
+  BACKUP_KEEP: z.coerce.number().int().positive().default(14),
+  BACKUP_TIME: z
+    .string()
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'BACKUP_TIME phải có dạng HH:mm (ví dụ 02:00)')
+    .default('02:00'),
 });
 
 export interface AppConfig {
@@ -24,12 +29,17 @@ export interface AppConfig {
   logsDir: string;
   uploadsDir: string;
   importsDir: string;
+  backupsDir: string;
   dbPath: string;
   sessionSecret: string;
   logLevel: string;
   frontendDist: string;
   importMaxRows: number;
   importMaxMb: number;
+  /** Số bản sao lưu DAILY/MANUAL giữ lại (mỗi loại). */
+  backupKeep: number;
+  /** Giờ sao lưu hằng ngày, HH:mm theo giờ Việt Nam. */
+  backupTime: string;
 }
 
 export class ConfigError extends Error {}
@@ -50,12 +60,15 @@ export function parseConfig(env: NodeJS.ProcessEnv): AppConfig {
     logsDir: path.join(dataDir, 'logs'),
     uploadsDir: path.join(dataDir, 'uploads'),
     importsDir: path.join(dataDir, 'imports'),
+    backupsDir: path.join(dataDir, 'backups'),
     dbPath: path.join(dataDir, 'hr.db'),
     sessionSecret: e.SESSION_SECRET,
     logLevel: e.LOG_LEVEL,
     frontendDist: path.resolve(e.FRONTEND_DIST ?? path.join(__dirname, '../../frontend/dist')),
     importMaxRows: e.IMPORT_MAX_ROWS,
     importMaxMb: e.IMPORT_MAX_MB,
+    backupKeep: e.BACKUP_KEEP,
+    backupTime: e.BACKUP_TIME,
   };
 }
 

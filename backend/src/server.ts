@@ -1,7 +1,8 @@
 import { createApp } from './app';
 import { ConfigError, loadConfigFromProcess } from './config';
 import { closeDb, openDb } from './db/connection';
-import { migrateToLatest } from './db/migrations';
+import { migrateWithBackup } from './db/migrate-safely';
+import { scheduleDailyBackup } from './lib/backup-cron';
 import { cleanupTemporaryFiles } from './lib/files';
 import { createLogger } from './logger';
 import { purgeExpiredSessions } from './middleware/session';
@@ -19,8 +20,8 @@ async function main(): Promise<void> {
   }
 
   const logger = createLogger(config);
-  const db = openDb(config.dbPath);
-  const applied = await migrateToLatest(db);
+  openDb(config.dbPath);
+  const applied = await migrateWithBackup(config, logger);
   if (applied.length > 0) logger.info({ applied }, 'Đã chạy migration');
 
   purgeExpiredSessions();
@@ -39,6 +40,8 @@ async function main(): Promise<void> {
   const cleanupTimer = setInterval(runCleanup, 60 * 60 * 1000);
   cleanupTimer.unref();
 
+  const backupTask = scheduleDailyBackup(config, logger);
+
   const app = createApp({ config, logger });
   const server = app.listen(config.port, config.host, () => {
     logger.info({ host: config.host, port: config.port }, 'HR Manager đang chạy');
@@ -46,6 +49,7 @@ async function main(): Promise<void> {
   });
 
   const shutdown = (): void => {
+    void backupTask.stop();
     server.close(() => void closeDb().finally(() => process.exit(0)));
   };
   process.on('SIGINT', shutdown);

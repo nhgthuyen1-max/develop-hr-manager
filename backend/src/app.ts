@@ -19,6 +19,7 @@ import { createFunctionsRouter } from './modules/functions/routes';
 import { createImportsRouter } from './modules/import/routes';
 import { createLookupsRouter } from './modules/lookups/routes';
 import { createRecordsRouter } from './modules/records/routes';
+import { createSystemRouter } from './modules/system/routes';
 import { createStatsRouter } from './modules/stats/routes';
 import { createUnitsRouter } from './modules/units/routes';
 import { createUsersRouter } from './modules/users/routes';
@@ -55,6 +56,7 @@ export function createApp({ config, logger }: AppDeps): Express {
   api.use('/imports', createImportsRouter(config));
   api.use(createFunctionsRouter());
   api.use('/stats', createStatsRouter());
+  api.use('/system', createSystemRouter(config));
   api.use('/audit', createAuditRouter());
   api.use('/delete-requests', createDeleteRequestsRouter());
   api.use('/trash', createTrashRouter());

@@ -23,3 +23,9 @@ export async function migrateToLatest(db: Kysely<any>): Promise<string[]> {
   if (error) throw error;
   return (results ?? []).filter((r) => r.status === 'Success').map((r) => r.migrationName);
 }
+
+/** Có ít nhất một migration đã chạy VÀ còn migration chờ — tức là sắp đổi cấu trúc một DB đang có dữ liệu. */
+export async function hasPendingMigrationsOnExistingDb(db: Kysely<any>): Promise<boolean> {
+  const all = await new Migrator({ db, provider }).getMigrations();
+  return all.some((m) => m.executedAt !== undefined) && all.some((m) => m.executedAt === undefined);
+}
