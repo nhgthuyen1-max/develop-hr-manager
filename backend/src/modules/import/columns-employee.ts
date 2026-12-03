@@ -9,7 +9,7 @@ type Spec = { key: string; required?: boolean; textFormat?: boolean };
 const lookupCodeKey = (type: keyof typeof LOOKUP_EMPLOYEE_FIELDS): string =>
   LOOKUP_EMPLOYEE_FIELDS[type].field.replace(/Id$/, 'Code');
 
-const LOOKUP_BY_CODE_KEY = new Map(LOOKUP_TYPES.map((t) => [lookupCodeKey(t.type), t]));
+export const LOOKUP_BY_CODE_KEY = new Map(LOOKUP_TYPES.map((t) => [lookupCodeKey(t.type), t]));
 
 /** Thứ tự cột biểu mẫu hồ sơ (PLAN 5.9.2); `required` = bắt buộc khi tạo mới. */
 const COLUMN_SPECS: Spec[] = [

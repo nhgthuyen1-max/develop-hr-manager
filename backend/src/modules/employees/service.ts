@@ -135,8 +135,19 @@ export function withDefaults(input: EmployeeInput): EmployeeValues {
   return values;
 }
 
+export interface EmployeeWriteOptions {
+  /** Phiên nhập Excel sinh ra thay đổi (ghi vào nhật ký). */
+  importJobId?: number;
+}
+
 /** Tạo hồ sơ trong transaction của người gọi (dùng chung cho API và nhập Excel). */
-export async function createEmployeeInTx(tx: Tx, actorId: number, staffCode: string, values: EmployeeValues) {
+export async function createEmployeeInTx(
+  tx: Tx,
+  actorId: number,
+  staffCode: string,
+  values: EmployeeValues,
+  options: EmployeeWriteOptions = {},
+) {
   await validateEmployeeRules(tx, values, null);
   await assertStaffCodeAvailable(tx, staffCode);
   await assertIdNumberFree(tx, values.idNumber, null);
@@ -157,6 +168,7 @@ export async function createEmployeeInTx(tx: Tx, actorId: number, staffCode: str
     entity: 'employee',
     entityId: row.id,
     employeeId: row.id,
+    importJobId: options.importJobId,
     after: auditViewOfEmployee(row),
   });
   return row as DbRow;
@@ -191,6 +203,7 @@ export async function updateEmployeeInTx(
   actor: Pick<AuthUser, 'id' | 'role'>,
   id: number,
   input: EmployeeInput & { version: number; staffCode?: string },
+  options: EmployeeWriteOptions = {},
 ): Promise<DbRow | null> {
   const { rows } = await sql<DbRow>`SELECT * FROM employees WHERE id = ${id} AND deleted_at IS NULL`.execute(tx);
   const row = rows[0];
@@ -233,6 +246,7 @@ export async function updateEmployeeInTx(
     entity: 'employee',
     entityId: id,
     employeeId: id,
+    importJobId: options.importJobId,
     before: auditViewOfEmployee(row),
     after: auditViewOfEmployee(updated),
   });

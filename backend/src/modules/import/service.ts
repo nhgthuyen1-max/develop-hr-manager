@@ -7,6 +7,7 @@ import type { ImportOutcome } from '../../lib/import-safety';
 import { PageParams, toPage } from '../../lib/pagination';
 import type { Logger } from 'pino';
 import { buildErrorFile } from './error-file';
+import { createEmployeeHandler } from './employee-importer';
 import { createFunctionHandler, requireFunctionImportMode } from './function-importer';
 import type { ImportColumn } from './columns';
 import {
@@ -53,7 +54,7 @@ export async function loadHandler(params: ImportParams): Promise<TargetHandler> 
     if (params.functionId === undefined) throw badRequest('Thiếu functionId', { functionId: 'functionId là bắt buộc khi nhập chức năng' });
     return createFunctionHandler(params.functionId, params.duplicatePolicy);
   }
-  throw new AppError(501, 'NOT_IMPLEMENTED', 'Nhập hồ sơ thông tin chung chưa được hỗ trợ');
+  return createEmployeeHandler(params.mode);
 }
 
 // ---------------------------------------------------------------- kiểm tra tệp
