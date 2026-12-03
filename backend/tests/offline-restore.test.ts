@@ -10,6 +10,7 @@ let config: { dataDir: string; dbPath: string };
 
 function makeDb(file: string, value: string): void {
   const db = new BetterSqlite3(file);
+  db.exec('CREATE TABLE users (id TEXT); CREATE TABLE employees (id TEXT); CREATE TABLE kysely_migration (name TEXT)');
   db.exec('CREATE TABLE t (v TEXT)');
   db.prepare('INSERT INTO t (v) VALUES (?)').run(value);
   db.close();

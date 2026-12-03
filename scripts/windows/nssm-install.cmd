@@ -22,7 +22,7 @@ if not defined NODE_EXE goto :no_node
 
 sc query "HR Manager" >nul 2>&1
 if not errorlevel 1 goto :update
-"%NSSM%" install "HR Manager" "%NODE_EXE%" "%ROOT%\backend\dist\server.js" >nul
+"%NSSM%" install "HR Manager" "%NODE_EXE%" "\"%ROOT%\backend\dist\server.js\"" >nul
 if errorlevel 1 goto :failed
 goto :configure
 :update
@@ -30,7 +30,7 @@ echo Service "HR Manager" đã có, cập nhật cấu hình.
 "%NSSM%" stop "HR Manager" >nul 2>&1
 "%NSSM%" set "HR Manager" Application "%NODE_EXE%" >nul
 if errorlevel 1 goto :failed
-"%NSSM%" set "HR Manager" AppParameters "%ROOT%\backend\dist\server.js" >nul
+"%NSSM%" set "HR Manager" AppParameters "\"%ROOT%\backend\dist\server.js\"" >nul
 if errorlevel 1 goto :failed
 :configure
 "%NSSM%" set "HR Manager" AppDirectory "%ROOT%" >nul

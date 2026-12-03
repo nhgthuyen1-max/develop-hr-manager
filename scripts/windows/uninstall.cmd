@@ -11,9 +11,13 @@ if exist "%ROOT%\node_modules\node-windows" node "%ROOT%\scripts\windows\service
 rem Service tạo bằng NSSM (nssm-install.cmd) có tên đúng "HR Manager".
 sc query "HR Manager" >nul 2>&1
 if errorlevel 1 goto :remove_firewall
-where nssm >nul 2>&1
+rem Dò nssm.exe giống nssm-install.cmd: PATH, cạnh script, thư mục cài đặt.
+set "NSSM=nssm"
+if exist "%~dp0nssm.exe" set "NSSM=%~dp0nssm.exe"
+if exist "%ROOT%\nssm.exe" set "NSSM=%ROOT%\nssm.exe"
+"%NSSM%" version >nul 2>&1
 if errorlevel 1 goto :nssm_missing
-nssm remove "HR Manager" confirm
+"%NSSM%" remove "HR Manager" confirm
 goto :remove_firewall
 :nssm_missing
 echo [CẢNH BÁO] Còn service "HR Manager" tạo bằng NSSM nhưng không thấy nssm trong PATH. Chạy: nssm remove "HR Manager" confirm

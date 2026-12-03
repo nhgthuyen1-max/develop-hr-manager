@@ -44,7 +44,7 @@ Cấu trúc: `backend\dist`, `frontend\dist`, `node_modules`, `scripts\windows`,
    - in các địa chỉ truy cập.
 4. Chạy lại `install.cmd` bất kỳ lúc nào là **an toàn**: giữ nguyên `.env`, dữ liệu và mật khẩu `admin`; service đã có thì không cài lại; rule tường lửa được đặt lại.
 
-Chạy không hỏi (script hóa): `set HR_PORT=8080 & set HR_HOST=0.0.0.0 & install.cmd`.
+Chạy không hỏi (script hóa): `set "HR_PORT=8080" & set "HR_HOST=0.0.0.0" & install.cmd` (mở cmd bằng Administrator; nhớ để cả `VAR=giá trị` trong ngoặc kép).
 
 ## 5. Xác định IP LAN
 
@@ -104,7 +104,7 @@ Bản sao lưu cùng ổ với dữ liệu **không bảo vệ khi hỏng ổ đ
 
 1. dừng service;
 2. **kiểm tra `PRAGMA integrity_check` của bản sao lưu trước khi đụng vào dữ liệu hiện tại** (tệp hỏng → dừng, `hr.db` giữ nguyên);
-3. đổi tên `hr.db` hiện tại thành `hr.db.before-restore` (đã có thì thêm hậu tố thời gian, không ghi đè), xóa `hr.db-wal`/`hr.db-shm`;
+3. đổi tên `hr.db` hiện tại thành `hr.db.before-restore` (đã có thì thêm hậu tố thời gian, không ghi đè), đồng thời đổi tên `hr.db-wal`/`hr.db-shm` thành `hr.db.before-restore-wal`/`-shm` (lỗi ở bước này được hoàn tác);
 4. chép bản sao lưu thành `hr.db` và chạy lại `integrity_check` (lỗi → trả `hr.db` cũ về chỗ cũ);
 5. xóa `RESTORE_REQUIRED.json` (nếu có), **chỉ sau khi khôi phục thành công**;
 6. khởi động service.
@@ -166,7 +166,7 @@ Hiếm khi hệ thống tự đưa dữ liệu về được sau một lần nh�
 
 ## 14. Phương án NSSM
 
-Thay cho node-windows khi cần (ví dụ node-windows không cài được): tải `nssm.exe` (https://nssm.cc, 64-bit) và đặt vào PATH, hoặc cạnh `nssm-install.cmd`, hoặc ở thư mục cài đặt. Chạy `scripts\windows\nssm-install.cmd` (Administrator). Tệp này tạo (hoặc cập nhật nếu đã có) service "HR Manager" dùng đường dẫn `node.exe` hiện tại và `backend\dist\server.js`, `AppDirectory` = thư mục cài đặt, log stdout/stderr vào `<DATA_DIR>\logs\service-*.log` (xoay vòng 10 MB), tự chạy lại sau 5 giây khi lỗi, tự khởi động cùng Windows, cùng rule tường lửa. Chạy lại an toàn. Gỡ: `nssm-install.cmd remove` hoặc `uninstall.cmd`. Không chạy đồng thời hai phương án cho cùng một thư mục cài đặt: nếu đã cài bằng `install.cmd`, hãy `uninstall.cmd` trước.
+Thay cho node-windows khi cần (ví dụ node-windows không cài được): tải `nssm.exe` (https://nssm.cc, 64-bit) và đặt vào PATH, hoặc cạnh `nssm-install.cmd`, hoặc ở thư mục cài đặt. Chạy `scripts\windows\nssm-install.cmd` (Administrator). Tệp này tạo (hoặc cập nhật nếu đã có) service "HR Manager" dùng đường dẫn `node.exe` hiện tại và `backend\dist\server.js`, `AppDirectory` = thư mục cài đặt, log stdout/stderr vào `<DATA_DIR>\logs\service-*.log` (xoay vòng 10 MB), tự chạy lại sau 5 giây khi lỗi, tự khởi động cùng Windows, cùng rule tường lửa. Chạy lại an toàn. Đường dẫn script được truyền cho NSSM kèm dấu nháy nên thư mục cài đặt có dấu cách vẫn dùng được (chưa kiểm trên NSSM thật). Gỡ: `nssm-install.cmd remove` hoặc `uninstall.cmd` (cả hai dò `nssm.exe` ở PATH, cạnh script, thư mục cài đặt). Không chạy đồng thời hai phương án cho cùng một thư mục cài đặt: nếu đã cài bằng `install.cmd`, hãy `uninstall.cmd` trước.
 
 ## 15. Bật HTTPS tự ký (tùy chọn)
 

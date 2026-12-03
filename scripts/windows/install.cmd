@@ -1,7 +1,7 @@
 @echo off
 rem Cài đặt HR Manager (chạy bằng Administrator). Chạy lại nhiều lần an toàn:
 rem giữ nguyên .env và dữ liệu, chỉ bổ sung phần còn thiếu.
-rem Chạy không hỏi: đặt trước HR_PORT và HR_HOST (vd: set HR_PORT=8080 & set HR_HOST=0.0.0.0).
+rem Chạy không hỏi: đặt trước HR_PORT và HR_HOST (vd: set "HR_PORT=8080" & set "HR_HOST=0.0.0.0").
 setlocal EnableExtensions
 call "%~dp0_common.cmd" init || exit /b 1
 call "%~dp0_common.cmd" admin || exit /b 1
@@ -17,6 +17,9 @@ if defined HR_HOST goto :validate
 set "HR_HOST=0.0.0.0"
 set /p "HR_HOST=Địa chỉ nghe HOST [0.0.0.0 = mọi card mạng]: "
 :validate
+rem Bỏ dấu cách thừa (vd: set HR_PORT=8080 & ... để lại "8080 "); giá trị hợp lệ không chứa dấu cách.
+set "HR_PORT=%HR_PORT: =%"
+set "HR_HOST=%HR_HOST: =%"
 echo %HR_PORT%| findstr /r "^[0-9][0-9]*$" >nul || goto :bad_port
 set "PORT_NUM="
 set /a PORT_NUM=%HR_PORT% 2>nul
