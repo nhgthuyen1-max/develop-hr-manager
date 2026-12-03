@@ -2,7 +2,7 @@
 
 Dành cho người làm IT. Hệ thống chạy trong mạng LAN, **một máy chủ Windows** chạy dịch vụ "HR Manager"; người dùng mở trình duyệt vào `http://<IP-máy-chủ>:<cổng>`. Dữ liệu nằm trong một tệp SQLite (`hr.db`) cùng thư mục tệp đính kèm, không cần cài máy chủ cơ sở dữ liệu.
 
-> **Quan trọng — phiên bản Node.js:** kế hoạch ban đầu ghi Node 20, nhưng `better-sqlite3` 13.2.0 (thư viện CSDL) **bị crash (SIGSEGV) trên Node 20.20.2** và khai báo cần Node >= 22. Vì vậy bản release yêu cầu **Node.js 22 LTS trở lên**; `install.cmd` từ chối chạy trên bản thấp hơn. Xem mục [Đã kiểm thử](#17-đã-kiểm-thử).
+> **Quan trọng — phiên bản Node.js:** kế hoạch ban đầu ghi Node 20; Thuyen đã chốt Node 22 (2026-12-03) vì `better-sqlite3` 13.2.0 (thư viện CSDL) **bị crash (SIGSEGV) trên Node 20.20.2** và khai báo cần Node >= 22. Vì vậy bản release yêu cầu **Node.js 22 LTS trở lên**; `install.cmd` từ chối chạy trên bản thấp hơn. Xem mục [Đã kiểm thử](#17-đã-kiểm-thử).
 
 ## 1. Yêu cầu máy chủ
 
@@ -207,7 +207,7 @@ Ngày kiểm: 2026-12-03. **Không có máy Windows trong môi trường phát t
 - Server/CLI của **bản release** trên Node 20: `better-sqlite3` 13.2.0 bị `Segmentation fault` ngay khi mở CSDL (`node -e "new (require('better-sqlite3'))(':memory:')"` cũng crash). Gói này khai báo `engines: node >=22`.
 - `npm test` backend trên Node 20: 24/26 tệp test chết do worker SIGSEGV (chỉ 2 tệp không dùng CSDL chạy được).
 - `npm test` frontend trên Node 20: vitest 5 không khởi động được worker (`Cannot read properties of undefined (reading 'bind')`); vitest cần Node `^22.12`, jsdom cần `^22.22`.
-- Kết luận: chuỗi công cụ hiện tại không dùng được Node 20, nên `install.cmd` yêu cầu Node >= 22. Muốn giữ Node 20 phải hạ `better-sqlite3` về dòng 12.x (chưa thử) và kiểm lại toàn bộ test — cần quyết định riêng. Kế hoạch (`docs/PLAN.md` 5.8) và `engines` ở `package.json` gốc (`>=20`) vẫn ghi Node 20.
+- Kết luận: chuỗi công cụ hiện tại không dùng được Node 20, nên `install.cmd` yêu cầu Node >= 22. **Đã chốt Node 22 (2026-12-03)**: `engines` gốc và PLAN đã cập nhật theo.
 
 ### 17.3 CHƯA thử trên Windows thật (cần làm trước khi đưa vào sử dụng)
 
