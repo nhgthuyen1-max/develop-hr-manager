@@ -167,7 +167,7 @@ describe('B19 cron', () => {
 
   it('BACKUP_TIME sai định dạng bị từ chối khi đọc cấu hình', () => {
     expect(() => parseConfig({ SESSION_SECRET: TEST_SESSION_SECRET, BACKUP_TIME: '25:00' })).toThrow(/BACKUP_TIME/);
-    expect(parseConfig({ SESSION_SECRET: TEST_SESSION_SECRET }).backupTime).toBe('02:00');
+    expect(parseConfig({ SESSION_SECRET: TEST_SESSION_SECRET }).backupTime).toBe('23:00');
   });
 
   it('scheduleDailyBackup đặt lịch theo BACKUP_TIME (giờ VN) và lượt chạy tạo bản DAILY + audit BACKUP', async () => {

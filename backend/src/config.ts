@@ -15,13 +15,13 @@ const envSchema = z.object({
   FRONTEND_DIST: z.string().optional(),
   IMPORT_MAX_ROWS: z.coerce.number().int().positive().default(10000),
   IMPORT_MAX_MB: z.coerce.number().positive().default(10),
-  BACKUP_KEEP: z.coerce.number().int().positive().default(14),
+  BACKUP_KEEP: z.coerce.number().int().positive().default(30),
   IMPORT_BACKUP_KEEP: z.coerce.number().int().positive().default(10),
   IMPORT_BACKUP_TIMEOUT_S: z.coerce.number().positive().default(60),
   BACKUP_TIME: z
     .string()
-    .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'BACKUP_TIME phải có dạng HH:mm (ví dụ 02:00)')
-    .default('02:00'),
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'BACKUP_TIME phải có dạng HH:mm (ví dụ 23:00)')
+    .default('23:00'),
 });
 
 export interface AppConfig {
