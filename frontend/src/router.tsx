@@ -1,5 +1,6 @@
 import { createBrowserRouter, createMemoryRouter, Navigate, type RouteObject } from 'react-router-dom';
 import { GuestOnly, RequireAdmin, RequireAuth } from './auth/guards';
+import { RouteErrorBoundary } from './components/RouteErrorBoundary';
 import { AppLayout } from './components/layout/AppLayout';
 import { ForbiddenPage, NotFoundPage } from './pages/errors/ErrorPages';
 import { EmployeeByCodePage } from './pages/employees/ByCode';
@@ -20,7 +21,7 @@ import { ImportHistoryPage } from './pages/import/ImportHistory';
 import { ImportPage } from './pages/import/ImportPage';
 
 /** Cây route theo UI-SPEC 4.1. */
-export const routes: RouteObject[] = [
+const appRoutes: RouteObject[] = [
   { element: <GuestOnly />, children: [{ path: '/login', element: <LoginPage /> }] },
   {
     element: <RequireAuth />,
@@ -58,6 +59,9 @@ export const routes: RouteObject[] = [
   { path: '/404', element: <NotFoundPage /> },
   { path: '*', element: <NotFoundPage /> },
 ];
+
+/** Route gốc không có đường dẫn: chỉ để gắn `errorElement` cho mọi route con. */
+export const routes: RouteObject[] = [{ errorElement: <RouteErrorBoundary />, children: appRoutes }];
 
 export const createAppRouter = () => createBrowserRouter(routes);
 export const createTestRouter = (initialEntries: string[]) => createMemoryRouter(routes, { initialEntries });
