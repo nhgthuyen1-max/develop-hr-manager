@@ -16,6 +16,8 @@ const envSchema = z.object({
   IMPORT_MAX_ROWS: z.coerce.number().int().positive().default(10000),
   IMPORT_MAX_MB: z.coerce.number().positive().default(10),
   BACKUP_KEEP: z.coerce.number().int().positive().default(14),
+  IMPORT_BACKUP_KEEP: z.coerce.number().int().positive().default(10),
+  IMPORT_BACKUP_TIMEOUT_S: z.coerce.number().positive().default(60),
   BACKUP_TIME: z
     .string()
     .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'BACKUP_TIME phải có dạng HH:mm (ví dụ 02:00)')
@@ -38,6 +40,10 @@ export interface AppConfig {
   importMaxMb: number;
   /** Số bản sao lưu DAILY/MANUAL giữ lại (mỗi loại). */
   backupKeep: number;
+  /** Số bản sao lưu trước nhập giữ lại. */
+  importBackupKeep: number;
+  /** Giới hạn thời gian pha sao lưu trước nhập (giây). */
+  importBackupTimeoutS: number;
   /** Giờ sao lưu hằng ngày, HH:mm theo giờ Việt Nam. */
   backupTime: string;
 }
@@ -68,6 +74,8 @@ export function parseConfig(env: NodeJS.ProcessEnv): AppConfig {
     importMaxRows: e.IMPORT_MAX_ROWS,
     importMaxMb: e.IMPORT_MAX_MB,
     backupKeep: e.BACKUP_KEEP,
+    importBackupKeep: e.IMPORT_BACKUP_KEEP,
+    importBackupTimeoutS: e.IMPORT_BACKUP_TIMEOUT_S,
     backupTime: e.BACKUP_TIME,
   };
 }

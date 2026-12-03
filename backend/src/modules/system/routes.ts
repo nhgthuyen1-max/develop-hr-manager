@@ -8,15 +8,23 @@ import { requireAuth } from '../../middleware/auth';
 import { requireAdmin } from '../../middleware/rbac';
 import { validateQuery } from '../../middleware/validate';
 import { createManualBackup, listBackupsView } from './backup-service';
+import { getSystemStatus } from './status';
 
 const listQuery = z.object({
   kind: z.enum(['DAILY', 'MANUAL', 'PRE_IMPORT'], { error: 'kind phải là DAILY, MANUAL hoặc PRE_IMPORT' }).optional(),
 });
 
-/** `/api/system/*`: sao lưu (chỉ ADMIN). Trạng thái cổng ghi thêm ở B22. */
+/** `/api/system/*`: trạng thái cổng ghi (mọi người dùng đăng nhập) và sao lưu (chỉ ADMIN). */
 export function createSystemRouter(config: AppConfig): Router {
   const router = Router();
-  router.use(requireAuth(), requireAdmin);
+  router.use(requireAuth());
+
+  router.get('/status', (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.json(getSystemStatus((req.user as NonNullable<typeof req.user>).role));
+  });
+
+  router.use(requireAdmin);
 
   router.get('/backups', validateQuery(listQuery), asyncHandler(async (req, res) => {
     const { kind } = req.query as z.infer<typeof listQuery>;

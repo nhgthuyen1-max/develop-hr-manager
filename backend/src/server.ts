@@ -4,6 +4,9 @@ import { closeDb, openDb } from './db/connection';
 import { migrateWithBackup } from './db/migrate-safely';
 import { scheduleDailyBackup } from './lib/backup-cron';
 import { cleanupTemporaryFiles } from './lib/files';
+import { recoverInterruptedImports } from './lib/import-safety';
+import { initWriteGate } from './lib/restore-marker';
+import { runWhenGateOpen } from './lib/write-gate';
 import { createLogger } from './logger';
 import { purgeExpiredSessions } from './middleware/session';
 
@@ -24,16 +27,23 @@ async function main(): Promise<void> {
   const applied = await migrateWithBackup(config, logger);
   if (applied.length > 0) logger.info({ applied }, 'Đã chạy migration');
 
+  // Trước khi lắng nghe HTTP: dựng lại cổng ghi và xử lý phiên nhập bị dừng đột ngột (PLAN 5.9.4).
+  initWriteGate(config);
+  await recoverInterruptedImports(config, logger);
+
   purgeExpiredSessions();
   const purgeTimer = setInterval(purgeExpiredSessions, 60 * 60 * 1000);
   purgeTimer.unref();
 
   const runCleanup = (): void => {
-    cleanupTemporaryFiles(config).then(
-      (result) => {
-        if (result.orphanFiles + result.importDirs > 0) logger.info(result, 'Đã dọn tệp tạm');
-      },
-      (err) => logger.error({ err }, 'Dọn tệp tạm thất bại'),
+    // Hoãn khi cổng ghi đóng (đang nhập/khôi phục) và chạy lại ngay khi cổng mở.
+    runWhenGateOpen(() =>
+      cleanupTemporaryFiles(config).then(
+        (result) => {
+          if (result.orphanFiles + result.importDirs > 0) logger.info(result, 'Đã dọn tệp tạm');
+        },
+        (err) => logger.error({ err }, 'Dọn tệp tạm thất bại'),
+      ),
     );
   };
   runCleanup();

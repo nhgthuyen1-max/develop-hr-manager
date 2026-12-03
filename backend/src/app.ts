@@ -4,9 +4,13 @@ import express, { Express } from 'express';
 import helmet from 'helmet';
 import type { Logger } from 'pino';
 import type { AppConfig } from './config';
+import { getSqlite } from './db/connection';
+import { initWriteGate } from './lib/restore-marker';
+import { getGate } from './lib/write-gate';
 import { loadUser } from './middleware/auth';
 import { requireCsrfHeader } from './middleware/csrf';
 import { apiNotFound, createErrorHandler } from './middleware/errorHandler';
+import { writeGate } from './middleware/write-gate';
 import { createSessionMiddleware } from './middleware/session';
 import { createAuditRouter } from './modules/audit/routes';
 import { createDeleteRequestsRouter, createDeleteRouter } from './modules/delete-requests/routes';
@@ -26,6 +30,16 @@ import { createUsersRouter } from './modules/users/routes';
 
 const APP_VERSION = '0.1.0';
 
+/** `ok` nếu truy vấn thử chạy được; `error` khi DB đóng/hỏng (vd sau khôi phục thất bại). */
+function databaseStatus(): 'ok' | 'error' {
+  try {
+    getSqlite().prepare('SELECT 1').get();
+    return 'ok';
+  } catch {
+    return 'error';
+  }
+}
+
 export interface AppDeps {
   config: AppConfig;
   logger: Logger;
@@ -38,12 +52,15 @@ export function createApp({ config, logger }: AppDeps): Express {
   app.use(helmet({ contentSecurityPolicy: false, hsts: false }));
   app.use(express.json({ limit: '1mb' }));
 
+  initWriteGate(config); // có RESTORE_REQUIRED.json → RESTORE_FAILED ngay từ đầu
+
   const api = express.Router();
+  api.use(writeGate); // trước session/CSRF: khi cổng đóng, request ghi bị chặn trước khi chạm DB
   api.use(requireCsrfHeader);
   api.use(createSessionMiddleware(config.sessionSecret));
   api.use(loadUser);
   api.get('/health', (_req, res) => {
-    res.json({ status: 'ok', version: APP_VERSION });
+    res.json({ status: 'ok', version: APP_VERSION, db: databaseStatus(), maintenance: getGate().state });
   });
   api.use('/auth', createAuthRouter());
   api.use('/users', createUsersRouter());

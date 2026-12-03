@@ -113,6 +113,16 @@ export async function updateImportJob(uuid: string, patch: Updateable<ImportJobs
   await getDb().updateTable('import_jobs').set(patch).where('uuid', '=', uuid).execute();
 }
 
+/** Như `updateImportJob` nhưng không ném lỗi (DB có thể không ghi được sau sự cố); trả false nếu thất bại. */
+export async function updateImportJobSafely(uuid: string, patch: Updateable<ImportJobsTable>): Promise<boolean> {
+  try {
+    await updateImportJob(uuid, patch);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function readJson<T>(config: Pick<AppConfig, 'importsDir'>, uuid: string, name: string): T {
   const file = sessionFile(config, uuid, name);
   if (!fs.existsSync(file)) {

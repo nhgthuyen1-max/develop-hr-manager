@@ -3,6 +3,7 @@ import path from 'node:path';
 import BetterSqlite3 from 'better-sqlite3';
 import type { AppConfig } from '../config';
 import { getSqlite } from '../db/connection';
+import { protectedBackupNames } from './restore-marker';
 
 export type BackupKind = 'DAILY' | 'MANUAL' | 'PRE_IMPORT';
 
@@ -16,7 +17,7 @@ export interface BackupOptions {
   label?: string;
   /** Phiên nhập sinh ra bản sao lưu này (PRE_IMPORT) — ghi vào tên tệp. */
   importJobId?: number;
-  /** Số bản giữ lại cho loại này; mặc định `BACKUP_KEEP` (PRE_IMPORT: 10 cho tới khi B22 nối `IMPORT_BACKUP_KEEP`). */
+  /** Số bản giữ lại cho loại này; mặc định `BACKUP_KEEP` (PRE_IMPORT: `IMPORT_BACKUP_KEEP`, mặc định 10). */
   keep?: number;
   /** Tên tệp không được xoay vòng xóa (vd bản đang được phiên `RESTORE_FAILED` tham chiếu). */
   protectedNames?: ReadonlySet<string>;
@@ -39,7 +40,8 @@ export interface BackupInfo {
   importJobId: number | null;
 }
 
-type BackupConfig = Pick<AppConfig, 'backupsDir' | 'uploadsDir' | 'backupKeep'>;
+export type BackupConfig = Pick<AppConfig, 'backupsDir' | 'uploadsDir' | 'backupKeep' | 'dataDir'> &
+  Partial<Pick<AppConfig, 'importBackupKeep'>>;
 
 export const PRE_IMPORT_SUBDIR = 'pre-import';
 export const DEFAULT_PRE_IMPORT_KEEP = 10;
@@ -125,8 +127,8 @@ async function runBackup(config: BackupConfig, options: BackupOptions): Promise<
   if (options.includeUploads ?? options.kind !== 'PRE_IMPORT') {
     copyNewUploads({ backupsDir: options.dir ?? config.backupsDir, uploadsDir: config.uploadsDir });
   }
-  const keep = options.keep ?? (options.kind === 'PRE_IMPORT' ? DEFAULT_PRE_IMPORT_KEEP : config.backupKeep);
-  rotateBackups(dir, options.kind, keep, options.protectedNames);
+  const keep = options.keep ?? (options.kind === 'PRE_IMPORT' ? (config.importBackupKeep ?? DEFAULT_PRE_IMPORT_KEEP) : config.backupKeep);
+  rotateBackups(dir, options.kind, keep, new Set([...(options.protectedNames ?? []), ...protectedBackupNames(config)]));
   return { id: path.basename(target), path: target, sizeBytes: fs.statSync(target).size, durationMs: Date.now() - startedAt };
 }
 

@@ -1,6 +1,7 @@
 import session, { SessionData } from 'express-session';
 import type { RequestHandler } from 'express';
 import { getSqlite } from '../db/connection';
+import { isGateOpen } from '../lib/write-gate';
 
 export const SESSION_COOKIE = 'hrsid';
 export const SESSION_IDLE_MS = 8 * 60 * 60 * 1000; // 8 giờ không hoạt động
@@ -36,6 +37,7 @@ export class SqliteSessionStore extends session.Store {
   }
 
   set(sid: string, sess: SessionData, cb?: (err?: unknown) => void): void {
+    if (!isGateOpen()) return cb?.(null); // cổng ghi đóng: không ghi gì vào DB (PLAN 5.9.4)
     try {
       getSqlite()
         .prepare(
@@ -51,6 +53,7 @@ export class SqliteSessionStore extends session.Store {
   }
 
   touch(sid: string, sess: SessionData, cb?: (err?: unknown) => void): void {
+    if (!isGateOpen()) return cb?.(null);
     try {
       getSqlite().prepare('UPDATE sessions SET expires_at = ? WHERE sid = ?').run(expiresAtOf(sess), sid);
       cb?.(null);

@@ -2,7 +2,8 @@ import cron, { ScheduledTask } from 'node-cron';
 import type { Logger } from 'pino';
 import type { AppConfig } from '../config';
 import { auditBackup } from '../modules/system/backup-service';
-import { backup } from './backup';
+import { backup, BackupConfig } from './backup';
+import { runWhenGateOpen } from './write-gate';
 
 const VN_TIME_ZONE = 'Asia/Ho_Chi_Minh';
 
@@ -14,7 +15,7 @@ export function cronExpression(time: string): string {
 
 /** Một lượt sao lưu hằng ngày; lỗi chỉ được log (không làm sập tiến trình). */
 export async function runDailyBackup(
-  config: Pick<AppConfig, 'backupsDir' | 'uploadsDir' | 'backupKeep'>,
+  config: BackupConfig,
   logger: Logger,
 ): Promise<void> {
   try {
@@ -26,9 +27,9 @@ export async function runDailyBackup(
   }
 }
 
-/** Đặt lịch sao lưu hằng ngày theo `BACKUP_TIME` (giờ Việt Nam). */
+/** Đặt lịch sao lưu hằng ngày theo `BACKUP_TIME` (giờ Việt Nam); hoãn tới khi cổng ghi OPEN. */
 export function scheduleDailyBackup(config: AppConfig, logger: Logger): ScheduledTask {
-  return cron.schedule(cronExpression(config.backupTime), () => void runDailyBackup(config, logger), {
+  return cron.schedule(cronExpression(config.backupTime), () => runWhenGateOpen(() => runDailyBackup(config, logger)), {
     timezone: VN_TIME_ZONE,
   });
 }

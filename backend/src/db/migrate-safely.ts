@@ -1,6 +1,5 @@
 import type { Logger } from 'pino';
-import type { AppConfig } from '../config';
-import { backup } from '../lib/backup';
+import { backup, BackupConfig } from '../lib/backup';
 import { getDb } from './connection';
 import { hasPendingMigrationsOnExistingDb, migrateToLatest } from './migrations';
 
@@ -9,7 +8,7 @@ import { hasPendingMigrationsOnExistingDb, migrateToLatest } from './migrations'
  * DB mới tinh không cần sao lưu. Sao lưu lỗi → ném lỗi, không migrate.
  */
 export async function migrateWithBackup(
-  config: Pick<AppConfig, 'backupsDir' | 'uploadsDir' | 'backupKeep'>,
+  config: BackupConfig,
   logger?: Logger,
 ): Promise<string[]> {
   const db = getDb();

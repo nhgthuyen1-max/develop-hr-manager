@@ -8,6 +8,7 @@ import { getDb } from '../db/connection';
 import type { Database } from '../db/schema';
 import type { AppConfig } from '../config';
 import { badRequest } from './errors';
+import { isGateOpen } from './write-gate';
 
 export type FileKind = 'PHOTO' | 'ATTACHMENT';
 type Signature = 'pdf' | 'ole' | 'zip' | 'jpg' | 'png';
@@ -160,6 +161,8 @@ export async function insertFileRow(
 export interface CleanupResult {
   orphanFiles: number;
   importDirs: number;
+  /** true: cổng ghi đang đóng (nhập/khôi phục) nên chưa dọn gì. */
+  deferred?: boolean;
 }
 
 /**
@@ -170,6 +173,7 @@ export async function cleanupTemporaryFiles(
   config: Pick<AppConfig, 'uploadsDir' | 'importsDir'>,
   now: number = Date.now(),
 ): Promise<CleanupResult> {
+  if (!isGateOpen()) return { orphanFiles: 0, importDirs: 0, deferred: true };
   const cutoff = now - ORPHAN_MAX_AGE_MS;
   const orphans = await getDb()
     .selectFrom('files')

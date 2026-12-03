@@ -54,9 +54,18 @@ export async function closeDb(): Promise<void> {
   await db.destroy(); // đóng luôn kết nối better-sqlite3
 }
 
-/** Đóng rồi mở lại cùng một tệp (sau khi tệp DB bị thay thế). */
-export async function reopenDb(): Promise<Kysely<Database>> {
+/**
+ * Đóng rồi mở lại cùng một tệp (sau khi tệp DB bị thay thế). `whileClosed` chạy khi kết nối đã đóng
+ * (đổi tên/chép tệp DB) — nếu nó ném lỗi thì vẫn cố mở lại tệp hiện có rồi ném lại lỗi.
+ */
+export async function reopenDb(whileClosed?: () => void | Promise<void>): Promise<Kysely<Database>> {
   const filePath = requireConnection().filePath;
   await closeDb();
+  try {
+    await whileClosed?.();
+  } catch (error) {
+    if (fs.existsSync(filePath)) openDb(filePath);
+    throw error;
+  }
   return openDb(filePath);
 }
