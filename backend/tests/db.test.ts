@@ -132,7 +132,7 @@ describe('B02 ràng buộc employees', () => {
   });
 
   it('helpers.insertUser tạo tài khoản theo vai trò', async () => {
-    const id = await ctx.insertUser('ADMIN');
+    const { id } = await ctx.insertUser('ADMIN');
     const row = await getDb().selectFrom('users').select('role').where('id', '=', id).executeTakeFirstOrThrow();
     expect(row.role).toBe('ADMIN');
   });

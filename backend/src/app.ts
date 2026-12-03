@@ -4,7 +4,12 @@ import express, { Express } from 'express';
 import helmet from 'helmet';
 import type { Logger } from 'pino';
 import type { AppConfig } from './config';
+import { loadUser } from './middleware/auth';
+import { requireCsrfHeader } from './middleware/csrf';
 import { apiNotFound, createErrorHandler } from './middleware/errorHandler';
+import { createSessionMiddleware } from './middleware/session';
+import { createAuthRouter } from './modules/auth/routes';
+import { createUsersRouter } from './modules/users/routes';
 
 const APP_VERSION = '0.1.0';
 
@@ -21,9 +26,14 @@ export function createApp({ config, logger }: AppDeps): Express {
   app.use(express.json({ limit: '1mb' }));
 
   const api = express.Router();
+  api.use(requireCsrfHeader);
+  api.use(createSessionMiddleware(config.sessionSecret));
+  api.use(loadUser);
   api.get('/health', (_req, res) => {
     res.json({ status: 'ok', version: APP_VERSION });
   });
+  api.use('/auth', createAuthRouter());
+  api.use('/users', createUsersRouter());
   api.use(apiNotFound);
   app.use('/api', api);
 

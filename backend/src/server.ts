@@ -3,6 +3,7 @@ import { ConfigError, loadConfigFromProcess } from './config';
 import { closeDb, openDb } from './db/connection';
 import { migrateToLatest } from './db/migrations';
 import { createLogger } from './logger';
+import { purgeExpiredSessions } from './middleware/session';
 
 async function main(): Promise<void> {
   let config;
@@ -20,6 +21,10 @@ async function main(): Promise<void> {
   const db = openDb(config.dbPath);
   const applied = await migrateToLatest(db);
   if (applied.length > 0) logger.info({ applied }, 'Đã chạy migration');
+
+  purgeExpiredSessions();
+  const purgeTimer = setInterval(purgeExpiredSessions, 60 * 60 * 1000);
+  purgeTimer.unref();
 
   const app = createApp({ config, logger });
   const server = app.listen(config.port, config.host, () => {
