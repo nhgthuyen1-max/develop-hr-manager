@@ -1,11 +1,13 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import type { AppConfig } from '../../config';
+import { XLSX_MIME } from '../../lib/excel';
 import { asyncHandler } from '../../lib/async-handler';
 import { parsePagination } from '../../lib/pagination';
 import { normalizeStaffCode } from '../../lib/staff-code';
 import { currentUser, requireAuth } from '../../middleware/auth';
 import { validateBody, validateParams, validateQuery } from '../../middleware/validate';
+import { buildEmployeeExport, exportFileName, ExportQuery, exportQuerySchema } from './export';
 import { listEmployees, listEmployeesQuerySchema } from './list-query';
 import { registerPhotoRoutes } from './photo';
 import { createEmployeeSchema, idParamSchema, staffCodeParamSchema, updateEmployeeSchema } from './schemas';
@@ -25,6 +27,17 @@ export function createEmployeesRouter(config: AppConfig): Router {
     asyncHandler(async (req, res) => {
       const query = req.query as unknown as z.infer<typeof listEmployeesQuerySchema>;
       res.json(await listEmployees(query, parsePagination(query)));
+    }),
+  );
+
+  router.get(
+    '/export',
+    validateQuery(exportQuerySchema),
+    asyncHandler(async (req, res) => {
+      const buffer = await buildEmployeeExport(req.query as unknown as ExportQuery);
+      res.attachment(exportFileName());
+      res.set({ 'Content-Type': XLSX_MIME, 'Cache-Control': 'no-store' });
+      res.send(buffer);
     }),
   );
 

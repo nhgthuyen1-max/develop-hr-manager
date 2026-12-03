@@ -13,7 +13,7 @@ import { loadRefs, toSummary } from './service';
 const positiveInt = z.coerce.number().int('Giá trị không hợp lệ').positive('Giá trị không hợp lệ');
 const ageValue = z.coerce.number().int('Tuổi không hợp lệ').min(0, 'Tuổi không hợp lệ').max(150, 'Tuổi không hợp lệ');
 
-const SORTS = {
+export const SORTS = {
   name: 'full_name COLLATE NOCASE ASC',
   '-name': 'full_name COLLATE NOCASE DESC',
   code: 'staff_code ASC',
@@ -25,7 +25,7 @@ const SORTS = {
 const flagParam = z.enum(['1', '0', 'true', 'false'], { error: 'Giá trị phải là 1 hoặc 0' }).transform((v) => v === '1' || v === 'true');
 
 /** `looseObject` giữ lại các khóa `ff.<fieldId>[.from|.to]` (bộ lọc theo trường chức năng, kiểm tra ở `buildDynamicFilters`). */
-export const listEmployeesQuerySchema = z
+export const listEmployeesQueryObject = z
   .looseObject({
     q: z.string().trim().optional(),
     /** Tìm `q` cả trong nội dung bản ghi chức năng. */
@@ -43,11 +43,16 @@ export const listEmployeesQuerySchema = z
     sort: z.enum(Object.keys(SORTS) as [keyof typeof SORTS, ...(keyof typeof SORTS)[]], { error: 'sort không hợp lệ' }).default('name'),
     page: z.unknown().optional(),
     pageSize: z.unknown().optional(),
-  })
-  .refine((v) => v.ageFrom === undefined || v.ageTo === undefined || v.ageFrom <= v.ageTo, {
+  });
+
+/** Thêm kiểm tra khoảng tuổi (dùng cho cả danh sách và xuất Excel, sau khi có thể `extend` thêm khóa). */
+export const withAgeRangeCheck = <T extends z.ZodType<{ ageFrom?: number; ageTo?: number }>>(schema: T) =>
+  schema.refine((v) => v.ageFrom === undefined || v.ageTo === undefined || v.ageFrom <= v.ageTo, {
     message: 'Tuổi từ không được lớn hơn tuổi đến',
     path: ['ageFrom'],
   });
+
+export const listEmployeesQuerySchema = withAgeRangeCheck(listEmployeesQueryObject);
 
 export type ListEmployeesQuery = z.infer<typeof listEmployeesQuerySchema>;
 
