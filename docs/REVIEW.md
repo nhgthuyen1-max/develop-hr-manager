@@ -159,7 +159,7 @@ Không có Critical/High.
 
 | Mức | Vị trí | Vấn đề | Cách tái hiện | Gợi ý sửa | Lần kiểm |
 |-----|--------|--------|---------------|-----------|----------|
-| Medium | `frontend/src/router.tsx` (không có `errorElement`), `src/main.tsx`/`App.tsx` (không có ErrorBoundary — `grep errorElement\|ErrorBoundary\|componentDidCatch src` rỗng) | Một lỗi ném trong lúc render (ví dụ dữ liệu API bất ngờ làm `.map` trên `undefined`) làm cả ứng dụng trắng trang hoặc hiện màn hình lỗi mặc định của React Router bằng tiếng Anh, mất dữ liệu đang nhập | Mock một response làm component ném khi render (vd. `GET /api/functions` trả `{}`), mở `/employees` | Thêm `errorElement` ở route gốc (và/hoặc ErrorBoundary quanh `AppLayout`) hiện `ErrorState` tiếng Việt + nút "Tải lại trang" | 1/3 |
+| Medium | `frontend/src/router.tsx` (không có `errorElement`), `src/main.tsx`/`App.tsx` (không có ErrorBoundary — `grep errorElement\|ErrorBoundary\|componentDidCatch src` rỗng) | Một lỗi ném trong lúc render (ví dụ dữ liệu API bất ngờ làm `.map` trên `undefined`) làm cả ứng dụng trắng trang hoặc hiện màn hình lỗi mặc định của React Router bằng tiếng Anh, mất dữ liệu đang nhập | Mock một response làm component ném khi render (vd. `GET /api/functions` trả `{}`), mở `/employees` | Thêm `errorElement` ở route gốc (và/hoặc ErrorBoundary quanh `AppLayout`) hiện `ErrorState` tiếng Việt + nút "Tải lại trang" | 1/3 — **Đã sửa**: `components/RouteErrorBoundary.tsx` gắn làm `errorElement` ở route gốc (`router.tsx`), test `RouteErrorBoundary.test.tsx` |
 | Low | `frontend/src/components/ui/Modal.tsx:48-89` | Hộp thoại có focus trap và trả focus nhưng không làm nền `inert`/`aria-hidden`; trình đọc màn hình vẫn duyệt được nội dung phía sau | Mở bất kỳ modal, dùng screen reader duyệt ngoài hộp | Đặt `inert` (hoặc `aria-hidden`) cho `#root` khi có modal | 1/3 |
 | Low | Test a11y `src/a11y.test.tsx` | Mới có 2 trang (đăng nhập, Hệ thống) chạy axe, không đo `color-contrast` (jsdom) | Đọc tệp | Thêm axe cho danh sách, form hồ sơ, nhập Excel; kiểm tay tương phản | 1/3 |
 | Low | Build: `vite build` cảnh báo chunk 582 kB (gzip 176 kB) | Không tách mã theo route; LAN nên chấp nhận được | `npm run build -w frontend` | `React.lazy` cho nhóm `/admin/*`, `/import`, `/stats` | 1/3 |
@@ -195,3 +195,70 @@ Không có Critical/High.
 
 - Không có bug nào được kiểm lại; không có file `docs/BLOCKED-*.md`.
 - Chưa kiểm bằng screen reader/trình duyệt thật ngoài Chromium headless của E2E; chưa đo hiệu năng giao diện với dữ liệu lớn (backend đã có perf riêng).
+
+---
+
+# REL — Kiểm thử + review: sửa FE-4, B20 (đóng gói release), B21 (hướng dẫn cài đặt)
+
+> Người kiểm: tester — Ngày: 2026-12-03 — Phạm vi: commit 4164937 (FE-4), 525389b (B20), 1503328 (B21). Không sửa code ứng dụng; chỉ thêm `backend/tests/offline-restore-qa.test.ts`.
+
+## REL-1. Kết luận
+
+**PASS** — không có Critical/High. Có 3 lỗi Medium, 5 lỗi Low (REL-4). FE-4 đã đạt (kiểm 1/3). Các tệp `.cmd` **chưa chạy trên Windows thật** (môi trường không có Windows): phần `.cmd` chỉ được đọc kỹ logic, không có bằng chứng chạy; mọi phát hiện về `.cmd` là suy luận theo ngữ nghĩa `cmd.exe`, ghi rõ ở cột "Độ chắc".
+
+## REL-2. Kết quả chạy thật (Linux, Node v22.23.5)
+
+| Lệnh | Kết quả |
+|------|---------|
+| `npm run typecheck` | 0 lỗi (backend + frontend) |
+| `npm run lint` | 0 lỗi (ESLint frontend) |
+| `npm test` | backend 26 tệp / 472 test xanh; frontend 25 tệp / 257 test xanh (gồm `RouteErrorBoundary.test.tsx`) |
+| `npm run release` (chạy lại từ đầu, 18 s) | Đạt: thư mục + zip 27 MB; lần này zip CÓ `INSTALL-WINDOWS.md` và `ADMIN-GUIDE.md` (zip cũ lúc 11:48 chưa có `INSTALL-WINDOWS.md` do build trước B21; `release/` nằm trong .gitignore nên không phải lỗi mã) |
+| `npm run release:verify` (chạy 2 lần, trên zip mới) | 31/31 mục OK, "Tất cả kiểm tra phần Node đều đạt" |
+| Kiểm tay zip | `.cmd` trong zip dùng CRLF (nguồn trong repo là LF, `build-release.mjs:60-62` đổi sang CRLF); không có `.env`/`data`/`*.db`; `better-sqlite3/prebuilds/win32-x64.node` có mặt; không có addon `.node` nào khác (bcryptjs thuần JS) |
+| Test QA mới `offline-restore-qa.test.ts` | 4 test: 2 xanh, 2 `it.fails` (chứng cứ REL-B20-1; khi coder sửa xong thì đổi `it.fails` -> `it`) |
+
+## REL-3. Đối chiếu
+
+**(a) FE-4 (errorElement/RouteErrorBoundary): ĐẠT — kiểm 1/3.** `router.tsx` bọc mọi route bằng route gốc không đường dẫn có `errorElement={<RouteErrorBoundary />}`; component hiện `ErrorState` tiếng Việt "Đã xảy ra lỗi không mong muốn", câu hướng dẫn và nút "Tải lại trang" (`window.location.reload`). Test gây lỗi thật (phần tử `null` trong danh sách -> `TypeError` lúc render) xác nhận có thông báo tiếng Việt, không còn "Unexpected Application Error", nút gọi `reload`. Chuỗi tiếng Việt có trong `frontend/dist` của bản release. Ghi chú nhỏ: nhánh lỗi nằm ngoài `AppLayout` nên mất thanh điều hướng (chấp nhận được).
+
+**(b) B20.**
+
+| Tiêu chí "Xong khi" | Kết quả |
+|---------------------|---------|
+| `npm run release` -> thư mục + zip chạy bằng `node backend/dist/server.js`, phục vụ cả frontend | Đạt (release:verify: health, `/`, SPA route, asset, đăng nhập) |
+| 5 tệp `.cmd` theo 5.8, idempotent | Đạt theo đọc mã: `install` giữ `.env`/dữ liệu (nhãn `:env_ready`), `service-install.js` thoát 0 khi `alreadyinstalled`, firewall xóa rồi tạo lại, `uninstall`/`nssm-install` chạy lại được. **Chưa chạy trên Windows** |
+| `restore.cmd` nhận tệp trong `backups\pre-import\`, `integrity_check`, xóa `RESTORE_REQUIRED.json` sau thành công | Đạt (phần Node thật; `.cmd` tìm tên tệp trong `backups\pre-import\` rồi `backups\`, `restore.cmd:13-17`) |
+| Kiểm thử thủ công trên Windows ghi trong "Đã kiểm thử" | **Chưa đạt, được ghi trung thực**: mục 17.3 liệt kê checklist CHƯA thử. Chấp nhận có điều kiện; phải làm trước khi dùng thật |
+| Bảo mật restore | Không ghi đè dữ liệu: có (`.before-restore` + hậu tố thời gian, hoàn tác khi lỗi, kiểm `integrity_check` bản sao lưu trước khi đụng `hr.db`, marker chỉ xóa sau thành công — đã kiểm bằng test và verify). Tên tệp: chỉ kiểm tồn tại + là tệp thường + khác `hr.db` (không có whitelist thư mục/đuôi; chấp nhận vì lệnh chạy offline bằng Administrator). Không có nội suy chuỗi vào lệnh shell trong `cli.js`. Điểm yếu: REL-B20-1 |
+| Cú pháp/logic `.cmd` | Không thấy lỗi cú pháp rõ ràng: nhãn `goto` đủ, `%ROOT%` được đặt trong ngoặc kép và tránh khối `( )` (comment `_common.cmd:8`), `^(` `^)` được thoát trong `echo`, `set "VAR=..."` dùng ngoặc kép, `for /f usebackq` đúng. Lỗi tìm thấy: REL-B20-2, 5, 7, 8 |
+
+**(c) B21: ĐẠT về nội dung.** `INSTALL-WINDOWS.md` có đủ mọi mục của "Xong khi" (yêu cầu máy 1, Node offline 2, giải nén 3, `install.cmd` 4, `ipconfig` 5, đổi cổng/IP 6, tường lửa 7, kiểm tra từ máy khác 8, quản lý service 9, sao lưu/khôi phục/ổ khác 10, sao lưu trước nhập + "khôi phục thất bại" 11 (banner, `/api/health`, log `fatal`, `RESTORE_REQUIRED.json`, `restore.cmd "<đường dẫn>"`, kiểm tra lại, 2 × DB), nâng cấp/gỡ 12, sự cố 13, NSSM 14, HTTPS 15, PostgreSQL 16, "Đã kiểm thử" 17). README có chạy dev + tài khoản seed. Đối chiếu với mã thật: `app.log` (`logger.ts:10`), nhãn `-manual`/`-preimport`/`premigrate`, `MAINTENANCE_RESTORE_FAILED`, `/system/status`, script `seed`/`seed:demo`/`seed:large` đều khớp. Chỗ lệch: REL-B20-2 (lệnh ví dụ), REL-B20-6 (mô tả bước khôi phục), REL-B20-3 (Node 22 so với PLAN).
+
+## REL-4. Danh sách phát hiện
+
+Không có Critical/High. Cột "Lần kiểm" là số lần đã kiểm bug đó (tối đa 3).
+
+| ID | Mức | Vị trí | Vấn đề | Cách tái hiện | Độ chắc | Gợi ý sửa | Lần kiểm |
+|----|-----|--------|--------|---------------|---------|-----------|----------|
+| REL-B20-1 | Medium | `backend/src/lib/offline-restore.ts:16-27` (`assertIntegrity`), gọi ở dòng 51 | Tệp rỗng 0 byte hoặc CSDL SQLite hợp lệ nhưng không phải của ứng dụng đều qua `integrity_check = ok` (SQLite coi tệp rỗng là CSDL trống) và được chép đè thành `hr.db`; marker `RESTORE_REQUIRED.json` bị xóa, dịch vụ khởi động với CSDL trống. DB cũ vẫn còn ở `hr.db.before-restore` nên khôi phục lại được, nhưng người quản trị gõ nhầm tên tệp sẽ làm hệ thống "mất dữ liệu" tạm thời | `cd backend && npx vitest run tests/offline-restore-qa.test.ts` (2 test `it.fails`); hoặc `: > e.db` rồi `node dist/cli.js restore e.db` -> thành công | Đã tái hiện bằng test | Từ chối tệp `size === 0`; sau `integrity_check` kiểm thêm các bảng bắt buộc (`users`, `employees`, `kysely_migration`...) bằng `sqlite_master`; có thể kiểm `PRAGMA user_version`/bảng migration | 1/3 | **Đã sửa: từ chối tệp 0 byte và CSDL thiếu bảng users/employees/kysely_migration; 2 `it.fails` đổi thành `it`.**
+| REL-B20-2 | Medium | `docs/INSTALL-WINDOWS.md:47` + `scripts/windows/install.cmd:20,26` | Lệnh "chạy không hỏi" `set HR_PORT=8080 & set HR_HOST=0.0.0.0 & install.cmd` gán biến CÓ dấu cách thừa cuối (`8080 `, `0.0.0.0 `). `echo %HR_PORT%| findstr /r "^[0-9][0-9]*$"` nhận cả dấu cách thừa nên không khớp -> báo "PORT phải là số nguyên..." và thoát. Cách script hóa được ghi trong tài liệu (và trong comment `install.cmd:4`) sẽ không chạy | Trong cmd quản trị: `set HR_PORT=8080 & set HR_HOST=0.0.0.0 & install.cmd` | Suy luận ngữ nghĩa cmd.exe (chưa chạy Windows); rất chắc | Sửa tài liệu và comment: `set "HR_PORT=8080" & set "HR_HOST=0.0.0.0" & install.cmd`; hoặc trong script cắt dấu cách (`for /f "tokens=*" %%p in ("%HR_PORT%") do set "HR_PORT=%%p"`). Ghi thêm: phải mở cmd bằng Administrator | 1/3 | **Đã sửa: tài liệu/comment dùng `set "VAR=..."`, `install.cmd` cắt dấu cách thừa.**
+| REL-B20-3 | Medium (lệch PLAN — ĐÃ GIẢI QUYẾT: Thuyen chốt Node 22 ngày 2026-12-03; engines + PLAN đã sửa) | `package.json:11` (`engines.node >=20`), PLAN 5.8/B20/B21 ("Node 20 offline"), `docs/INSTALL-WINDOWS.md:5`, `_common.cmd:37` | Bản release yêu cầu Node >= 22 (better-sqlite3 13 yêu cầu >=22, crash SIGSEGV trên Node 20) thay vì Node 20 như PLAN. Tài liệu và `install.cmd` nhất quán với nhau và nói rõ; nhưng `engines` ở `package.json` gốc vẫn `>=20` (mâu thuẫn), và PLAN chưa được cập nhật | Đọc các tệp trên | Ghi nhận theo yêu cầu điều phối | Người dùng quyết: (a) chốt Node 22 và sửa `engines`, PLAN 5.8; hoặc (b) hạ better-sqlite3 về 12.x và chạy lại toàn bộ test trên Node 20 | 1/3 |
+| REL-B20-4 | Low | `scripts/windows/uninstall.cmd:14` | Chỉ tìm `nssm` trong PATH, trong khi `nssm-install.cmd:11-13` và tài liệu mục 14 cho phép `nssm.exe` nằm cạnh script hoặc ở thư mục cài đặt. Khi đó `uninstall.cmd` chỉ cảnh báo và để lại service NSSM | Cài bằng `nssm-install.cmd` với `nssm.exe` đặt trong thư mục cài đặt (không trong PATH), chạy `uninstall.cmd` | Suy luận từ mã | Dùng cùng logic dò `%~dp0nssm.exe`, `%ROOT%\nssm.exe` như `nssm-install.cmd` | 1/3 | **Đã sửa: `uninstall.cmd` dò nssm.exe như `nssm-install.cmd`.**
+| REL-B20-5 | Low | `scripts/windows/nssm-install.cmd:25,33` | Đường dẫn script truyền cho NSSM không có dấu nháy lồng (`\"...\"`); nếu thư mục cài đặt có dấu cách, `AppParameters` bị tách và service không chạy. Tài liệu mục 3 khuyên thư mục không có dấu cách nên chỉ là giới hạn, nhưng không được ghi ở mục 14. (`install.cmd`/`service-install.js` thì ổn: mọi đường dẫn đều có nháy, ngoặc `( )` được tránh trong khối) | Cài vào `C:\HR Manager` rồi chạy `nssm-install.cmd` | Suy luận (chưa chạy NSSM) | Truyền `"\"%ROOT%\backend\dist\server.js\""` hoặc ghi rõ ràng buộc ở mục 14 | 1/3 | **Đã sửa: nháy lồng quanh đường dẫn server.js; ghi chú ở mục 14.**
+| REL-B20-6 | Low | `docs/INSTALL-WINDOWS.md:107` ↔ `backend/src/lib/offline-restore.ts:53-60` | Tài liệu nói "xóa `hr.db-wal`/`hr.db-shm`", mã thực tế ĐỔI TÊN chúng thành `hr.db.before-restore-wal/-shm`. Ngoài ra việc đổi tên `-wal/-shm` (dòng 57-59) nằm ngoài khối `try`/`undo`: nếu lỗi sau khi đã đổi tên `hr.db` thì `hr.db` bị mất tại chỗ cũ và không được hoàn tác, trái với comment "hr.db hiện tại được giữ nguyên" của `restore.cmd:6` (tệp vẫn còn dưới tên `.before-restore`) | Đọc mã; khó tái hiện (cần lỗi quyền trên `-wal`) | Đọc mã | Đưa khối đổi tên vào `try` và gọi `undo()`; sửa câu mô tả trong tài liệu | 1/3 | **Đã sửa: đổi tên -wal/-shm nằm trong try/undo; tài liệu mục 11 khớp mã.**
+| REL-B20-7 | Low | `scripts/windows/_common.cmd:53,70-72` + `env-info.js:20` | Máy không có IP LAN: dòng `lanIps=` rỗng; với `tokens=1,*` biến `%%b` không được gán, cmd để lại chuỗi `%b` nên `HR_lanIps` có thể thành `%b` và `address` in `http://%b:8080` thay vì thông báo dự phòng. Chỉ ảnh hưởng hiển thị | Máy không có card mạng IPv4 ngoài loopback, chạy `install.cmd`/`backup`... | Chưa chắc (cần Windows) | `env-info.js` in `lanIps=none` khi rỗng và `_common.cmd` xử lý giá trị `none` | 1/3 |
+| REL-B20-8 | Low (rủi ro chưa kiểm) | `scripts/windows/*.cmd` (UTF-8 có dấu, `_common.cmd:18` `chcp 65001`) | Các `.cmd` chứa tiếng Việt UTF-8 không BOM; `chcp 65001` chạy giữa chừng. Trên một số bản Windows, đa byte + đổi code page có thể làm `goto`/`call :nhãn` nhảy sai hoặc in lỗi font. Không có bằng chứng lỗi, nhưng cũng chưa thử | Chạy trên Windows 10/11 và Server 2016/2019 | Chưa kiểm | Mục 17.3 của tài liệu đã có checklist; thử trước khi dùng thật. Nếu lỗi: giữ phần lệnh `.cmd` thuần ASCII (không dấu) hoặc đặt `chcp 65001` ở đầu mỗi tệp chính | 1/3 |
+
+## REL-5. Rà soát bảo mật (B20)
+
+- Không có command injection mới ở phần Node: `build-release.mjs` dùng `spawnSync` với mảng tham số, `verify-release.mjs` kiểm tra `zip-slip` khi giải nén.
+- `install.cmd` chỉ nhận PORT (số 1-65535) và HOST (ký tự cho phép) qua `findstr`; do `echo %HR_PORT%` được mở rộng trước khi `findstr` chạy nên giá trị có `&`/`|` có thể chèn lệnh, nhưng người nhập đã là Administrator đang cài đặt (Low, không tính lỗi).
+- `SESSION_SECRET` sinh bằng `crypto.randomBytes(32)`; `.env` không có trong zip; mật khẩu admin chỉ in ra một lần.
+- Sao lưu không bị ghi đè (kiểm tra bằng test có sẵn và `release:verify`).
+
+## REL-6. Ghi chú vòng kiểm
+
+- Lần kiểm mỗi bug: FE-4 1/3 (đạt, đóng); REL-B20-1..8 mỗi bug 1/3 (chưa đạt/mở). Chưa bug nào chạm 3 lần nên KHÔNG có `docs/BLOCKED-*.md`.
+- Chưa kiểm được: toàn bộ hành vi của `.cmd`, `node-windows`, NSSM, `netsh`, tải `win32-x64.node` trên Windows thật.
+- Đề nghị coder (mức ưu tiên): REL-B20-1 và REL-B20-2 (sửa nhỏ), rồi REL-B20-4..7; REL-B20-3 chờ quyết định của người dùng.
