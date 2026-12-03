@@ -2,6 +2,8 @@ import { createBrowserRouter, createMemoryRouter, Navigate, type RouteObject } f
 import { GuestOnly, RequireAdmin, RequireAuth } from './auth/guards';
 import { AppLayout } from './components/layout/AppLayout';
 import { ForbiddenPage, NotFoundPage } from './pages/errors/ErrorPages';
+import { EmployeeByCodePage } from './pages/employees/ByCode';
+import { EmployeeEditPage } from './pages/employees/Edit';
 import { EmployeeListPage } from './pages/employees/List';
 import { ChangePasswordPage } from './pages/login/ChangePasswordPage';
 import { LoginPage } from './pages/login/LoginPage';
@@ -21,10 +23,10 @@ export const routes: RouteObject[] = [
         children: [
           { path: '/', element: <Navigate to="/employees" replace /> },
           { path: '/employees', element: <EmployeeListPage /> },
-          placeholder('/employees/new', 'Thêm nhân sự mới'),
-          placeholder('/employees/code/:staffCode', 'Mở hồ sơ theo Mã CBVC'),
+          { path: '/employees/new', element: <EmployeeEditPage /> },
+          { path: '/employees/code/:staffCode', element: <EmployeeByCodePage /> },
           placeholder('/employees/:id', 'Hồ sơ nhân sự'),
-          placeholder('/employees/:id/edit', 'Sửa hồ sơ nhân sự'),
+          { path: '/employees/:id/edit', element: <EmployeeEditPage /> },
           placeholder('/import', 'Nhập từ Excel'),
           placeholder('/import/history', 'Lịch sử nhập'),
           placeholder('/stats', 'Thống kê'),

@@ -583,7 +583,7 @@ Quy ước: mỗi task 1 phiên; task [BACKEND] kèm test, `npm test -w backend`
 - [x] F04 — Trang danh sách nhân sự + lọc theo chức năng + xuất Excel
   Phụ thuộc: F02, F03, B11, B12, U02 | Agent: coder | File: `frontend/src/pages/employees/List.tsx`, `frontend/src/features/dynamic/FunctionFilter.tsx`, `frontend/src/api/employees.ts`
   Xong khi: bộ lọc đồng bộ URL; cột đầu Mã CBVC; panel lọc động lấy trường `filterable` từ `/api/functions`; phân trang; rỗng/lỗi + thử lại; xuất tải tệp theo bộ lọc + chức năng chọn.
-- [ ] F05 — Form thông tin chung + ảnh + tra cứu theo Mã CBVC
+- [x] F05 — Form thông tin chung + ảnh + tra cứu theo Mã CBVC
   Phụ thuộc: F03, B07, B08, U03 | Agent: coder | File: `frontend/src/pages/employees/{Edit,ByCode}.tsx`, `frontend/src/components/ui/PhotoUpload.tsx`, `frontend/src/components/layout/*` (ô "Mở theo Mã CBVC")
   Xong khi: đủ trường; khoa/phòng lọc theo đơn vị; lỗi 400/409 hiện tại trường (gồm "Mã CBVC là bắt buộc", "Mã CBVC đã tồn tại"); Mã CBVC chỉ đọc với USER khi sửa, ADMIN đổi qua hộp xác nhận (test RTL: USER không thấy nút "Đổi mã"); 409 `version` hiện hộp thoại tải lại; ảnh xem trước + kiểm tra ≤ 2 MB phía client; cảnh báo rời trang; `/employees/code/:staffCode` và ô tra cứu chuyển tới hồ sơ, 404 hiện trang lỗi.
 - [ ] F06 — Bộ dựng trường động (input, hiển thị, Zod phía client)

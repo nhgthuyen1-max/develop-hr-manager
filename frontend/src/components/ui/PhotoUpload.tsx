@@ -1,0 +1,94 @@
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { Camera } from 'lucide-react';
+import { uploadPhoto } from '../../api/employees';
+import { errorMessage } from '../../api/errors';
+import { Button } from './Button';
+import { useToast } from './Toast';
+
+export const PHOTO_MAX_BYTES = 2 * 1024 * 1024;
+export const PHOTO_ERROR_MESSAGE = 'Ảnh phải là JPG hoặc PNG, tối đa 2 MB';
+const PHOTO_TYPES = ['image/jpeg', 'image/png'];
+
+/** Kiểm tra ảnh phía client; trả thông điệp lỗi hoặc `null` nếu hợp lệ. */
+export function validatePhoto(file: { type: string; size: number }): string | null {
+  return PHOTO_TYPES.includes(file.type) && file.size <= PHOTO_MAX_BYTES ? null : PHOTO_ERROR_MESSAGE;
+}
+
+interface PhotoUploadProps {
+  /** `null` khi đang tạo mới (chưa có hồ sơ để gắn ảnh). */
+  employeeId: number | null;
+  photoUrl: string | null;
+  fullName: string;
+  readOnly?: boolean;
+  /** Gọi sau khi tải lên thành công (để làm mới cache hồ sơ). */
+  onUploaded?: () => void;
+}
+
+/** Ảnh đại diện 3x4: xem trước ngay khi chọn, gửi `PUT /api/employees/:id/photo` độc lập với nút Lưu. */
+export function PhotoUpload({ employeeId, photoUrl, fullName, readOnly, onUploaded }: PhotoUploadProps) {
+  const toast = useToast();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => () => {
+    if (preview) URL.revokeObjectURL(preview);
+  }, [preview]);
+
+  const shown = preview ?? photoUrl;
+  const alt = `Ảnh đại diện của ${fullName || 'nhân sự'}`;
+
+  const handleChange = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file || employeeId === null) return;
+    const invalid = validatePhoto(file);
+    setError(invalid);
+    if (invalid) return;
+    setPreview(URL.createObjectURL(file));
+    setBusy(true);
+    try {
+      await uploadPhoto(employeeId, file);
+      toast.success('Đã cập nhật ảnh đại diện.');
+      onUploaded?.();
+    } catch (cause) {
+      setError(errorMessage(cause));
+      setPreview(null);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="flex w-40 flex-col items-stretch gap-2">
+      <div className="flex aspect-[3/4] items-center justify-center overflow-hidden rounded border border-line bg-canvas">
+        {shown ? (
+          <img src={shown} alt={alt} className="h-full w-full object-cover" />
+        ) : (
+          <span role="img" aria-label={alt} className="text-4xl font-semibold text-ink-500">
+            {fullName.trim().charAt(0).toUpperCase() || <Camera className="h-8 w-8" aria-hidden="true" />}
+          </span>
+        )}
+      </div>
+      {employeeId === null ? (
+        <p className="text-xs text-ink-600">Lưu hồ sơ rồi mới thêm ảnh</p>
+      ) : (
+        !readOnly && (
+          <>
+            <input ref={inputRef} type="file" accept="image/jpeg,image/png" className="sr-only" aria-label="Chọn ảnh đại diện" tabIndex={-1} onChange={(event) => void handleChange(event)} />
+            <Button size="sm" loading={busy} loadingText="Đang tải ảnh…" onClick={() => inputRef.current?.click()}>
+              Chọn ảnh
+            </Button>
+            <p className="text-xs text-ink-500">JPG/PNG ≤ 2 MB</p>
+          </>
+        )
+      )}
+      {error && (
+        <p role="alert" className="text-xs text-danger-700">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}

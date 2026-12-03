@@ -1,6 +1,6 @@
 # Ghi chú triển khai Frontend
 
-Cập nhật theo từng task (F01–F04 hoàn thành). Người đọc tiếp theo: coder làm F05+, tester.
+Cập nhật theo từng task (F01–F05 hoàn thành). Người đọc tiếp theo: coder làm F06+, tester.
 
 ## Lệch UI-SPEC/backend
 
@@ -68,3 +68,16 @@ Backend đã có sẵn (`backend/src/app.ts`): `express.static(frontend/dist)` +
 - Xuất Excel dùng `fetch` → blob (`downloadBlob` trong `api/employees.ts`), tên tệp lấy từ `Content-Disposition` (`filename*` ưu tiên), không có thì `danh-sach-nhan-su-YYYYMMDD.xlsx`. `page/pageSize` không gửi khi xuất. Chặn trước ở client khi tổng > 5.000; tối đa 5 chức năng.
 - Tên trang giữ "Danh sách nhân sự" (test đăng nhập đã dựa vào tiêu đề này), không phải "Nhân sự" như sơ đồ 8.3.
 - Đơn giản hóa: chưa ẩn cột Chức vụ/Loại NV ở 1024–1279 px, chưa có nút "Bộ lọc (n)" gập dưới 1024 px, cột Mã CBVC chưa dính trái khi cuộn ngang (cùng ghi chú của `Table` ở F03). "Lọc theo chức năng" là khối mở ngay trong panel lọc chứ không phải popover nổi.
+
+## F05 — Form hồ sơ, ảnh, tra theo Mã CBVC
+
+- Tệp: `pages/employees/{Edit,ByCode,EmployeeFields,ChangeStaffCodeDialog,employeeForm}.tsx|ts`, `components/ui/{PhotoUpload,TextArea,RadioGroup,UnsavedChangesGuard,VersionConflictDialog}.tsx`, `ResourceNotFound` trong `pages/errors/ErrorPages.tsx`. Ô "Mở theo Mã CBVC" đã có từ F02 (`StaffCodeBox`, `maxLength` 20), F05 chỉ làm trang đích.
+- Form dùng React Hook Form + Zod (`buildEmployeeSchema`) khớp backend: bắt buộc (họ tên, Mã CBVC, giới tính, ngày sinh, đơn vị, khoa/phòng, loại NV), ngày sinh không tương lai và ≥ 18 tuổi, ngày làm chính thức ≥ ngày vào làm, ngày nghỉ ≥ ngày vào làm, email/điện thoại/CCCD theo regex backend. Ô "Ngày nghỉ việc" chỉ hiện khi trạng thái = Nghỉ việc. Khoa/phòng chỉ liệt kê theo đơn vị; đổi đơn vị xóa khoa/phòng.
+- `employeeForm.ts` là nơi duy nhất liệt kê trường + nhóm tab ("Thông tin 1/2"). `toPayload` chỉ gửi **trường đã đổi** so với `baseline` (xóa trắng gửi `null`), không bao giờ gửi `staffCode` khi sửa; đổi mã đi qua `ChangeStaffCodeDialog` (`PATCH {staffCode, version}`) và dùng `resetField` để không mất các chỉnh sửa khác chưa lưu.
+- Lỗi backend: 400/409 có `details[key]` → `setError` tại trường (mở tab chứa lỗi + focus ô đầu tiên) kèm thanh "Có N lỗi cần sửa"; lỗi không gắn trường → khối lỗi đầu form. Xung đột phiên bản nhận biết bằng `status 409` + `code VERSION_CONFLICT` (409 khác như trùng Mã/CCCD là lỗi trường). Liên kết "Mở Thùng rác" hiện khi message chứa "Thùng rác" và là ADMIN.
+- `useUnsavedChangesGuard(when)` (hook, thay cho component `UnsavedChangesGuard` của UI-SPEC vì cần `bypass()` để điều hướng sau khi lưu không bị chặn): chặn chuyển route nội bộ bằng `useBlocker` và `beforeunload`. F12 (Tài khoản) và F07 (modal bản ghi) dùng lại.
+- `VersionConflictDialog` (5.5) dùng chung cho hồ sơ và bản ghi (`subject`).
+- Chưa làm trong F05, để F07: tab chức năng khi **sửa** (khi tạo mới đã có tab mờ kèm tooltip "Lưu hồ sơ trước khi thêm dữ liệu này."). Nút "Xóa hồ sơ" không có ở trang sửa (đúng spec; thuộc F08).
+- Ảnh: kiểm tra JPG/PNG ≤ 2 MB ở client, xem trước bằng `URL.createObjectURL`, `PUT /employees/:id/photo` (multipart `file`) tự gửi khi chọn; chưa có ảnh → chữ cái đầu. `photoUrl` của backend là `/api/employees/:id/photo` (cookie phiên đủ để `<img>` tải).
+- `/employees/code/:staffCode`: chuẩn hóa (trim + hoa) rồi `GET /employees/by-code/:code`, `replace` sang `/employees/:id`, 404 hoặc mã > 20 ký tự → trang "Không tìm thấy hồ sơ" (nút về `/employees?q=<mã>`), không gọi API khi mã quá dài.
+- Đơn giản hóa: không có popover lịch ở ô ngày (như F03); `Ctrl+S` gắn ở cấp `<form>` (chỉ khi focus nằm trong form).
