@@ -10,6 +10,7 @@ import { ChangePasswordPage } from './pages/login/ChangePasswordPage';
 import { LoginPage } from './pages/login/LoginPage';
 import { FunctionDetailPage } from './pages/admin/functions/FunctionDetail';
 import { FunctionListPage } from './pages/admin/functions/FunctionList';
+import { LookupsPage } from './pages/admin/lookups/LookupsPage';
 import { PlaceholderPage } from './pages/placeholder/PlaceholderPage';
 
 const placeholder = (path: string, title: string): RouteObject => ({ path, element: <PlaceholderPage title={title} /> });
@@ -38,7 +39,7 @@ export const routes: RouteObject[] = [
             children: [
               { path: '/admin/functions', element: <FunctionListPage /> },
               { path: '/admin/functions/:id', element: <FunctionDetailPage /> },
-              placeholder('/admin/lookups', 'Danh mục'),
+              { path: '/admin/lookups', element: <LookupsPage /> },
               placeholder('/admin/users', 'Tài khoản'),
               placeholder('/admin/audit', 'Nhật ký'),
               placeholder('/admin/trash', 'Thùng rác'),

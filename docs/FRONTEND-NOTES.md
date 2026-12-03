@@ -1,6 +1,6 @@
 # Ghi chú triển khai Frontend
 
-Cập nhật theo từng task (F01–F09 hoàn thành). Người đọc tiếp theo: coder làm F10+, tester.
+Cập nhật theo từng task (F01–F10 hoàn thành). Người đọc tiếp theo: coder làm F11+, tester.
 
 ## Lệch UI-SPEC/backend
 
@@ -121,3 +121,11 @@ Backend đã có sẵn (`backend/src/app.ts`): `express.static(frontend/dist)` +
 - **Lệch UI-SPEC 8.8:** backend không cho biết trường đã có dữ liệu hay chưa nên modal **không vô hiệu sẵn** ô Kiểu/Danh mục; chỉ ghi chú "Nếu trường đã có dữ liệu thì không đổi được…" và hiện 409 `FIELD_TYPE_LOCKED` thành khối lỗi (modal giữ mở). Cảnh báo bật Bắt buộc lấy từ `warnings[]` của PATCH → toast thông tin.
 - Danh mục: danh sách trái + bảng mục phải (switch `isActive`, chip "Đã ẩn", mã chỉ nhập khi tạo). Mục đã xóa mềm không hiện trong bảng. Xóa danh mục/mục/trường/chức năng dùng `ConfirmDeleteDialog` (entity `catalog|catalogItem|field|function`).
 - Chưa làm: cột "Danh mục" ở danh sách chỉ đếm số danh mục (không liệt kê); tab Danh mục chưa chuyển 1 cột riêng cho < 1024 px (lưới `lg:` tự xếp 1 cột); không có nút "Thử lại" riêng cho 503 trong modal (xử lý 503 toàn cục là F13, lỗi hiện ngay trong modal, dữ liệu nhập giữ nguyên).
+
+## F10 — Danh mục chung
+
+- Tệp: `pages/admin/lookups/{LookupsPage,ItemModal}.tsx`, `api/lookupAdmin.ts`. Kiểm thử: `pages/admin/lookups/lookups.test.tsx`.
+- Nhóm bên trái: "Đơn vị", "Khoa/phòng" rồi các loại từ `GET /api/lookups/types`. Bảng phải dùng `GET /units`, `/departments?unitId=`, `/lookups/:type` **không** kèm `includeDeleted` (mục đã xóa nằm ở Thùng rác); mục ẩn (`isActive=false`) chỉ hiện khi bật "Hiện mục đã ẩn" (mặc định tắt), có chip "Đã ẩn". Khoa/phòng bắt buộc chọn đơn vị trước (nút Thêm bị khóa tới lúc đó).
+- Khóa cache riêng `['admin-lookups', nhóm, unitId]`; sau mọi thay đổi `useInvalidateLookups` làm mới cả `['units']`, `['departments']`, `['lookups']` để form hồ sơ/bộ lọc thấy ngay.
+- Sửa: mã (và đơn vị của khoa/phòng) bị khóa; PATCH chỉ gửi `name`, `sortOrder`, `isActive`. Lỗi 409 mã trùng hiện ở ô Mã (backend gợi ý Thùng rác), 409 khi tạo delete-request (đơn vị còn khoa/phòng) hiện ở hộp 1 của `ConfirmDeleteDialog`.
+- Chưa làm: dưới 1024 px cột nhóm vẫn là danh sách (chưa chuyển thành Combobox "Chọn nhóm").

@@ -598,7 +598,7 @@ Quy ước: mỗi task 1 phiên; task [BACKEND] kèm test, `npm test -w backend`
 - [x] F09 — Thiết kế chức năng (ADMIN)
   Phụ thuộc: F06, B09, U05 | Agent: coder | File: `frontend/src/pages/admin/functions/*`
   Xong khi: tạo/sửa chức năng; thêm/sửa trường (form đổi theo kiểu, chọn danh mục của chức năng), kéo thả thứ tự lưu được; quản lý danh mục/mục; xem trước form dùng `FieldInput`; hiển thị cảnh báo 409 đổi kiểu và số bản ghi thiếu khi bật bắt buộc; xóa 2 bước cho chức năng/trường/danh mục/mục.
-- [ ] F10 — Danh mục chung (đơn vị, khoa/phòng, lookup)
+- [x] F10 — Danh mục chung (đơn vị, khoa/phòng, lookup)
   Phụ thuộc: F03, B06, U06 | Agent: coder | File: `frontend/src/pages/admin/lookups/*`
   Xong khi: chọn nhóm bên trái, CRUD bên phải, bật/tắt hiển thị, xóa 2 bước với impact, lỗi 409 rõ ràng.
 - [ ] F11 — Thống kê
