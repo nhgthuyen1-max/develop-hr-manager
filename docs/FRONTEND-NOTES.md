@@ -1,6 +1,6 @@
 # Ghi chú triển khai Frontend
 
-Cập nhật theo từng task (F01–F10 hoàn thành). Người đọc tiếp theo: coder làm F11+, tester.
+Cập nhật theo từng task (F01–F11 hoàn thành). Người đọc tiếp theo: coder làm F12+, tester.
 
 ## Lệch UI-SPEC/backend
 
@@ -129,3 +129,11 @@ Backend đã có sẵn (`backend/src/app.ts`): `express.static(frontend/dist)` +
 - Khóa cache riêng `['admin-lookups', nhóm, unitId]`; sau mọi thay đổi `useInvalidateLookups` làm mới cả `['units']`, `['departments']`, `['lookups']` để form hồ sơ/bộ lọc thấy ngay.
 - Sửa: mã (và đơn vị của khoa/phòng) bị khóa; PATCH chỉ gửi `name`, `sortOrder`, `isActive`. Lỗi 409 mã trùng hiện ở ô Mã (backend gợi ý Thùng rác), 409 khi tạo delete-request (đơn vị còn khoa/phòng) hiện ở hộp 1 của `ConfirmDeleteDialog`.
 - Chưa làm: dưới 1024 px cột nhóm vẫn là danh sách (chưa chuyển thành Combobox "Chọn nhóm").
+
+## F11 — Thống kê
+
+- Tệp: `pages/stats/{StatsPage,StatCard}.tsx`, `api/stats.ts`. Kiểm thử: `pages/stats/stats.test.tsx`.
+- `GET /stats/summary?unitId=` (một truy vấn cho 4 thẻ cố định + ô "Tổng") và `GET /stats/function-field/:fieldId?unitId=` (thẻ riêng). Mỗi thẻ là bảng Tên/Số lượng/Tỉ lệ (%, 1 chữ số thập phân, `vi-VN`) + dòng Tổng, thanh ngang bằng CSS với `role="img"` + `aria-label`; số liệu luôn nằm trong bảng.
+- Backend trả `byGender`/`byAgeGroup` đã đủ mọi nhóm (kể cả 0) nên bảng giới tính/tuổi luôn đủ dòng; khoa/phòng và loại NV chỉ có dòng có người. Tổng 0 → thông báo "Chưa có nhân sự đang làm việc" (không phải lỗi).
+- Thẻ theo trường: chỉ liệt kê chức năng có trường `catalog` + `filterable` (từ `/api/functions`, đã loại chức năng tắt); mặc định chọn chức năng/trường đầu tiên; không có → "Chưa có trường danh mục nào cho phép lọc". Lỗi thẻ này không ảnh hưởng thẻ khác; summary lỗi thì 4 thẻ cố định cùng báo lỗi (cùng một request).
+- Bộ lọc đơn vị chỉ giữ trong state (chưa đưa lên URL).

@@ -601,7 +601,7 @@ Quy ước: mỗi task 1 phiên; task [BACKEND] kèm test, `npm test -w backend`
 - [x] F10 — Danh mục chung (đơn vị, khoa/phòng, lookup)
   Phụ thuộc: F03, B06, U06 | Agent: coder | File: `frontend/src/pages/admin/lookups/*`
   Xong khi: chọn nhóm bên trái, CRUD bên phải, bật/tắt hiển thị, xóa 2 bước với impact, lỗi 409 rõ ràng.
-- [ ] F11 — Thống kê
+- [x] F11 — Thống kê
   Phụ thuộc: F02, B13, U06 | Agent: coder | File: `frontend/src/pages/stats/*`
   Xong khi: 4 nhóm cố định + tổng, lọc đơn vị, chọn trường danh mục lọc của chức năng để thống kê, trạng thái rỗng.
 - [ ] F12 — Tài khoản, nhật ký, thùng rác, sao lưu (ADMIN)

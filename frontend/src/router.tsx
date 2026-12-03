@@ -11,6 +11,7 @@ import { LoginPage } from './pages/login/LoginPage';
 import { FunctionDetailPage } from './pages/admin/functions/FunctionDetail';
 import { FunctionListPage } from './pages/admin/functions/FunctionList';
 import { LookupsPage } from './pages/admin/lookups/LookupsPage';
+import { StatsPage } from './pages/stats/StatsPage';
 import { PlaceholderPage } from './pages/placeholder/PlaceholderPage';
 
 const placeholder = (path: string, title: string): RouteObject => ({ path, element: <PlaceholderPage title={title} /> });
@@ -33,7 +34,7 @@ export const routes: RouteObject[] = [
           { path: '/employees/:id/edit', element: <EmployeeEditPage /> },
           placeholder('/import', 'Nhập từ Excel'),
           placeholder('/import/history', 'Lịch sử nhập'),
-          placeholder('/stats', 'Thống kê'),
+          { path: '/stats', element: <StatsPage /> },
           {
             element: <RequireAdmin />,
             children: [
