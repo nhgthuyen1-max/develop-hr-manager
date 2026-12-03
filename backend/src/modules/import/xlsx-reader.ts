@@ -52,14 +52,60 @@ export function checkUploadBasics(file: UploadedXlsx, limits: Pick<ReaderLimits,
   }
 }
 
-/** Bước 4: đọc central directory bằng yauzl TRƯỚC khi exceljs nạp toàn bộ tệp vào bộ nhớ. */
+const tooLargeUncompressed = () => invalidFile(`Dung lượng giải nén vượt quá ${MAX_UNCOMPRESSED_BYTES / MB} MB`);
+
+/**
+ * Đọc thật từng mục qua `openReadStream`, đếm byte giải nén thực tế (không tin kích thước khai báo).
+ * Hủy ngay khi tổng vượt giới hạn hoặc mục có byte thật khác kích thước khai báo.
+ */
+function drainEntry(zip: yauzl.ZipFile, entry: yauzl.Entry, budget: number): Promise<number> {
+  return new Promise((resolve, reject) => {
+    zip.openReadStream(entry, (streamError, stream) => {
+      if (streamError || !stream) {
+        return reject(invalidFile('Tệp không phải Excel .xlsx hợp lệ (không giải nén được một mục bên trong)'));
+      }
+      let counted = 0;
+      let settled = false;
+      const fail = (error: AppError) => {
+        if (settled) return;
+        settled = true;
+        stream.destroy();
+        reject(error);
+      };
+      stream.on('data', (chunk: Buffer) => {
+        counted += chunk.length;
+        if (counted > budget) fail(tooLargeUncompressed());
+        else if (counted > entry.uncompressedSize) fail(invalidFile('Tệp .xlsx có kích thước giải nén khai báo sai (nghi tệp độc hại)'));
+      });
+      stream.on('error', () => fail(invalidFile('Tệp không phải Excel .xlsx hợp lệ (dữ liệu nén bị hỏng hoặc khai báo sai kích thước)')));
+      stream.on('end', () => {
+        if (settled) return;
+        if (counted !== entry.uncompressedSize) {
+          return fail(invalidFile('Tệp .xlsx có kích thước giải nén khai báo sai (nghi tệp độc hại)'));
+        }
+        settled = true;
+        resolve(counted);
+      });
+    });
+  });
+}
+
+/**
+ * Bước 4: đọc central directory rồi giải nén từng mục để đếm byte thực TRƯỚC khi exceljs nạp tệp.
+ * Tệp qua được bước này có mọi mục đúng bằng kích thước khai báo và tổng ≤ 100 MB, nên exceljs
+ * (dùng cùng bộ đệm bất biến) không thể giải nén vượt giới hạn.
+ */
 export function inspectZip(buffer: Buffer): Promise<void> {
   return new Promise((resolve, reject) => {
     yauzl.fromBuffer(buffer, { lazyEntries: true }, (openError, zip) => {
       if (openError || !zip) return reject(invalidFile('Tệp không phải Excel .xlsx hợp lệ (không đọc được cấu trúc nén)'));
       const names = new Set<string>();
-      let totalBytes = 0;
+      let declaredBytes = 0;
+      let actualBytes = 0;
+      let finished = false;
       const finish = (error?: AppError) => {
+        if (finished) return;
+        finished = true;
         zip.close();
         if (error) reject(error);
         else resolve();
@@ -67,12 +113,17 @@ export function inspectZip(buffer: Buffer): Promise<void> {
       zip.on('error', () => finish(invalidFile('Tệp không phải Excel .xlsx hợp lệ (cấu trúc nén bị hỏng)')));
       zip.on('entry', (entry: yauzl.Entry) => {
         names.add(entry.fileName);
-        totalBytes += entry.uncompressedSize;
+        declaredBytes += entry.uncompressedSize;
         if (names.size > MAX_ZIP_ENTRIES) return finish(invalidFile(`Tệp chứa quá ${MAX_ZIP_ENTRIES} mục bên trong`));
-        if (totalBytes > MAX_UNCOMPRESSED_BYTES) {
-          return finish(invalidFile(`Dung lượng giải nén vượt quá ${MAX_UNCOMPRESSED_BYTES / MB} MB`));
-        }
-        zip.readEntry();
+        if (declaredBytes > MAX_UNCOMPRESSED_BYTES) return finish(tooLargeUncompressed());
+        if (entry.fileName.endsWith('/')) return zip.readEntry();
+        drainEntry(zip, entry, MAX_UNCOMPRESSED_BYTES - actualBytes).then(
+          (bytes) => {
+            actualBytes += bytes;
+            zip.readEntry();
+          },
+          (error: AppError) => finish(error),
+        );
       });
       zip.on('end', () => {
         if (names.has('xl/vbaProject.bin')) return finish(invalidFile('Tệp có chứa macro (vbaProject.bin), không được chấp nhận'));

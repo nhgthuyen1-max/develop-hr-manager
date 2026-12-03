@@ -90,6 +90,24 @@ describe('migration 003_import', () => {
   });
 });
 
+/** Vá `uncompressedSize` của một mục ở cả central directory (+24) lẫn local header (+22). */
+function forgeDeclaredSize(zip: Buffer, entryName: string, size: number): Buffer {
+  const forged = Buffer.from(zip);
+  const name = Buffer.from(entryName);
+  const patch = (signature: number, nameOffset: number, sizeOffset: number) => {
+    const sig = Buffer.alloc(4);
+    sig.writeUInt32LE(signature);
+    for (let at = forged.indexOf(sig); at !== -1; at = forged.indexOf(sig, at + 4)) {
+      if (forged.subarray(at + nameOffset, at + nameOffset + name.length).equals(name)) {
+        forged.writeUInt32LE(size, at + sizeOffset);
+      }
+    }
+  };
+  patch(0x02014b50, 46, 24);
+  patch(0x04034b50, 30, 22);
+  return forged;
+}
+
 describe('xlsx-reader', () => {
   it('đọc bảng tiếng Việt: nhận diện hàng mã kỹ thuật, bỏ dòng trống, giữ số hàng thật', async () => {
     const buffer = await buildTemplateLikeXlsx(LABELS, KEYS, [
@@ -177,6 +195,31 @@ describe('xlsx-reader', () => {
     for (let i = 0; i < 1001; i += 1) extra[`xl/extra/${i}.txt`] = 'x';
     const many = await withZipEntries(good, extra);
     await expectAppError(readXlsxUpload(upload(many), limits), 400, 'INVALID_FILE');
+  });
+
+  it('zip bomb khai báo sai kích thước giải nén → 400 nhanh, không phình bộ nhớ', async () => {
+    const good = await buildTemplateLikeXlsx(LABELS, KEYS, [['CB1', 'A', '01/01/1990', '']]);
+    const bomb = forgeDeclaredSize(
+      await withZipEntries(good, { 'xl/worksheets/sheet1.xml': ' '.repeat(300 * 1024 * 1024) }),
+      'xl/worksheets/sheet1.xml',
+      2000,
+    );
+    expect(bomb.length).toBeLessThan(limits.maxBytes);
+    const rssBefore = process.memoryUsage().rss;
+    const started = Date.now();
+    await expectAppError(readXlsxUpload(upload(bomb), limits), 400, 'INVALID_FILE');
+    expect(Date.now() - started).toBeLessThan(2000);
+    expect(process.memoryUsage().rss - rssBefore).toBeLessThan(200 * 1024 * 1024);
+  });
+
+  it('mục có kích thước khai báo nhỏ hơn byte thật (vài byte) vẫn bị từ chối', async () => {
+    const good = await buildTemplateLikeXlsx(LABELS, KEYS, [['CB1', 'A', '01/01/1990', '']]);
+    const forged = forgeDeclaredSize(
+      await withZipEntries(good, { 'xl/extra.txt': 'x'.repeat(5000) }),
+      'xl/extra.txt',
+      10,
+    );
+    await expectAppError(readXlsxUpload(upload(forged), limits), 400, 'INVALID_FILE');
   });
 
   it('tệp .xlsx hỏng sau chữ ký ZIP → 400 INVALID_FILE', async () => {
