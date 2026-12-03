@@ -1,0 +1,59 @@
+# Ghi chú triển khai Frontend
+
+Cập nhật theo từng task (F01–F03 hoàn thành). Người đọc tiếp theo: coder làm F04+, tester.
+
+## Lệch UI-SPEC/backend
+
+Khi UI-SPEC khác backend thật, frontend theo backend.
+
+| # | UI-SPEC | Backend thật | Cách xử lý ở frontend |
+|---|---------|--------------|------------------------|
+| 1 | 5.6: `confirmText` "danh mục = tên; mục danh mục = mã" (không nêu đơn vị, khoa/phòng, danh mục chung) | `unit`, `department`, `lookup`, `function`, `employee`, `catalogItem` = **mã**; `field` = `key`; `catalog` = **tên**; `record` = `XOA` | `ConfirmDeleteDialog` không tự suy ra chuỗi: lấy `confirmText` từ response của `POST /api/delete-requests`. |
+| 2 | 5.6: lỗi 400 = "token sai/hết hạn/đã dùng/confirmText sai" | Mọi trường hợp đều là 400 `VALIDATION_ERROR` với một câu chung ("Mã xác nhận xóa không hợp lệ, đã hết hạn hoặc chuỗi xác nhận không khớp"), không phân biệt được nguyên nhân | Mọi 400 ở bước 2 hiện câu của UI-SPEC "Phiên xác nhận đã hết hạn hoặc không hợp lệ…" + nút "Làm lại từ đầu". |
+| 3 | 5.6: 409 hiện ở hộp 1 | 409 chỉ xuất hiện khi **tạo delete-request** (đơn vị còn khoa/phòng, danh mục đang gắn trường, bản ghi thuộc hồ sơ/chức năng đã xóa…); DELETE bước 2 cũng có thể 409 | Hộp 1 hiện `message`, ẩn "Tiếp tục", nút "Đóng". 409 ở bước 2 đưa người dùng về hộp 1 với cùng cách hiển thị. |
+| 4 | 12: DELETE `lookups/:type/:id` | Mục danh mục chung đi qua route lồng; `entity` gửi cho delete-request là `lookup` (không có `type`) | `DeleteTarget` có thêm `lookupType` (bắt buộc khi `entity = 'lookup'`). Bảng entity → đường dẫn nằm ở `api/deleteRequests.ts` (`deletePath`), có test. |
+| 5 | 5.6: props `entity,id,title,onDeleted,deleteUrl`; nút [Xóa] bên ngoài gọi delete-request, hiện "Đang kiểm tra…" | — | Đơn giản hóa: component được mount khi cần xóa, tự gọi delete-request lúc mở (hộp "Đang kiểm tra tác động…"). Props: `target`, `title`, `onClose`, `onDeleted`. Không cần `deleteUrl`. Cần `<ToastProvider>` bao ngoài. |
+| 6 | 8.1: "429 … hiện `Retry-After` đổi ra phút" | Backend có hai thông điệp 429 (khóa theo tên / theo IP), đều mã `TOO_MANY_ATTEMPTS`, header `Retry-After` giây | Hiện nguyên `message` của backend + "Có thể thử lại sau khoảng N phút", khóa nút đăng nhập theo `Retry-After`. |
+| 7 | 5.2: "401 (trừ `/auth/login`) → `/login` + toast hết phiên" | `GET /api/auth/me` cũng trả 401 khi chưa đăng nhập (trạng thái bình thường khi mở app) | Listener 401 bỏ qua `/auth/login` và `/auth/me`; chỉ các request khác mới xóa phiên + toast "Phiên đăng nhập đã hết hạn…". |
+| 8 | 5.2: mã `ApiError` | Mã thật: 401 `UNAUTHENTICATED`, `INVALID_CREDENTIALS`; 403 `FORBIDDEN`, `PASSWORD_CHANGE_REQUIRED`, `ACCOUNT_DISABLED`; 400 `VALIDATION_ERROR` (có `details`); 429 `TOO_MANY_ATTEMPTS`; 503 `IMPORT_IN_PROGRESS`/`MAINTENANCE`/`MAINTENANCE_RESTORE_FAILED`; client thêm `NETWORK_ERROR` (status 0) | `ApiError {status, code, message, details, retryAfterS}`; `details` ép về `Record<string,string>`. |
+| 9 | 8.1 / mục 14.9: giá trị `maintenance` của `/api/health` | Đã đối chiếu: đúng `OPEN \| IMPORTING \| RESTORING \| RESTORE_FAILED` (`GateState`) | Trang đăng nhập thay form bằng khối đỏ khi `RESTORE_FAILED` (từ health hoặc từ 503 `MAINTENANCE_RESTORE_FAILED` của login). |
+| 10 | 2.4: `build` = `build:frontend` rồi backend; `test` gồm cả frontend | Đã làm đúng. Thêm `typecheck` và `lint` gốc | Xem mục "Lệnh". |
+
+Mục 14 UI-SPEC: #2 (nhãn "Xóa khỏi danh sách") và #3 (tiến trình nhập chỉ ước lượng — việc của F13) đã được chốt; #9 đã đối chiếu (dòng 9 ở trên).
+
+## Phục vụ tĩnh từ backend (F01)
+
+Backend đã có sẵn (`backend/src/app.ts`): `express.static(frontend/dist)` + fallback `index.html` cho `GET/HEAD` không phải tệp, `/api/*` lạ → 404 JSON. Không phải sửa backend. Đã chạy thật `node backend/dist/server.js` với `frontend/dist`: `/`, `/employees/12/edit`, `/login` → 200 `text/html`; `/assets/<hash>.js` → 200 `application/javascript`; `/api/health` → 200 JSON; `/api/xyz` → 404 JSON. `npm run dev` gốc: Vite `:5173` proxy `/api` → `http://localhost:8080` (đổi bằng `VITE_API_TARGET`), kiểm tra `curl localhost:5173/api/health` ra JSON của backend.
+
+## Công cụ / phụ thuộc
+
+- Vite 8, Vitest 5 (jsdom), React 18.3, React Router 6.30 (data router, `createBrowserRouter`), TanStack Query 5, Tailwind 3.4, RHF + `@hookform/resolvers` + Zod 4, `lucide-react` (icon, đóng gói trong bundle).
+- **TypeScript:** `typescript-eslint` cần JS API của TypeScript, TypeScript 7 (backend dùng `^7.0.2`) không có. Thêm `typescript@^6` vào devDependencies của gốc và `frontend` → hoisted ở gốc; backend vẫn chạy TS 7 (nằm ở `backend/node_modules/typescript`, `tsc -v` = 7.0.2). Đừng bỏ dòng này khi dọn package.json.
+- ESLint chỉ cấu hình cho `frontend` (`frontend/eslint.config.js`). **Backend chưa có ESLint** (PLAN mục 4 nói "ESLint sạch" cho cả hai) — `npm run lint` gốc hiện chỉ chạy frontend; backend chỉ có `typecheck`. Cần quyết định có bổ sung ESLint cho backend ở F14 hay không.
+
+## Lệnh
+
+| Lệnh (thư mục gốc) | Việc |
+|--------------------|------|
+| `npm run dev` | backend (`:8080`) + frontend (`:5173`) cùng lúc (`concurrently`), mở `http://localhost:5173` |
+| `npm run build` | `frontend/dist` rồi `backend/dist` |
+| `npm test` | Vitest backend rồi Vitest frontend |
+| `npm run typecheck` | `tsc --noEmit` cả hai |
+| `npm run lint` | ESLint frontend |
+
+## Cấu trúc đã có (F01–F03)
+
+- `src/api/`: `client.ts` (`apiFetch`, `apiRequest`, `ApiError`, `onApiError` — nơi F13 gắn xử lý 503 toàn cục), `auth.ts`, `health.ts`, `deleteRequests.ts`, `errors.ts` (`errorMessage`, `errorCode`).
+- `src/auth/`: `AuthProvider` (`useAuth`, `useIsAdmin`), `guards.tsx` (`RequireAuth`, `RequireAdmin`, `GuestOnly`).
+- `src/router.tsx`: cây route theo UI-SPEC 4.1. Màn hình của F04+ đang là `PlaceholderPage` — **thay bằng trang thật khi làm task tương ứng**. `src/test/` có `mockApi` (thay `fetch`) và `renderApp(path)` cho test RTL.
+- `src/components/layout/`: `AppLayout` (skip link, sidebar theo vai trò, thanh trên với ô "Mở theo Mã CBVC" + phím `/`, menu người dùng, focus về `h1` khi đổi route), `PageHeader` (đặt `document.title`), `AuthCard`. `SystemStatusBanner` là việc của F13 (chưa có).
+- `src/components/ui/`: Button, Input (+`FieldShell`), Combobox, DateInput, Modal, Pagination, Table, Tabs, Toast (`useToast`), EmptyState/ErrorState/Skeleton, StaffLabel, ConfirmDeleteDialog.
+
+## Chưa làm / đơn giản hóa so với UI-SPEC (có chủ đích)
+
+- `DateInput` chưa có popover lịch (chỉ gõ `dd/MM/yyyy` có tự chèn `/`).
+- Sidebar: ≥ 1280 px cố định 240 px; **dưới 1280 px là ngăn kéo** (chưa có chế độ thu gọn còn icon 64 px cho 1024–1279). Chưa có khối "Màn hình hẹp" (9.4). Cột đầu của `Table` chưa dính trái khi cuộn ngang.
+- Chưa có: `TextArea`, `NumberInput`, `Checkbox/Switch`, `StatusChip`, `CopyButton`, `UnsavedChangesGuard` (làm cùng task dùng đến — F05/F06/F12), `PhotoUpload`/`FileUpload` (F05/F06), `SystemStatusBanner` + xử lý 503 toàn cục (F13).
+- Chưa có kiểm tra `jest-axe` (UI-SPEC 10.10) — chỉ dùng truy vấn theo role/label. Nên thêm ở F14.
+- Client gửi header `X-Requested-With` cho **mọi** request (kể cả GET) — vô hại, đơn giản hơn.
+- Nếu đăng xuất phía server lỗi (mạng), phiên phía client vẫn bị xóa và hiện toast lỗi.

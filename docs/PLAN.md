@@ -571,13 +571,13 @@ Quy ước: mỗi task 1 phiên; task [BACKEND] kèm test, `npm test -w backend`
   Phụ thuộc: U01, U02 | Xong khi: `/import` dạng 3 bước: (1) chọn đối tượng (Hồ sơ nhân sự / danh sách chức năng, chức năng không hỗ trợ nhập hiện mờ kèm lý do) + nút "Tải biểu mẫu" + tóm tắt quy tắc (Mã CBVC bắt buộc, mã danh mục, `dd/MM/yyyy`, **chỉ tệp `.xlsx`** — `.xls`/`.csv` phải "Lưu thành .xlsx", giới hạn 10.000 dòng/10 MB, toàn bộ hoặc không, có sao lưu trước khi ghi); (2) vùng kéo thả/chọn tệp chỉ `.xlsx` (`accept=".xlsx"`), thông báo khi chọn tệp khác, chọn chế độ hồ sơ (CREATE mặc định; UPDATE/UPSERT chỉ hiện với ADMIN, có mô tả "ô trống = giữ nguyên"), tùy chọn "Vẫn nhập dòng trùng" (chức năng), nút "Kiểm tra" + trạng thái đang xử lý; (3) kết quả: thẻ số liệu (tổng, hợp lệ, lỗi, trùng, thêm mới, cập nhật, không đổi), bảng lỗi (Dòng, Cột, Giá trị, Lỗi) phân trang + lọc theo cột, xem trước 20 dòng, "Tải tệp lỗi", nút "Xác nhận nhập N dòng" khóa khi có lỗi (kèm giải thích), hộp thoại xác nhận nêu số thêm/cập nhật/bỏ qua, **thông báo "Hệ thống sẽ sao lưu toàn bộ dữ liệu trước khi ghi và tạm dừng thao tác lưu của mọi người trong khoảng ≤ 20 giây"** và cảnh báo tệp lớn, đồng hồ hết hạn 30 phút; tiến trình sau khi xác nhận ("Đang sao lưu dữ liệu…" → "Đang ghi…"); màn hình kết quả: thành công (liên kết về danh sách, mã bản sao lưu), **đã khôi phục** (nêu dòng/cột gây lỗi, "không dòng nào được ghi, dữ liệu đã trở về trước khi nhập", nút "Tải tệp lỗi", "Kiểm tra lại"), sao lưu thất bại (500, chưa ghi gì), khôi phục thất bại (500, lỗi nghiêm trọng, hướng dẫn liên hệ IT); trạng thái lỗi 415 (sai định dạng), 400 (cấu trúc), 409 (dữ liệu đổi — hiện lỗi mới), 410 (tải lên lại), 503 `IMPORT_IN_PROGRESS` (người khác đang nhập), 429, lỗi mạng; `/import/history` (cột, lọc theo trạng thái gồm "Đã khôi phục"/"Thất bại"/"Khôi phục thất bại"); vị trí nút "Nhập từ Excel" trên danh sách nhân sự và mục menu sidebar.
 
 ### 6.3 [FRONTEND]
-- [ ] F01 — Khởi tạo frontend
+- [x] F01 — Khởi tạo frontend
   Phụ thuộc: B01 | Agent: coder | File: `frontend/{package.json,vite.config.ts,tailwind.config.ts,index.html}`, `frontend/src/{main,App}.tsx`
   Xong khi: `npm run dev` gốc chạy cả 2 phía, proxy `/api`; `npm run build` ra `frontend/dist` được backend phục vụ; 1 test RTL xanh.
-- [ ] F02 — API client, xác thực, guard, layout, trang lỗi
+- [x] F02 — API client, xác thực, guard, layout, trang lỗi
   Phụ thuộc: F01, B03, U01 | Agent: coder | File: `frontend/src/{api/client.ts,auth/*,router.tsx,components/layout/*,pages/{login,errors}/*}`
   Xong khi: client gửi cookie + header CSRF; đăng nhập/đăng xuất/đổi mật khẩu bắt buộc; 401 → `/login`; USER vào `/admin/*` → 403; hook `useIsAdmin()` ẩn nút quản trị/xóa; client ném lỗi có `status` + `code` để các trang xử lý (503 được xử lý tập trung ở F13).
-- [ ] F03 — Component UI dùng chung + hộp thoại xóa 2 bước
+- [x] F03 — Component UI dùng chung + hộp thoại xóa 2 bước
   Phụ thuộc: F01, U01 | Agent: coder | File: `frontend/src/components/ui/*`, `frontend/src/api/deleteRequests.ts`
   Xong khi: test RTL: Combobox (lọc không dấu, phím, xóa chọn), DateInput (`dd/MM/yyyy` ↔ `YYYY-MM-DD`, ngày sai báo lỗi), Pagination, ConfirmDeleteDialog (gọi delete-request, hiện impact, nút chỉ bật khi gõ khớp, gửi token, lỗi 400 hiển thị).
 - [ ] F04 — Trang danh sách nhân sự + lọc theo chức năng + xuất Excel
