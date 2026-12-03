@@ -40,3 +40,21 @@ export function isValidDateIso(value: string): boolean {
   const match = ISO_RE.exec(value);
   return match !== null && isRealDate(Number(match[1]), Number(match[2]), Number(match[3]));
 }
+
+const dateTimeParts = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Ho_Chi_Minh',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
+/** Thời điểm ISO (UTC) → `dd/MM/yyyy HH:mm` theo giờ Việt Nam. */
+export function formatDateTimeVN(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  const parts = Object.fromEntries(dateTimeParts.formatToParts(date).map((part) => [part.type, part.value]));
+  return `${parts.day}/${parts.month}/${parts.year} ${parts.hour}:${parts.minute}`;
+}

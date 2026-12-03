@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft } from 'lucide-react';
 import { FormProvider, useForm, type Resolver } from 'react-hook-form';
 import { isApiError } from '../../api/client';
-import { createEmployee, fetchEmployee, updateEmployee, type EmployeeDetail } from '../../api/employees';
+import { createEmployee, employeeQueryKey, fetchEmployee, updateEmployee, type EmployeeDetail } from '../../api/employees';
 import { errorMessage } from '../../api/errors';
 import { useFunctions } from '../../api/functions';
 import { useLoadedRecordCounts } from '../../api/records';
@@ -41,8 +41,6 @@ const TAB_PREFIX = 'employee-form';
 const KNOWN_KEYS: ReadonlySet<string> = new Set(['staffCode', ...ALL_FIELDS.map((spec) => spec.key)]);
 const FIELD_ORDER = ['staffCode', ...ALL_FIELDS.map((spec) => spec.key)];
 const FUNCTION_TAB_HINT = 'Lưu hồ sơ trước khi thêm dữ liệu này.';
-
-export const employeeQueryKey = (id: number) => ['employee', id] as const;
 
 /** `/employees/new` và `/employees/:id/edit`. */
 export function EmployeeEditPage() {

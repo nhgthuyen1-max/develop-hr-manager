@@ -5,6 +5,7 @@ import { ForbiddenPage, NotFoundPage } from './pages/errors/ErrorPages';
 import { EmployeeByCodePage } from './pages/employees/ByCode';
 import { EmployeeEditPage } from './pages/employees/Edit';
 import { EmployeeListPage } from './pages/employees/List';
+import { EmployeeViewPage } from './pages/employees/View';
 import { ChangePasswordPage } from './pages/login/ChangePasswordPage';
 import { LoginPage } from './pages/login/LoginPage';
 import { PlaceholderPage } from './pages/placeholder/PlaceholderPage';
@@ -25,7 +26,7 @@ export const routes: RouteObject[] = [
           { path: '/employees', element: <EmployeeListPage /> },
           { path: '/employees/new', element: <EmployeeEditPage /> },
           { path: '/employees/code/:staffCode', element: <EmployeeByCodePage /> },
-          placeholder('/employees/:id', 'Hồ sơ nhân sự'),
+          { path: '/employees/:id', element: <EmployeeViewPage /> },
           { path: '/employees/:id/edit', element: <EmployeeEditPage /> },
           placeholder('/import', 'Nhập từ Excel'),
           placeholder('/import/history', 'Lịch sử nhập'),

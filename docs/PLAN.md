@@ -592,7 +592,7 @@ Quy ước: mỗi task 1 phiên; task [BACKEND] kèm test, `npm test -w backend`
 - [x] F07 — Tab bản ghi chức năng trên form & trang xem
   Phụ thuộc: F05, F06, B10 | Agent: coder | File: `frontend/src/features/dynamic/{RecordTab,RecordFormModal}.tsx`, `frontend/src/api/records.ts`
   Xong khi: tab sinh theo `/api/functions` (thứ tự `sort_order`); thêm/sửa bản ghi, lỗi 400 theo `key`, 409 `version`; xóa chỉ ADMIN qua ConfirmDeleteDialog; ADMIN thêm trường mới → tải lại trang thấy cột/ô mới, không sửa code.
-- [ ] F08 — Trang xem hồ sơ + lịch sử thay đổi
+- [x] F08 — Trang xem hồ sơ + lịch sử thay đổi
   Phụ thuộc: F07, B04, U03 | Agent: coder | File: `frontend/src/pages/employees/View.tsx`
   Xong khi: chỉ đọc đủ thông tin + tab, tiêu đề "Mã CBVC — Họ tên"; ADMIN thấy lịch sử (gồm các lần đổi mã) và nút xóa hồ sơ (2 bước); id lạ/đã xóa → 404.
 - [ ] F09 — Thiết kế chức năng (ADMIN)

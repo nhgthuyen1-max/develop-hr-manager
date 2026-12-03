@@ -107,6 +107,8 @@ const toQuery = (params: ListParams): RequestOptions['query'] =>
 export const fetchEmployees = (params: ListParams, signal?: AbortSignal): Promise<Page<EmployeeSummary>> =>
   apiFetch('/employees', { query: toQuery(params), signal });
 
+export const employeeQueryKey = (id: number) => ['employee', id] as const;
+
 export const fetchEmployee = (id: number): Promise<EmployeeDetail> => apiFetch(`/employees/${id}`);
 
 export const fetchEmployeeByCode = (staffCode: string): Promise<EmployeeDetail> =>

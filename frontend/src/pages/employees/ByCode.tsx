@@ -2,12 +2,11 @@ import { useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { isApiError } from '../../api/client';
-import { fetchEmployeeByCode } from '../../api/employees';
+import { employeeQueryKey, fetchEmployeeByCode } from '../../api/employees';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { ErrorState } from '../../components/ui/EmptyState';
 import { cleanStaffCode, STAFF_CODE_MAX } from './employeeForm';
 import { ResourceNotFound } from '../errors/ErrorPages';
-import { employeeQueryKey } from './Edit';
 
 /** `/employees/code/:staffCode`: tra mã rồi chuyển (replace) tới `/employees/:id`. */
 export function EmployeeByCodePage() {

@@ -1,6 +1,6 @@
 # Ghi chú triển khai Frontend
 
-Cập nhật theo từng task (F01–F07 hoàn thành). Người đọc tiếp theo: coder làm F08+, tester.
+Cập nhật theo từng task (F01–F08 hoàn thành). Người đọc tiếp theo: coder làm F09+, tester.
 
 ## Lệch UI-SPEC/backend
 
@@ -45,7 +45,7 @@ Backend đã có sẵn (`backend/src/app.ts`): `express.static(frontend/dist)` +
 
 - `src/api/`: `client.ts` (`apiFetch`, `apiRequest`, `ApiError`, `onApiError` — nơi F13 gắn xử lý 503 toàn cục), `auth.ts`, `health.ts`, `deleteRequests.ts`, `errors.ts` (`errorMessage`, `errorCode`).
 - `src/auth/`: `AuthProvider` (`useAuth`, `useIsAdmin`), `guards.tsx` (`RequireAuth`, `RequireAdmin`, `GuestOnly`).
-- `src/router.tsx`: cây route theo UI-SPEC 4.1. Màn hình của F04+ đang là `PlaceholderPage` — **thay bằng trang thật khi làm task tương ứng**. `src/test/` có `mockApi` (thay `fetch`) và `renderApp(path)` cho test RTL.
+- `src/router.tsx`: cây route theo UI-SPEC 4.1. Các route hồ sơ (`/employees`, `/new`, `/:id`, `/:id/edit`, `/code/:staffCode`) đã là trang thật (F04–F08); còn lại (`/import*`, `/stats`, `/admin/*`) vẫn là `PlaceholderPage` — **thay bằng trang thật khi làm task tương ứng**. `src/test/` có `mockApi` (thay `fetch`) và `renderApp(path)` cho test RTL.
 - `src/components/layout/`: `AppLayout` (skip link, sidebar theo vai trò, thanh trên với ô "Mở theo Mã CBVC" + phím `/`, menu người dùng, focus về `h1` khi đổi route), `PageHeader` (đặt `document.title`), `AuthCard`. `SystemStatusBanner` là việc của F13 (chưa có).
 - `src/components/ui/`: Button, Input (+`FieldShell`), Combobox, DateInput, Modal, Pagination, Table, Tabs, Toast (`useToast`), EmptyState/ErrorState/Skeleton, StaffLabel, ConfirmDeleteDialog.
 
@@ -103,3 +103,12 @@ Backend đã có sẵn (`backend/src/app.ts`): `express.static(frontend/dist)` +
 - Lỗi 400: `details[key]` khớp `key` trường → ô tương ứng; khóa không có trong form → khối lỗi đầu hộp. 
 - Xóa: `ConfirmDeleteDialog` entity `record` (confirmText `XOA` do backend trả), chỉ ADMIN (`useIsAdmin`); hộp tự báo toast thành công, `onDeleted` chỉ invalidate cache.
 - Số hiển thị theo `vi-VN` nên năm hiện "2.020" (đúng mục 8.5 "phân cách nghìn"); có thể đổi nếu muốn năm không có dấu chấm (cần cờ trong `options` — backend chưa có).
+
+## F08 — Xem hồ sơ + lịch sử
+
+- Tệp: `pages/employees/{View,EmployeeHistory}.tsx`, `api/audit.ts`; `employeeQueryKey` chuyển sang `api/employees.ts` (dùng chung Edit/ByCode/View). Kiểm thử: `pages/employees/View.test.tsx`.
+- Tiêu đề h1 = "Mã CBVC — Họ tên"; chip trạng thái + nút **Sửa hồ sơ** (primary) ở đầu trang; ADMIN có nút "Thêm" mở menu `role="menu"` với "Xóa hồ sơ" (USER không thấy menu). Tab: "Thông tin chung" (3 nhóm như form: Định danh & công tác, Liên hệ & giấy tờ, Địa chỉ & phân nhóm; trường trống "—"; tuổi cạnh ngày sinh lấy từ `age` của backend; "Ngày nghỉ việc" chỉ hiện khi đã nghỉ; tham chiếu đã xóa hiện "(đã xóa)"), các tab chức năng (`RecordTab readOnly`, mount lazy), "Lịch sử thay đổi" (chỉ ADMIN; không gọi `/api/audit` với USER).
+- Lịch sử: `GET /api/audit?employeeId=&page=&pageSize=` (id giảm dần như backend). Cột Thời điểm (giờ VN `dd/MM/yyyy HH:mm`), Người thực hiện (`userFullName`, rỗng thì `username`), Hành động, Đối tượng, Chi tiết. Lần đổi mã hiện ngay "Mã CBVC: CB001 → CB100" (từ `before/after.staffCode` của dòng `UPDATE employee`); "Xem thay đổi" mở bảng trước/sau của các khóa khác nhau (khóa lạ hiện nguyên key, chỉ vài khóa có nhãn tiếng Việt). Nhật ký trả JSON `before/after` tùy entity, nên chưa dịch được tên trường của bản ghi chức năng (hiện key kỹ thuật) — F12 (trang Nhật ký) có thể dùng lại `changedValues`.
+- Xóa hồ sơ: `ConfirmDeleteDialog` entity `employee`, gõ lại Mã CBVC; xong → `/employees`, invalidate danh sách, đánh dấu cache hồ sơ cũ (không refetch ngay) để mở lại gặp 404. Toast do hộp thoại phát ("Đã xóa hồ sơ … khỏi danh sách. Có thể khôi phục từ Thùng rác.") khác câu "Đã chuyển hồ sơ CB001 vào Thùng rác" của 8.6 — chấp nhận.
+- id không phải số hoặc 404 → `ResourceNotFound` "Không tìm thấy hồ sơ (có thể đã bị xóa)"; lỗi khác → `ErrorState` + Thử lại.
+- Chưa làm: lọc/xuất nhật ký theo hành động ở tab lịch sử (chỉ phân trang), hiển thị tệp đính kèm bằng tên gốc (xem F06).
