@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { DatabaseBackup } from 'lucide-react';
 import { isApiError } from '../../../api/client';
@@ -59,7 +59,10 @@ function GateCard({ status }: { status: SystemStatus | undefined }) {
 export function SystemPage() {
   const toast = useToast();
   const queryClient = useQueryClient();
-  const [kind, setKind] = useState<BackupKind | ''>('');
+  const [params, setParams] = useSearchParams();
+  const rawKind = params.get('kind');
+  const kind: BackupKind | '' = rawKind !== null && rawKind in KIND_LABEL ? (rawKind as BackupKind) : '';
+  const setKind = (value: BackupKind | '') => setParams(value ? { kind: value } : {}, { replace: true });
   const [creating, setCreating] = useState(false);
   const [freshName, setFreshName] = useState<string | null>(null);
   const [warned, setWarned] = useState(false);

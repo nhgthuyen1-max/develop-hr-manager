@@ -16,7 +16,8 @@
     "build": "npm run build:frontend && npm run build -w backend",
     "test": "npm test -w backend && npm test -w frontend",
     "typecheck": "npm run typecheck -w backend && npm run typecheck -w frontend",
-    "lint": "npm run lint -w frontend"
+    "lint": "npm run lint -w frontend",
+    "test:e2e": "npm run build && npm run test:e2e -w frontend"
   },
   "devDependencies": {
     "concurrently": "^10.1.0",

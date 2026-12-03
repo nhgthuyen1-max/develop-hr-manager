@@ -15,3 +15,8 @@ imports/
 logs/
 *.log
 RESTORE_REQUIRED.json
+
+# E2E
+frontend/e2e/.data/
+frontend/test-results/
+frontend/playwright-report/

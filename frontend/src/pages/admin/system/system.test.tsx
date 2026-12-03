@@ -44,6 +44,14 @@ describe('trang hệ thống', () => {
     await waitFor(() => expect(calls.filter((c) => c.path === '/system/backups' && c.method === 'GET').at(-1)?.query.kind).toBe('PRE_IMPORT'));
   });
 
+  it('đọc tham số kind từ URL (liên kết từ trang nhập)', async () => {
+    const { calls } = setup();
+    renderApp('/admin/system?kind=PRE_IMPORT');
+    await screen.findByRole('table', { name: 'Bản sao lưu' });
+    expect(screen.getByLabelText('Loại')).toHaveValue('PRE_IMPORT');
+    expect(calls.filter((c) => c.path === '/system/backups' && c.method === 'GET').at(-1)?.query.kind).toBe('PRE_IMPORT');
+  });
+
   it('IMPORTING: nêu người nhập và liên kết phiên (ADMIN); RESTORE_FAILED: đường dẫn + lệnh restore.cmd', async () => {
     setup({ 'GET /system/status': jsonResponse(200, { writeGate: 'IMPORTING', importedBy: 'Cán Bộ Một', since: '2026-03-05T07:02:00.000Z', importJobId: '8' }) });
     renderApp('/admin/system');

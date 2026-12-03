@@ -1,6 +1,6 @@
 # Ghi chú triển khai Frontend
 
-Cập nhật theo từng task (F01–F13 hoàn thành). Người đọc tiếp theo: coder làm F14+, tester.
+Cập nhật theo từng task (F01–F14 hoàn thành). Người đọc tiếp theo: tester.
 
 ## Lệch UI-SPEC/backend
 
@@ -54,7 +54,7 @@ Backend đã có sẵn (`backend/src/app.ts`): `express.static(frontend/dist)` +
 - `DateInput` chưa có popover lịch (chỉ gõ `dd/MM/yyyy` có tự chèn `/`).
 - Sidebar: ≥ 1280 px cố định 240 px; **dưới 1280 px là ngăn kéo** (chưa có chế độ thu gọn còn icon 64 px cho 1024–1279). Chưa có khối "Màn hình hẹp" (9.4). Cột đầu của `Table` chưa dính trái khi cuộn ngang.
 - Chưa có: `TextArea`, `NumberInput`, `Checkbox/Switch`, `StatusChip`, `CopyButton`, `UnsavedChangesGuard` (làm cùng task dùng đến — F05/F06/F12), `PhotoUpload`/`FileUpload` (F05/F06).
-- Chưa có kiểm tra `jest-axe` (UI-SPEC 10.10) — chỉ dùng truy vấn theo role/label. Nên thêm ở F14.
+- `jest-axe` cơ bản (F14): `src/a11y.test.tsx` kiểm trang đăng nhập và trang Hệ thống (tắt `color-contrast` vì jsdom không đo được). Các trang khác chưa có.
 - Client gửi header `X-Requested-With` cho **mọi** request (kể cả GET) — vô hại, đơn giản hơn.
 - Nếu đăng xuất phía server lỗi (mạng), phiên phía client vẫn bị xóa và hiện toast lỗi.
 
@@ -158,3 +158,12 @@ Backend đã có sẵn (`backend/src/app.ts`): `express.static(frontend/dist)` +
 - **Cổng ghi toàn cục:** `SystemStatusBanner` (trong `AppLayout`) bật khi `onApiError` thấy 503 `IMPORT_IN_PROGRESS`/`MAINTENANCE`/`MAINTENANCE_RESTORE_FAILED` **hoặc** khi kiểm tra nền (mỗi 30 s, không chạy khi tab ẩn) thấy `writeGate ≠ OPEN`; khi bật thăm dò `/system/status` mỗi 5 s (`setGatePollInterval` chỉ để test), tự ẩn khi `OPEN` + toast "Hệ thống đã sẵn sàng, bạn có thể lưu lại." + invalidate toàn bộ cache. Không thăm dò ngay lúc mở trang (tránh thêm request ở mọi màn hình). Chủ phiên nhập ở `/import` không thấy banner vàng (so tên `importedBy` với họ tên đăng nhập). `RESTORE_FAILED` banner đỏ, ADMIN thấy `backupPath` + lệnh có nút Sao chép.
 - Lưu form hồ sơ (`Edit.tsx`) và bản ghi chức năng (`RecordFormModal.tsx`) nhận 503 của cổng ghi: giữ nguyên giá trị, toast đỏ "Chưa lưu được: hệ thống đang nhập dữ liệu. Dữ liệu của bạn vẫn còn trên màn hình." + nút **Thử lại** gửi lại đúng dữ liệu hiện tại (nút luôn bấm được; còn 503 thì hiện lại thông báo). Các nơi ghi khác (xóa, đổi mã, quản trị) vẫn chỉ hiện `message` lỗi thường và banner toàn cục.
 - Chưa làm: `jest-axe`; panel chi tiết lịch sử dạng bên phải; lọc/phân trang lỗi phía server trong bước ③ (chỉ dùng dữ liệu đã có trong phản hồi validate).
+
+## F14 — E2E smoke (Playwright)
+
+- Chạy: `npm run test:e2e` (gốc; tự `npm run build` trước) hoặc `npm run test:e2e -w frontend` khi bản build đã có. Một tiến trình, tuần tự, 9 kịch bản trong `frontend/e2e/smoke.spec.ts` nối tiếp nhau trên cùng một CSDL.
+- `playwright.config.ts` khởi động `e2e/start-server.mjs`: xóa `frontend/e2e/.data`, seed, ghi mật khẩu admin ngẫu nhiên ra `.data/admin-password.txt`, chạy `backend/dist/server.js` ở cổng 8091 phục vụ `frontend/dist`. `e2e/global-setup.ts` đổi mật khẩu admin/USER (bắt buộc ở lần đầu) và tạo đơn vị, khoa/phòng, tài khoản `canbo1` qua API. Tài khoản/đơn vị ở `e2e/support/accounts.ts`.
+- Chromium dùng bản có sẵn (`/opt/pw-browsers/chromium-1243/...`, đổi bằng `PW_CHROMIUM_PATH`); không chạy `playwright install`; `trace: 'off'`.
+- Biểu mẫu nhập được tải bằng UI rồi điền bằng ExcelJS (`e2e/support/xlsx.ts`), nhận cột theo mã kỹ thuật ở hàng 2.
+- Trang Hệ thống đọc `?kind=` từ URL (liên kết "Xem bản sao lưu" của trang nhập), giá trị lạ bị bỏ qua; đổi bộ lọc ghi lại vào URL.
+- Backend vẫn chưa có ESLint (`npm run lint` chỉ chạy frontend, nay gồm cả `e2e/`).
