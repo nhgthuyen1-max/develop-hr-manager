@@ -9,10 +9,14 @@ import { destroyUserSessions, SESSION_COOKIE } from '../../middleware/session';
 import { validateBody } from '../../middleware/validate';
 import { toPublicUser } from '../users/service';
 import { DUMMY_HASH, hashPassword, passwordSchema, verifyPassword } from './password';
-import { LoginThrottle } from './throttle';
+import { IpLoginThrottle, LoginThrottle } from './throttle';
+
+const MAX_USERNAME_LENGTH = 64;
 
 const loginSchema = z.object({
-  username: z.string({ error: 'Tên đăng nhập là bắt buộc' }).trim().min(1, 'Tên đăng nhập là bắt buộc'),
+  username: z.string({ error: 'Tên đăng nhập là bắt buộc' }).trim()
+    .min(1, 'Tên đăng nhập là bắt buộc')
+    .max(MAX_USERNAME_LENGTH, `Tên đăng nhập tối đa ${MAX_USERNAME_LENGTH} ký tự`),
   password: z.string({ error: 'Mật khẩu là bắt buộc' }).min(1, 'Mật khẩu là bắt buộc'),
 });
 
@@ -30,6 +34,7 @@ const callback = (fn: (cb: (err?: unknown) => void) => void): Promise<void> =>
 export function createAuthRouter(): Router {
   const router = Router();
   const throttle = new LoginThrottle();
+  const ipThrottle = new IpLoginThrottle();
 
   router.post(
     '/login',
@@ -37,6 +42,7 @@ export function createAuthRouter(): Router {
     asyncHandler(async (req, res) => {
       const { username, password } = req.body as z.infer<typeof loginSchema>;
 
+      const ip = req.ip ?? 'unknown';
       const lockedSeconds = throttle.lockedSeconds(username);
       if (lockedSeconds > 0) {
         res.setHeader('Retry-After', String(lockedSeconds));
@@ -45,6 +51,11 @@ export function createAuthRouter(): Router {
           'TOO_MANY_ATTEMPTS',
           'Đăng nhập sai quá nhiều lần, tài khoản bị khóa tạm thời 15 phút',
         );
+      }
+      const ipBlockedSeconds = ipThrottle.blockedSeconds(ip);
+      if (ipBlockedSeconds > 0) {
+        res.setHeader('Retry-After', String(ipBlockedSeconds));
+        throw new AppError(429, 'TOO_MANY_ATTEMPTS', 'Đăng nhập sai quá nhiều lần từ thiết bị này, vui lòng thử lại sau ít phút');
       }
 
       const user = await getDb()
@@ -55,6 +66,7 @@ export function createAuthRouter(): Router {
       const passwordOk = await verifyPassword(password, user?.password_hash ?? DUMMY_HASH);
       if (!user || !passwordOk) {
         throttle.recordFailure(username);
+        ipThrottle.recordFailure(ip);
         await audit(getDb(), {
           userId: user?.id ?? null,
           action: 'LOGIN_FAILED',

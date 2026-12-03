@@ -58,6 +58,15 @@ describe('US-01 đăng nhập', () => {
     expect((await login(agent, username, TEST_PASSWORD)).status).toBe(200);
   });
 
+  it('tên đăng nhập > 64 ký tự → 400, không ghi nhật ký', async () => {
+    const before = await getDb().selectFrom('audit_logs').select('id').where('action', '=', 'LOGIN_FAILED').execute();
+    const res = await login(ctx.anonymous(), 'u'.repeat(65), 'x');
+    expect(res.status).toBe(400);
+    const after = await getDb().selectFrom('audit_logs').select('id').where('action', '=', 'LOGIN_FAILED').execute();
+    expect(after).toHaveLength(before.length);
+    expect((await login(ctx.anonymous(), 'u'.repeat(64), 'x')).status).toBe(401);
+  });
+
   it('tài khoản bị khóa → 403', async () => {
     const { id, username } = await ctx.insertUser('USER');
     await getDb().updateTable('users').set({ is_active: 0 }).where('id', '=', id).execute();
