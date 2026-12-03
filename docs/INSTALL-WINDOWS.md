@@ -223,3 +223,9 @@ Ngày kiểm: 2026-12-03. **Không có máy Windows trong môi trường phát t
 - [ ] `better-sqlite3` nạp được `win32-x64.node` trên Windows với Node 22 (tệp có trong bản release nhưng chưa chạy trên Windows).
 - [ ] Hướng dẫn HTTPS (Caddy) ở mục 15.
 - [ ] Nâng cấp theo mục 12.1 (thay thư mục, giữ `.env`/`data`/`daemon`).
+
+## 18. Bản chạy một tệp exe (không cần cài Node)
+
+`npm run release:exe` (cần Node 22 và mạng) tạo `release/hr-manager-<ver>-win-x64.zip`: giải nén, bấm đúp `HR-Manager.exe`
+(Node SEA + `app\`). Lần đầu tự tạo `.env`, CSDL `data\`, tài khoản admin (mật khẩu ở cửa sổ và `MAT-KHAU-ADMIN.txt`) rồi mở trình duyệt.
+Dữ liệu nằm cạnh exe. Đã kiểm tra logic khởi chạy bằng bản SEA Linux cùng launcher; **chưa chạy thử trên Windows thật** (exe chưa ký số nên SmartScreen có thể cảnh báo).

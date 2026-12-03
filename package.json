@@ -19,6 +19,7 @@
     "lint": "npm run lint -w frontend",
     "test:e2e": "npm run build && npm run test:e2e -w frontend",
     "release": "node scripts/build-release.mjs",
+    "release:exe": "node scripts/build-exe.mjs",
     "release:verify": "node scripts/verify-release.mjs"
   },
   "devDependencies": {
