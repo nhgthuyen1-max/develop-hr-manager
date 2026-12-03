@@ -12,6 +12,9 @@ import { createAuditRouter } from './modules/audit/routes';
 import { createDeleteRequestsRouter, createDeleteRouter } from './modules/delete-requests/routes';
 import { createTrashRouter } from './modules/trash/routes';
 import { createAuthRouter } from './modules/auth/routes';
+import { createDepartmentsRouter } from './modules/departments/routes';
+import { createLookupsRouter } from './modules/lookups/routes';
+import { createUnitsRouter } from './modules/units/routes';
 import { createUsersRouter } from './modules/users/routes';
 
 const APP_VERSION = '0.1.0';
@@ -37,6 +40,9 @@ export function createApp({ config, logger }: AppDeps): Express {
   });
   api.use('/auth', createAuthRouter());
   api.use('/users', createUsersRouter());
+  api.use('/units', createUnitsRouter());
+  api.use('/departments', createDepartmentsRouter());
+  api.use('/lookups', createLookupsRouter());
   api.use('/audit', createAuditRouter());
   api.use('/delete-requests', createDeleteRequestsRouter());
   api.use('/trash', createTrashRouter());

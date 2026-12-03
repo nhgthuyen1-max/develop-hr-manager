@@ -8,6 +8,7 @@ import {
   loadRow,
   requireEntity,
   softDeleteRow,
+  SoftDeleteEntity,
 } from '../../lib/soft-delete';
 import { currentUser, requireAuth } from '../../middleware/auth';
 import { requireAdmin } from '../../middleware/rbac';
@@ -19,7 +20,7 @@ const createRequestSchema = z.object({
   id: z.coerce.number({ error: 'id không hợp lệ' }).int('id không hợp lệ').positive('id không hợp lệ'),
 });
 
-const deleteBodySchema = z.object({
+export const deleteBodySchema = z.object({
   confirmToken: z.string({ error: 'confirmToken là bắt buộc' }).min(1, 'confirmToken là bắt buộc'),
   confirmText: z.string({ error: 'confirmText là bắt buộc' }),
 });
@@ -28,6 +29,27 @@ const deleteParamsSchema = z.object({
   resource: z.string(),
   id: z.coerce.number().int().positive('id không hợp lệ'),
 });
+
+/** Bước 2 dùng chung: kiểm tra token + chuỗi xác nhận rồi xóa mềm trong một transaction. */
+export async function executeConfirmedDelete(
+  def: SoftDeleteEntity,
+  id: number,
+  actorId: number,
+  body: { confirmToken: string; confirmText: string },
+): Promise<void> {
+  await getDb()
+    .transaction()
+    .execute(async (tx) => {
+      const row = await loadRow(tx, def, id, false);
+      await consumeConfirmToken(
+        tx,
+        body.confirmToken,
+        { userId: actorId, entity: def.entity, entityId: id },
+        body.confirmText,
+      );
+      await softDeleteRow(tx, def, row, actorId);
+    });
+}
 
 /** Bước 1 của xóa an toàn: POST /api/delete-requests → token + chuỗi xác nhận + tác động. */
 export function createDeleteRequestsRouter(): Router {
@@ -73,15 +95,7 @@ export function createDeleteRouter(): Router {
       const def = findByRoutePath(req.params.resource);
       if (!def) return;
       const id = Number(req.params.id);
-      const { confirmToken, confirmText } = req.body as z.infer<typeof deleteBodySchema>;
-      const actorId = currentUser(req).id;
-      await getDb()
-        .transaction()
-        .execute(async (tx) => {
-          const row = await loadRow(tx, def, id, false);
-          await consumeConfirmToken(tx, confirmToken, { userId: actorId, entity: def.entity, entityId: id }, confirmText);
-          await softDeleteRow(tx, def, row, actorId);
-        });
+      await executeConfirmedDelete(def, id, currentUser(req).id, req.body as z.infer<typeof deleteBodySchema>);
       res.json({ id, deleted: true });
     }),
   );
