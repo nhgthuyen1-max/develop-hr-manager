@@ -330,7 +330,7 @@ Quy ước như PLAN.md mục 6 (1 phiên/task; backend kèm test, `npm test -w 
 - [x] QH-F07 — Tiêu chuẩn chức vụ & Nguồn tiêu chí
   Phụ thuộc: QH-U02, QH-B07, QH-B09, QH-F01 | Agent: coder | File: `frontend/src/pages/admin/position-standards/{PositionStandardsPage,StandardForm,CriteriaSourcesTab,ExperienceSourceForm}.tsx`, test kèm | Ước lượng: M
   Xong khi: khai báo 4 tiêu chí; radio chứng chỉ đúng kiểu chọn; mục chưa xếp bậc không chọn được; nguồn kinh nghiệm chỉ cho chọn trường đúng kiểu (date / lookup POSITION / catalog); USER → `/403`.
-- [ ] QH-F08 — Trang Rà soát
+- [x] QH-F08 — Trang Rà soát
   Phụ thuộc: QH-U04, QH-B12, QH-F01 | Agent: coder | File: `frontend/src/pages/appointment/{ReviewPage,ReviewTable,CriteriaCell}.tsx`, test kèm | Ước lượng: M
   Xong khi: 2 tab đúng mock A–N; tham số URL; banner dòng chờ có link `/planning/pending`; xuất Excel; cảnh báo chưa có tiêu chuẩn; rỗng/lỗi có thử lại; Mã CBVC mở hồ sơ.
 - [x] QH-F09 — Trang "Chuẩn hóa chức vụ cũ"
