@@ -104,9 +104,15 @@ async function buildContext(tx: Tx, functionId: number, recordId: number | null,
   return { fields, items: await loadItems(tx, fields), lookups: await loadLookups(tx, fields), files: await loadFiles(tx, fileIdsOf(fields, inputData, existing)), recordId, };
 }
 
-/** Nạp ngữ cảnh kiểm tra của một chức năng để dùng lại cho nhiều bản ghi (nhập Excel). */
-export async function loadRecordContext(tx: Tx, functionId: number): Promise<ValidatorContext> {
-  return buildContext(tx, functionId, null, {}, {});
+/**
+ * Nạp ngữ cảnh kiểm tra của một chức năng để dùng lại cho nhiều bản ghi (nhập Excel, chuyển đổi dữ liệu).
+ * `existing` là dữ liệu các bản ghi sẽ dựng lại `search_text`, để nạp sẵn tên tệp đính kèm của chúng.
+ */
+export async function loadRecordContext(tx: Tx, functionId: number, existing: readonly RecordData[] = []): Promise<ValidatorContext> {
+  const fields = await loadFieldDefs(tx, functionId);
+  const fileIds = new Set<number>();
+  for (const data of existing) for (const id of fileIdsOf(fields, data)) fileIds.add(id);
+  return { fields, items: await loadItems(tx, fields), lookups: await loadLookups(tx, fields), files: await loadFiles(tx, [...fileIds]), recordId: null };
 }
 
 // ---------- ghi ----------

@@ -23,6 +23,7 @@ import { createFunctionsRouter } from './modules/functions/routes';
 import { createImportsRouter } from './modules/import/routes';
 import type { ImportTestHooks } from './modules/import/types';
 import { createLookupsRouter } from './modules/lookups/routes';
+import { createPlanningRouter } from './modules/planning/routes';
 import { createRecordsRouter } from './modules/records/routes';
 import { createSystemRouter } from './modules/system/routes';
 import { createStatsRouter } from './modules/stats/routes';
@@ -77,6 +78,7 @@ export function createApp({ config, logger, importTestHooks }: AppDeps): Express
   api.use(createFunctionsRouter());
   api.use('/stats', createStatsRouter());
   api.use('/system', createSystemRouter(config));
+  api.use('/planning', createPlanningRouter());
   api.use('/audit', createAuditRouter());
   api.use('/delete-requests', createDeleteRequestsRouter());
   api.use('/trash', createTrashRouter());
