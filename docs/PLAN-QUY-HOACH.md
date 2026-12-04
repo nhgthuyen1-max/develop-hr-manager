@@ -370,3 +370,121 @@ QH-US1: B01, B04, U01, F03 · QH-US2: B01, B02, B03, U01, F02 · QH-US3: B05, B0
 | Dữ liệu LLCT/chứng chỉ chưa nhập | Nhiều "Chưa đủ dữ liệu" | Lý do rõ; nhập Excel chức năng động có sẵn. |
 | Đọc JSON `data` khi rà soát/impact | Chậm, khó chuyển PostgreSQL | Nạp theo lô; hàm đặc thù trong `dialect.ts`; đo ở QH-B13. |
 | Khôi phục DB không kéo theo tệp library mới hơn | Tệp mất/thừa | Sao lưu đã chép `uploads`; tệp mất → 404 như hiện có. |
+
+---
+
+## 9. Chỉnh sửa đợt 2 (2026-12-04)
+
+> Theo yêu cầu của Thuyen ngày 2026-12-04. Đây là chỉnh sửa vừa: các mục 0–8 giữ nguyên, riêng **Đ8, Đ12, 4.3 "Chứng chỉ", DTO ở QH-B09** được mục này thay thế. Task đánh số `CS-B..` (backend), `CS-U..` (UI-SPEC), `CS-F..` (frontend). Quy ước như mục 6 (backend kèm test; `npm test` xanh mới đánh `[x]`). Trạng thái: **chờ Thuyen duyệt**.
+
+### 9.1 Câu hỏi mở (đã có phương án mặc định để không chặn việc; Thuyen xác nhận hoặc sửa)
+- **CS-Q1 Danh mục "Chứng chỉ" của "Trình độ chuyên môn".** Trong bản cài chuẩn, chức năng "Trình độ chuyên môn" **không có danh mục "Chứng chỉ"**: chỉ có mục `CHUNGCHI` nằm trong danh mục "Loại bằng" (`seed/functions.ts:42`). Nguồn "Chứng chỉ quản lý" (MGMT_CERT) mặc định đang trỏ tới "Chứng chỉ bồi dưỡng › Loại chứng chỉ" (`seed/planning-defaults.ts:13`). **Mặc định:** các ô chọn liệt kê **mọi mục chưa xóa thuộc danh mục của trường nguồn MGMT_CERT** (ADMIN chọn ở tab "Nguồn tiêu chí"). Migration chỉ tự trỏ nguồn sang "Trình độ chuyên môn" khi chức năng này có **đúng 1** trường danh mục dùng danh mục tên "Chứng chỉ" (so khớp không dấu, không phân biệt hoa thường) **và** chưa có tiêu chuẩn nào chọn chứng chỉ; các trường hợp khác giữ nguyên nguồn. Hệ thống không tự tạo trường hay danh mục mới. → Cần Thuyen cho biết: DB thật đã có danh mục và trường "Chứng chỉ" trong "Trình độ chuyên môn" chưa? Nếu chưa có, có muốn hệ thống tạo sẵn không?
+- **CS-Q2** Một chứng chỉ có nằm được ở **cả 2 nhóm** không? Mặc định là **không** (trả 400), vì nhóm "Phải có" đã bao hàm điều kiện đó.
+- **CS-Q3** Danh sách menu mới không nhắc "Thư viện tệp" và "Chuẩn hóa chức vụ cũ". Mặc định đặt 2 mục này ở **cuối phân hệ 2**; "Chuẩn hóa chức vụ cũ" vẫn chỉ hiện khi còn dòng chờ.
+- **CS-Q4** "Tiêu chuẩn chức vụ" chuyển sang phân hệ 2 nhưng vẫn **chỉ ADMIN** thấy và mở được, như hiện nay (route `/admin/position-standards` giữ nguyên).
+- **CS-Q5** Sau khi xóa vĩnh viễn, dữ liệu **vẫn còn trong các bản sao lưu cũ**. Mặc định chấp nhận điều này và ghi rõ trong hộp xác nhận.
+
+### 9.2 Nguyên nhân gốc: chọn "Có 1 trong các chứng chỉ sau" không hiện ô chọn
+1. `frontend/src/pages/admin/position-standards/StandardForm.tsx:88` lấy `certs = rankedItemsOf(sourceOf('MGMT_CERT'), functions)`. Hàm `sourceItems.ts:24` chỉ giữ những mục **đã có bậc** trong `criteria_item_ranks` (`rankOf.has(item.id)`).
+2. Nguồn MGMT_CERT được seed với `ranks: {}` (`backend/src/db/seed/planning-defaults.ts:13`). Ở tab "Nguồn tiêu chí", ADMIN phải tick "Dùng cho tiêu chuẩn" thì mục mới có bậc (UI-SPEC 15.8b, điểm mở M6). Vì vậy trên bản cài thật `certs = []`. Dữ liệu demo không bị lỗi này vì `planning-sample.ts` có seed bậc.
+3. Khi chọn `ANY`, `StandardForm.tsx:226–237` vẽ nhóm checkbox **rỗng**. Thông báo ở dòng 225 chỉ hiện khi **chưa đặt nguồn**, mà `hasSource` lại đúng (nguồn đã có `functionId`). Kết quả: người dùng không thấy ô chọn nào và cũng không có gợi ý. Chế độ `SPECIFIC` cũng bị như vậy (Combobox rỗng). Ở backend, `position-standards/service.ts:110` (`assertRankedItems`) cũng từ chối chứng chỉ chưa xếp bậc.
+4. Cách sửa (thuộc CS-B01 và CS-F01): chứng chỉ **không cần xếp bậc**. Danh sách chọn gồm mọi mục chưa xóa của danh mục nguồn. Khi chưa đặt nguồn hoặc danh mục rỗng, hiện thông báo kèm link. Lưu ý: chế độ "Phải có chứng chỉ" trong code tên là `SPECIFIC`, không phải `ALL`.
+
+### 9.3 Phạm vi
+- **Trong phạm vi:** (a) sửa lỗi 9.2; (b) tiêu chuẩn chứng chỉ gồm 2 nhóm dùng đồng thời, kèm migration, API, rà soát, xuất Excel và test; (c) sắp lại sidebar thành 3 phân hệ; (d) "Xóa vĩnh viễn" trong Thùng rác.
+- **Ngoài phạm vi:** đổi logic các tiêu chí khác (chuyên môn, LLCT, kinh nghiệm); hạn hiệu lực chứng chỉ; xóa vĩnh viễn hàng loạt hoặc nút "Dọn sạch thùng rác"; xóa vĩnh viễn ở ngoài Thùng rác; xóa dữ liệu trong bản sao lưu; đổi route các trang; đổi giới hạn 3 mục quy hoạch/người (đã có ở QH-US6).
+
+### 9.4 User stories & tiêu chí nghiệm thu
+
+**CS-US1 Tiêu chuẩn chứng chỉ 2 nhóm.** Là ADMIN, tôi muốn yêu cầu đồng thời "có 1 trong các chứng chỉ" và "phải có đủ các chứng chỉ" để mô tả đúng tiêu chuẩn bổ nhiệm.
+- Given nguồn MGMT_CERT có danh mục 5 mục và **chưa tick bậc** When tick ô "Có 1 trong các chứng chỉ sau" Then hiện 3 Combobox (ô 1 bắt buộc, ô 2–3 tùy chọn) liệt kê các mục đang hoạt động. Bỏ tick thì ẩn các ô và xóa lựa chọn. Ô "Phải có chứng chỉ" hoạt động giống vậy. Hai checkbox độc lập, bật cùng lúc được; không tick ô nào nghĩa là "Không yêu cầu".
+- Mục đã chọn ở một ô sẽ không còn trong danh sách của các ô khác (cả trong nhóm và giữa 2 nhóm, theo CS-Q2). Tick một nhóm mà không chọn mục nào → hiện lỗi "Chọn ít nhất 1 chứng chỉ" dưới nhóm đó và không gửi request.
+- `PUT /api/position-standards/:positionId {…, certAnyItemIds:[a,b], certAllItemIds:[c]}` → 200, GET trả về đúng như đã lưu. Trả 400 theo trường (`certAnyItemIds`/`certAllItemIds`) khi: nhóm có hơn 3 mục; trùng mục trong nhóm; trùng mục giữa 2 nhóm; mục không thuộc danh mục nguồn hoặc đã xóa; mục đang ẩn mà trước đó chưa có trong tiêu chuẩn; gửi trường cũ `certMode`/`certItemIds`. USER → 403; cổng ghi đóng → 503.
+- Khi chưa đặt nguồn hoặc danh mục rỗng: vẫn tick được, nhưng các ô bị khóa, kèm thông báo và link ("Cấu hình nguồn" hoặc "Mở chức năng"). Không còn trường hợp "không hiện gì".
+- Rà soát: **đạt khi (nhóm 1 tắt HOẶC có ≥ 1 mục) VÀ (nhóm 2 tắt HOẶC có đủ mọi mục)**. Ví dụ tiêu chuẩn {any:[A,B], all:[C,D]}: người có {A,C,D} → `PASS`; {C,D} → `FAIL` "Thiếu 1 trong các chứng chỉ: A, B; đang có: C, D"; {A,C} → `FAIL` "Thiếu chứng chỉ bắt buộc: D; đang có: A, C"; {C} → `FAIL` nêu cả 2 lý do; không có bản ghi nào → `NO_DATA` "Chưa có dữ liệu Chứng chỉ quản lý"; cả 2 nhóm tắt → `NOT_REQUIRED`. Sheet "Chưa đạt" của bản xuất Excel có cùng lý do.
+- Migration: tiêu chuẩn cũ `ANY` [x,y] → nhóm 1 [x,y]; `SPECIFIC` [z] → nhóm 2 [z]; `NONE` → cả 2 nhóm rỗng. Số tiêu chuẩn, `version` và các tiêu chí khác không đổi; chạy lại lần 2 không đổi gì. Kết quả rà soát mọi cặp chức vụ × khoa/phòng của `seed:demo` trước và sau migration phải giống nhau. Tiêu chuẩn cũ `ANY` có hơn 3 chứng chỉ được giữ đủ (rà soát vẫn dùng đủ); form hiện đủ các mục kèm lỗi "Tối đa 3 chứng chỉ" cho đến khi ADMIN bớt.
+
+**CS-US2 Menu 3 phân hệ.** Là người dùng, tôi muốn menu nhóm theo phân hệ để tìm chức năng nhanh hơn.
+- Sidebar có đúng 3 tiêu đề, theo thứ tự:
+  1. "QUẢN LÝ THÔNG TIN NHÂN SỰ": Danh sách nhân sự (`/employees`), Nhập nhân sự từ Excel (`/import`), Thống kê (`/stats`).
+  2. "QUY HOẠCH – TIÊU CHUẨN CHỨC VỤ": Thêm chức vụ quy hoạch (`/planning`), Tiêu chuẩn chức vụ (`/admin/position-standards`, chỉ ADMIN), Rà soát tiêu chuẩn (`/appointment/review`), Thư viện tệp (`/library`), Chuẩn hóa chức vụ cũ (`/planning/pending`, chỉ khi có dòng chờ, kèm chip số).
+  3. "QUẢN TRỊ PHẦN MỀM" (chỉ ADMIN): Chức năng, Danh mục, Tài khoản, Nhật ký, Thùng rác, Hệ thống (sao lưu).
+- USER thấy phân hệ 1 và phân hệ 2 (không có "Tiêu chuẩn chức vụ"), không thấy phân hệ 3. USER mở thẳng `/admin/*` → `/403` như hiện nay. Route không đổi. Mục đang mở được tô sáng đúng (`/planning` không sáng khi ở `/planning/pending`).
+- Trang `/planning` có dòng mô tả "Mỗi nhân sự tối đa 3 chức vụ quy hoạch". Giới hạn 3 đã có ở backend (QH-US6) và không đổi.
+
+**CS-US3 Xóa vĩnh viễn trong Thùng rác.** Là ADMIN, tôi muốn xóa hẳn mục trong Thùng rác để loại bỏ dữ liệu nhập nhầm.
+- Mỗi dòng có nút "Xóa vĩnh viễn" `variant="danger"` cạnh nút "Khôi phục". Nút màu đỏ, có chữ và biểu tượng (không chỉ dựa vào màu), `aria-label` "Xóa vĩnh viễn <tên>".
+- Bước 1: `POST /api/trash/:entity/:id/purge-request` → 200 `{token, confirmText, impact}`; `impact` nêu số bản ghi/tệp sẽ bị xóa theo. Hộp 1 cảnh báo: "Không thể hoàn tác. Dữ liệu chỉ còn trong các bản sao lưu cũ."
+- Bước 2: phải gõ đúng `confirmText` thì nút đỏ "Xóa vĩnh viễn" mới bật → `DELETE /api/trash/:entity/:id {confirmToken, confirmText}` → 200 `{id, purged:true}`; dòng biến mất và có toast.
+- Token sai/hết hạn hoặc gõ sai → 400 (như xóa 2 bước hiện có). Token của xóa mềm không dùng được cho xóa vĩnh viễn và ngược lại. Mục không có trong thùng rác → 404; USER → 403; cổng ghi đóng → 503; thiếu CSRF → 403.
+- Nếu còn dữ liệu khác tham chiếu tới mục (kể cả dữ liệu đang nằm trong thùng rác) → 409 kèm lý do, ví dụ "Mục danh mục đang được 12 bản ghi dùng". Khi đó không xóa gì (ROLLBACK).
+- Nhật ký ghi 1 dòng `action='PURGE'` (before = dữ liệu của mục, after = số dòng con bị xóa theo); bộ lọc Nhật ký có lựa chọn "Xóa vĩnh viễn". Tệp trên đĩa chỉ bị xóa **sau khi** transaction thành công; nếu xóa tệp lỗi thì chỉ ghi log `warn`, không báo lỗi cho người dùng. Sau mỗi lần xóa, `PRAGMA foreign_key_check` phải rỗng.
+
+### 9.5 Thiết kế ngắn
+
+**Migration `006_cert_groups_purge`** (thêm cuối `backend/src/db/migrations/index.ts`; `migrateSafely` tự sao lưu trước; dựng lại bảng theo cách của 005: `PRAGMA defer_foreign_keys=ON`, sau đó `foreign_key_check` phải rỗng):
+
+| Bảng | Thay đổi |
+|------|----------|
+| `position_standard_certs` | Dựng lại, thêm `cert_group TEXT NOT NULL CHECK (cert_group IN ('ANY','ALL'))`, PK (`position_id`,`cert_group`,`catalog_item_id`). Chép dữ liệu: `cert_mode='ANY'` → `ANY`, `'SPECIFIC'` → `ALL`; dòng thuộc `NONE` (nếu có) bỏ qua. |
+| `position_standards` | Dựng lại, bỏ cột `cert_mode` (nhóm bật ⇔ có ≥ 1 dòng trong nhóm); giữ `version`, `updated_*`. |
+| `audit_logs` | Dựng lại để CHECK `action` có thêm `'PURGE'` (giữ `id`, 3 index, cột `import_job_id`). |
+| `criteria_sources` (MGMT_CERT) | Trỏ lại theo CS-Q1, chỉ khi đủ điều kiện. Các dòng `criteria_item_ranks` của MGMT_CERT giữ nguyên nhưng không còn được đọc. |
+
+**API thay đổi**
+
+| Endpoint | Thay đổi |
+|----------|----------|
+| `GET /api/position-standards`, `GET/PUT /api/position-standards/:positionId` | Bỏ `certMode`, `certItemIds`. Thêm `certAnyItemIds: number[]` và `certAllItemIds: number[]` (rỗng = nhóm tắt; mỗi nhóm ≤ 3, không trùng). |
+| `GET /api/appointment/review`, `/review/export` | `standard` theo DTO mới; lý do chứng chỉ theo CS-US1. |
+| `PUT /api/planning/criteria-sources/MGMT_CERT` | Không bắt buộc `ranks` (bỏ qua nếu gửi). Đổi `fieldId` khi tiêu chuẩn đang chọn chứng chỉ thuộc danh mục cũ → 409 `SOURCE_IN_USE` kèm số chức vụ bị ảnh hưởng. |
+| `POST /api/trash/:entity/:id/purge-request`, `DELETE /api/trash/:entity/:id` | Mới; ADMIN; token có phạm vi `purge:<entity>`; `confirmText` giống `def.confirmText(row)` của xóa mềm. |
+| `GET /api/audit?action=PURGE` | Nhận giá trị mới. |
+
+**Quy tắc xóa vĩnh viễn theo loại** (thêm hook `purge?(tx, row) → {children, files[]}` vào `SoftDeleteEntity`, cài cho đủ 11 loại trong `TRASH_ENTITY_LABEL`):
+- **Xóa theo dữ liệu con "sở hữu":** `employee` → bản ghi chức năng (+ `record_filter_values`, tệp đính kèm), mục quy hoạch, `staff_code_history`, ảnh; `record` → `record_filter_values`, tệp đính kèm; `function` → trường, danh mục, mục danh mục, bản ghi (+ chỉ mục, tệp), `import_jobs.function_id` đặt NULL; `catalog` → các mục của nó; `field` → `record_filter_values` của trường (giá trị trong JSON `data` giữ nguyên và không hiển thị nữa); `planningEntry` → chỉ dòng đó (tệp thư viện giữ lại).
+- **Chặn bằng 409** khi còn tham chiếu (tính cả dòng đã xóa mềm): `lookup`/`unit`/`department` đang được nhân sự, mục quy hoạch, tiêu chuẩn hoặc bản ghi lookup dùng; `catalogItem`/`catalog` có mục đang nằm trong dữ liệu bản ghi, `criteria_item_ranks` hoặc tiêu chuẩn; `field`/`function` là nguồn tiêu chí; `catalog` còn được trường dùng; `libraryFile` đang được mục quy hoạch tham chiếu; mục hệ thống `KHONG`.
+
+### 9.6 Danh sách task
+
+- [ ] CS-B01 — Migration 006 + tiêu chuẩn 2 nhóm (DTO, validate, bỏ yêu cầu xếp bậc chứng chỉ)
+  Phụ thuộc: — | Agent: coder | File: `backend/src/db/migrations/{006_cert_groups_purge,index}.ts`, `backend/src/db/schema.ts`, `backend/src/modules/position-standards/{schemas,service}.ts`, `backend/src/db/seed/{planning-defaults,planning-sample}.ts`, `backend/tests/{position-standards,planning-migration,backup-migrate}.test.ts` | Ước lượng: M
+  Xong khi: test migration đạt (ANY→ANY, SPECIFIC→ALL, NONE rỗng, hơn 3 mục giữ đủ, `version` giữ nguyên, CHECK `PURGE` nhận, `foreign_key_check` rỗng, chạy 2 lần không lỗi, trỏ nguồn theo CS-Q1 cho 3 trường hợp: có/không có danh mục "Chứng chỉ", đã có tiêu chuẩn dùng chứng chỉ); PUT trả 200/400/403 đúng mọi trường hợp ở CS-US1; chứng chỉ chưa xếp bậc vẫn lưu được; audit tiêu chuẩn ghi 2 mảng; `seed:demo` tạo tiêu chuẩn theo kiểu mới.
+- [ ] CS-B02 — Rà soát và xuất Excel theo 2 nhóm
+  Phụ thuộc: CS-B01 | Agent: coder | File: `backend/src/modules/appointment/{review,loader,export}.ts`, `backend/tests/{appointment-review,appointment-export,qa-planning}.test.ts` | Ước lượng: S
+  Xong khi: hàm thuần đúng toàn bộ bảng ví dụ CS-US1 (PASS, FAIL nhóm 1, FAIL nhóm 2, FAIL cả hai có ghép lý do, NO_DATA, NOT_REQUIRED, chỉ bật 1 nhóm); tên chứng chỉ lấy từ danh mục, không cần bậc; test cũ được cập nhật và xanh; `npm run perf:planning -w backend` có p95 ≤ 500 ms.
+- [ ] CS-B03 — Nguồn MGMT_CERT không cần xếp bậc + chặn đổi nguồn đang dùng
+  Phụ thuộc: CS-B01 | Agent: coder | File: `backend/src/modules/planning/criteria.ts`, `backend/tests/criteria-sources.test.ts` | Ước lượng: S
+  Xong khi: PUT MGMT_CERT không có `ranks` → 200; đổi `fieldId` khi tiêu chuẩn đang dùng chứng chỉ của danh mục cũ → 409 `SOURCE_IN_USE` (nêu số chức vụ), không đổi gì; PRO/POLITICAL hoạt động như cũ.
+- [ ] CS-B04 — Xóa vĩnh viễn từ Thùng rác
+  Phụ thuộc: CS-B01 (CHECK `PURGE`) | Agent: coder | File: `backend/src/lib/soft-delete.ts`, `backend/src/modules/trash/routes.ts`, `backend/src/modules/{employees,records,functions,lookups,units,departments,library,planning}/entity.ts`, `backend/src/modules/audit/routes.ts`, `backend/src/db/schema.ts` (`AuditAction`), `backend/tests/trash-purge.test.ts` | Ước lượng: L
+  Xong khi: CS-US3 đạt cả 2 bước, token có phạm vi riêng (dùng token xóa mềm → 400), 404/403/503/CSRF; mỗi loại có 1 test xóa thành công kiểm tra DB không còn dòng con và tệp trên đĩa đã bị xóa; mỗi quy tắc chặn có test 409 và dữ liệu không đổi; audit `PURGE` có đủ dữ liệu, lọc được `?action=PURGE`; sau mỗi test `foreign_key_check` rỗng; test thùng rác và xóa 2 bước cũ vẫn xanh.
+- [ ] CS-U01 — Cập nhật UI-SPEC
+  Phụ thuộc: — | Agent: ui-ux-designer | File: `docs/UI-SPEC.md` (15.3 sidebar, 15.8a chứng chỉ, 15.8b thẻ MGMT_CERT, mục Thùng rác + microcopy 15.16) | Ước lượng: S
+  Xong khi: có wireframe 2 checkbox × 3 Combobox với các trạng thái rỗng/khóa/lỗi/hơn 3 mục cũ; sidebar 3 phân hệ theo vai trò ADMIN/USER; thẻ MGMT_CERT bỏ cột "Dùng cho tiêu chuẩn" (điểm mở M6 đóng); hộp xóa vĩnh viễn 2 bước (danger + biểu tượng + chữ cảnh báo); microcopy cho 400/409 (`SOURCE_IN_USE`, chặn xóa vĩnh viễn); sửa ghi chú "Không có xóa cứng" ở mục Thùng rác.
+- [ ] CS-F01 — API client + form tiêu chuẩn 2 nhóm (gồm sửa lỗi 9.2)
+  Phụ thuộc: CS-B01, CS-U01 | Agent: coder | File: `frontend/src/api/positionStandards.ts`, `frontend/src/pages/admin/position-standards/{StandardForm.tsx,sourceItems.ts,position-standards.test.tsx}` | Ước lượng: M
+  Xong khi: có test hồi quy lỗi 9.2 (nguồn chưa xếp bậc mục nào, tick nhóm thì 3 ô vẫn hiện và chọn được); mục đã chọn biến khỏi các ô khác; bỏ tick thì xóa lựa chọn; tick mà không chọn → lỗi và không gọi API; lỗi 400 từ backend hiện dưới đúng nhóm; danh mục rỗng/chưa có nguồn → thông báo kèm link; dữ liệu cũ 4 chứng chỉ hiện đủ kèm lỗi "Tối đa 3"; payload gửi đúng 2 mảng; "Hủy thay đổi" khôi phục cả 2 nhóm.
+- [ ] CS-F02 — Thẻ nguồn MGMT_CERT + hiển thị tiêu chuẩn ở Rà soát
+  Phụ thuộc: CS-B02, CS-B03, CS-F01 | Agent: coder | File: `frontend/src/pages/admin/position-standards/CriteriaSourcesTab.tsx`, `frontend/src/pages/appointment/ReviewPage.tsx`, `frontend/src/api/appointment.ts`, test kèm | Ước lượng: S
+  Xong khi: thẻ "Chứng chỉ quản lý" không còn cột "Dùng cho tiêu chuẩn" và hiện danh sách mục ở chế độ chỉ xem; lỗi 409 `SOURCE_IN_USE` hiện trong thẻ; vùng "Tiêu chuẩn áp dụng" hiện "1 trong: A, B; phải có: C" / "Không yêu cầu"; test rà soát cũ được cập nhật và xanh.
+- [ ] CS-F03 — Sidebar 3 phân hệ
+  Phụ thuộc: CS-U01 | Agent: coder | File: `frontend/src/components/layout/{Sidebar.tsx,Sidebar.test.tsx}`, `frontend/src/pages/planning/PlanningListPage.tsx` (dòng mô tả), các test/E2E đang tìm theo nhãn menu cũ | Ước lượng: S
+  Xong khi: test ADMIN và USER đúng CS-US2 (tiêu đề, thứ tự, nhãn, ẩn theo vai trò, tô sáng đúng mục, chip dòng chờ); `npm test -w frontend` xanh.
+- [ ] CS-F04 — Nút "Xóa vĩnh viễn" trong Thùng rác
+  Phụ thuộc: CS-B04, CS-U01 | Agent: coder | File: `frontend/src/api/trash.ts`, `frontend/src/pages/admin/trash/{TrashPage.tsx,trash.test.tsx}`, `frontend/src/components/ui/ConfirmDeleteDialog.tsx` (thêm chế độ `purge` hoặc tách `PurgeDialog.tsx`), trang Nhật ký (nhãn hành động "Xóa vĩnh viễn") | Ước lượng: M
+  Xong khi: test: mỗi dòng có nút đỏ kèm nhãn; bước 1 hiện impact và cảnh báo; nút bước 2 chỉ bật khi gõ khớp; thành công thì dòng biến mất và có toast; 409 hiện lý do trong hộp; token hết hạn → thông báo làm lại; USER không vào được trang (như cũ).
+- [ ] CS-F05 — Hướng dẫn, E2E, kiểm thử cuối
+  Phụ thuộc: CS-B02, CS-B03, CS-B04, CS-F02, CS-F03, CS-F04 | Agent: coder | File: `docs/ADMIN-GUIDE.md` (tiêu chuẩn chứng chỉ 2 nhóm, nguồn chứng chỉ, menu mới, xóa vĩnh viễn; sửa câu "Hệ thống không có xóa vĩnh viễn qua giao diện"), `frontend/e2e/planning.spec.ts` | Ước lượng: S
+  Xong khi: E2E: ADMIN tick 2 nhóm và lưu → rà soát ra đúng PASS/FAIL; ADMIN xóa mềm → xóa vĩnh viễn → mục không còn trong thùng rác và Nhật ký có "Xóa vĩnh viễn"; `npm test` cả 2 workspace, ESLint và `tsc` sạch. Sau đó Điều phối viên đóng gói lại bản Windows theo CLAUDE.md (`npm ci && npm run release:exe` → `release/hr-manager-<ver>-win-x64.zip`, commit và chép vào `/mnt/project-files/hr-manager/release/`).
+
+**Thứ tự:** CS-B01 → (CS-B02, CS-B03, CS-B04). CS-U01 chạy song song backend. CS-F01 (cần CS-B01, CS-U01) → CS-F02 (cần CS-B02, CS-B03); CS-F03 (cần CS-U01); CS-F04 (cần CS-B04, CS-U01); tất cả → CS-F05. Không có phụ thuộc vòng.
+**Ánh xạ:** Lỗi 9.2: CS-B01, CS-F01 · CS-US1: CS-B01, CS-B02, CS-B03, CS-U01, CS-F01, CS-F02, CS-F05 · CS-US2: CS-U01, CS-F03, CS-F05 · CS-US3: CS-B01, CS-B04, CS-U01, CS-F04, CS-F05.
+
+### 9.7 Rủi ro
+| Rủi ro | Ảnh hưởng | Giảm thiểu |
+|--------|-----------|-----------|
+| Dựng lại `audit_logs` khi bảng lớn | Nâng cấp chậm hoặc hỏng | Sao lưu tự động trước migrate; đo trên bản sao DB `seed:large` (mục tiêu ≤ 15 s); test giữ đủ số dòng và index. |
+| Xóa vĩnh viễn nhầm | Mất dữ liệu | 2 bước + gõ lại mã + cảnh báo đỏ + audit `PURGE`; chỉ ADMIN; còn tham chiếu thì chặn; khôi phục được từ bản sao lưu. |
+| Đổi nguồn chứng chỉ khi đã có tiêu chuẩn | Tiêu chuẩn trỏ sai danh mục | 409 `SOURCE_IN_USE`; migration chỉ tự trỏ khi chưa có tiêu chuẩn nào dùng chứng chỉ (CS-Q1). |
+| Tiêu chuẩn cũ `ANY` có hơn 3 chứng chỉ | Không lưu lại được nếu không sửa | Giữ đủ dữ liệu, form báo rõ lỗi "Tối đa 3"; rà soát vẫn dùng đủ. |
