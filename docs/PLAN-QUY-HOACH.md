@@ -642,7 +642,7 @@ Code tham chiếu bảng cũ phải sửa: `lib/purge-helpers.ts` (`countStandar
 - [x] CS3-B03 — Service/schemas/routes cho nhóm, PA và chuyên ngành; version; nhật ký
   Phụ thuộc: CS3-B02 | Agent: coder | File: `backend/src/modules/position-standards/{schemas,service,routes}.ts`, `backend/tests/position-standards.test.ts` | Ước lượng: L
   Xong khi: test đủ các tiêu chí API trong CS3-US1, US2, US3: tạo/sửa/xóa nhóm 200/201; tên trùng (so không dấu) → 400; khoa trùng nhóm khác → 409 `DEPARTMENT_IN_OTHER_GROUP`, không ghi gì; khoa ẩn/xóa thêm mới → 400, đã có thì giữ được; quá 30 nhóm → 400; nhóm mặc định không xóa/đổi tên được; mọi trường hợp 400 của `proOptions`/`majorItemIds`; lệch version → 409; USER 403; cổng ghi 503; bí danh `PUT /:positionId` hoạt động; nhật ký CREATE/UPDATE/DELETE có đủ trường ở 11.3.
-- [ ] CS3-B04 — Hàm thuần rà soát Trình độ chuyên môn 2 PA + chuyên ngành
+- [x] CS3-B04 — Hàm thuần rà soát Trình độ chuyên môn 2 PA + chuyên ngành
   Phụ thuộc: CS3-B01 (kiểu dữ liệu) | Agent: coder | File: `backend/src/modules/appointment/review.ts`, `backend/tests/appointment-review.test.ts` | Ước lượng: S
   Xong khi: test đúng toàn bộ 9 dòng bảng ví dụ 11.4 và các biên (a)–(c), cả trạng thái và câu lý do/cảnh báo; test cũ về chuyên môn vẫn xanh mà không phải sửa câu chữ.
 - [ ] CS3-B05 — Loader chọn nhóm theo khoa/phòng, dữ kiện văn bằng, xuất Excel, hiệu năng

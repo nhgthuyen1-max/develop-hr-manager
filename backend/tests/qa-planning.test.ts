@@ -16,15 +16,15 @@ const POSITIONS = new Map<number, PositionInfo>([
   [POS_DEPUTY, { name: 'Phó trưởng khoa', rankLevel: 2 }],
   [POS_HEAD, { name: 'Trưởng khoa', rankLevel: 3 }],
 ]);
-const STANDARD: StandardRule = { minProItemId: null, minPoliticalItemId: null, certAnyItemIds: [], certAllItemIds: [], requireLowerExperience: true, minLowerYears: 2 };
+const STANDARD: StandardRule = { proOptions: [], minPoliticalItemId: null, certAnyItemIds: [], certAllItemIds: [], requireLowerExperience: true, minLowerYears: 2 };
 const rules = (standard: Partial<StandardRule> = {}): ReviewRules => ({
   rankLevel: 3, today: '2026-06-01', standard: { ...STANDARD, ...standard },
-  pro: { usable: true, ranks: new Map() }, political: { usable: true, ranks: new Map() }, cert: { usable: true, ranks: new Map() },
+  pro: { usable: true, ranks: new Map() }, major: { usable: false }, political: { usable: true, ranks: new Map() }, cert: { usable: true, ranks: new Map() },
   experience: { usable: true, excludedTypeItemIds: new Set() }, itemNames: new Map(), positions: POSITIONS,
 });
 const row = (positionId: number | null, from: string | null, to: string | null): ExperienceRow => ({ positionId, from, to, typeItemId: null });
 const experience = (rows: ExperienceRow[], standard: Partial<StandardRule> = {}) => {
-  const facts: CandidateFacts = { proItemIds: [], politicalItemIds: [], certItemIds: [], currentPositionId: null, experienceRows: rows };
+  const facts: CandidateFacts = { proRecords: [], politicalItemIds: [], certItemIds: [], currentPositionId: null, experienceRows: rows };
   return evaluateCandidate(facts, rules(standard)).criteria.find((c) => c.key === 'EXPERIENCE')!;
 };
 
@@ -109,7 +109,7 @@ describe('QA: API quy hoạch / thư viện / tiêu chuẩn', () => {
 
   it('USER bị 403 ở mọi thao tác ADMIN (rà soát tiêu chuẩn, nguồn, gán hàng loạt, chuyển đổi, đổi tên tệp, cấp bậc)', async () => {
     const file = await user.agent.post('/api/library').attach('file', pdf('qa-403'), 'a.pdf');
-    const std = { minProItemId: null, minPoliticalItemId: null, certAnyItemIds: [], certAllItemIds: [], requireLowerExperience: false, minLowerYears: 0 };
+    const std = { proOptions: [], minPoliticalItemId: null, certAnyItemIds: [], certAllItemIds: [], requireLowerExperience: false, minLowerYears: 0 };
     const results = await Promise.all([
       user.agent.put(`/api/position-standards/${positionId}`).send(std),
       user.agent.put('/api/planning/criteria-sources/PRO').send({ functionId: 1, fieldId: 1, ranks: [] }),
