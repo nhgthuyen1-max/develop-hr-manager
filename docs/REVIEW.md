@@ -533,3 +533,70 @@ Ghi chú không tính lỗi: (1) CS-L1..L3 của đợt 2 vẫn như cũ (Low); 
 Không bug nào chạm giới hạn 3 lần kiểm, nên KHÔNG có `docs/BLOCKED-*.md`.
 
 **PASS** (không còn Critical/High/Medium; 2B-L1..L3 mức Low, không chặn).
+
+
+---
+
+# Đợt 3 (commit cde95dd..HEAD, CS3-T01) — kiểm lần 1/3
+
+Phạm vi: tiêu chuẩn chức vụ 2 phương án trình độ (PA) + chuyên ngành + nhóm khoa/phòng; migration 008; rà soát, Excel, nhật ký, version; giao diện. Đối chiếu `docs/PLAN-QUY-HOACH.md` mục 11 và `docs/UI-SPEC.md` mục 18.
+
+## 3-R1. Kết quả chạy thật (Node 22.23)
+| Lệnh | Kết quả |
+|------|---------|
+| `npm run typecheck` | Sạch (backend + frontend) |
+| `npm run lint` | Sạch |
+| `npm test -w backend` (sau khi thêm test QA) | 50 tệp, 763 test xanh |
+| `npm test -w frontend` | 37 tệp, 455 test xanh |
+| `npm run test:e2e` (build lại, chạy sau thay đổi cuối; chỉ có tệp test QA mới được thêm, không đổi mã ứng dụng) | 18/18 xanh, gồm "ADMIN tạo nhóm khoa/phòng cho Trưởng khoa..." |
+| `npm run perf:planning -w backend` (3000 nhân sự, 6000 quy hoạch) | Rà soát p95 117 ms (≤ 500), xuất Excel 240 ms (≤ 3000), chuyển đổi 30000 dòng 879 ms; 0 lỗi |
+| Test QA mới `backend/tests/qa-cs3.test.ts` | 9/9 xanh (xem 3-R2, 3-R3) |
+
+## 3-R2. Bảng ví dụ 11.4 chạy bằng test thật
+`qa-cs3.test.ts` dựng DB thật qua API (nguồn PRO có bậc, danh mục Chuyên ngành, tiêu chuẩn PA1 = từ Thạc sĩ {QLBV, YTCC}, PA2 = từ CKII {Nội khoa}), 10 nhân sự, gọi `GET /appointment/review`:
+| Dòng | Kết quả thực tế | Đạt |
+|------|-----------------|-----|
+| 1 Thạc sĩ–QLBV; 2 CKII–Nội khoa; 3 Tiến sĩ–QLBV | PASS, không lý do | Có |
+| 4 Thạc sĩ–Kinh tế y tế + Đại học–QLBV | FAIL, lý do "PA1: Chưa có bằng từ Thạc sĩ trở lên thuộc chuyên ngành ...; đang có: Thạc sĩ – Kinh tế y tế, Đại học – Quản lý bệnh viện; PA2: ..." | Có |
+| 5 Thạc sĩ chưa nhập chuyên ngành | FAIL + warnings `["PA1: Thạc sĩ chưa nhập chuyên ngành"]` | Có |
+| 6 CKII chưa nhập chuyên ngành | NO_DATA "CKII chưa nhập chuyên ngành" (tổng: INSUFFICIENT_DATA) | Có |
+| 7 không bản ghi / chỉ "Chứng chỉ" | NO_DATA "Chưa có dữ liệu Trình độ chuyên môn" | Có |
+| 8 Đại học–QLBV | FAIL | Có |
+| 9 Thạc sĩ–QLBV + CKII–trống | PASS | Có |
+Quy tắc "chỉ 1 PA có dữ liệu thì phải đạt PA đó" (dòng 5, 6) và "đủ dữ liệu cả 2 thì đạt 1 trong 2" (dòng 1–3, 9) đúng yêu cầu của Thuyen. Các biên (a)–(c) và câu lý do 5 văn bằng đã có trong `appointment-review.test.ts` (xanh); rà soát mã `review.ts` `evaluateProOption`/`evaluatePro` khớp 11.4.
+
+## 3-R3. Đối chiếu trọng tâm khác
+| Hạng mục | Kết quả |
+|----------|---------|
+| Chuyên ngành chọn nhiều, 3 trạng thái chưa có danh mục | `major-source.test.ts` (3 trạng thái) và `position-standards.test.tsx` xanh; `ProOptions.tsx` `MajorNotice` hiện đúng 3 thông điệp + link `/admin/criteria-sources`, `/admin/functions/<id>`; form vẫn lưu được khi chuyên ngành rỗng; chip "Mục #id" chỉ đọc khi mất nguồn. ĐẠT |
+| Mỗi khoa chỉ 1 nhóm/chức vụ | Test song song `Promise.all` 2 POST cùng khoa: đúng 1×201 + 1×409 `DEPARTMENT_IN_OTHER_GROUP`, DB còn 1 nhóm và đúng 2 dòng khoa (không ghi dở). ĐẠT |
+| Nhóm mặc định | Không xóa (400), không đổi tên qua `/groups/default` (strict 400), không sửa qua `/groups/:id` (400); tạo nhóm trùng tên mặc định (hoa/không dấu) → 400; nhóm của chức vụ khác → 404 (cả PUT và DELETE). ĐẠT |
+| Rà soát chọn đúng nhóm | Khoa trong nhóm → tiêu chí nhóm, khoa ngoài → mặc định; xóa nhóm thì khoa quay về mặc định; `standardConfigured=false` khi chưa có nhóm mặc định (test coder + QA). ĐẠT |
+| Excel / nhật ký / version | Sheet "Tiêu chuẩn áp dụng" và nhật ký CREATE/UPDATE/DELETE do `appointment-groups.test.ts`, `position-standard-groups.test.ts` phủ (xanh); 2 PUT cùng version song song → 1×200 + 1×409 `VERSION_CONFLICT`. ĐẠT |
+| Chặn xóa vĩnh viễn | Khoa/phòng thuộc nhóm → 409 nêu "nhóm tiêu chuẩn"; chức vụ có nhóm → 409; mục danh mục được dùng làm chuyên ngành → 409; dữ liệu còn nguyên. ĐẠT |
+| Quyền | USER đọc `major-source`, `GET /:positionId` được; ghi nhóm/xóa nhóm → 403. ĐẠT |
+| Biên đầu vào | Tên toàn khoảng trắng/101 ký tự → 400, 100 ký tự → 201; `departmentIds` 0/âm/chữ/không phải mảng, `majorItemIds` chữ/số lẻ, `minItemId` chữ, `proOptions` null/chuỗi, `version` chữ → 400, không 500. ĐẠT (trừ 3-L1) |
+
+## 3-R4. Migration 008 trên DB cũ dựng từ bản trước
+Dựng DB bằng mã commit cde95dd (`seed demo`: 50 nhân sự, 8 tiêu chuẩn), dùng script gọi `reviewPlanning` cho mọi cặp chức vụ × khoa/phòng (80 cặp, 80 cặp đều có tiêu chuẩn, JSON 923 KB, bỏ trường `standard`), sau đó `cli migrate` bằng mã HEAD:
+- Chạy `008_standard_groups`, tự sao lưu; 8 `position_standards` → 8 nhóm mặc định, 8 `pro_options`, 8 `certs` giữ nguyên; bảng cũ `position_standards` biến mất.
+- Kết quả rà soát trước và sau migration giống hệt từng byte (`cmp`: SAME).
+- Chạy migrate lần 2: "CSDL đã ở phiên bản mới nhất", rà soát lần 3 vẫn giống hệt.
+- `foreign_key_check` rỗng, `integrity_check = ok`.
+- `seed:large` (3000 nhân sự, DB 30 MB) bằng mã cũ rồi migrate bằng mã mới: 0,9 s (≤ 15 s).
+Kết luận: ĐẠT.
+
+## 3-R5. Danh sách phát hiện
+Không có Critical/High/Medium. "Lần kiểm" = số lần đã kiểm bug đó (tối đa 3).
+
+| ID | Mức | Vị trí | Vấn đề | Cách tái hiện | Gợi ý sửa | Lần kiểm |
+|----|-----|--------|--------|---------------|-----------|----------|
+| 3-L1 | Low | `backend/src/modules/position-standards/schemas.ts:46` (`departmentIds`, không có `.max`) và `service.ts` `assertDepartments` (`where('id','in',ids)`) | Mảng `departmentIds` không giới hạn độ dài; khoảng 33.000 id duy nhất vượt giới hạn biến SQLite nên trả 500 `INTERNAL_ERROR` thay vì 400. Chỉ ADMIN gọi được, không mất dữ liệu, không sập dịch vụ | ADMIN `POST /api/position-standards/<id>/groups` với `departmentIds` = 1..33000 (body < 1 MB) | Thêm `.max(...)` (ví dụ 500, hoặc bằng số khoa/phòng hiện có) vào `departmentIds`; cân nhắc cùng cách cho `certAnyItemIds`/`certAllItemIds` (đã có từ trước) | 1/3 |
+| 3-L2 | Low | `backend/src/modules/position-standards/service.ts` `saveDefaultGroup` (`validateCriteria` trước kiểm `version`) và `updateGroup` | Khi gửi version cũ kèm tiêu chí nay không hợp lệ (ví dụ mục chuyên ngành đã chọn vừa bị xóa mềm) thì nhận 400 theo trường thay vì 409 `VERSION_CONFLICT`; người dùng thấy lỗi ô nhập thay vì hộp "đã bị người khác sửa". Hiếm, không mất dữ liệu | Đã chạy thật: lưu nhóm mặc định có chuyên ngành A (200), xóa mềm mục A, PUT lại `version: 0` → 400 `VALIDATION_ERROR` (mong đợi 409 `VERSION_CONFLICT`); tương tự khi người khác đã sửa nhóm (version tăng) rồi xóa mềm mục | Kiểm `version` trước `validateCriteria` (đổi thứ tự 2 dòng) | 1/3 |
+
+Ghi chú không tính lỗi: (1) giao diện chưa kiểm trên trình duyệt thật về tương phản/responsive < 640 và thao tác bàn phím `MultiCombobox` (jsdom không đo; e2e chỉ Chromium, chỉ phủ luồng tạo nhóm); (2) UI loại trình độ đã chọn ở PA1 khỏi danh sách PA2 (đúng UI-SPEC 18.3) nên thông báo 400 `proOptions.1` "đang trùng trình độ thứ nhất" thực tế khó gặp trên giao diện, nhưng PA cùng trình độ khác chuyên ngành tương đương gộp chuyên ngành vào 1 PA nên không mất khả năng; (3) nhãn ô PA1 trong mã là "Trình độ chuyên môn tối thiểu", UI-SPEC ghi "Trình độ tối thiểu" (chênh chữ, không ảnh hưởng); (4) chỉ số tham khảo song song 10 kết nối p97,5 2638 ms giữ như đợt trước (không phải tiêu chí).
+
+## 3-R6. Kết luận đợt 3
+Không bug nào chạm giới hạn 3 lần kiểm, nên KHÔNG có `docs/BLOCKED-*.md`.
+
+**PASS** (không còn Critical/High/Medium; 3-L1, 3-L2 mức Low, không chặn). Điều phối viên có thể đóng gói bản Windows theo CLAUDE.md.
