@@ -1,6 +1,7 @@
 import { sql } from 'kysely';
 import { auditViewOf, countEmployeesUsing, countPlanningEntries } from '../../lib/code-list';
 import { conflict } from '../../lib/errors';
+import { blockIfUsed, countOf, newOutcome } from '../../lib/purge-helpers';
 import { registerSoftDeleteEntity } from '../../lib/soft-delete';
 
 export function registerDepartmentEntity(): void {
@@ -18,6 +19,12 @@ export function registerDepartmentEntity(): void {
     canRestore: async (tx, row) => {
       const { rows } = await sql`SELECT 1 FROM units WHERE id = ${row.unit_id} AND deleted_at IS NULL`.execute(tx);
       if (rows.length === 0) throw conflict('Đơn vị của khoa/phòng này đã bị xóa, hãy khôi phục đơn vị trước');
+    },
+    purge: async (tx, row) => {
+      const employees = await countOf(tx, sql<{ n: number }>`SELECT COUNT(*) AS n FROM employees WHERE department_id = ${row.id}`);
+      const planning = await countOf(tx, sql<{ n: number }>`SELECT COUNT(*) AS n FROM planning_entries WHERE department_id = ${row.id}`);
+      blockIfUsed(`Khoa/phòng "${row.name}"`, [[employees, 'hồ sơ nhân sự'], [planning, 'mục quy hoạch']]);
+      return newOutcome();
     },
     auditView: (row) => auditViewOf(row, { unitId: row.unit_id }),
   });

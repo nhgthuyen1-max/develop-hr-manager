@@ -1,11 +1,27 @@
+import { sql } from 'kysely';
 import { auditViewOf, countEmployeesUsing, countPlanningEntries, isSystemLookupRow } from '../../lib/code-list';
 import { conflict } from '../../lib/errors';
-import { registerSoftDeleteEntity } from '../../lib/soft-delete';
+import { blockIfUsed, countOf, countRecordsUsingLookupItem as countAllRecordsUsingLookupItem, newOutcome } from '../../lib/purge-helpers';
+import { DbRow, PurgeOutcome, registerSoftDeleteEntity, Tx } from '../../lib/soft-delete';
 import { countRecordsUsingLookupItem, formatCount } from '../functions/shared';
 import { LOOKUP_EMPLOYEE_FIELDS } from './columns';
 import { isLookupType, LOOKUP_TYPES } from './types';
 
 const typeLabel = (type: string): string => LOOKUP_TYPES.find((t) => t.type === type)?.label ?? type;
+
+/** Chặn xóa vĩnh viễn khi nhân sự, mục quy hoạch, tiêu chuẩn hoặc bản ghi (kể cả mục đã xóa mềm) còn dùng mục. */
+async function purgeLookup(tx: Tx, row: DbRow): Promise<PurgeOutcome> {
+  const column = isLookupType(row.type) ? LOOKUP_EMPLOYEE_FIELDS[row.type].column : null;
+  const count = (query: ReturnType<typeof sql<{ n: number }>>) => countOf(tx, query);
+  const isPosition = row.type === 'POSITION';
+  blockIfUsed(`Mục danh mục "${row.name}"`, [
+    [column ? await count(sql<{ n: number }>`SELECT COUNT(*) AS n FROM employees WHERE ${sql.ref(column)} = ${row.id}`) : 0, 'hồ sơ nhân sự'],
+    [isPosition ? await count(sql<{ n: number }>`SELECT COUNT(*) AS n FROM planning_entries WHERE position_id = ${row.id}`) : 0, 'mục quy hoạch'],
+    [isPosition ? await count(sql<{ n: number }>`SELECT COUNT(*) AS n FROM position_standards WHERE position_id = ${row.id}`) : 0, 'tiêu chuẩn chức vụ'],
+    [await countAllRecordsUsingLookupItem(tx, row.type, row.id), 'bản ghi'],
+  ]);
+  return newOutcome();
+}
 
 /** Mục danh mục chung; DELETE đi qua route lồng `/api/lookups/:type/:id` nên không có routePath. */
 export function registerLookupEntity(): void {
@@ -25,6 +41,7 @@ export function registerLookupEntity(): void {
     guardDelete: (row) => {
       if (isSystemLookupRow(row)) throw conflict('Mục hệ thống, không xóa được');
     },
+    purge: purgeLookup,
     auditView: (row) => auditViewOf(row, { type: row.type }),
   });
 }

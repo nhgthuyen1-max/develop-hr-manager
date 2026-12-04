@@ -456,7 +456,7 @@ QH-US1: B01, B04, U01, F03 · QH-US2: B01, B02, B03, U01, F02 · QH-US3: B05, B0
 - [x] CS-B03 — Nguồn MGMT_CERT không cần xếp bậc + chặn đổi nguồn đang dùng
   Phụ thuộc: CS-B01 | Agent: coder | File: `backend/src/modules/planning/criteria.ts`, `backend/tests/criteria-sources.test.ts` | Ước lượng: S
   Xong khi: PUT MGMT_CERT không có `ranks` → 200; đổi `fieldId` khi tiêu chuẩn đang dùng chứng chỉ của danh mục cũ → 409 `SOURCE_IN_USE` (nêu số chức vụ), không đổi gì; PRO/POLITICAL hoạt động như cũ.
-- [ ] CS-B04 — Xóa vĩnh viễn từ Thùng rác
+- [x] CS-B04 — Xóa vĩnh viễn từ Thùng rác
   Phụ thuộc: CS-B01 (CHECK `PURGE`) | Agent: coder | File: `backend/src/lib/soft-delete.ts`, `backend/src/modules/trash/routes.ts`, `backend/src/modules/{employees,records,functions,lookups,units,departments,library,planning}/entity.ts`, `backend/src/modules/audit/routes.ts`, `backend/src/db/schema.ts` (`AuditAction`), `backend/tests/trash-purge.test.ts` | Ước lượng: L
   Xong khi: CS-US3 đạt cả 2 bước, token có phạm vi riêng (dùng token xóa mềm → 400), 404/403/503/CSRF; mỗi loại có 1 test xóa thành công kiểm tra DB không còn dòng con và tệp trên đĩa đã bị xóa; mỗi quy tắc chặn có test 409 và dữ liệu không đổi; audit `PURGE` có đủ dữ liệu, lọc được `?action=PURGE`; sau mỗi test `foreign_key_check` rỗng; test thùng rác và xóa 2 bước cũ vẫn xanh.
 - [ ] CS-U01 — Cập nhật UI-SPEC

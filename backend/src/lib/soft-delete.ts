@@ -2,7 +2,8 @@ import { sql, Transaction } from 'kysely';
 import { getDb } from '../db/connection';
 import type { Database } from '../db/schema';
 import { audit, AuditData } from './audit';
-import { badRequest, notFound } from './errors';
+import { badRequest, conflict, notFound } from './errors';
+import type { StorageKind } from './files';
 
 export type DbRow = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 export type Tx = Transaction<Database>;
@@ -27,10 +28,27 @@ export interface SoftDeleteEntity {
   onDelete?: (tx: Tx, row: DbRow, actorId: number) => Promise<void>;
   /** Chạy trong transaction khôi phục; ném lỗi 409 nếu không khôi phục được. */
   canRestore?: (tx: Tx, row: DbRow) => Promise<void>;
+  /**
+   * Xóa vĩnh viễn (chỉ từ Thùng rác), chạy trong transaction TRƯỚC khi xóa dòng chính: ném lỗi 409 nếu còn dữ liệu
+   * khác tham chiếu tới mục, ngược lại xóa các dòng con "sở hữu" và trả số lượng + tệp trên đĩa cần xóa.
+   */
+  purge?: (tx: Tx, row: DbRow) => Promise<PurgeOutcome>;
   /** Dữ liệu ghi vào nhật ký (trước khi xóa / sau khi khôi phục). */
   auditView: (row: DbRow) => AuditData;
   /** Nhân sự liên quan (để nhật ký lọc theo nhân sự). */
   employeeId?: (row: DbRow) => number | null;
+}
+
+/** Tệp trên đĩa phải xóa SAU KHI transaction xóa vĩnh viễn thành công. */
+export interface StoredFileRef {
+  kind: StorageKind;
+  uuid: string;
+}
+
+/** Kết quả xóa vĩnh viễn: số dòng con đã xóa theo (khóa ổn định, xem PURGE_CHILD_LABEL) và các tệp cần xóa. */
+export interface PurgeOutcome {
+  children: Record<string, number>;
+  files: StoredFileRef[];
 }
 
 const registry = new Map<string, SoftDeleteEntity>();
@@ -98,4 +116,56 @@ export async function restoreRow(tx: Tx, def: SoftDeleteEntity, row: DbRow, acto
     employeeId: def.employeeId?.(row) ?? null,
     after: def.auditView(row),
   });
+}
+
+/** Phạm vi token xóa vĩnh viễn, tách khỏi token xóa mềm (cùng `entity` sẽ không dùng lẫn được). */
+export const purgeScopeOf = (entity: string): string => `purge:${entity}`;
+
+const isForeignKeyViolation = (err: unknown): boolean => (err as { code?: unknown } | null)?.code === 'SQLITE_CONSTRAINT_FOREIGNKEY';
+
+/**
+ * Xóa vĩnh viễn trong transaction của người gọi: purge (kiểm tra tham chiếu → xóa dòng con) → xóa dòng chính → audit PURGE.
+ * Còn tham chiếu mà hook chưa bắt được thì ràng buộc FK của DB báo lỗi và được đổi thành 409.
+ */
+export async function purgeRow(tx: Tx, def: SoftDeleteEntity, row: DbRow, actorId: number): Promise<PurgeOutcome> {
+  if (!def.purge) throw conflict('Loại này chưa hỗ trợ xóa vĩnh viễn');
+  def.guardDelete?.(row);
+  let outcome: PurgeOutcome;
+  try {
+    outcome = await def.purge(tx, row);
+    await sql`DELETE FROM ${sql.table(def.table)} WHERE id = ${row.id}`.execute(tx);
+  } catch (err) {
+    if (isForeignKeyViolation(err)) throw conflict('Mục vẫn đang được dữ liệu khác tham chiếu, không thể xóa vĩnh viễn');
+    throw err;
+  }
+  await audit(tx, {
+    userId: actorId,
+    action: 'PURGE',
+    entity: def.entity,
+    entityId: row.id,
+    employeeId: def.employeeId?.(row) ?? null,
+    before: def.auditView(row),
+    after: { children: outcome.children, files: outcome.files.length },
+  });
+  return outcome;
+}
+
+class PurgePreview extends Error {
+  constructor(readonly row: DbRow, readonly outcome: PurgeOutcome) {
+    super('purge-preview');
+  }
+}
+
+/** Chạy thử xóa vĩnh viễn rồi ROLLBACK để biết tác động (và lỗi 409) mà không đổi dữ liệu. */
+export async function previewPurge(def: SoftDeleteEntity, id: number, actorId: number): Promise<{ row: DbRow; outcome: PurgeOutcome }> {
+  try {
+    await getDb().transaction().execute(async (tx) => {
+      const row = await loadRow(tx, def, id, true);
+      throw new PurgePreview(row, await purgeRow(tx, def, row, actorId));
+    });
+  } catch (err) {
+    if (err instanceof PurgePreview) return { row: err.row, outcome: err.outcome };
+    throw err;
+  }
+  throw new Error('Không thể xảy ra: chạy thử xóa vĩnh viễn luôn ném PurgePreview');
 }

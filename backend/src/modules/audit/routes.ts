@@ -13,7 +13,7 @@ const idParam = z.coerce.number().int().positive('id không hợp lệ');
 const auditQuerySchema = z.object({
   entity: z.string().trim().min(1).optional(),
   action: z
-    .enum(['CREATE', 'UPDATE', 'DELETE', 'RESTORE', 'LOGIN_FAILED', 'BACKUP', 'IMPORT', 'IMPORT_ROLLBACK'])
+    .enum(['CREATE', 'UPDATE', 'DELETE', 'RESTORE', 'LOGIN_FAILED', 'BACKUP', 'IMPORT', 'IMPORT_ROLLBACK', 'PURGE'])
     .optional(),
   userId: idParam.optional(),
   employeeId: idParam.optional(),

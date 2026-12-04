@@ -1,5 +1,6 @@
 import { sql } from 'kysely';
 import { conflict } from '../../lib/errors';
+import { newOutcome, purgeRecordDependents } from '../../lib/purge-helpers';
 import { DbRow, registerSoftDeleteEntity, Tx } from '../../lib/soft-delete';
 import { recordAuditView } from './service';
 
@@ -30,6 +31,11 @@ export function registerRecordEntity(): void {
         JOIN functions f ON f.id = r.function_id JOIN employees e ON e.id = r.employee_id WHERE r.id = ${row.id}`) as DbRow;
       if (parents.function_deleted) throw conflict('Chức năng chứa bản ghi đã bị xóa, hãy khôi phục chức năng trước');
       if (parents.employee_deleted) throw conflict('Hồ sơ nhân sự đã bị xóa, hãy khôi phục hồ sơ trước');
+    },
+    purge: async (tx, row) => {
+      const outcome = newOutcome();
+      await purgeRecordDependents(tx, outcome, sql`id = ${row.id}`);
+      return outcome;
     },
     auditView: recordAuditView,
     employeeId: (row) => row.employee_id,
