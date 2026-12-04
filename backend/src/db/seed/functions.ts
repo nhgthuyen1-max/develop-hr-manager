@@ -10,6 +10,8 @@ export interface FieldSpec {
   type: 'text' | 'number' | 'date' | 'catalog' | 'checkbox' | 'file' | 'lookup';
   required?: boolean;
   filterable?: boolean;
+  /** Mặc định: 4 trường đầu hiện ở bảng; đặt tường minh để ghi đè. */
+  showInList?: boolean;
   /** Tên danh mục riêng (khớp `catalogs[].name`) cho trường kiểu danh mục. */
   catalog?: string;
   /** Loại danh mục chung cho trường kiểu `lookup`. */
@@ -59,8 +61,8 @@ export const DEFAULT_FUNCTIONS: FunctionSpec[] = [
       date('tu_ngay', 'Từ ngày', { required: true }),
       date('den_ngay', 'Đến ngày'),
       text('noi_cong_tac', 'Nơi công tác', { required: true }),
-      lookup('chuc_vu', 'Chức vụ', 'POSITION', { required: true }),
-      lookup('chuc_danh', 'Chức danh', 'PROFESSIONAL_TITLE'),
+      lookup('chuc_vu', 'Chức vụ', 'POSITION', { required: true, showInList: true }),
+      lookup('chuc_danh', 'Chức danh', 'PROFESSIONAL_TITLE', { showInList: true }),
       text('so_qd', 'Số QĐ'),
       date('ngay_qd', 'Ngày QĐ'),
     ],

@@ -331,3 +331,84 @@ Tồn đọng (Low, không chặn): L3 (xóa/bỏ cấp bậc chức vụ đang 
 **PASS** cho backend Quy hoạch – Bổ nhiệm (không còn Critical/High/Medium).
 
 Vòng kiểm: M1, M2, M3, L1, L2 = 2/3, đã đạt và đóng. L3, L4 = 1/3 (không kiểm lại, tồn đọng). L5 mới 1/3. Chưa bug nào chạm 3 lần nên KHÔNG có `docs/BLOCKED-*.md`.
+
+---
+
+# QH-F. Kiểm thử + review frontend Quy hoạch – Bổ nhiệm (QH-F01..F10)
+
+Phạm vi: commit `a4d5945`..`ea2597c` (83 tệp frontend, +7.012 dòng), đối chiếu `docs/PLAN-QUY-HOACH.md` mục 6.3, `docs/UI-SPEC.md` mục 15 (gồm microcopy 15.16, phân quyền ADMIN/USER, xóa 2 bước, 400/409, 15.18 M1–M14) và `docs/FRONTEND-NOTES.md` (mục QH). Người kiểm: tester. Lần kiểm: 1/3 cho mọi lỗi dưới đây. Không sửa code ứng dụng; chỉ thêm `frontend/src/qa-planning.test.tsx`.
+
+## QH-F-1. Kết luận
+
+**PASS** (không còn Critical/High). Có 1 lỗi Medium (QH-F-M1, lệch UI-SPEC 15.12 do seed `showInList=false`) và 9 lỗi Low (QH-F-L1..L9). Khuyến nghị coder sửa QH-F-M1 trước khi đưa cho người dùng thật. Không có bug nào chạm giới hạn 3 lần kiểm nên KHÔNG có `docs/BLOCKED-*.md`.
+
+## QH-F-2. Kết quả chạy thật (Node 22, Linux)
+
+| Lệnh | Kết quả |
+|------|---------|
+| `npm test` (backend) | 40 tệp, 642 test xanh |
+| `npm test` (frontend, trước khi thêm test QA) | 35 tệp, 379 test xanh |
+| `npm test` (frontend, sau khi thêm `qa-planning.test.tsx`) | 36 tệp, 410 xanh + 2 `expected fail` (QH-F-L1, QH-F-L2), 0 đỏ |
+| `npm run lint` | 0 lỗi (đã chạy lại sau khi thêm test QA; bắt được 1 import thừa trong test QA, đã sửa) |
+| `npm run typecheck` (backend + frontend) | 0 lỗi |
+| `npm run build` | Đạt. Cảnh báo: `index-*.js` 690 kB (204 kB gzip) > 500 kB, không tách mã (Low, mạng LAN nội bộ) |
+| `npm run test:e2e -w frontend` (Playwright, build mới) | 15/15 xanh (6 `planning.spec.ts` + 9 `smoke.spec.ts`), 24 s |
+
+Test QA mới (`frontend/src/qa-planning.test.tsx`, 33 test): biên nhiệm kỳ (12 ca: 2000/2100, 10 năm, đảo ngược, rỗng, chữ, âm, 5 chữ số, số thập phân), biên tệp thư viện (10 ca: 10 MB đúng/vượt, 0 byte, đuôi hoa, `.pdf.exe`, không đuôi, `qd.`), axe (không vi phạm) cho `/appointment/review` (2 tab), `/planning`, `/library`, `/planning/pending` (2 chế độ), `/admin/position-standards` (2 tab), phân quyền (USER → trang 403 và không gọi API tiêu chuẩn; USER không có Gán chức vụ/Đổi tên/Xóa), hồi quy tab QTCT. `it.fails` cho QH-F-L1, QH-F-L2: coder sửa xong thì test đỏ và phải đổi `it.fails` thành `it`. Đã chạy riêng hai test này ở dạng `it` để xác nhận chúng đỏ đúng lý do (không phải lỗi dựng test).
+
+## QH-F-3. Đối chiếu PLAN 6.3 và UI-SPEC 15
+
+| Task / hạng mục | Kết luận |
+|-----------------|----------|
+| QH-F01 route + sidebar | Đạt: 5 route; `/admin/position-standards` trong `RequireAdmin`; nhóm "QUY HOẠCH – BỔ NHIỆM" cho mọi vai trò, "Tiêu chuẩn chức vụ" chỉ ADMIN; `/planning` dùng `end` nên không sáng ở `/planning/pending`; mục "Chuẩn hóa chức vụ cũ" + huy hiệu chữ, ẩn khi 0 hoặc 409 |
+| QH-F02 trường `lookup` | Đạt: FieldModal, FieldInput/Display (Combobox, "(đã ẩn)/(đã xóa)"), lọc + chip, thống kê, buildZod. Nhưng xem QH-F-M1 (cột Chức vụ không hiện ở bảng QTCT) |
+| QH-F03 cấp bậc, `KHONG`, trạng thái chuyển đổi | Đạt: cột Cấp bậc chỉ ở Chức vụ, `KHONG` khóa ẩn/xóa/cấp + chip "Mục hệ thống", thẻ `ConversionsCard` đủ 4 trạng thái, nhãn khóa `details` khớp `qtct-chuc-vu.ts` (M2). Lệch nhỏ: QH-F-L3, QH-F-L6 |
+| QH-F04 thư viện + LibraryPicker | Đạt: tìm không dấu, trùng → thông báo + chọn tệp cũ, kiểm đuôi/cỡ/rỗng phía client, ADMIN đổi tên/xóa 2 bước, USER không thấy Đổi tên/Xóa. Lệch nhỏ: QH-F-L2, QH-F-L8 |
+| QH-F05 tab Quy hoạch | Đạt: 3/3 khóa nhưng vẫn focus được + giải thích hiện sẵn (khác nhau theo vai trò), LEFT khóa, 400/409 đúng chỗ (`PLANNING_DUPLICATE` ở cả hai ô, `PLANNING_LIMIT` ở đầu modal + làm mới, `VERSION_CONFLICT` → hộp 5.5), không đổi → toast "Không có thay đổi để lưu.", 503 giữ dữ liệu + Thử lại |
+| QH-F06 `/planning` | Đạt: bộ lọc trên URL, "Chỉ còn hiệu lực" mặc định (M12; URL dùng `activeOnly=0` thay vì `activeOnly=1` như 15.11 — đã ghi ở FRONTEND-NOTES), thêm theo Mã CBVC (tối đa 20, 404, LEFT, 3/3), phân trang |
+| QH-F07 tiêu chuẩn + nguồn | Đạt: chỉ mục đã xếp bậc, radio chứng chỉ 3 chế độ, cấp liền kề tính ở client (M13), Switch khóa ở cấp thấp nhất, xung đột phiên bản, hộp xác nhận đổi nguồn, nguồn hỏng, USER → `/403`. |
+| QH-F08 Rà soát | Đạt: 2 tab theo mock A–N, tham số URL + tự rà soát, banner dòng chờ/ngày sai/chưa khai báo (ADMIN thấy liên kết, USER thấy câu hướng dẫn), `POSITION_NO_RANK`/404, xuất Excel (tên theo header), focus vào tiêu đề kết quả, icon + chữ cho mọi trạng thái. Lệch: QH-F-L1, QH-F-L7 |
+| QH-F09 Chuẩn hóa chức vụ cũ | Đạt: 2 chế độ, tìm, phân trang, gán hàng loạt nêu số dòng, `PENDING_COUNT_MISMATCH` → tải lại + toast kèm `actualCount`, USER chỉ xem, "Đã chuẩn hóa xong" + gợi ý ADMIN, 409 chưa chuyển đổi. M10: vẫn cho chọn "Không" kèm giải thích (đúng quyết định) |
+| QH-F10 ADMIN-GUIDE + E2E | E2E 6 kịch bản xanh, nội dung 13.1–13.6 đủ các ý của "Xong khi". Lệch nhỏ: QH-F-L9 |
+| Phân quyền | Đạt: USER không có menu/route/nút của ADMIN; liên kết sang màn hình ADMIN chỉ hiện với ADMIN (Rà soát, Chuẩn hóa, LookupInput); `ConfirmDeleteDialog` luôn gọi backend (`planningEntry`/`libraryFile` ánh xạ đúng `routePath`); backend vẫn là chốt chặn thật (đã PASS ở QH-BE) |
+| Xóa 2 bước | Đạt: `confirmText` lấy từ backend (số id cho `planningEntry`/`libraryFile`), 409 ở hộp 1 ẩn "Tiếp tục", `details.criterion` → liên kết "Mở Nguồn tiêu chí". Câu toast xóa khác spec: QH-F-L4 |
+| 400/409 | Đạt (đã đối chiếu mã lỗi/khóa `details` với backend: `PLANNING_LIMIT`, `PLANNING_DUPLICATE`, `POSITION_NO_RANK`, `PENDING_COUNT_MISMATCH.details.actualCount`, `fieldMap.*`, `ranks`, `certItemIds`, `criterion`) |
+| Bảo mật | Không thấy `dangerouslySetInnerHTML`/`eval`; mọi giá trị người dùng/backend render qua React (tự escape); `href` chỉ ghép số id từ API; CSRF: `apiFetch` và `uploadWithProgress` đều gửi header chống CSRF; không có secret trong mã |
+| Hiệu năng | Không có truy vấn trong vòng lặp; tab Quy hoạch/QTCT tải lazy; lọc/phân trang phía server ở `/planning`, `/library`, `/planning/pending`. Nhược: `findLibraryItem` duyệt tối đa 20 trang × 100 chỉ khi tệp trùng/đổi tên xung đột (chấp nhận được); bundle không tách |
+
+## QH-F-4. Câu hỏi riêng: seed đặt `showInList=false` cho cột Chức vụ của QTCT có làm lệch yêu cầu không?
+
+**Có, lệch UI-SPEC 15.12 (Medium).** Bằng chứng:
+- `backend/src/db/seed/function-insert.ts:31` đặt `show_in_list = index < 4 ? 1 : 0`; `chuc_vu` là trường thứ 5 của `qua_trinh_cong_tac` (`backend/src/db/seed/functions.ts:62`). Đã truy vấn DB cài mới do e2e tạo: `loai`, `tu_ngay`, `den_ngay`, `noi_cong_tac` = 1; `chuc_vu`, `chuc_danh`, `so_qd`, `ngay_qd` = 0.
+- UI-SPEC 15.12 yêu cầu bảng QTCT có cột **Chức vụ** và **Chức danh**; dòng chờ hiện chip "⚠ Chưa chọn chức vụ" kèm "Ghi cũ: …" **trong ô Chức vụ**. Trong `RecordTab.tsx` chip chỉ được dựng khi cột Chức vụ có trong `listFields` (= trường `showInList`), nên với seed mặc định chip không bao giờ hiện; chỉ còn banner "N dòng chưa chọn chức vụ" và dấu ⚠ ở nhãn tab.
+- Trang **xem** hồ sơ (`readOnly`) không có hộp Sửa, nên người dùng không có cách nào thấy chức vụ của từng giai đoạn công tác (dữ liệu trọng tâm của tính năng rà soát). Chỉ còn mở hộp Sửa ở trang sửa.
+- DB nâng cấp (chuyển đổi, `qtct-chuc-vu.ts:202`) tạo `chuc_vu_ghi_cu` với `showInList: true` nhưng `chuc_vu` giữ nguyên `show_in_list = 0`. Sau khi ADMIN gán hàng loạt, bảng vẫn chỉ hiện văn bản ghi cũ và không hiện giá trị vừa chuẩn hóa, nên người dùng không thấy kết quả thao tác.
+- FRONTEND-NOTES ghi "hiện trong form sửa" như một mặc định, không nêu đây là lệch spec.
+- Không phải lỗi logic frontend; gốc là backend (seed + chuyển đổi). Test ghi nhận hành vi hiện tại: `qa-planning.test.tsx` › "seed showInList=false…".
+
+## QH-F-5. Danh sách phát hiện
+
+Không có Critical/High. "Lần kiểm" = số lần đã kiểm bug đó (tối đa 3).
+
+| ID | Mức | Vị trí | Vấn đề | Cách tái hiện | Gợi ý sửa | Lần kiểm |
+|----|-----|--------|--------|---------------|-----------|----------|
+| QH-F-M1 (**Đã sửa**) | Medium | `backend/src/db/seed/function-insert.ts:31`, `seed/functions.ts:62-63`, `conversions/qtct-chuc-vu.ts:202-207` (nguồn); hệ quả ở `frontend/src/features/dynamic/RecordTab.tsx:55-71` | Cột Chức vụ (và Chức danh) của QTCT không hiện ở bảng; chip "Chưa chọn chức vụ" + "Ghi cũ" (15.12) không bao giờ hiện; trang xem hồ sơ không thấy chức vụ; sau chuyển đổi chỉ thấy "Chức vụ (ghi cũ)". Chi tiết ở QH-F-4 | Cài mới (`npm run seed`), mở hồ sơ có dòng QTCT → bảng chỉ có Loại/Từ ngày/Đến ngày/Nơi công tác. `node` đọc `function_fields` của `qua_trinh_cong_tac`: `chuc_vu.show_in_list = 0`. Test: `npx vitest run src/qa-planning.test.tsx -t "showInList"` | Seed: cho `lookup('chuc_vu', …)` `showInList: true` (thêm cờ `showInList` vào `FieldSpec`, thay `index < 4`); `005_planning`/chuyển đổi: đặt `show_in_list = 1` cho `chuc_vu` (và `chuc_danh`) khi chuyển đổi; DB đã chuyển đổi: một migration nhỏ hoặc hướng dẫn ADMIN bật "Hiện ở bảng" trong ADMIN-GUIDE 13.3. Đổi test QA sang khẳng định cột có hiện | 1/3 |
+| QH-F-L1 (**Đã sửa**) | Low | `frontend/src/pages/appointment/ReviewPage.tsx:62-65` (`StandardSummary.lowerRank`) và `:100-104` (`lowerRank` gợi ý) | Cấp liền kề tính cả chức vụ **đã xóa** (`useLookupItems` gọi `includeDeleted=true`). Backend `loadPositions` (`appointment/loader.ts:87`) bỏ chức vụ đã xóa, nên "Cấp liền kề thấp hơn: cấp 2" và dòng "Kinh nghiệm cấp liền kề: … cấp ≥ 2" trong "Tiêu chuẩn áp dụng" có thể sai so với kết quả thật | Danh mục có "Phó trưởng khoa" cấp 2 đã xóa + "Điều dưỡng trưởng" cấp 1; rà soát Trưởng khoa (cấp 3): trang ghi cấp ≥ 2, backend dùng r' = 1. Test `it.fails` "Rà soát: Cấp liền kề…" | Lọc `!item.deleted` ở hai `reduce`; tốt hơn là backend trả sẵn `lowerRank` trong `standard` | 1/3 |
+| QH-F-L2 (**Đã sửa**) | Low | `frontend/src/pages/employees/planning/PlanningEntryModal.tsx:205-210` + `components/ui/LibraryPicker.tsx` | `LibraryPickerDialog` (portal) là con theo cây React của `<form>` quy hoạch; phím Ctrl+S trong hộp "Chọn tệp quyết định" nổi bọt lên `onKeyDown` của form và chạy `submit()` (lưu/kiểm tra form phía sau). Lỗi cùng loại với ghi chú F07 về bản ghi lồng | Mở modal Thêm quy hoạch → "Chọn tệp từ thư viện…" → gõ Ctrl+S trong ô tìm → form phía sau hiện lỗi "Chọn chức vụ quy hoạch" (hoặc lưu thật nếu đã nhập đủ). Test `it.fails` "Ctrl+S trong hộp…" | Ở `onKeyDown` của form kiểm `event.currentTarget.contains(event.target as Node)`; hoặc dừng nổi bọt `keydown` ở `Modal` | 1/3 |
+| QH-F-L3 | Low | `frontend/src/pages/admin/lookups/ItemModal.tsx` (nhánh tạo chức vụ: `createGroupItem` rồi `updateGroupItem`) | Tạo chức vụ kèm cấp bậc là 2 request không nguyên tử. Nếu PATCH cấp lỗi (503, 400…), chức vụ đã tạo nhưng modal vẫn ở chế độ "Thêm" và danh sách không làm mới; bấm Lưu lần nữa → POST lần hai → 409 trùng mã | Giả lập PATCH lỗi sau khi POST 201 (đọc mã; không tái hiện bằng backend thật vì PATCH hợp lệ luôn qua) | Khi PATCH lỗi: gọi `onSaved()` làm mới danh sách và chuyển modal sang chế độ Sửa chức vụ vừa tạo; hoặc cho backend nhận `rankLevel` ở POST (FRONTEND-NOTES đã ghi) | 1/3 |
+| QH-F-L4 | Low | `components/ui/ConfirmDeleteDialog.tsx:79` | Toast sau xóa là câu chung "Đã xóa … khỏi danh sách. Có thể khôi phục từ Thùng rác." Spec 15.9 yêu cầu "Đã xóa mục quy hoạch. Tệp trong thư viện được giữ nguyên." (và 15.10 cho tệp). Tiêu đề hộp xóa quy hoạch cũng dài ("Xóa quy hoạch Trưởng khoa — Khoa Nội?") | ADMIN xóa 1 mục quy hoạch, đọc toast | Cho `ConfirmDeleteDialog` nhận `successMessage` tùy chọn; truyền câu theo 15.9/15.10 | 1/3 |
+| QH-F-L5 | Low | `ReviewTable.tsx`, `PlanningListPage.tsx`, `PositionStandardsPage.tsx`, `LibraryPage.tsx`, `PendingWorkHistoryPage.tsx` | Các hạng mục responsive của UI-SPEC 15 chưa làm (đã ghi ở FRONTEND-NOTES, chấp nhận có điều kiện): thẻ cho < 640 px ở tab Chưa đạt, rút gọn cột "Quy hoạch" 1024–1279, Combobox "Chức vụ" thay danh sách < 1280, nút Lưu dính đáy < 640, bộ lọc gập "Bộ lọc (n)", ẩn cột Loại/Kích thước ở `/library`, cột dính trái, thẻ ở `/planning/pending` < 640. Chỉ còn cuộn ngang | Thu hẹp cửa sổ < 640 px | Làm ở một đợt riêng nếu người dùng dùng điện thoại; với máy tính văn phòng LAN không chặn | 1/3 |
+| QH-F-L6 | Low | `pages/admin/lookups/LookupsPage.tsx` (cột Cấp bậc) | UI-SPEC 15.6: cột Cấp bậc sắp xếp được (`aria-sort`), mặc định theo Thứ tự. Hiện cột không có điều khiển sắp xếp | Mở Danh mục › Chức vụ | Thêm sắp xếp client cho cột Cấp bậc | 1/3 |
+| QH-F-L7 | Low | `ReviewPage.tsx:114-123` (`submitted` khởi tạo một lần từ URL) | Điều hướng trong ứng dụng đổi tham số URL của `/appointment/review` không đồng bộ lại trạng thái: đã kiểm bằng `router.navigate` sang `?positionId=2…` hoặc sang `/appointment/review` trần (bấm lại mục menu) thì kết quả cũ vẫn hiện, lệch URL hiện tại. Bình thường không gặp vì `run()` dùng `replace` và không có liên kết nội bộ nào mang tham số vào trang này | Đang ở `/appointment/review?positionId=3&departmentId=1` có kết quả → bấm mục menu "Rà soát tiêu chuẩn" → URL trống nhưng kết quả cũ còn nguyên | Suy `submitted` từ `useSearchParams` (nguồn duy nhất) thay vì state riêng | 1/3 |
+| QH-F-L8 | Low | `components/ui/LibraryPicker.tsx` (prop `missing`), `PlanningEntryModal.tsx:230` | Trạng thái "Tệp đã bị xóa khỏi thư viện" (15.10b) có trong `LibraryPicker` nhưng không nơi nào truyền `missing`. Thực tế gần như không xảy ra vì backend chặn xóa tệp đang dùng (409) và DTO chỉ trả `libraryFile: null` | Đọc mã | Bỏ prop chết, hoặc nối khi backend trả cờ | 1/3 |
+| QH-F-L9 (**Đã sửa**) | Low | `docs/ADMIN-GUIDE.md` (dòng 308, 338; 13.2–13.3) | (a) Mục "13. Quy hoạch – Bổ nhiệm" đặt **trước** mục "12. Danh sách kiểm tra định kỳ" (thứ tự 11 → 13 → 12). (b) Chưa nói rõ: gỡ cấp bậc/xóa chức vụ đang có mục quy hoạch không bị chặn và khiến người đó biến mất khỏi rà soát (QH-BE-L3, backend REVIEW đề nghị ghi vào ADMIN-GUIDE); modal Cấp bậc chỉ nói "các mục quy hoạch cũ vẫn giữ". (c) Chưa nêu rằng cột "Chức vụ" của QTCT mặc định không hiện (liên quan QH-F-M1) | Đọc tài liệu | Đổi số thành 12/13 (hoặc đưa mục 13 xuống cuối), thêm 2 ý còn thiếu | 1/3 |
+
+Ghi chú không tính lỗi: (1) bundle một tệp 690 kB; (2) `ItemModal` cho chọn "Không" khi gán hàng loạt (M10) kèm giải thích — đúng quyết định hiện hành, nhưng rủi ro "chưa biết → không giữ chức vụ" vẫn còn, nên ADMIN-GUIDE nên khuyến cáo; (3) combobox "Ghi cũ" ở chế độ Theo dòng chỉ tải 100 nhóm đầu (đã ghi ở FRONTEND-NOTES; nút "Xem dòng" vẫn mở được mọi nhóm).
+
+## QH-F-6. Ghi chú vòng kiểm
+
+- Lần kiểm QH-F-M1, L1–L9: **1/3**, tất cả đang mở. Chưa bug nào chạm 3 lần nên KHÔNG có `docs/BLOCKED-*.md`.
+- Đề nghị coder: QH-F-M1 (backend seed + chuyển đổi, kèm đổi test QA), rồi QH-F-L1, L2 (đổi `it.fails` thành `it`), L4, L9; các mục còn lại tùy thời gian.
+- Chưa kiểm được: hiển thị thật trên trình duyệt ở các điểm gãy responsive và tương phản màu (axe trong jsdom không đo `color-contrast`); e2e chỉ chạy Chromium.
+
+**PASS** cho frontend Quy hoạch – Bổ nhiệm (không còn Critical/High).

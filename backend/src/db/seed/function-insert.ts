@@ -28,7 +28,7 @@ export async function insertFunctionSpec(tx: Kysely<Database>, spec: FunctionSpe
         required: field.required ? 1 : 0,
         sort_order: index + 1,
         filterable: field.filterable ? 1 : 0,
-        show_in_list: index < 4 ? 1 : 0,
+        show_in_list: (field.showInList ?? index < 4) ? 1 : 0,
         options: JSON.stringify({
           ...field.options,
           ...(field.catalog ? { catalogId: catalogIds.get(field.catalog) } : {}),

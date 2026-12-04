@@ -203,7 +203,7 @@ export function PlanningEntryModal({ employee, entry, onClose }: Props) {
             void submit();
           }}
           onKeyDown={(event) => {
-            if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+            if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's' && event.currentTarget.contains(event.target as Node)) {
               event.preventDefault();
               void submit();
             }

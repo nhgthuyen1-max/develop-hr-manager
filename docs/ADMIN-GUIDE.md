@@ -305,6 +305,15 @@ Mở một hồ sơ nhân sự, chọn tab **Chứng chỉ hành nghề**, **Th�
 
 Nếu việc nhập gặp sự cố giữa chừng, hãy xem bảng trạng thái ở mục 8.9.
 
+## 12. Danh sách kiểm tra định kỳ cho ADMIN
+
+- Hằng tuần: xem **Hệ thống** để bảo đảm bản sao lưu hằng ngày vẫn được tạo; chép một bản ra nơi an toàn.
+- Khi có người nghỉ việc: **Khóa** tài khoản (không xóa) để giữ lịch sử.
+- Trước khi đổi/xóa trường hoặc danh mục: xem phần tác động ở hộp xóa, tải lại biểu mẫu Excel mới sau khi đổi.
+- Trước khi nhập tệp lớn: báo mọi người, chọn ngoài giờ cao điểm, và chắc chắn bản sao lưu gần nhất ở mục **Hệ thống** hợp lệ.
+- Sau mỗi lần nhập: rà phần **Lịch sử nhập** và **Nhật ký** (hành động Nhập Excel / Hoàn tác nhập Excel).
+- Sau khi thay đổi cấp bậc, nguồn hoặc tiêu chuẩn: chạy lại **Rà soát** một chức vụ mẫu để kiểm tra kết quả (mục 13).
+
 ## 13. Quy hoạch – Bổ nhiệm (bản 1.1)
 
 ### 13.1 Kiểu trường "Danh mục hệ thống"
@@ -314,6 +323,7 @@ Nếu việc nhập gặp sự cố giữa chừng, hãy xem bảng trạng thá
 
 ### 13.2 Cấp bậc chức vụ và mục "Không"
 - Vào **Danh mục › Chức vụ**: mỗi chức vụ có cột **Cấp bậc** (1–20; **1 là thấp nhất**, ví dụ Điều dưỡng trưởng = 1, Phó trưởng khoa = 2, Trưởng khoa = 3). Chức vụ chưa có cấp bậc **không dùng được** để quy hoạch, đặt tiêu chuẩn hoặc rà soát; trang hiện dòng "N chức vụ chưa có cấp bậc".
+- Gỡ cấp bậc hoặc xóa một chức vụ đang có mục quy hoạch **không bị chặn**: các mục quy hoạch cũ vẫn được giữ, nhưng người đó sẽ **biến mất khỏi Rà soát** của chức vụ ấy (chức vụ không còn cấp bậc/đã xóa không được rà soát). Trước khi gỡ hoặc xóa, hãy kiểm tra ở trang **Quy hoạch** xem còn ai quy hoạch chức vụ đó.
 - Mục **Không** là mục hệ thống: không có cấp bậc, **không ẩn, không xóa** được. Dùng khi một dòng Quá trình công tác không giữ chức vụ nào.
 
 ### 13.3 Chuyển đổi dữ liệu Quá trình công tác (một lần khi nâng cấp)
@@ -321,7 +331,8 @@ Nếu việc nhập gặp sự cố giữa chừng, hãy xem bảng trạng thá
 2. Nâng cấp bản cài (hệ thống tự sao lưu trước khi chuyển đổi).
 3. Vào **Hệ thống › Chuyển đổi dữ liệu** để đọc trạng thái: *Đã chuyển đổi*, *Bỏ qua*, *Không cần*, *Lỗi*; bấm xem chi tiết để biết số dòng.
 4. Vào **Chuẩn hóa chức vụ cũ** (menu Quy hoạch – Bổ nhiệm; có số chuỗi còn chờ): chế độ **Theo ghi cũ** gom các dòng cùng văn bản gốc; bấm **Gán chức vụ…**, chọn chức vụ, xác nhận "Gán cho N dòng". Thao tác ghi thẳng vào hồ sơ và có Nhật ký. Nếu số dòng đã đổi trong lúc bạn thao tác, hệ thống tải lại danh sách và báo số dòng còn lại — kiểm tra rồi gán lại. Chế độ **Theo dòng** để mở từng dòng sửa tay (mở ở thẻ mới). Người dùng thường chỉ xem và sửa từng dòng, không gán hàng loạt.
-5. Khi hiện **"Đã chuẩn hóa xong"**, bạn có thể xóa trường **Chức vụ (ghi cũ)** ở Chức năng › Quá trình công tác (xóa 2 bước, khôi phục được từ Thùng rác).
+5. Cột **Chức vụ** và **Chức danh** của bảng Quá trình công tác mặc định **hiện ở bảng** (cài mới và DB chuyển đổi bằng bản này). Với DB đã chuyển đổi bằng bản cũ, cột này đang ẩn: vào **Chức năng › Quá trình công tác › Trường**, sửa trường **Chức vụ** (và **Chức danh**) rồi bật **Hiện ở bảng**; nếu không, dòng chờ không hiện nhãn "Chưa chọn chức vụ" kèm "Ghi cũ" và người xem hồ sơ không thấy chức vụ từng giai đoạn.
+6. Khi hiện **"Đã chuẩn hóa xong"**, bạn có thể xóa trường **Chức vụ (ghi cũ)** ở Chức năng › Quá trình công tác (xóa 2 bước, khôi phục được từ Thùng rác).
 
 ### 13.4 Nguồn tiêu chí và Tiêu chuẩn chức vụ
 Vào **Tiêu chuẩn chức vụ** (chỉ ADMIN).
@@ -334,12 +345,3 @@ Vào **Tiêu chuẩn chức vụ** (chỉ ADMIN).
 ### 13.6 Quy hoạch và Rà soát
 - **Quy hoạch**: mỗi người tối đa **3** chức vụ quy hoạch (không trùng chức vụ + khoa/phòng), nhiệm kỳ tối đa 10 năm. Thêm/sửa ở tab **Quy hoạch** của hồ sơ hoặc ở trang **Quy hoạch** (thêm theo Mã CBVC). Chỉ ADMIN xóa mục quy hoạch (ở tab hồ sơ). Nhân sự đã nghỉ việc không thêm/sửa được.
 - **Rà soát tiêu chuẩn quy hoạch**: chọn chức vụ + khoa/phòng, bấm **Rà soát**. Tab **Đạt tiêu chuẩn** gồm người quy hoạch tại chính khoa/phòng và người quy hoạch cấp tương đương ở nơi khác; tab **Chưa đạt tiêu chuẩn** nêu lý do từng tiêu chí (Đạt / Không đạt / Thiếu dữ liệu / Không yêu cầu). **Xuất Excel** lưu đúng kết quả đang xem. Cảnh báo "dòng chưa chọn chức vụ" nghĩa là chưa chuẩn hóa xong (13.3).
-
-## 12. Danh sách kiểm tra định kỳ cho ADMIN
-
-- Hằng tuần: xem **Hệ thống** để bảo đảm bản sao lưu hằng ngày vẫn được tạo; chép một bản ra nơi an toàn.
-- Khi có người nghỉ việc: **Khóa** tài khoản (không xóa) để giữ lịch sử.
-- Trước khi đổi/xóa trường hoặc danh mục: xem phần tác động ở hộp xóa, tải lại biểu mẫu Excel mới sau khi đổi.
-- Trước khi nhập tệp lớn: báo mọi người, chọn ngoài giờ cao điểm, và chắc chắn bản sao lưu gần nhất ở mục **Hệ thống** hợp lệ.
-- Sau mỗi lần nhập: rà phần **Lịch sử nhập** và **Nhật ký** (hành động Nhập Excel / Hoàn tác nhập Excel).
-- Sau khi thay đổi cấp bậc, nguồn hoặc tiêu chuẩn: chạy lại **Rà soát** một chức vụ mẫu để kiểm tra kết quả (mục 13).

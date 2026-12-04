@@ -50,7 +50,7 @@ function StandardSummary({ result }: { result: ReviewResult }) {
   }, [functions.data]);
   const nameOf = (id: number) => names.get(id) ?? `Mục #${id}`;
   const { standard } = result;
-  const lowerRank = (positions.data ?? []).reduce<number | null>((best, item) => (typeof item.rankLevel === 'number' && item.rankLevel < standard.rankLevel && (best === null || item.rankLevel > best) ? item.rankLevel : best), null);
+  const lowerRank = (positions.data ?? []).reduce<number | null>((best, item) => (!item.deleted && typeof item.rankLevel === 'number' && item.rankLevel < standard.rankLevel && (best === null || item.rankLevel > best) ? item.rankLevel : best), null);
   const cert =
     standard.certMode === 'ANY'
       ? `1 trong ${standard.certItemIds.map(nameOf).join(', ')}`
@@ -105,7 +105,7 @@ export function ReviewPage() {
   const selectedRank = positionItems.data?.find((item) => item.id === positionId)?.rankLevel;
   const lowerRank =
     typeof selectedRank === 'number'
-      ? (positionItems.data ?? []).reduce<number | null>((best, item) => (typeof item.rankLevel === 'number' && item.rankLevel < selectedRank && (best === null || item.rankLevel > best) ? item.rankLevel : best), null)
+      ? (positionItems.data ?? []).reduce<number | null>((best, item) => (!item.deleted && typeof item.rankLevel === 'number' && item.rankLevel < selectedRank && (best === null || item.rankLevel > best) ? item.rankLevel : best), null)
       : null;
   const positionHint = typeof selectedRank !== 'number' ? undefined : lowerRank === null ? 'Đây là cấp thấp nhất, không có cấp liền kề thấp hơn.' : `Cấp liền kề thấp hơn: cấp ${lowerRank}`;
 
