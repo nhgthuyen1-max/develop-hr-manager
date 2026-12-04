@@ -663,7 +663,7 @@ Code tham chiếu bảng cũ phải sửa: `lib/purge-helpers.ts` (`countStandar
 - [x] CS3-F04 — Trang Rà soát: nhóm áp dụng và tiêu chuẩn mới
   Phụ thuộc: CS3-B05, CS3-F01 | Agent: coder | File: `frontend/src/pages/appointment/{ReviewPage,CriteriaCell}.tsx`, `frontend/src/pages/appointment/review.test.tsx`, `frontend/src/qa-planning.test.tsx` | Ước lượng: S
   Xong khi: "Tiêu chuẩn áp dụng" hiện "Nhóm tiêu chuẩn: <tên>" và câu chữ PA theo CS3-US1; ADMIN thấy link sửa tới `?positionId=&groupId=`, USER không thấy; cảnh báo PA (`warnings`) hiện trong ô tiêu chí; cấp lấy từ `position.rankLevel`; test cũ được cập nhật và xanh.
-- [ ] CS3-F05 — Hướng dẫn ADMIN + E2E
+- [x] CS3-F05 — Hướng dẫn ADMIN + E2E
   Phụ thuộc: CS3-F03, CS3-F04 | Agent: coder | File: `docs/ADMIN-GUIDE.md`, `frontend/e2e/planning.spec.ts` | Ước lượng: S
   Xong khi: ADMIN-GUIDE có: cách tạo danh mục và trường "Chuyên ngành" (kèm lưu ý trường văn bản cũ không đổi kiểu được, CS3-Q2), 2 trình độ và quy tắc ghép (bảng 11.4 rút gọn), nhóm khoa/phòng; E2E: ADMIN tạo nhóm cho "Phó trưởng khoa" với PA khác nhóm mặc định → rà soát 1 khoa trong nhóm và 1 khoa ngoài nhóm ra kết quả khác nhau đúng như mong đợi.
 - [ ] CS3-T01 — Kiểm thử và review

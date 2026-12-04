@@ -358,6 +358,24 @@ Nếu việc nhập gặp sự cố giữa chừng, hãy xem bảng trạng thá
 - Nếu các ô chọn bị khóa kèm thông báo, nghĩa là chưa có chức năng "Chứng chỉ quản lý" (bấm **Tạo ở Chức năng**) hoặc danh mục chứng chỉ của chức năng đó chưa có mục nào (bấm **Mở chức năng**).
 - Tiêu chuẩn cũ được chuyển tự động: "1 trong các chứng chỉ" thành nhóm 1, "Phải có chứng chỉ" thành nhóm 2. Tiêu chuẩn cũ có hơn 3 chứng chỉ được giữ đủ nhưng form báo "Tối đa 3 chứng chỉ" cho đến khi bạn bớt còn 3.
 
+### 13.4a Tiêu chuẩn chức vụ: 2 trình độ, chuyên ngành, nhóm khoa/phòng
+**Danh mục và trường "Chuyên ngành" (làm một lần, để chọn chuyên ngành trong tiêu chuẩn):**
+1. Vào Chức năng › **Trình độ chuyên môn** (chức năng đang là nguồn Trình độ chuyên môn), tạo **danh mục riêng** tên **Chuyên ngành** và nhập các chuyên ngành (vd Quản lý bệnh viện, Y tế công cộng, Nội khoa).
+2. Thêm 1 trường kiểu **Danh mục riêng** dùng danh mục đó (vd nhãn "Chuyên ngành (DM)"), rồi nhập chuyên ngành cho từng văn bằng (tay hoặc Excel).
+3. Lưu ý: trường **Chuyên ngành** dạng văn bản đã có dữ liệu **không đổi kiểu được** sang danh mục (hệ thống báo `FIELD_TYPE_LOCKED`) và không được tự chuyển. Hãy tạo trường mới như bước 2 và nhập lại. Trình độ và chuyên ngành được ghép trên **cùng một bản ghi văn bằng**.
+4. Chưa có danh mục thì ô Chuyên ngành bị khóa kèm thông báo và link (**Cấu hình nguồn**, **Tạo ở Chức năng**, **Mở chức năng**); các tiêu chí khác vẫn lưu được. Để trống chuyên ngành = không yêu cầu chuyên ngành.
+
+**Hai trình độ thay thế nhau:** chọn *Trình độ chuyên môn tối thiểu*, tùy chọn chọn nhiều *Chuyên ngành*; tick **Thêm trình độ thay thế (chỉ cần đạt 1 trong 2)** để đặt phương án thứ hai (bỏ tick sẽ xóa phương án thứ hai). Quy tắc ghép (rút gọn):
+
+| Hồ sơ nhân sự | Kết quả |
+|---|---|
+| Đạt ít nhất 1 phương án (bậc ≥ tối thiểu **và** đúng chuyên ngành, trên cùng một văn bằng; bậc cao hơn vẫn đạt) | Đạt |
+| Không đạt phương án nào dù có dữ liệu | Không đạt (kèm lý do từng phương án) |
+| Có bằng đủ bậc nhưng chưa nhập chuyên ngành, và không phương án nào đạt | Chưa đủ dữ liệu, hoặc Không đạt nếu phương án còn lại trượt (kèm lưu ý) |
+| Không có dữ liệu trình độ | Chưa đủ dữ liệu |
+
+**Nhóm khoa/phòng:** mỗi chức vụ luôn có nhóm **Các khoa/phòng còn lại** (không xóa, không đổi tên). Bấm **+ Thêm nhóm khoa/phòng** để đặt tiêu chuẩn riêng (tên, chọn nhiều khoa/phòng, 4 tiêu chí sao chép từ nhóm mặc định rồi sửa). Mỗi khoa/phòng chỉ thuộc tối đa 1 nhóm tự đặt của cùng chức vụ (khoa đã thuộc nhóm khác bị khóa; muốn chuyển, bỏ khỏi nhóm cũ trước); tối đa 30 nhóm. Xóa nhóm thì các khoa/phòng của nhóm quay về nhóm mặc định. Khi rà soát, khoa/phòng nằm trong nhóm nào dùng tiêu chuẩn nhóm đó, còn lại dùng nhóm mặc định; trang Rà soát hiện "Nhóm tiêu chuẩn" và link **Sửa tiêu chuẩn**. Nhóm mặc định chưa khai báo thì các khoa/phòng ngoài nhóm tự đặt chưa được xét tiêu chuẩn.
+
 ### 13.5 Thư viện tệp
 **Thư viện tệp** (phân hệ Quản trị phần mềm) lưu mỗi tệp một lần (trùng nội dung thì dùng lại bản có sẵn). Mọi người chọn tệp từ thư viện cho quyết định quy hoạch. ADMIN đổi tên hiển thị và xóa (2 bước); tệp đang được mục quy hoạch dùng thì không xóa được.
 
