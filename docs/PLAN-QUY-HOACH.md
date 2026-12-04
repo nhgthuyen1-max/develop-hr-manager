@@ -657,7 +657,7 @@ Code tham chiếu bảng cũ phải sửa: `lib/purge-helpers.ts` (`countStandar
 - [x] CS3-F02 — Khối Trình độ chuyên môn: 2 PA + chuyên ngành
   Phụ thuộc: CS3-F01, CS3-B02 | Agent: coder | File: `frontend/src/pages/admin/position-standards/{StandardForm.tsx, mới ProOptions.tsx, position-standards.test.tsx}` | Ước lượng: M
   Xong khi: test theo CS3-US1/US2: checkbox khóa khi PA1 trống; tick thì hiện PA2, bỏ tick thì xóa PA2; 2 lỗi chặn gửi; chuyên ngành khóa khi PA chưa có trình độ; đủ 3 trạng thái rỗng kèm link đúng; mục mất nguồn hiện "Mục #id"; lỗi 400 `proOptions.*` hiện đúng ô; payload đúng `proOptions`; "Hủy thay đổi" khôi phục cả PA2 và chuyên ngành.
-- [ ] CS3-F03 — Nhóm khoa/phòng trên trang Tiêu chuẩn chức vụ
+- [x] CS3-F03 — Nhóm khoa/phòng trên trang Tiêu chuẩn chức vụ
   Phụ thuộc: CS3-F02 | Agent: coder | File: `frontend/src/pages/admin/position-standards/{PositionStandardsPage.tsx, mới StandardGroups.tsx, mới GroupDepartmentsField.tsx, position-standards.test.tsx}` | Ước lượng: L
   Xong khi: test: nhóm mặc định đứng đầu, không có nút xóa/đổi tên; tạo nhóm (tiêu chí sao chép từ mặc định) → nhóm hiện trong danh sách và URL có `groupId`; khoa thuộc nhóm khác bị khóa; 409 `DEPARTMENT_IN_OTHER_GROUP` hiện dưới ô khoa; xóa nhóm có xác nhận nêu số khoa; chuyển nhóm khi còn thay đổi chưa lưu → hộp cảnh báo; 409 version → `VersionConflictDialog`; chip "+N nhóm" ở danh sách trái; USER vào trang → `/403` như cũ.
 - [ ] CS3-F04 — Trang Rà soát: nhóm áp dụng và tiêu chuẩn mới

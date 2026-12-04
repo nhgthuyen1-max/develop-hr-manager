@@ -251,7 +251,7 @@ describe('trang Tiêu chuẩn chức vụ', () => {
     await user.type(form.getByRole('textbox', { name: /Tối thiểu/ }), '2,5');
     await user.click(form.getByRole('switch', { name: 'Yêu cầu' }));
     await user.click(form.getByRole('button', { name: 'Lưu tiêu chuẩn' }));
-    expect(await screen.findByText('Đã lưu tiêu chuẩn chức vụ Trưởng khoa')).toBeInTheDocument();
+    expect(await screen.findByText("Đã lưu tiêu chuẩn nhóm 'Các khoa/phòng còn lại' của Trưởng khoa")).toBeInTheDocument();
     expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({
       proOptions: [], minPoliticalItemId: null, certAnyItemIds: [81], certAllItemIds: [82], requireLowerExperience: true, minLowerYears: 2.5, note: 'Ghi chú', version: 0,
     });
@@ -417,7 +417,7 @@ describe('khối Trình độ chuyên môn: 2 phương án + chuyên ngành', ()
     await pick(user, form, new RegExp(`^${MAJOR2_LABEL}$`), /Nội khoa/);
     await user.keyboard('{Escape}');
     await user.click(form.getByRole('button', { name: 'Lưu tiêu chuẩn' }));
-    expect(await screen.findByText('Đã lưu tiêu chuẩn chức vụ Trưởng khoa')).toBeInTheDocument();
+    expect(await screen.findByText("Đã lưu tiêu chuẩn nhóm 'Các khoa/phòng còn lại' của Trưởng khoa")).toBeInTheDocument();
     expect((calls.find((c) => c.method === 'PUT')?.body as { proOptions: unknown }).proOptions).toEqual([
       { minItemId: 70, majorItemIds: [600, 601] },
       { minItemId: 71, majorItemIds: [602] },
@@ -447,9 +447,9 @@ describe('khối Trình độ chuyên môn: 2 phương án + chuyên ngành', ()
     ['NO_PRO_SOURCE', { status: 'NO_PRO_SOURCE', functionId: null, functionName: null, fieldId: null, catalogId: null, items: [] }, 'Chưa đặt nguồn Trình độ chuyên môn', 'Cấu hình nguồn', '/admin/criteria-sources'],
     ['NO_MAJOR_FIELD', { status: 'NO_MAJOR_FIELD', catalogId: null, fieldId: null, items: [] }, 'Chưa có danh mục "Chuyên ngành" trong chức năng "Trình độ chuyên môn".', 'Tạo ở Chức năng', '/admin/functions/1'],
     ['danh mục rỗng', { items: [] }, 'Danh mục Chuyên ngành chưa có mục nào.', 'Mở chức năng', '/admin/functions/1'],
-  ] as const)('chưa có danh mục chuyên ngành (%s): thông báo kèm link, ô khóa, vẫn lưu được tiêu chí khác', async (_name, source, message, linkName, href) => {
+  ] as Array<[string, Partial<MajorSource>, string, string, string]>)('chưa có danh mục chuyên ngành (%s): thông báo kèm link, ô khóa, vẫn lưu được tiêu chí khác', async (_name, source, message, linkName, href) => {
     const { calls } = setup({
-      'GET /position-standards/major-source': majorSource(source as Partial<MajorSource>),
+      'GET /position-standards/major-source': majorSource(source),
       'PUT /position-standards/3/groups/default': () => jsonResponse(200, std(3, 'Trưởng khoa', 3, { configured: true })),
     });
     const user = userEvent.setup();
@@ -460,7 +460,7 @@ describe('khối Trình độ chuyên môn: 2 phương án + chuyên ngành', ()
     expect(form.getByRole('link', { name: linkName })).toHaveAttribute('href', href);
     expect(form.getByRole('combobox', { name: MAJOR_LABEL })).toBeDisabled();
     await user.click(form.getByRole('button', { name: 'Lưu tiêu chuẩn' }));
-    await screen.findByText('Đã lưu tiêu chuẩn chức vụ Trưởng khoa');
+    await screen.findByText("Đã lưu tiêu chuẩn nhóm 'Các khoa/phòng còn lại' của Trưởng khoa");
     expect((calls.find((c) => c.method === 'PUT')?.body as { proOptions: unknown }).proOptions).toEqual([{ minItemId: 71, majorItemIds: [] }]);
   });
 
@@ -489,7 +489,7 @@ describe('khối Trình độ chuyên môn: 2 phương án + chuyên ngành', ()
 
   it('lỗi 400 proOptions.* hiện đúng ô', async () => {
     let mode = 0;
-    const replies = [
+    const replies: Array<Record<string, string>> = [
       { 'proOptions.1': 'x' },
       { 'proOptions.0.majorItemIds': 'x' },
       { proOptions: 'x' },
@@ -521,6 +521,199 @@ describe('khối Trình độ chuyên môn: 2 phương án + chuyên ngành', ()
     fail = false;
     await user.click(form.getByRole('button', { name: 'Thử lại' }));
     await waitFor(() => expect(form.queryByText('Không tải được danh mục Chuyên ngành')).not.toBeInTheDocument());
+  });
+});
+
+describe('nhóm khoa/phòng của chức vụ', () => {
+  const dept = (id: number, name: string, extra: Record<string, unknown> = {}) => ({ id, code: `K${id}`, name, sortOrder: id, isActive: true, deleted: false, unitId: 1, ...extra });
+  const DEPARTMENTS = [dept(1, 'Khoa Xét nghiệm'), dept(2, 'Khoa CĐHA'), dept(3, 'Khoa Nội'), dept(4, 'Khoa Dược', { isActive: false })];
+  const groupDept = (id: number, name: string, extra: Record<string, unknown> = {}) => ({ id, name, unitName: 'Bệnh viện A', isActive: true, deleted: false, ...extra });
+  const custom = (extra: Partial<StandardGroup> = {}) => grp({
+    id: 55, isDefault: false, name: 'Khối Cận lâm sàng', configured: true, version: 3, departments: [groupDept(1, 'Khoa Xét nghiệm'), groupDept(2, 'Khoa CĐHA')],
+    note: 'Riêng', ...extra,
+  });
+  const withGroup = [
+    std(1, 'Điều dưỡng trưởng', 1, { configured: true, group: { version: 2 } }),
+    std(2, 'Phó trưởng khoa', 2, { configured: true, group: { version: 1, note: 'Mặc định' }, custom: [custom()] }),
+    std(3, 'Trưởng khoa', 3),
+  ];
+  const setupGroups = (extra: Handlers = {}) => setup({
+    'GET /position-standards': jsonResponse(200, { data: withGroup }),
+    'GET /units': jsonResponse(200, { data: [{ id: 1, code: 'BVA', name: 'Bệnh viện A', sortOrder: 1, isActive: true, deleted: false }] }),
+    'GET /departments': jsonResponse(200, { data: DEPARTMENTS, total: 4 }),
+    ...extra,
+  });
+  /** Biểu mẫu hiện tại (biểu mẫu được dựng lại khi đổi nhóm nên không giữ tham chiếu cũ). */
+  const live = () => within(screen.getByRole('form', { name: /^Tiêu chuẩn / }));
+  const tab = (name: string | RegExp) => screen.findByRole('tab', { name });
+
+  it('tab nhóm: nhóm mặc định đứng đầu (tên chỉ đọc, không có nút xóa), nhóm tự đặt kèm số khoa; chip "+1 nhóm" ở danh sách trái', async () => {
+    setupGroups();
+    const user = userEvent.setup();
+    open('/admin/position-standards?positionId=2');
+    await panel('Phó trưởng khoa');
+    const tabs = within(await screen.findByRole('tablist', { name: 'Nhóm tiêu chuẩn' })).getAllByRole('tab');
+    expect(tabs.map((t) => t.textContent)).toEqual(['Các khoa/phòng còn lại', 'Khối Cận lâm sàng (2)']);
+    expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
+    expect(live().getByRole('textbox', { name: 'Tên nhóm' })).toHaveAttribute('readonly');
+    expect(live().queryByRole('button', { name: 'Xóa nhóm' })).not.toBeInTheDocument();
+    expect(within(screen.getByRole('option', { name: /Phó trưởng khoa/ })).getByText('+1 nhóm')).toBeInTheDocument();
+    expect(within(screen.getByRole('option', { name: /Điều dưỡng trưởng/ })).queryByText(/nhóm/)).not.toBeInTheDocument();
+    await user.click(tabs[1]);
+    expect(await live().findByRole('textbox', { name: /Tên nhóm/ })).toHaveValue('Khối Cận lâm sàng');
+    expect(live().getByRole('textbox', { name: 'Ghi chú' })).toHaveValue('Riêng');
+    expect(live().getByText('Khoa Xét nghiệm')).toBeInTheDocument();
+    expect(live().getByRole('button', { name: 'Xóa nhóm' })).toBeInTheDocument();
+  });
+
+  it('mở thẳng bằng ?groupId=; groupId lạ → về nhóm mặc định kèm thông báo', async () => {
+    setupGroups();
+    const { unmount } = open('/admin/position-standards?positionId=2&groupId=55');
+    expect(await screen.findByRole('textbox', { name: /Tên nhóm/ })).toHaveValue('Khối Cận lâm sàng');
+    expect(await tab(/Khối Cận lâm sàng/)).toHaveAttribute('aria-selected', 'true');
+    unmount();
+    open('/admin/position-standards?positionId=2&groupId=999');
+    expect(await screen.findByText('Không tìm thấy nhóm')).toBeInTheDocument();
+    expect(await tab('Các khoa/phòng còn lại')).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('thêm nhóm: tiêu chí sao chép từ nhóm mặc định; thiếu tên/khoa báo lỗi không gửi; khoa thuộc nhóm khác bị khóa; lưu gửi POST và chuyển sang nhóm mới', async () => {
+    let created = false;
+    const newGroup = custom({ id: 77, name: 'Khối Nội', version: 1, departments: [groupDept(3, 'Khoa Nội')], note: 'Mặc định' });
+    const { calls } = setupGroups({
+      'GET /position-standards': () => jsonResponse(200, { data: created ? [withGroup[0], std(2, 'Phó trưởng khoa', 2, { configured: true, group: { version: 1, note: 'Mặc định' }, custom: [custom(), newGroup] }), withGroup[2]] : withGroup }),
+      'POST /position-standards/2/groups': () => {
+        created = true;
+        return jsonResponse(201, { ...withGroup[1], groupId: 77 });
+      },
+    });
+    const user = userEvent.setup();
+    open('/admin/position-standards?positionId=2');
+    await panel('Phó trưởng khoa');
+    await user.click(await screen.findByRole('button', { name: '+ Thêm nhóm khoa/phòng' }));
+    expect(await tab('Nhóm mới')).toHaveAttribute('aria-selected', 'true');
+    expect(live().getByRole('textbox', { name: 'Ghi chú' })).toHaveValue('Mặc định');
+    expect(live().getByRole('textbox', { name: /Tên nhóm/ })).toHaveFocus();
+    await user.click(live().getByRole('button', { name: 'Lưu tiêu chuẩn' }));
+    expect(await live().findByText('Nhập tên nhóm (tối đa 100 ký tự)')).toBeInTheDocument();
+    expect(live().getByText('Chọn ít nhất 1 khoa/phòng')).toBeInTheDocument();
+    expect(calls.some((c) => c.method === 'POST')).toBe(false);
+    await user.type(live().getByRole('textbox', { name: /Tên nhóm/ }), 'Khối Nội');
+    await user.click(live().getByRole('combobox', { name: /Khoa\/phòng/ }));
+    const locked = await screen.findByRole('option', { name: /Khoa Xét nghiệm/ });
+    expect(locked).toHaveAttribute('aria-disabled', 'true');
+    expect(locked).toHaveTextContent('thuộc nhóm Khối Cận lâm sàng');
+    expect(screen.queryByRole('option', { name: /Khoa Dược/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('option', { name: /Khoa Nội/ }));
+    await user.keyboard('{Escape}');
+    await user.click(live().getByRole('button', { name: 'Lưu tiêu chuẩn' }));
+    expect(await screen.findByText("Đã lưu tiêu chuẩn nhóm 'Khối Nội' của Phó trưởng khoa")).toBeInTheDocument();
+    expect(calls.find((c) => c.method === 'POST')?.body).toEqual({
+      name: 'Khối Nội', departmentIds: [3], proOptions: [], minPoliticalItemId: null, certAnyItemIds: [], certAllItemIds: [],
+      requireLowerExperience: false, minLowerYears: 0, note: 'Mặc định',
+    });
+    expect(await tab(/Khối Nội/)).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('textbox', { name: /Tên nhóm/ })).toHaveValue('Khối Nội');
+  });
+
+  it('khoa đã ẩn trong nhóm hiện chip "(đã ẩn)"; sửa nhóm gửi PUT kèm tên, khoa, version', async () => {
+    const hidden = custom({ departments: [groupDept(1, 'Khoa Xét nghiệm'), groupDept(4, 'Khoa Dược', { isActive: false })] });
+    const { calls } = setupGroups({
+      'GET /position-standards': jsonResponse(200, { data: [withGroup[0], std(2, 'Phó trưởng khoa', 2, { configured: true, custom: [hidden] }), withGroup[2]] }),
+      'PUT /position-standards/2/groups/55': () => jsonResponse(200, withGroup[1]),
+    });
+    const user = userEvent.setup();
+    open('/admin/position-standards?positionId=2&groupId=55');
+    await panel('Phó trưởng khoa');
+    expect(await live().findByText('Khoa Dược (đã ẩn)')).toBeInTheDocument();
+    await user.click(live().getByRole('button', { name: 'Bỏ Khoa Dược' }));
+    await user.type(live().getByRole('textbox', { name: 'Ghi chú' }), '!');
+    await user.click(live().getByRole('button', { name: 'Lưu tiêu chuẩn' }));
+    await screen.findByText(/Đã lưu tiêu chuẩn nhóm 'Khối Cận lâm sàng'/);
+    expect(calls.find((c) => c.method === 'PUT')?.body).toMatchObject({ name: 'Khối Cận lâm sàng', departmentIds: [1], note: 'Riêng!', version: 3 });
+  });
+
+  it('409 DEPARTMENT_IN_OTHER_GROUP: lỗi dưới ô khoa/phòng nêu khoa và nhóm, giữ dữ liệu đang nhập, tải lại danh sách nhóm', async () => {
+    const { calls } = setupGroups({
+      'PUT /position-standards/2/groups/55': errorResponse(409, 'DEPARTMENT_IN_OTHER_GROUP', 'x', { departmentIds: 'x', departmentName: 'Khoa Xét nghiệm', groupName: 'Khối Lâm sàng' }),
+    });
+    const user = userEvent.setup();
+    open('/admin/position-standards?positionId=2&groupId=55');
+    await panel('Phó trưởng khoa');
+    await user.type(await live().findByRole('textbox', { name: 'Ghi chú' }), '!');
+    const before = calls.filter((c) => c.path === '/position-standards' && c.method === 'GET').length;
+    await user.click(live().getByRole('button', { name: 'Lưu tiêu chuẩn' }));
+    expect(await live().findByText("Khoa 'Khoa Xét nghiệm' vừa được thêm vào nhóm 'Khối Lâm sàng' (người khác vừa lưu). Hãy bỏ khoa này khỏi danh sách rồi lưu lại.")).toBeInTheDocument();
+    expect(live().getByRole('textbox', { name: 'Ghi chú' })).toHaveValue('Riêng!');
+    await waitFor(() => expect(calls.filter((c) => c.path === '/position-standards' && c.method === 'GET').length).toBeGreaterThan(before));
+    expect(live().getByRole('combobox', { name: /Khoa\/phòng/ })).toHaveFocus();
+  });
+
+  it('lỗi 400 tên trùng hiện dưới ô tên', async () => {
+    setupGroups({ 'PUT /position-standards/2/groups/55': errorResponse(400, 'VALIDATION_ERROR', 'x', { name: 'Tên nhóm đã tồn tại trong chức vụ này' }) });
+    const user = userEvent.setup();
+    open('/admin/position-standards?positionId=2&groupId=55');
+    await panel('Phó trưởng khoa');
+    await user.type(await live().findByRole('textbox', { name: 'Ghi chú' }), '!');
+    await user.click(live().getByRole('button', { name: 'Lưu tiêu chuẩn' }));
+    expect(await live().findByText('Đã có nhóm tên này trong chức vụ. Hãy đặt tên khác.')).toBeInTheDocument();
+  });
+
+  it('xóa nhóm: hộp xác nhận nêu số khoa; DELETE kèm version; xong về nhóm mặc định', async () => {
+    let deleted = false;
+    const { calls } = setupGroups({
+      'GET /position-standards': () => jsonResponse(200, { data: deleted ? [withGroup[0], std(2, 'Phó trưởng khoa', 2, { configured: true }), withGroup[2]] : withGroup }),
+      'DELETE /position-standards/2/groups/55': () => {
+        deleted = true;
+        return jsonResponse(200, { id: 55, deleted: true });
+      },
+    });
+    const user = userEvent.setup();
+    open('/admin/position-standards?positionId=2&groupId=55');
+    await panel('Phó trưởng khoa');
+    await user.click(await live().findByRole('button', { name: 'Xóa nhóm' }));
+    const dialog = await screen.findByRole('alertdialog', { name: "Xóa nhóm 'Khối Cận lâm sàng'?" });
+    expect(dialog).toHaveTextContent("2 khoa/phòng sẽ dùng tiêu chuẩn nhóm 'Các khoa/phòng còn lại'.");
+    await user.click(within(dialog).getByRole('button', { name: 'Xóa nhóm' }));
+    expect(await screen.findByText("Đã xóa nhóm 'Khối Cận lâm sàng'")).toBeInTheDocument();
+    expect(calls.find((c) => c.method === 'DELETE')?.body).toEqual({ version: 3 });
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Các khoa/phòng còn lại' })).toHaveAttribute('aria-selected', 'true'));
+    expect(screen.queryByRole('tab', { name: /Khối Cận lâm sàng/ })).not.toBeInTheDocument();
+  });
+
+  it('chuyển nhóm khi còn thay đổi chưa lưu: hộp cảnh báo; Ở lại giữ nguyên, Bỏ thay đổi mới chuyển', async () => {
+    setupGroups();
+    const user = userEvent.setup();
+    open('/admin/position-standards?positionId=2');
+    await panel('Phó trưởng khoa');
+    await user.type(await live().findByRole('textbox', { name: 'Ghi chú' }), 'x');
+    await user.click(await tab(/Khối Cận lâm sàng/));
+    const dialog = await screen.findByRole('alertdialog', { name: 'Bạn có thay đổi chưa lưu' });
+    await user.click(within(dialog).getByRole('button', { name: 'Ở lại' }));
+    expect(live().getByRole('textbox', { name: 'Ghi chú' })).toHaveValue('Mặc địnhx');
+    await user.click(await tab(/Khối Cận lâm sàng/));
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Bỏ thay đổi' }));
+    expect(await screen.findByRole('textbox', { name: /Tên nhóm/ })).toHaveValue('Khối Cận lâm sàng');
+  });
+
+  it('409 VERSION_CONFLICT khi sửa nhóm: mở hộp xung đột phiên bản', async () => {
+    setupGroups({ 'PUT /position-standards/2/groups/55': errorResponse(409, 'VERSION_CONFLICT', 'Đã đổi', { version: '4' }) });
+    const user = userEvent.setup();
+    open('/admin/position-standards?positionId=2&groupId=55');
+    await panel('Phó trưởng khoa');
+    await user.type(await live().findByRole('textbox', { name: 'Ghi chú' }), '!');
+    await user.click(live().getByRole('button', { name: 'Lưu tiêu chuẩn' }));
+    expect(await screen.findByRole('alertdialog', { name: 'Tiêu chuẩn đã được người khác cập nhật' })).toBeInTheDocument();
+  });
+
+  it('chức vụ chưa khai báo nhóm mặc định mà có nhóm tự đặt: banner vàng; chức vụ không có nhóm riêng: chú thích', async () => {
+    const onlyCustom = std(2, 'Phó trưởng khoa', 2, { custom: [custom()] });
+    setupGroups({ 'GET /position-standards': jsonResponse(200, { data: [onlyCustom, std(3, 'Trưởng khoa', 3)] }) });
+    const user = userEvent.setup();
+    open('/admin/position-standards?positionId=2');
+    expect(await screen.findByText(/Chưa khai báo nhóm "Các khoa\/phòng còn lại", nên các khoa\/phòng ngoài nhóm tự đặt chưa được xét tiêu chuẩn/)).toBeInTheDocument();
+    await user.click(screen.getByRole('option', { name: /Trưởng khoa/ }));
+    expect(await screen.findByText('Chưa có nhóm riêng. Mọi khoa/phòng dùng nhóm "Các khoa/phòng còn lại".')).toBeInTheDocument();
   });
 });
 

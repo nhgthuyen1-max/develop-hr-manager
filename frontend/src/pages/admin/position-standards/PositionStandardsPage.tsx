@@ -14,7 +14,7 @@ import { Modal } from '../../../components/ui/Modal';
 import { useUnsavedChangesGuard } from '../../../components/ui/UnsavedChangesGuard';
 import { cn } from '../../../utils/cn';
 import { normalizeText } from '../../../utils/normalize';
-import { StandardForm } from './StandardForm';
+import { StandardGroups } from './StandardGroups';
 
 const CRITERIA_FOR_STANDARDS = ['PRO', 'POLITICAL'] as const;
 
@@ -30,7 +30,7 @@ function StandardsPanel({ onDirtyChange, bypass }: { onDirtyChange: (dirty: bool
   const [search, setSearch] = useState('');
   const [onlyMissing, setOnlyMissing] = useState(false);
   const [dirty, setDirty] = useState(false);
-  const [wanted, setWanted] = useState<number | null>(null);
+  const [pending, setPending] = useState<(() => void) | null>(null);
   const [resetKey, setResetKey] = useState(0);
 
   const list = useMemo(() => standards.data ?? [], [standards.data]);
@@ -46,7 +46,6 @@ function StandardsPanel({ onDirtyChange, bypass }: { onDirtyChange: (dirty: bool
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hasParam, selectedId]);
   const selected = list.find((item) => item.positionId === selectedId) ?? null;
-  const defaultGroup = selected?.groups.find((group) => group.isDefault) ?? null;
 
   const visible = useMemo(() => {
     const needle = normalizeText(search);
@@ -59,25 +58,38 @@ function StandardsPanel({ onDirtyChange, bypass }: { onDirtyChange: (dirty: bool
   };
   useEffect(() => () => onDirtyChange(false), [onDirtyChange]);
 
-  const select = (positionId: number) => {
-    if (positionId === selectedId) return;
-    if (dirty) return setWanted(positionId);
+  const setUrl = (change: (next: URLSearchParams) => void) => {
     const next = new URLSearchParams(params);
-    next.set('positionId', String(positionId));
+    change(next);
     setParams(next, { replace: true });
   };
-  const confirmSwitch = () => {
-    if (wanted === null) return;
-    markDirty(false);
-    const next = new URLSearchParams(params);
-    next.set('positionId', String(wanted));
-    bypass(() => setParams(next, { replace: true }));
-    setWanted(null);
+  /** Chạy `action` ngay; có thay đổi chưa lưu thì hỏi xác nhận trước. */
+  const requestChange = (action: () => void) => {
+    if (dirty) setPending(() => action);
+    else action();
   };
+  const select = (positionId: number) => {
+    if (positionId === selectedId) return;
+    requestChange(() => setUrl((next) => {
+      next.set('positionId', String(positionId));
+      next.delete('groupId');
+    }));
+  };
+  const confirmSwitch = () => {
+    if (pending === null) return;
+    const action = pending;
+    markDirty(false);
+    bypass(action);
+    setPending(null);
+  };
+  const navigateGroup = (key: string) => bypass(() => setUrl((next) => next.set('groupId', key)));
 
-  const reloadStandards = async () => {
+  const refreshStandards = async () => {
     await queryClient.invalidateQueries({ queryKey: POSITION_STANDARDS_QUERY_KEY });
     await standards.refetch();
+  };
+  const reloadStandards = async () => {
+    await refreshStandards();
     setResetKey((key) => key + 1);
     markDirty(false);
   };
@@ -143,6 +155,7 @@ function StandardsPanel({ onDirtyChange, bypass }: { onDirtyChange: (dirty: bool
                     {item.name}
                     {!item.isActive && ' (đã ẩn)'} <span className="text-xs text-ink-500">{item.code}</span>
                   </span>
+                  {item.groups.length > 1 && <span className="whitespace-nowrap rounded border border-line px-1.5 text-xs text-ink-600">+{item.groups.length - 1} nhóm</span>}
                   <span className="inline-flex items-center gap-1 whitespace-nowrap text-sm text-ink-600">
                     {item.configured ? <Check className="h-4 w-4 text-success-700" aria-hidden="true" /> : <Circle className="h-4 w-4" aria-hidden="true" />}
                     {item.configured ? 'Đã khai báo' : 'Chưa khai báo'}
@@ -161,38 +174,41 @@ function StandardsPanel({ onDirtyChange, bypass }: { onDirtyChange: (dirty: bool
             />
           ) : !sources.data || !functions.data || !certSource.data ? (
             <Skeleton className="h-64 w-full" />
-          ) : selected && defaultGroup ? (
-            <StandardForm
-              key={`${selected.positionId}-${defaultGroup.version}-${resetKey}`}
+          ) : selected ? (
+            <StandardGroups
               standard={selected}
-              group={defaultGroup}
+              groupParam={params.get('groupId')}
+              requestChange={requestChange}
+              navigateGroup={navigateGroup}
+              resetKey={resetKey}
               positions={positions}
               sources={sources.data}
               functions={functions.data}
               certSource={certSource.data}
               major={{ data: majorSource.data, loading: majorSource.isPending, failed: majorSource.isError, onRetry: () => void majorSource.refetch() }}
               onDirtyChange={markDirty}
-              onReloadRequested={reloadStandards}
+              onReload={reloadStandards}
+              onRefresh={refreshStandards}
             />
           ) : (
             <EmptyState title="Chọn một chức vụ ở danh sách" />
           )}
         </div>
       </div>
-      {wanted !== null && (
+      {pending !== null && (
         <Modal
           title="Bạn có thay đổi chưa lưu"
           size="sm"
           role="alertdialog"
-          onClose={() => setWanted(null)}
+          onClose={() => setPending(null)}
           footer={
             <>
               <Button className="text-danger-700" onClick={confirmSwitch}>Bỏ thay đổi</Button>
-              <Button variant="primary" onClick={() => setWanted(null)}>Ở lại</Button>
+              <Button variant="primary" onClick={() => setPending(null)}>Ở lại</Button>
             </>
           }
         >
-          <p>Bạn có thay đổi chưa lưu cho chức vụ đang chọn. Chuyển sang chức vụ khác và bỏ thay đổi?</p>
+          <p>Bạn có thay đổi chưa lưu cho chức vụ hoặc nhóm đang chọn. Chuyển đi và bỏ thay đổi?</p>
         </Modal>
       )}
     </div>
