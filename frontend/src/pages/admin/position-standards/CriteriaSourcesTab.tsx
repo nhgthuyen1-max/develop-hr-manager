@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { GATE_SAVE_MESSAGE, isGateError } from '../../../api/client';
 import { useFunctions, type FunctionDefinition } from '../../../api/functions';
@@ -19,7 +20,7 @@ const RANK_MIN = 1;
 const RANK_MAX = 20;
 const CHANGE_WARNING = 'Đổi nguồn có thể làm các tiêu chuẩn đang dùng mục cũ không còn hiệu lực. Tiếp tục?';
 
-/** Thẻ cho một nguồn dạng danh mục (PRO, POLITICAL, MGMT_CERT): chọn chức năng, trường, xếp bậc các mục. */
+/** Thẻ cho một nguồn dạng danh mục: chọn chức năng, trường; PRO/POLITICAL xếp bậc các mục, MGMT_CERT chỉ xem danh sách (UI-SPEC 16.3). */
 function CatalogSourceCard({ criterion, source, functions }: { criterion: 'PRO' | 'POLITICAL' | 'MGMT_CERT'; source: CriterionSource; functions: FunctionDefinition[] }) {
   const toast = useToast();
   const queryClient = useQueryClient();
@@ -66,13 +67,14 @@ function CatalogSourceCard({ criterion, source, functions }: { criterion: 'PRO' 
   const buildRanks = () =>
     items
       .filter((item) => (ranks[item.id] ?? '').trim() !== '')
-      .map((item) => ({ catalogItemId: item.id, rankValue: isCert ? 1 : Number(ranks[item.id]) }));
+      .map((item) => ({ catalogItemId: item.id, rankValue: Number(ranks[item.id]) }));
 
   const doSave = async () => {
     setBusy(true);
     setError(null);
     try {
-      await saveCatalogSource(criterion, { functionId: functionId as number, fieldId: fieldId as number, ranks: buildRanks() });
+      const target = { functionId: functionId as number, fieldId: fieldId as number };
+      await saveCatalogSource(criterion, isCert ? target : { ...target, ranks: buildRanks() });
       await queryClient.invalidateQueries({ queryKey: CRITERIA_SOURCES_QUERY_KEY });
       void queryClient.invalidateQueries({ queryKey: ['position-standards'] });
       toast.success(`Đã lưu nguồn ${title}`);
@@ -87,11 +89,12 @@ function CatalogSourceCard({ criterion, source, functions }: { criterion: 'PRO' 
   const save = () => {
     if (!validate()) return;
     const changed = functionId !== source.functionId || fieldId !== source.fieldId;
-    if (configured && changed) setConfirming(true);
+    if (configured && changed && !isCert) setConfirming(true);
     else void doSave();
   };
 
-  const general = error && Object.keys(error.fields).every((key) => !['functionId', 'fieldId', 'ranks'].includes(key)) ? error.message : null;
+  const inUse = error?.status === 409 && error.code === 'SOURCE_IN_USE';
+  const general = error && !inUse && Object.keys(error.fields).every((key) => !['functionId', 'fieldId', 'ranks'].includes(key)) ? error.message : null;
 
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-3 rounded-md border border-line bg-surface p-4">
@@ -102,6 +105,12 @@ function CatalogSourceCard({ criterion, source, functions }: { criterion: 'PRO' 
         {source.updatedAt && <span className="text-sm text-ink-600">Cập nhật {formatDateTimeVN(source.updatedAt)}</span>}
       </div>
       {broken && <p role="status" className="rounded border border-warn-500 bg-warn-50 p-3 text-warn-800">Nguồn dữ liệu đang không dùng được — hãy chọn lại chức năng và trường.</p>}
+      {inUse && (
+        <p role="alert" className="rounded border border-danger-700 bg-danger-50 p-3 text-danger-700">
+          {error.message}{' '}
+          <Link className="underline" to="/admin/position-standards">Mở Tiêu chuẩn chức vụ</Link>
+        </p>
+      )}
       {general && <p role="alert" className="rounded border border-danger-700 bg-danger-50 p-3 text-danger-700">{general}</p>}
       <div className="grid gap-3 md:grid-cols-2">
         <Combobox
@@ -124,7 +133,7 @@ function CatalogSourceCard({ criterion, source, functions }: { criterion: 'PRO' 
           options={fieldOptions}
           value={fieldId}
           disabled={functionId === null}
-          hint="Chỉ trường kiểu Danh mục riêng. Đổi trường sẽ xóa các bậc đang nhập."
+          hint={isCert ? 'Chỉ trường kiểu Danh mục riêng.' : 'Chỉ trường kiểu Danh mục riêng. Đổi trường sẽ xóa các bậc đang nhập.'}
           error={fieldError('fieldId')}
           onChange={(next) => {
             setFieldId(next === null ? null : Number(next));
@@ -132,19 +141,19 @@ function CatalogSourceCard({ criterion, source, functions }: { criterion: 'PRO' 
           }}
         />
       </div>
-      {catalog ? (
+      {catalog && isCert ? (
+        <p className="text-sm text-ink-600">Danh mục có {items.length} mục — tất cả dùng được làm yêu cầu chứng chỉ.</p>
+      ) : catalog ? (
         <div className="overflow-x-auto">
           <p className="mb-1 text-sm text-ink-600">
-            {isCert
-              ? 'Tick các chứng chỉ có thể dùng làm yêu cầu. Chứng chỉ không tick sẽ không chọn được ở Tiêu chuẩn chức vụ.'
-              : 'Xếp bậc các mục (bậc cao hơn = trình độ cao hơn; cho phép bằng nhau). Để trống = không xếp bậc, mục đó không dùng được làm tiêu chuẩn.'}
+            Xếp bậc các mục (bậc cao hơn = trình độ cao hơn; cho phép bằng nhau). Để trống = không xếp bậc, mục đó không dùng được làm tiêu chuẩn.
           </p>
           <table className="w-full border-collapse text-left">
-            <caption className="sr-only">{isCert ? 'Chứng chỉ dùng cho tiêu chuẩn' : `Bậc các mục của ${title}`}</caption>
+            <caption className="sr-only">Bậc các mục của {title}</caption>
             <thead className="bg-canvas text-sm text-ink-600">
               <tr>
                 <th scope="col" className="px-3 py-2 font-semibold">Mục</th>
-                <th scope="col" className="px-3 py-2 font-semibold">{isCert ? 'Dùng cho tiêu chuẩn' : `Bậc (${RANK_MIN}–${RANK_MAX})`}</th>
+                <th scope="col" className="px-3 py-2 font-semibold">Bậc ({RANK_MIN}–{RANK_MAX})</th>
               </tr>
             </thead>
             <tbody>
@@ -154,23 +163,14 @@ function CatalogSourceCard({ criterion, source, functions }: { criterion: 'PRO' 
                     {item.name}{!item.isActive && ' (đã ẩn)'} <span className="text-xs text-ink-500">({item.code})</span>
                   </th>
                   <td className="px-3 py-1">
-                    {isCert ? (
-                      <input
-                        type="checkbox"
-                        aria-label={`Dùng ${item.name} cho tiêu chuẩn`}
-                        checked={(ranks[item.id] ?? '') !== ''}
-                        onChange={(event) => setRanks((current) => ({ ...current, [item.id]: event.target.checked ? '1' : '' }))}
-                      />
-                    ) : (
-                      <NumberInput
-                        label={`Bậc của ${item.name}`}
-                        integer
-                        value={ranks[item.id] ?? ''}
-                        error={rowErrors[item.id]}
-                        wrapperClassName="w-32 [&>div:first-child]:sr-only"
-                        onChange={(value) => setRanks((current) => ({ ...current, [item.id]: value }))}
-                      />
-                    )}
+                    <NumberInput
+                      label={`Bậc của ${item.name}`}
+                      integer
+                      value={ranks[item.id] ?? ''}
+                      error={rowErrors[item.id]}
+                      wrapperClassName="w-32 [&>div:first-child]:sr-only"
+                      onChange={(value) => setRanks((current) => ({ ...current, [item.id]: value }))}
+                    />
                   </td>
                 </tr>
               ))}

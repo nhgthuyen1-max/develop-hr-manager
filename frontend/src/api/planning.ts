@@ -207,7 +207,7 @@ export const useCriteriaSources = () => useQuery({ queryKey: CRITERIA_SOURCES_QU
 
 export const saveCatalogSource = (
   criterion: Exclude<CriterionCode, 'EXPERIENCE'>,
-  input: { functionId: number; fieldId: number; ranks: CriterionSource['ranks'] },
+  input: { functionId: number; fieldId: number; ranks?: CriterionSource['ranks'] },
 ): Promise<CriterionSource> => apiFetch(`/planning/criteria-sources/${criterion}`, { method: 'PUT', body: input });
 
 export const saveExperienceSource = (input: { functionId: number; fieldMap: ExperienceFieldMap }): Promise<CriterionSource> =>

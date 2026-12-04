@@ -45,7 +45,7 @@ const src = (criterion: CriterionSource['criterion'], extra: Partial<CriterionSo
 const sources = [
   src('PRO', { functionId: 1, fieldId: 100, ranks: [{ catalogItemId: 70, rankValue: 1 }, { catalogItemId: 71, rankValue: 3 }], updatedAt: '2026-12-04T01:00:00.000Z' }),
   src('POLITICAL'),
-  src('MGMT_CERT', { functionId: 2, fieldId: 200, ranks: [{ catalogItemId: 80, rankValue: 1 }, { catalogItemId: 81, rankValue: 1 }], updatedAt: '2026-12-04T01:00:00.000Z' }),
+  src('MGMT_CERT', { functionId: 2, fieldId: 200, updatedAt: '2026-12-04T01:00:00.000Z' }),
   src('EXPERIENCE'),
 ];
 
@@ -359,15 +359,27 @@ describe('tab Nguồn tiêu chí', () => {
     expect(calls.some((c) => c.method === 'PUT')).toBe(false);
   });
 
-  it('chứng chỉ quản lý: dùng checkbox, gửi rankValue 1 cho mục được tick', async () => {
+  it('chứng chỉ quản lý: không còn cột xếp bậc, chỉ xem số mục; lưu không gửi ranks', async () => {
     const { calls } = setup({ 'PUT /planning/criteria-sources/MGMT_CERT': jsonResponse(200, sources[2]) });
     const user = userEvent.setup();
     open('/admin/position-standards?tab=sources');
     const cert = await card('Chứng chỉ quản lý');
-    await user.click(cert.getByRole('checkbox', { name: 'Dùng Quản lý bệnh viện cho tiêu chuẩn' }));
+    expect(cert.queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(cert.queryByText('Dùng cho tiêu chuẩn')).not.toBeInTheDocument();
+    expect(cert.getByText('Danh mục có 5 mục — tất cả dùng được làm yêu cầu chứng chỉ.')).toBeInTheDocument();
     await user.click(cert.getByRole('button', { name: 'Lưu nguồn Chứng chỉ quản lý' }));
     await screen.findByText('Đã lưu nguồn Chứng chỉ quản lý');
-    expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ functionId: 2, fieldId: 200, ranks: [{ catalogItemId: 80, rankValue: 1 }] });
+    expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ functionId: 2, fieldId: 200 });
+  });
+
+  it('409 SOURCE_IN_USE hiện khối lỗi trong thẻ kèm link Tiêu chuẩn chức vụ', async () => {
+    setup({ 'PUT /planning/criteria-sources/MGMT_CERT': errorResponse(409, 'SOURCE_IN_USE', 'Chưa đổi được: 2 chức vụ đang dùng chứng chỉ của nguồn hiện tại.') });
+    const user = userEvent.setup();
+    open('/admin/position-standards?tab=sources');
+    const cert = await card('Chứng chỉ quản lý');
+    await user.click(cert.getByRole('button', { name: 'Lưu nguồn Chứng chỉ quản lý' }));
+    expect(await cert.findByText(/Chưa đổi được: 2 chức vụ đang dùng chứng chỉ/)).toBeInTheDocument();
+    expect(cert.getByRole('link', { name: 'Mở Tiêu chuẩn chức vụ' })).toHaveAttribute('href', '/admin/position-standards');
   });
 
   it('đổi trường của nguồn đã cấu hình: hỏi xác nhận trước khi lưu', async () => {
