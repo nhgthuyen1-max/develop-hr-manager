@@ -281,9 +281,10 @@ Quy ước như PLAN.md mục 6 (1 phiên/task; backend kèm test, `npm test -w 
   Phụ thuộc: QH-B04, QH-B06 | Agent: coder | File: `backend/src/modules/planning/{entries-routes,entries-service,entity,schemas}.ts`, `backend/src/app.ts`, `backend/tests/planning-entries.test.ts` | Ước lượng: M
   Xong khi: test QH-US6 đầy đủ (gồm "Không" → 400, đồng thời, khôi phục 409); `GET /planning-entries` lọc + phân trang + `staffCode`.
   Ghi chú: slot trống nhỏ nhất; PATCH một phần (bắt buộc `version`; chỉ kiểm tra lại chức vụ/khoa/tệp khi đổi; không đổi gì thì không tăng version); `unitId` lọc theo đơn vị của khoa/phòng quy hoạch; `activeOnly` = nhân sự `WORKING` và `term_end_year` >= năm hiện tại; khôi phục giữ slot cũ nếu trống, không thì lấy slot trống nhỏ nhất; thêm sửa `delete-requests/entities.ts` để đăng ký entity.
-- [ ] QH-B11 — Thuật toán & API rà soát
+- [x] QH-B11 — Thuật toán & API rà soát
   Phụ thuộc: QH-B05, QH-B09, QH-B10 | Agent: coder | File: `backend/src/modules/appointment/{review,loader,routes}.ts`, `backend/src/app.ts`, `backend/tests/appointment-review.test.ts` | Ước lượng: L
   Xong khi: test hàm thuần mọi nhánh 4.3 (r' bỏ qua "Không"/chức vụ không cấp, dòng chờ → NO_DATA không phải FAIL, PASS kèm cảnh báo, gộp chồng lấn, loại Nghỉ việc, sai ngày, `curHeld`); test API bộ A–N; 400/404/409/401.
+  Ghi chú: `getStandard` (QH-B09) dùng lại để trả 404/409 `POSITION_NO_RANK` và DTO tiêu chuẩn; nguồn hỏng chỉ biến tiêu chí tương ứng thành `NO_DATA` (không 500); `warnings.pendingRows/invalidRows` = tổng dòng QTCT chờ/sai ngày của mọi ứng viên đã xét; số năm hiển thị làm tròn 1 chữ số thập phân; mục `entries` của người nhóm 1 chỉ gồm mục (P, D).
 - [ ] QH-B12 — Xuất Excel rà soát
   Phụ thuộc: QH-B11 | Agent: coder | File: `backend/src/modules/appointment/{export,routes}.ts`, `backend/tests/appointment-export.test.ts` | Ước lượng: S
   Xong khi: tên tệp, 2 sheet, cột theo QH-US7, chống công thức, rỗng chỉ tiêu đề.

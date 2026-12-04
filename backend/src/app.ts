@@ -15,6 +15,7 @@ import { createSessionMiddleware } from './middleware/session';
 import { createAuditRouter } from './modules/audit/routes';
 import { createDeleteRequestsRouter, createDeleteRouter } from './modules/delete-requests/routes';
 import { createTrashRouter } from './modules/trash/routes';
+import { createAppointmentRouter } from './modules/appointment/routes';
 import { createAuthRouter } from './modules/auth/routes';
 import { createDepartmentsRouter } from './modules/departments/routes';
 import { createEmployeesRouter } from './modules/employees/routes';
@@ -86,6 +87,7 @@ export function createApp({ config, logger, importTestHooks }: AppDeps): Express
   api.use('/planning', createPlanningRouter());
   api.use('/planning-entries', createPlanningEntriesRouter());
   api.use('/position-standards', createPositionStandardsRouter());
+  api.use('/appointment', createAppointmentRouter());
   api.use('/audit', createAuditRouter());
   api.use('/delete-requests', createDeleteRequestsRouter());
   api.use('/trash', createTrashRouter());
