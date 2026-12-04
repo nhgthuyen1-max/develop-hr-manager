@@ -3,7 +3,8 @@ node_modules/
 *.db
 *.db-*
 *.db.*
-release/
+release/*
+!release/hr-manager-*-win-x64.zip
 dist/
 coverage/
 # Dữ liệu chạy thật
