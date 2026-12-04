@@ -1,8 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { apiFetch } from './client';
 
-export type CertMode = 'NONE' | 'ANY' | 'SPECIFIC';
-
 /** Tiêu chuẩn của một chức vụ có cấp (backend `PositionStandardDto`). `configured = false` → giá trị mặc định, `version = 0`. */
 export interface PositionStandard {
   positionId: number;
@@ -13,8 +11,10 @@ export interface PositionStandard {
   configured: boolean;
   minProItemId: number | null;
   minPoliticalItemId: number | null;
-  certMode: CertMode;
-  certItemIds: number[];
+  /** Nhóm "Có 1 trong các chứng chỉ" (rỗng = nhóm tắt, tối đa 3). */
+  certAnyItemIds: number[];
+  /** Nhóm "Phải có đủ các chứng chỉ" (rỗng = nhóm tắt, tối đa 3). */
+  certAllItemIds: number[];
   requireLowerExperience: boolean;
   minLowerYears: number;
   note: string | null;
@@ -25,8 +25,10 @@ export interface PositionStandard {
 export interface PositionStandardInput {
   minProItemId: number | null;
   minPoliticalItemId: number | null;
-  certMode: CertMode;
-  certItemIds: number[];
+  /** Nhóm "Có 1 trong các chứng chỉ" (rỗng = nhóm tắt, tối đa 3). */
+  certAnyItemIds: number[];
+  /** Nhóm "Phải có đủ các chứng chỉ" (rỗng = nhóm tắt, tối đa 3). */
+  certAllItemIds: number[];
   requireLowerExperience: boolean;
   minLowerYears: number;
   note: string | null;

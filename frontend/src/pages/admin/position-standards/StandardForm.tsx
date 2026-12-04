@@ -4,9 +4,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { GATE_SAVE_MESSAGE, isGateError } from '../../../api/client';
 import type { FunctionDefinition } from '../../../api/functions';
 import type { CriterionSource } from '../../../api/planning';
-import { POSITION_STANDARDS_QUERY_KEY, savePositionStandard, type CertMode, type PositionStandard, type PositionStandardInput } from '../../../api/positionStandards';
+import { POSITION_STANDARDS_QUERY_KEY, savePositionStandard, type PositionStandard, type PositionStandardInput } from '../../../api/positionStandards';
 import { Button } from '../../../components/ui/Button';
-import { Checkbox } from '../../../components/ui/Checkbox';
 import { Combobox, type ComboboxOption } from '../../../components/ui/Combobox';
 import { NumberInput, parseNumber } from '../../../components/ui/NumberInput';
 import { RankBadge } from '../../../components/ui/RankBadge';
@@ -15,7 +14,8 @@ import { TextArea } from '../../../components/ui/TextArea';
 import { useToast } from '../../../components/ui/Toast';
 import { VersionConflictDialog } from '../../../components/ui/VersionConflictDialog';
 import { toSubmitError, type SubmitError } from '../formErrors';
-import { NO_SOURCE_MESSAGE, rankedItemsOf, type RankedItem } from './sourceItems';
+import { CertGroups, certGroupIds, certGroupProblem, toCertGroup, type CertGroupKey, type CertGroupState } from './CertGroups';
+import { NO_SOURCE_MESSAGE, allItemsOf, rankedItemsOf, type RankedItem } from './sourceItems';
 
 const NOTE_MAX = 500;
 const YEARS_MAX = 40;
@@ -29,8 +29,8 @@ export interface RankedPosition {
 interface FormState {
   pro: number | null;
   political: number | null;
-  certMode: CertMode;
-  certIds: number[];
+  certAny: CertGroupState;
+  certAll: CertGroupState;
   requireLower: boolean;
   years: string;
   note: string;
@@ -39,12 +39,20 @@ interface FormState {
 const toForm = (standard: PositionStandard): FormState => ({
   pro: standard.minProItemId,
   political: standard.minPoliticalItemId,
-  certMode: standard.certMode,
-  certIds: [...standard.certItemIds],
+  certAny: toCertGroup(standard.certAnyItemIds),
+  certAll: toCertGroup(standard.certAllItemIds),
   requireLower: standard.requireLowerExperience,
   years: String(standard.minLowerYears).replace('.', ','),
   note: standard.note ?? '',
 });
+
+const CERT_KEYS: CertGroupKey[] = ['certAnyItemIds', 'certAllItemIds'];
+
+/** Đưa focus về ô 1 của nhóm chứng chỉ đầu tiên bị lỗi (UI-SPEC 16.2). */
+const focusFirstCertSlot = (problems: Record<string, string>) => {
+  const key = CERT_KEYS.find((candidate) => problems[candidate]);
+  if (key) document.getElementById(`${key}-1`)?.focus();
+};
 
 const sameForm = (a: FormState, b: FormState): boolean => JSON.stringify(a) === JSON.stringify(b);
 
@@ -53,12 +61,6 @@ const itemOptions = (items: RankedItem[], keep: number | null): ComboboxOption[]
   if (keep !== null && !options.some((option) => option.value === keep)) options.push({ value: keep, label: `Mục #${keep} (không còn xếp bậc)`, isActive: false });
   return options;
 };
-
-const CERT_MODES: Array<{ value: CertMode; label: string }> = [
-  { value: 'NONE', label: 'Không yêu cầu' },
-  { value: 'ANY', label: 'Có 1 trong các chứng chỉ sau' },
-  { value: 'SPECIFIC', label: 'Phải có chứng chỉ' },
-];
 
 interface Props {
   standard: PositionStandard;
@@ -85,7 +87,8 @@ export function StandardForm({ standard, positions, sources, functions, onDirtyC
   const sourceOf = (criterion: CriterionSource['criterion']) => sources.find((source) => source.criterion === criterion);
   const pro = rankedItemsOf(sourceOf('PRO'), functions);
   const political = rankedItemsOf(sourceOf('POLITICAL'), functions);
-  const certs = rankedItemsOf(sourceOf('MGMT_CERT'), functions);
+  const certSource = sourceOf('MGMT_CERT');
+  const certs = allItemsOf(certSource, functions);
   const hasSource = (criterion: CriterionSource['criterion']) => sourceOf(criterion)?.functionId != null;
 
   const set = (patch: Partial<FormState>) => {
@@ -99,20 +102,16 @@ export function StandardForm({ standard, positions, sources, functions, onDirtyC
   const lowerNames = positions.filter((position) => position.rankLevel === lowerRank).map((position) => position.name);
   const noLower = lowerRank === 0;
 
-  const setCertMode = (certMode: CertMode) => {
-    if (certMode === 'NONE') return set({ certMode, certIds: [] });
-    if (certMode === 'SPECIFIC') return set({ certMode, certIds: form.certIds.slice(0, 1) });
-    set({ certMode });
-  };
-
   const validate = (): Record<string, string> => {
     const problems: Record<string, string> = {};
     const years = parseNumber(form.years);
     if (years === null || years < 0 || years > YEARS_MAX) problems.minLowerYears = `Số năm từ 0 đến ${YEARS_MAX}`;
     else if (Math.round(years * 10) / 10 !== years) problems.minLowerYears = 'Số năm tối đa 1 chữ số thập phân';
     if (form.note.trim().length > NOTE_MAX) problems.note = `Ghi chú tối đa ${NOTE_MAX} ký tự`;
-    if (form.certMode === 'ANY' && form.certIds.length === 0) problems.certItemIds = 'Chọn ít nhất 1 chứng chỉ';
-    if (form.certMode === 'SPECIFIC' && form.certIds.length !== 1) problems.certItemIds = 'Chọn đúng 1 chứng chỉ bắt buộc';
+    const anyProblem = certGroupProblem(form.certAny);
+    const allProblem = certGroupProblem(form.certAll);
+    if (anyProblem) problems.certAnyItemIds = anyProblem;
+    if (allProblem) problems.certAllItemIds = allProblem;
     return problems;
   };
 
@@ -120,12 +119,15 @@ export function StandardForm({ standard, positions, sources, functions, onDirtyC
     const problems = validate();
     setLocal(problems);
     setError(null);
-    if (Object.keys(problems).length > 0) return;
+    if (Object.keys(problems).length > 0) {
+      focusFirstCertSlot(problems);
+      return;
+    }
     const input: PositionStandardInput = {
       minProItemId: form.pro,
       minPoliticalItemId: form.political,
-      certMode: form.certMode,
-      certItemIds: form.certMode === 'NONE' ? [] : form.certIds,
+      certAnyItemIds: certGroupIds(form.certAny),
+      certAllItemIds: certGroupIds(form.certAll),
       requireLowerExperience: noLower ? false : form.requireLower,
       minLowerYears: parseNumber(form.years) ?? 0,
       note: form.note.trim() === '' ? null : form.note.trim(),
@@ -186,7 +188,7 @@ export function StandardForm({ standard, positions, sources, functions, onDirtyC
   );
 
   const noRank = error?.status === 409 && error.code === 'POSITION_NO_RANK';
-  const general = error && !noRank && (error.status === 0 || Object.keys(error.fields).every((key) => !['minProItemId', 'minPoliticalItemId', 'certItemIds', 'minLowerYears', 'note'].includes(key))) ? error.message : null;
+  const general = error && !noRank && (error.status === 0 || Object.keys(error.fields).every((key) => !['minProItemId', 'minPoliticalItemId', 'certAnyItemIds', 'certAllItemIds', 'minLowerYears', 'note'].includes(key))) ? error.message : null;
   const dirty = !sameForm(form, initial.current);
 
   return (
@@ -214,41 +216,15 @@ export function StandardForm({ standard, positions, sources, functions, onDirtyC
       {criterionCombo('std-pro', 'Trình độ chuyên môn tối thiểu', 'PRO', pro, form.pro, 'minProItemId', (value) => set({ pro: value }))}
       {criterionCombo('std-political', 'Lý luận chính trị tối thiểu', 'POLITICAL', political, form.political, 'minPoliticalItemId', (value) => set({ political: value }))}
 
-      <fieldset className="flex flex-col gap-2" aria-invalid={fieldError('certItemIds') ? true : undefined}>
-        <legend className="text-sm font-medium text-ink-600">Chứng chỉ quản lý</legend>
-        {CERT_MODES.map((mode) => (
-          <label key={mode.value} className="flex items-center gap-2">
-            <input type="radio" name="cert-mode" value={mode.value} checked={form.certMode === mode.value} onChange={() => setCertMode(mode.value)} />
-            {mode.label}
-          </label>
-        ))}
-        {form.certMode !== 'NONE' && !hasSource('MGMT_CERT') && <p className="text-sm text-ink-600">{NO_SOURCE_MESSAGE}</p>}
-        {form.certMode === 'ANY' && (
-          <div className="ml-6 flex flex-col" role="group" aria-label="Các chứng chỉ được chấp nhận">
-            {certs.map((item) => (
-              <Checkbox
-                key={item.id}
-                label={item.isActive ? item.name : `${item.name} (đã ẩn)`}
-                checked={form.certIds.includes(item.id)}
-                onChange={(checked) => set({ certIds: checked ? [...form.certIds, item.id] : form.certIds.filter((id) => id !== item.id) })}
-              />
-            ))}
-          </div>
-        )}
-        {form.certMode === 'SPECIFIC' && (
-          <div className="ml-6">
-            <Combobox
-              label="Chứng chỉ bắt buộc"
-              clearable={false}
-              options={itemOptions(certs, form.certIds[0] ?? null)}
-              value={form.certIds[0] ?? null}
-              onChange={(next) => set({ certIds: next === null ? [] : [Number(next)] })}
-            />
-          </div>
-        )}
-        {fieldError('certItemIds') && <p role="alert" className="text-sm text-danger-700">{fieldError('certItemIds')}</p>}
-        {sourceLink('certItemIds')}
-      </fieldset>
+      <CertGroups
+        any={form.certAny}
+        all={form.certAll}
+        items={certs}
+        sourceFunctionId={certSource?.functionId ?? null}
+        errors={{ certAnyItemIds: fieldError('certAnyItemIds'), certAllItemIds: fieldError('certAllItemIds') }}
+        onAnyChange={(certAny) => set({ certAny })}
+        onAllChange={(certAll) => set({ certAll })}
+      />
 
       <fieldset className="flex flex-col gap-2">
         <legend className="text-sm font-medium text-ink-600">Kinh nghiệm giữ chức vụ cấp thấp liền kề</legend>

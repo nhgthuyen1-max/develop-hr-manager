@@ -34,7 +34,7 @@ const person = (id: number, code: string, name: string, extra: Partial<ReviewPer
 
 const standard = {
   positionId: 3, code: 'TK', name: 'Trưởng khoa', rankLevel: 3, isActive: true, configured: true, minProItemId: 71, minPoliticalItemId: null,
-  certMode: 'ANY' as const, certItemIds: [80, 81], requireLowerExperience: true, minLowerYears: 2, note: null, version: 1, updatedAt: null,
+  certAnyItemIds: [80, 81], certAllItemIds: [82], requireLowerExperience: true, minLowerYears: 2, note: null, version: 1, updatedAt: null,
 };
 
 const review = (extra: Partial<ReviewResult> = {}): ReviewResult => ({
@@ -61,7 +61,7 @@ const setup = (extra: Handlers = {}, user: { role: 'ADMIN' | 'USER' } = adminUse
     'GET /lookups/POSITION': jsonResponse(200, { data: positions, total: 3 }),
     'GET /departments': jsonResponse(200, { data: [{ ...lookup(1, 'KN', 'Khoa Nội'), unitId: 1 }, { ...lookup(2, 'KNG', 'Khoa Ngoại'), unitId: 1 }], total: 2 }),
     'GET /units': jsonResponse(200, { data: [lookup(1, 'BVA', 'BV A')], total: 1 }),
-    'GET /functions': jsonResponse(200, { data: [{ id: 1, code: 'x', name: 'x', description: null, sortOrder: 1, isActive: true, fields: [], catalogs: [{ id: 1, name: 'c', items: [{ id: 71, code: 'DH', name: 'Đại học', sortOrder: 1, isActive: true, deleted: false }, { id: 80, code: 'A', name: 'QLNN CV', sortOrder: 2, isActive: true, deleted: false }, { id: 81, code: 'B', name: 'QL BV', sortOrder: 3, isActive: true, deleted: false }] }] }] }),
+    'GET /functions': jsonResponse(200, { data: [{ id: 1, code: 'x', name: 'x', description: null, sortOrder: 1, isActive: true, fields: [], catalogs: [{ id: 1, name: 'c', items: [{ id: 71, code: 'DH', name: 'Đại học', sortOrder: 1, isActive: true, deleted: false }, { id: 80, code: 'A', name: 'QLNN CV', sortOrder: 2, isActive: true, deleted: false }, { id: 81, code: 'B', name: 'QL BV', sortOrder: 3, isActive: true, deleted: false }, { id: 82, code: 'C', name: 'QL Dược', sortOrder: 4, isActive: true, deleted: false }] }] }] }),
     'GET /appointment/review': jsonResponse(200, review()),
     ...extra,
   });
@@ -110,7 +110,7 @@ describe('trang Rà soát', () => {
     await user.click(screen.getByText('Tiêu chuẩn áp dụng'));
     expect(screen.getByText('Trình độ chuyên môn: tối thiểu Đại học')).toBeInTheDocument();
     expect(screen.getByText('Lý luận chính trị: Không yêu cầu')).toBeInTheDocument();
-    expect(screen.getByText('Chứng chỉ quản lý: 1 trong QLNN CV, QL BV')).toBeInTheDocument();
+    expect(screen.getByText('Chứng chỉ quản lý: 1 trong: QLNN CV, QL BV; phải có: QL Dược')).toBeInTheDocument();
     expect(screen.getByText('Kinh nghiệm cấp liền kề: tối thiểu 2 năm giữ chức vụ cấp ≥ 2')).toBeInTheDocument();
   });
 

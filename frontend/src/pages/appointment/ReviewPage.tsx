@@ -51,12 +51,11 @@ function StandardSummary({ result }: { result: ReviewResult }) {
   const nameOf = (id: number) => names.get(id) ?? `Mục #${id}`;
   const { standard } = result;
   const lowerRank = (positions.data ?? []).reduce<number | null>((best, item) => (!item.deleted && typeof item.rankLevel === 'number' && item.rankLevel < standard.rankLevel && (best === null || item.rankLevel > best) ? item.rankLevel : best), null);
-  const cert =
-    standard.certMode === 'ANY'
-      ? `1 trong ${standard.certItemIds.map(nameOf).join(', ')}`
-      : standard.certMode === 'SPECIFIC'
-        ? `Phải có ${standard.certItemIds.map(nameOf).join(', ')}`
-        : 'Không yêu cầu';
+  const certParts = [
+    standard.certAnyItemIds.length > 0 ? `1 trong: ${standard.certAnyItemIds.map(nameOf).join(', ')}` : null,
+    standard.certAllItemIds.length > 0 ? `phải có: ${standard.certAllItemIds.map(nameOf).join(', ')}` : null,
+  ].filter((part): part is string => part !== null);
+  const cert = certParts.length > 0 ? certParts.join('; ') : 'Không yêu cầu';
   const experience = standard.requireLowerExperience
     ? lowerRank === null
       ? `tối thiểu ${standard.minLowerYears} năm`

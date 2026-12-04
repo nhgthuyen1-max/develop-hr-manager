@@ -85,7 +85,7 @@ const positions = [
 ];
 const standard: PositionStandard = {
   positionId: 3, code: 'TK', name: 'Trưởng khoa', rankLevel: 3, isActive: true, configured: true, minProItemId: null, minPoliticalItemId: null,
-  certMode: 'NONE', certItemIds: [], requireLowerExperience: true, minLowerYears: 2, note: null, version: 1, updatedAt: null,
+  certAnyItemIds: [], certAllItemIds: [], requireLowerExperience: true, minLowerYears: 2, note: null, version: 1, updatedAt: null,
 };
 const review = (): ReviewResult => ({
   position: { id: 3, code: 'TK', name: 'Trưởng khoa', rankLevel: 3 }, department: { id: 1, name: 'Khoa Nội' }, standard, standardConfigured: true,

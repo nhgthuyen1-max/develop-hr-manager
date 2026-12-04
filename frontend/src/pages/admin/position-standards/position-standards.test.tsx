@@ -14,7 +14,7 @@ type Handlers = Parameters<typeof mockApi>[0];
 
 const std = (positionId: number, name: string, rankLevel: number, extra: Partial<PositionStandard> = {}): PositionStandard => ({
   positionId, code: name.toUpperCase().replace(/\s/g, ''), name, rankLevel, isActive: true, configured: false,
-  minProItemId: null, minPoliticalItemId: null, certMode: 'NONE', certItemIds: [], requireLowerExperience: false, minLowerYears: 0,
+  minProItemId: null, minPoliticalItemId: null, certAnyItemIds: [], certAllItemIds: [], requireLowerExperience: false, minLowerYears: 0,
   note: null, version: 0, updatedAt: null, ...extra,
 });
 const standards = [
@@ -32,7 +32,7 @@ const fn = (id: number, name: string, fields: unknown[], catalogs: unknown[] = [
 
 const functions = [
   fn(1, 'Trình độ chuyên môn', [field(100, 1, 'Loại bằng', 'catalog', { catalogId: 7 })], [{ id: 7, name: 'Bằng', items: [item(70, 'TC', 'Trung cấp'), item(71, 'DH', 'Đại học'), item(72, 'THS', 'Thạc sĩ')] }]),
-  fn(2, 'Chứng chỉ', [field(200, 2, 'Chứng chỉ', 'catalog', { catalogId: 8 })], [{ id: 8, name: 'CC', items: [item(80, 'QLNN', 'QLNN chuyên viên'), item(81, 'QLBV', 'Quản lý bệnh viện')] }]),
+  fn(2, 'Chứng chỉ', [field(200, 2, 'Chứng chỉ', 'catalog', { catalogId: 8 })], [{ id: 8, name: 'CC', items: [item(80, 'QLNN', 'QLNN chuyên viên'), item(81, 'QLBV', 'Quản lý bệnh viện'), item(82, 'DUOC', 'Quản lý dược'), item(83, 'TCYT', 'Tài chính y tế'), item(84, 'HC', 'Hành chính', { isActive: false })] }]),
   fn(3, 'Quá trình công tác', [
     field(300, 3, 'Từ ngày', 'date'), field(301, 3, 'Đến ngày', 'date'), field(302, 3, 'Chức vụ', 'lookup', { lookupType: 'POSITION' }),
     field(303, 3, 'Loại', 'catalog', { catalogId: 9 }), field(304, 3, 'Ghi chú', 'text'),
@@ -90,32 +90,116 @@ describe('tab Tiêu chuẩn chức vụ', () => {
     expect(screen.getByText('Chưa chọn nguồn dữ liệu — cấu hình ở tab Nguồn tiêu chí.')).toBeInTheDocument();
   });
 
-  it('chứng chỉ: đúng kiểu chọn theo chế độ; ANY→SPECIFIC giữ mục đầu; NONE xóa chọn', async () => {
+  it('hồi quy lỗi 9.2: nguồn chứng chỉ chưa xếp bậc mục nào, tick nhóm vẫn hiện 3 ô chọn được; mục đã chọn biến khỏi ô khác', async () => {
     setup();
     const user = userEvent.setup();
     open();
     const form = within(await panel('Trưởng khoa'));
-    expect(form.queryByRole('checkbox')).not.toBeInTheDocument();
-    await user.click(form.getByRole('radio', { name: 'Có 1 trong các chứng chỉ sau' }));
-    await user.click(form.getByRole('checkbox', { name: 'QLNN chuyên viên' }));
-    await user.click(form.getByRole('checkbox', { name: 'Quản lý bệnh viện' }));
-    await user.click(form.getByRole('radio', { name: 'Phải có chứng chỉ' }));
-    expect(form.queryByRole('checkbox')).not.toBeInTheDocument();
-    expect(form.getByRole('combobox', { name: /Chứng chỉ bắt buộc/ })).toHaveValue('QLNN chuyên viên');
-    await user.click(form.getByRole('radio', { name: 'Không yêu cầu' }));
-    await user.click(form.getByRole('radio', { name: 'Có 1 trong các chứng chỉ sau' }));
-    expect(form.getAllByRole('checkbox').every((box) => !(box as HTMLInputElement).checked)).toBe(true);
+    expect(form.queryByRole('combobox', { name: /Chứng chỉ 1/ })).not.toBeInTheDocument();
+    await user.click(form.getByRole('checkbox', { name: 'Có 1 trong các chứng chỉ sau' }));
+    await user.click(form.getByRole('checkbox', { name: 'Phải có đủ các chứng chỉ sau' }));
+    expect(form.getAllByRole('combobox', { name: /Chứng chỉ \d – nhóm/ })).toHaveLength(6);
+    await user.click(form.getByRole('combobox', { name: /Chứng chỉ 1 – nhóm Có 1 trong/ }));
+    const names = within(await screen.findByRole('listbox', { name: /Chứng chỉ 1 – nhóm Có 1 trong/ })).getAllByRole('option').map((o) => o.textContent ?? '');
+    expect(names).toHaveLength(4);
+    expect(names.join()).not.toContain('bậc');
+    await user.click(screen.getByRole('option', { name: /QLNN chuyên viên/ }));
+    await user.click(form.getByRole('combobox', { name: /Chứng chỉ 2 – nhóm Có 1 trong/ }));
+    expect(screen.queryByRole('option', { name: /QLNN chuyên viên/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /Hành chính/ })).not.toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    await user.click(form.getByRole('combobox', { name: /Chứng chỉ 1 – nhóm Phải có đủ/ }));
+    expect(screen.queryByRole('option', { name: /QLNN chuyên viên/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /Quản lý bệnh viện/ })).toBeInTheDocument();
   });
 
-  it('ANY mà không chọn chứng chỉ: báo lỗi tại nhóm, không gọi PUT', async () => {
+  it('bỏ tick nhóm: ẩn ô và xóa lựa chọn', async () => {
+    setup();
+    const user = userEvent.setup();
+    open();
+    const form = within(await panel('Trưởng khoa'));
+    const any = form.getByRole('checkbox', { name: 'Có 1 trong các chứng chỉ sau' });
+    await user.click(any);
+    await user.click(form.getByRole('combobox', { name: /Chứng chỉ 1 – nhóm Có 1 trong/ }));
+    await user.click(await screen.findByRole('option', { name: /Quản lý bệnh viện/ }));
+    await user.click(any);
+    expect(form.queryByRole('combobox', { name: /Chứng chỉ 1/ })).not.toBeInTheDocument();
+    await user.click(any);
+    expect(form.getByRole('combobox', { name: /Chứng chỉ 1 – nhóm Có 1 trong/ })).toHaveValue('');
+  });
+
+  it('tick nhóm mà không chọn: báo lỗi tại nhóm, không gọi PUT', async () => {
     const { calls } = setup();
     const user = userEvent.setup();
     open();
     const form = within(await panel('Trưởng khoa'));
-    await user.click(form.getByRole('radio', { name: 'Có 1 trong các chứng chỉ sau' }));
+    await user.click(form.getByRole('checkbox', { name: 'Phải có đủ các chứng chỉ sau' }));
     await user.click(form.getByRole('button', { name: 'Lưu tiêu chuẩn' }));
     expect(await form.findByText('Chọn ít nhất 1 chứng chỉ')).toBeInTheDocument();
+    expect(form.getByRole('combobox', { name: /Chứng chỉ 1 – nhóm Phải có đủ/ })).toHaveFocus();
     expect(calls.some((c) => c.method === 'PUT')).toBe(false);
+  });
+
+  it('lỗi 400 của backend hiện dưới đúng nhóm', async () => {
+    setup({ 'PUT /position-standards/3': errorResponse(400, 'VALIDATION_ERROR', 'x', { certAllItemIds: 'Chứng chỉ không còn trong danh mục nguồn, hãy chọn lại' }) });
+    const user = userEvent.setup();
+    open();
+    const form = within(await panel('Trưởng khoa'));
+    await user.click(form.getByRole('checkbox', { name: 'Phải có đủ các chứng chỉ sau' }));
+    await user.click(form.getByRole('combobox', { name: /Chứng chỉ 1 – nhóm Phải có đủ/ }));
+    await user.click(await screen.findByRole('option', { name: /Quản lý dược/ }));
+    await user.click(form.getByRole('button', { name: 'Lưu tiêu chuẩn' }));
+    const message = await form.findByText('Chứng chỉ không còn trong danh mục nguồn, hãy chọn lại');
+    expect(message.closest('fieldset')).toContainElement(form.getByRole('checkbox', { name: 'Phải có đủ các chứng chỉ sau' }));
+    expect(form.queryByText('Chọn ít nhất 1 chứng chỉ')).not.toBeInTheDocument();
+  });
+
+  it('chưa đặt nguồn hoặc danh mục rỗng: ô bị khóa kèm thông báo và link', async () => {
+    setup({ 'GET /planning/criteria-sources': jsonResponse(200, { data: sources.map((s) => (s.criterion === 'MGMT_CERT' ? src('MGMT_CERT') : s)) }) });
+    const user = userEvent.setup();
+    open();
+    const form = within(await panel('Trưởng khoa'));
+    await user.click(form.getByRole('checkbox', { name: 'Có 1 trong các chứng chỉ sau' }));
+    expect(form.getByRole('combobox', { name: /Chứng chỉ 1 – nhóm Có 1 trong/ })).toBeDisabled();
+    expect(form.getByText(/Chưa chọn nguồn Chứng chỉ quản lý\./)).toBeInTheDocument();
+    expect(form.getByRole('link', { name: 'Cấu hình nguồn' })).toHaveAttribute('href', '/admin/position-standards?tab=sources');
+  });
+
+  it('danh mục chứng chỉ không có mục: thông báo kèm link Mở chức năng', async () => {
+    const emptyFns = functions.map((f) => (f.id === 2 ? { ...f, catalogs: [{ ...f.catalogs[0], items: [] }] } : f));
+    setup({ 'GET /functions': jsonResponse(200, { data: emptyFns }) });
+    const user = userEvent.setup();
+    open();
+    const form = within(await panel('Trưởng khoa'));
+    await user.click(form.getByRole('checkbox', { name: 'Phải có đủ các chứng chỉ sau' }));
+    expect(form.getByText(/Danh mục chứng chỉ chưa có mục nào\./)).toBeInTheDocument();
+    expect(form.getByRole('link', { name: 'Mở chức năng' })).toHaveAttribute('href', '/admin/functions/2');
+  });
+
+  it('dữ liệu cũ 4 chứng chỉ: hiện đủ 4 ô, báo "Tối đa 3 chứng chỉ" và chặn lưu', async () => {
+    const legacy = [std(1, 'Điều dưỡng trưởng', 1), std(3, 'Trưởng khoa', 3, { configured: true, version: 1, certAnyItemIds: [80, 81, 82, 83] })];
+    const { calls } = setup({ 'GET /position-standards': jsonResponse(200, { data: legacy }) });
+    const user = userEvent.setup();
+    open('/admin/position-standards?positionId=3');
+    const form = within(await panel('Trưởng khoa'));
+    expect(form.getAllByRole('combobox', { name: /nhóm Có 1 trong/ })).toHaveLength(4);
+    await user.click(form.getByRole('button', { name: 'Lưu tiêu chuẩn' }));
+    expect(await form.findByText('Tối đa 3 chứng chỉ')).toBeInTheDocument();
+    expect(calls.some((c) => c.method === 'PUT')).toBe(false);
+  });
+
+  it('"Hủy thay đổi" khôi phục cả 2 nhóm', async () => {
+    const saved = [std(3, 'Trưởng khoa', 3, { configured: true, version: 1, certAnyItemIds: [80], certAllItemIds: [81] })];
+    setup({ 'GET /position-standards': jsonResponse(200, { data: saved }) });
+    const user = userEvent.setup();
+    open('/admin/position-standards?positionId=3');
+    const form = within(await panel('Trưởng khoa'));
+    expect(form.getByRole('combobox', { name: /Chứng chỉ 1 – nhóm Có 1 trong/ })).toHaveValue('QLNN chuyên viên');
+    await user.click(form.getByRole('checkbox', { name: 'Có 1 trong các chứng chỉ sau' }));
+    await user.click(form.getByRole('checkbox', { name: 'Phải có đủ các chứng chỉ sau' }));
+    await user.click(form.getByRole('button', { name: 'Hủy thay đổi' }));
+    expect(form.getByRole('combobox', { name: /Chứng chỉ 1 – nhóm Có 1 trong/ })).toHaveValue('QLNN chuyên viên');
+    expect(form.getByRole('combobox', { name: /Chứng chỉ 1 – nhóm Phải có đủ/ })).toHaveValue('Quản lý bệnh viện');
   });
 
   it('lưu: PUT đúng body kèm version, toast và danh sách được tải lại', async () => {
@@ -130,8 +214,12 @@ describe('tab Tiêu chuẩn chức vụ', () => {
     const user = userEvent.setup();
     open();
     const form = within(await panel('Trưởng khoa'));
-    await user.click(form.getByRole('radio', { name: 'Có 1 trong các chứng chỉ sau' }));
-    await user.click(form.getByRole('checkbox', { name: 'Quản lý bệnh viện' }));
+    await user.click(form.getByRole('checkbox', { name: 'Có 1 trong các chứng chỉ sau' }));
+    await user.click(form.getByRole('combobox', { name: /Chứng chỉ 1 – nhóm Có 1 trong/ }));
+    await user.click(await screen.findByRole('option', { name: /Quản lý bệnh viện/ }));
+    await user.click(form.getByRole('checkbox', { name: 'Phải có đủ các chứng chỉ sau' }));
+    await user.click(form.getByRole('combobox', { name: /Chứng chỉ 1 – nhóm Phải có đủ/ }));
+    await user.click(await screen.findByRole('option', { name: /Quản lý dược/ }));
     await user.type(form.getByRole('textbox', { name: 'Ghi chú' }), 'Ghi chú');
     await user.clear(form.getByRole('textbox', { name: /Tối thiểu/ }));
     await user.type(form.getByRole('textbox', { name: /Tối thiểu/ }), '2,5');
@@ -139,7 +227,7 @@ describe('tab Tiêu chuẩn chức vụ', () => {
     await user.click(form.getByRole('button', { name: 'Lưu tiêu chuẩn' }));
     expect(await screen.findByText('Đã lưu tiêu chuẩn chức vụ Trưởng khoa')).toBeInTheDocument();
     expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({
-      minProItemId: null, minPoliticalItemId: null, certMode: 'ANY', certItemIds: [81], requireLowerExperience: true, minLowerYears: 2.5, note: 'Ghi chú', version: 0,
+      minProItemId: null, minPoliticalItemId: null, certAnyItemIds: [81], certAllItemIds: [82], requireLowerExperience: true, minLowerYears: 2.5, note: 'Ghi chú', version: 0,
     });
     await waitFor(() => expect(calls.filter((c) => c.path === '/position-standards' && c.method === 'GET').length).toBeGreaterThan(1));
   });
