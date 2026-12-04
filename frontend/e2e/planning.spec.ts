@@ -2,6 +2,7 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { ADMIN, DEPARTMENT, USER } from './support/accounts';
 import { createEmployee, expectSavedEmployee, pickOption } from './support/employees';
 import { login } from './support/session';
+import { confirmTwoStepDelete } from './support/ui';
 
 // Kịch bản Quy hoạch – Bổ nhiệm (QH-F10): ADMIN đặt cấp + nguồn + tiêu chuẩn → USER nhập QTCT (chọn chức vụ)
 // và quy hoạch kèm tệp → Rà soát phân đúng tab. Dùng dữ liệu mặc định của seed (Trưởng khoa = cấp 3, Phó trưởng khoa = cấp 2).
@@ -158,6 +159,60 @@ test('trang Quy hoạch liệt kê 2 mục; Rà soát đặt đúng người và
   const download = user.waitForEvent('download');
   await user.getByRole('button', { name: 'Xuất Excel' }).click();
   expect((await download).suggestedFilename()).toMatch(/^ra-soat-.*\.xlsx$/);
+});
+
+test('ADMIN khai báo chứng chỉ 2 nhóm cho Trưởng khoa; lưu, tải lại vẫn đủ, Rà soát hiện tiêu chuẩn mới', async () => {
+  await admin.goto('/admin/position-standards');
+  await admin.getByRole('option', { name: /Trưởng khoa/ }).first().click();
+  const form = admin.getByRole('form', { name: 'Tiêu chuẩn Trưởng khoa' });
+  await form.getByRole('checkbox', { name: 'Có 1 trong các chứng chỉ sau' }).check();
+  await pickOptionIn(form, 'Chứng chỉ 1 – nhóm Có 1 trong các chứng chỉ sau', 'QLNN ngạch chuyên viên');
+  await form.getByRole('checkbox', { name: 'Phải có đủ các chứng chỉ sau' }).check();
+  await pickOptionIn(form, 'Chứng chỉ 1 – nhóm Phải có đủ các chứng chỉ sau', 'Quản lý bệnh viện');
+  await form.getByRole('button', { name: 'Lưu tiêu chuẩn' }).click();
+  await expect(admin.getByText('Đã lưu tiêu chuẩn chức vụ Trưởng khoa')).toBeVisible();
+
+  await admin.reload();
+  await admin.getByRole('option', { name: /Trưởng khoa/ }).first().click();
+  const saved = admin.getByRole('form', { name: 'Tiêu chuẩn Trưởng khoa' });
+  await expect(saved.getByRole('combobox', { name: /Chứng chỉ 1 – nhóm Có 1 trong/ })).toHaveValue(/QLNN ngạch chuyên viên/);
+  await expect(saved.getByRole('combobox', { name: /Chứng chỉ 1 – nhóm Phải có đủ/ })).toHaveValue(/Quản lý bệnh viện/);
+
+  await admin.goto('/appointment/review');
+  await admin.getByRole('combobox', { name: 'Chức vụ' }).click();
+  await admin.getByRole('option', { name: /^TRUONGKHOATrưởng khoa/ }).click();
+  await pickOption(admin, 'Khoa/phòng', DEPARTMENT.name);
+  await admin.getByRole('button', { name: 'Rà soát' }).click();
+  await admin.getByText('Tiêu chuẩn áp dụng').click();
+  await expect(admin.getByText(/1 trong: QLNN ngạch chuyên viên; phải có: Quản lý bệnh viện/)).toBeVisible();
+});
+
+test('ADMIN xóa mềm hồ sơ rồi xóa vĩnh viễn trong Thùng rác; Nhật ký có "Xóa vĩnh viễn"', async () => {
+  const person = { staffCode: 'XV001', fullName: 'Phạm Xóa Vĩnh' };
+  const label = `${person.staffCode} — ${person.fullName}`;
+  await createEmployee(admin, person);
+  await expectSavedEmployee(admin, person);
+  await admin.goto(admin.url().replace(/\/edit$/, ''));
+  await admin.getByRole('button', { name: 'Thêm' }).click();
+  await admin.getByRole('menuitem', { name: 'Xóa hồ sơ' }).click();
+  await confirmTwoStepDelete(admin);
+
+  await admin.goto('/admin/trash');
+  await admin.getByRole('button', { name: `Xóa vĩnh viễn ${label}` }).click();
+  const step1 = admin.getByRole('alertdialog');
+  await expect(step1.getByText('Không thể hoàn tác.')).toBeVisible();
+  await step1.getByRole('button', { name: 'Tiếp tục' }).click();
+  const step2 = admin.getByRole('alertdialog');
+  const confirm = step2.getByRole('button', { name: 'Xóa vĩnh viễn' });
+  await expect(confirm).toBeDisabled();
+  await step2.getByLabel('Nhập lại để xác nhận').fill((await step2.locator('code').first().innerText()).trim());
+  await confirm.click();
+  await expect(admin.getByText(`Đã xóa vĩnh viễn ${label}`)).toBeVisible();
+  await expect(admin.getByRole('button', { name: `Xóa vĩnh viễn ${label}` })).toHaveCount(0);
+
+  await admin.goto('/admin/audit');
+  await admin.getByLabel('Hành động').selectOption('PURGE');
+  await expect(admin.getByRole('table').getByText('Xóa vĩnh viễn').first()).toBeVisible();
 });
 
 test('USER không vào được Tiêu chuẩn chức vụ (403) và không thấy mục quản trị này', async () => {

@@ -462,19 +462,19 @@ QH-US1: B01, B04, U01, F03 · QH-US2: B01, B02, B03, U01, F02 · QH-US3: B05, B0
 - [ ] CS-U01 — Cập nhật UI-SPEC
   Phụ thuộc: — | Agent: ui-ux-designer | File: `docs/UI-SPEC.md` (15.3 sidebar, 15.8a chứng chỉ, 15.8b thẻ MGMT_CERT, mục Thùng rác + microcopy 15.16) | Ước lượng: S
   Xong khi: có wireframe 2 checkbox × 3 Combobox với các trạng thái rỗng/khóa/lỗi/hơn 3 mục cũ; sidebar 3 phân hệ theo vai trò ADMIN/USER; thẻ MGMT_CERT bỏ cột "Dùng cho tiêu chuẩn" (điểm mở M6 đóng); hộp xóa vĩnh viễn 2 bước (danger + biểu tượng + chữ cảnh báo); microcopy cho 400/409 (`SOURCE_IN_USE`, chặn xóa vĩnh viễn); sửa ghi chú "Không có xóa cứng" ở mục Thùng rác.
-- [ ] CS-F01 — API client + form tiêu chuẩn 2 nhóm (gồm sửa lỗi 9.2)
+- [x] CS-F01 — API client + form tiêu chuẩn 2 nhóm (gồm sửa lỗi 9.2)
   Phụ thuộc: CS-B01, CS-U01 | Agent: coder | File: `frontend/src/api/positionStandards.ts`, `frontend/src/pages/admin/position-standards/{StandardForm.tsx,sourceItems.ts,position-standards.test.tsx}` | Ước lượng: M
   Xong khi: có test hồi quy lỗi 9.2 (nguồn chưa xếp bậc mục nào, tick nhóm thì 3 ô vẫn hiện và chọn được); mục đã chọn biến khỏi các ô khác; bỏ tick thì xóa lựa chọn; tick mà không chọn → lỗi và không gọi API; lỗi 400 từ backend hiện dưới đúng nhóm; danh mục rỗng/chưa có nguồn → thông báo kèm link; dữ liệu cũ 4 chứng chỉ hiện đủ kèm lỗi "Tối đa 3"; payload gửi đúng 2 mảng; "Hủy thay đổi" khôi phục cả 2 nhóm.
-- [ ] CS-F02 — Thẻ nguồn MGMT_CERT + hiển thị tiêu chuẩn ở Rà soát
+- [x] CS-F02 — Thẻ nguồn MGMT_CERT + hiển thị tiêu chuẩn ở Rà soát
   Phụ thuộc: CS-B02, CS-B03, CS-F01 | Agent: coder | File: `frontend/src/pages/admin/position-standards/CriteriaSourcesTab.tsx`, `frontend/src/pages/appointment/ReviewPage.tsx`, `frontend/src/api/appointment.ts`, test kèm | Ước lượng: S
   Xong khi: thẻ "Chứng chỉ quản lý" không còn cột "Dùng cho tiêu chuẩn" và hiện danh sách mục ở chế độ chỉ xem; lỗi 409 `SOURCE_IN_USE` hiện trong thẻ; vùng "Tiêu chuẩn áp dụng" hiện "1 trong: A, B; phải có: C" / "Không yêu cầu"; test rà soát cũ được cập nhật và xanh.
-- [ ] CS-F03 — Sidebar 3 phân hệ
+- [x] CS-F03 — Sidebar 3 phân hệ
   Phụ thuộc: CS-U01 | Agent: coder | File: `frontend/src/components/layout/{Sidebar.tsx,Sidebar.test.tsx}`, `frontend/src/pages/planning/PlanningListPage.tsx` (dòng mô tả), các test/E2E đang tìm theo nhãn menu cũ | Ước lượng: S
   Xong khi: test ADMIN và USER đúng CS-US2 (tiêu đề, thứ tự, nhãn, ẩn theo vai trò, tô sáng đúng mục, chip dòng chờ); `npm test -w frontend` xanh.
-- [ ] CS-F04 — Nút "Xóa vĩnh viễn" trong Thùng rác
+- [x] CS-F04 — Nút "Xóa vĩnh viễn" trong Thùng rác
   Phụ thuộc: CS-B04, CS-U01 | Agent: coder | File: `frontend/src/api/trash.ts`, `frontend/src/pages/admin/trash/{TrashPage.tsx,trash.test.tsx}`, `frontend/src/components/ui/ConfirmDeleteDialog.tsx` (thêm chế độ `purge` hoặc tách `PurgeDialog.tsx`), trang Nhật ký (nhãn hành động "Xóa vĩnh viễn") | Ước lượng: M
   Xong khi: test: mỗi dòng có nút đỏ kèm nhãn; bước 1 hiện impact và cảnh báo; nút bước 2 chỉ bật khi gõ khớp; thành công thì dòng biến mất và có toast; 409 hiện lý do trong hộp; token hết hạn → thông báo làm lại; USER không vào được trang (như cũ).
-- [ ] CS-F05 — Hướng dẫn, E2E, kiểm thử cuối
+- [x] CS-F05 — Hướng dẫn, E2E, kiểm thử cuối
   Phụ thuộc: CS-B02, CS-B03, CS-B04, CS-F02, CS-F03, CS-F04 | Agent: coder | File: `docs/ADMIN-GUIDE.md` (tiêu chuẩn chứng chỉ 2 nhóm, nguồn chứng chỉ, menu mới, xóa vĩnh viễn; sửa câu "Hệ thống không có xóa vĩnh viễn qua giao diện"), `frontend/e2e/planning.spec.ts` | Ước lượng: S
   Xong khi: E2E: ADMIN tick 2 nhóm và lưu → rà soát ra đúng PASS/FAIL; ADMIN xóa mềm → xóa vĩnh viễn → mục không còn trong thùng rác và Nhật ký có "Xóa vĩnh viễn"; `npm test` cả 2 workspace, ESLint và `tsc` sạch. Sau đó Điều phối viên đóng gói lại bản Windows theo CLAUDE.md (`npm ci && npm run release:exe` → `release/hr-manager-<ver>-win-x64.zip`, commit và chép vào `/mnt/project-files/hr-manager/release/`).
 
