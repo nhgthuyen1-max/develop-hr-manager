@@ -256,8 +256,8 @@ test('ADMIN nhập hồ sơ chế độ "Chỉ cập nhật": giá trị đổi,
 test('USER không thấy menu quản trị, nút xóa, nút đổi mã, chế độ cập nhật', async () => {
   await user.goto('/employees');
   const menu = user.getByRole('navigation', { name: 'Menu chính' });
-  await expect(menu.getByRole('link', { name: 'Nhân sự' })).toBeVisible();
-  await expect(menu.getByText('QUẢN TRỊ')).toHaveCount(0);
+  await expect(menu.getByRole('link', { name: 'Danh sách nhân sự' })).toBeVisible();
+  await expect(menu.getByText('QUẢN TRỊ PHẦN MỀM')).toHaveCount(0);
   await expect(menu.getByRole('link', { name: 'Tài khoản' })).toHaveCount(0);
 
   await user.goto(`/employees/${mainEmployeeId}`);

@@ -274,13 +274,13 @@ describe('sửa hồ sơ', () => {
     const user = userEvent.setup();
     const { router } = renderApp('/employees/1/edit');
     await user.type(await screen.findByLabelText(/^Bí danh/), 'X');
-    await user.click(screen.getByRole('link', { name: /Danh sách/ }));
+    await user.click(screen.getByRole('link', { name: /Danh sách$/ }));
 
     const dialog = await screen.findByRole('alertdialog', { name: 'Bạn có thay đổi chưa lưu' });
     await user.click(within(dialog).getByRole('button', { name: 'Ở lại' }));
     expect(router.state.location.pathname).toBe('/employees/1/edit');
 
-    await user.click(screen.getByRole('link', { name: /Danh sách/ }));
+    await user.click(screen.getByRole('link', { name: /Danh sách$/ }));
     await user.click(await screen.findByRole('button', { name: 'Rời trang' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/employees'));
   });
@@ -289,7 +289,7 @@ describe('sửa hồ sơ', () => {
     mockApi(base({ 'GET /employees/1': jsonResponse(200, employee), 'GET /employees': jsonResponse(200, { data: [], total: 0, page: 1, pageSize: 50 }) }));
     const user = userEvent.setup();
     const { router } = renderApp('/employees/1/edit');
-    await user.click(await screen.findByRole('link', { name: /Danh sách/ }));
+    await user.click(await screen.findByRole('link', { name: /Danh sách$/ }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/employees'));
   });
 });
