@@ -288,9 +288,11 @@ Quy ước như PLAN.md mục 6 (1 phiên/task; backend kèm test, `npm test -w 
 - [x] QH-B12 — Xuất Excel rà soát
   Phụ thuộc: QH-B11 | Agent: coder | File: `backend/src/modules/appointment/{export,routes}.ts`, `backend/tests/appointment-export.test.ts` | Ước lượng: S
   Xong khi: tên tệp, 2 sheet, cột theo QH-US7, chống công thức, rỗng chỉ tiêu đề.
-- [ ] QH-B13 — Dữ liệu mẫu & đo hiệu năng
+- [x] QH-B13 — Dữ liệu mẫu & đo hiệu năng
   Phụ thuộc: QH-B08, QH-B12 | Agent: coder | File: `backend/src/db/seed/{demo,large,sample-data}.ts`, `backend/tests/perf/planning-review.ts` | Ước lượng: S
   Xong khi: `seed:demo` có quy hoạch, tiêu chuẩn, QTCT có chức vụ/chức danh; `seed:large` ~6.000 mục, ~30.000 dòng QTCT; rà soát p95 ≤ 500 ms, xuất ≤ 3 s; `npm test -w backend` xanh.
+  Ghi chú thực hiện: thêm `backend/src/db/seed/planning-sample.ts` (`seedPlanningSample`, idempotent theo nhân sự đã có mục quy hoạch) thay vì sửa `sample-data.ts` để không đổi số liệu seed cũ/test hiện có; `demo.ts`/`large.ts` thêm `seedDemoPlanning`/`seedLargePlanning`, `runSeed` gọi sau seed nhân sự. Bước này thêm tiêu chuẩn cho chức vụ có cấp (còn thiếu), bậc chứng chỉ quản lý, nguồn kinh nghiệm EXPERIENCE (chỉ khi chưa có), mỗi nhân sự mẫu: dòng QTCT (demo 4, large 10) có chức vụ/chức danh, trình độ/LLCT/chứng chỉ, 2 mục quy hoạch (10% đã hết nhiệm kỳ). Script đo: `npm run perf:planning -w backend` (`tests/perf/planning-review.ts`, thêm script vào `backend/package.json`); thêm 1 test trong `tests/seed.test.ts`.
+  Số liệu đo (máy phát triển, SQLite, 3.000 nhân sự, 6.000 mục quy hoạch, 33.020 dòng QTCT): rà soát 80 cặp (chức vụ có cấp × khoa/phòng), tuần tự: p95 88 ms (p50 68, max 98; cặp đông nhất 1.088 ứng viên, 70 ms) so với ngưỡng 500 ms — ĐẠT; xuất Excel cặp đông nhất 175 ms (44 KB) so với 3 s — ĐẠT; chuyển đổi 30.000 dòng 851 ms so với 15 s — ĐẠT. Tham khảo (không có ngưỡng): 10 kết nối song song cùng cặp đông nhất p50 463 ms, p97,5 2.277 ms, 15,8 req/s (tiến trình Node đơn luồng, truy vấn nặng CPU xếp hàng).
 
 ### 6.2 [UI-DESIGN] (ui-ux-designer → mục mới trong `docs/UI-SPEC.md`)
 - [ ] QH-U01 — Kiểu trường "Danh mục hệ thống" & Danh mục chức vụ

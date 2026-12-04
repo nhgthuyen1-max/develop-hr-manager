@@ -1,4 +1,5 @@
 import { SampleResult, seedSampleEmployees } from './sample-data';
+import { PlanningSampleResult, seedPlanningSample } from './planning-sample';
 
 export const LARGE_EMPLOYEES = 3000;
 export const LARGE_RECORDS_PER_EMPLOYEE = 10;
@@ -12,3 +13,10 @@ export const seedLarge = (options: { employees?: number; recordsPerEmployee?: nu
     idPrefix: '080',
     seed: 29,
   });
+
+export const LARGE_WORK_HISTORY_PER_EMPLOYEE = 10;
+export const LARGE_ENTRIES_PER_EMPLOYEE = 2;
+
+/** Quy hoạch cho `seed:large`: ~30.000 dòng QTCT (10/người) và ~6.000 mục quy hoạch (2/người). */
+export const seedLargePlanning = (): Promise<PlanningSampleResult> =>
+  seedPlanningSample({ prefix: 'LG', workHistoryPerEmployee: LARGE_WORK_HISTORY_PER_EMPLOYEE, entriesPerEmployee: LARGE_ENTRIES_PER_EMPLOYEE, seed: 31 });

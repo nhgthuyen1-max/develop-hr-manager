@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getDb, getSqlite } from '../src/db/connection';
 import { ADMIN_USERNAME, generatePassword, seedBase } from '../src/db/seed/base';
 import { DEFAULT_FUNCTIONS, PLANNING_FUNCTIONS } from '../src/db/seed/functions';
-import { seedDemo } from '../src/db/seed/demo';
+import { seedDemo, seedDemoPlanning } from '../src/db/seed/demo';
 import { seedLarge } from '../src/db/seed/large';
 import { normalizeStaffCode } from '../src/lib/staff-code';
 import { createEmployeeSchema, EMPLOYEE_FIELDS } from '../src/modules/employees/schemas';
@@ -155,6 +155,26 @@ describe('B18 dữ liệu mẫu', () => {
     const again = await seedDemo();
     expect(again).toEqual({ employeesAdded: 0, recordsAdded: 0 });
     expect(count('employees', "staff_code LIKE 'DM%'")).toBe(50);
+  });
+
+  it('seed:demo quy hoạch: mục quy hoạch ≤ 3/người, tiêu chuẩn chức vụ, QTCT có chức vụ/chức danh; rà soát chạy được; chạy lại không thêm', async () => {
+    const result = await seedDemoPlanning();
+    expect(result.entriesAdded).toBeGreaterThanOrEqual(50);
+    expect(result.standardsAdded).toBeGreaterThan(0);
+    const perPerson = getSqlite().prepare('SELECT MAX(n) AS m FROM (SELECT COUNT(*) AS n FROM planning_entries GROUP BY employee_id)').get() as { m: number };
+    expect(perPerson.m).toBeLessThanOrEqual(3);
+    expect(count('position_standards')).toBeGreaterThan(0);
+    expect(count('criteria_sources', "criterion = 'EXPERIENCE'")).toBe(1);
+    const withPosition = count(
+      'function_records',
+      `function_id = (SELECT id FROM functions WHERE code = 'qua_trinh_cong_tac') AND json_extract(data, '$.chuc_vu') IS NOT NULL AND json_extract(data, '$.chuc_danh') IS NOT NULL`,
+    );
+    expect(withPosition).toBeGreaterThan(50);
+    const entry = getSqlite().prepare('SELECT position_id AS positionId, department_id AS departmentId FROM planning_entries LIMIT 1').get() as { positionId: number; departmentId: number };
+    const { agent } = await ctx.loginAs('USER');
+    const review = await agent.get(`/api/appointment/review?positionId=${entry.positionId}&departmentId=${entry.departmentId}`);
+    expect(review.status).toBe(200);
+    expect(await seedDemoPlanning()).toEqual({ entriesAdded: 0, recordsAdded: 0, standardsAdded: 0 });
   });
 
   it('bản ghi mẫu tìm và lọc được qua API (chỉ mục lọc/search_text đúng)', async () => {
