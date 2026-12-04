@@ -17,7 +17,7 @@ async function purgeLookup(tx: Tx, row: DbRow): Promise<PurgeOutcome> {
   blockIfUsed(`Mục danh mục "${row.name}"`, [
     [column ? await count(sql<{ n: number }>`SELECT COUNT(*) AS n FROM employees WHERE ${sql.ref(column)} = ${row.id}`) : 0, 'hồ sơ nhân sự'],
     [isPosition ? await count(sql<{ n: number }>`SELECT COUNT(*) AS n FROM planning_entries WHERE position_id = ${row.id}`) : 0, 'mục quy hoạch'],
-    [isPosition ? await count(sql<{ n: number }>`SELECT COUNT(*) AS n FROM position_standards WHERE position_id = ${row.id}`) : 0, 'tiêu chuẩn chức vụ'],
+    [isPosition ? await count(sql<{ n: number }>`SELECT COUNT(*) AS n FROM position_standard_groups WHERE position_id = ${row.id}`) : 0, 'nhóm tiêu chuẩn chức vụ'],
     [await countAllRecordsUsingLookupItem(tx, row.type, row.id), 'bản ghi'],
   ]);
   return newOutcome();

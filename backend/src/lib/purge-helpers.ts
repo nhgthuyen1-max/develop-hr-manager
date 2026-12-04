@@ -90,13 +90,15 @@ async function countExcludedExperienceTypes(tx: Tx, scope: RawBuilder<unknown>):
   return countOf(tx, sql<{ n: number }>`SELECT COUNT(*) AS n FROM function_catalog_items WHERE id IN (${sql.join(excluded)}) AND ${scope}`);
 }
 
-/** Số tiêu chuẩn chức vụ chọn mục thỏa `scope` (chuyên môn, LLCT hoặc chứng chỉ). */
+/** Số nhóm tiêu chuẩn chức vụ chọn mục thỏa `scope` (LLCT, trình độ, chuyên ngành hoặc chứng chỉ). */
 async function countStandardsUsing(tx: Tx, scope: RawBuilder<unknown>): Promise<number> {
   const items = itemsIn(scope);
   return countOf(tx, sql<{ n: number }>`
     SELECT COUNT(*) AS n FROM (
-      SELECT position_id FROM position_standards WHERE min_pro_item_id IN ${items} OR min_political_item_id IN ${items}
-      UNION SELECT position_id FROM position_standard_certs WHERE catalog_item_id IN ${items})`);
+      SELECT id AS group_id FROM position_standard_groups WHERE min_political_item_id IN ${items}
+      UNION SELECT group_id FROM position_standard_pro_options WHERE min_item_id IN ${items}
+      UNION SELECT group_id FROM position_standard_pro_majors WHERE catalog_item_id IN ${items}
+      UNION SELECT group_id FROM position_standard_certs WHERE catalog_item_id IN ${items})`);
 }
 
 /**
@@ -108,7 +110,7 @@ export async function assertCatalogItemsUnused(tx: Tx, subject: string, scope: R
   blockIfUsed(subject, [
     [catalogId === undefined ? 0 : await countRecordsUsingCatalogItems(tx, catalogId, sql`IN ${items}`), 'bản ghi'],
     [await countOf(tx, sql<{ n: number }>`SELECT COUNT(*) AS n FROM criteria_item_ranks WHERE criterion IN ('PRO','POLITICAL') AND catalog_item_id IN ${items}`), 'dòng xếp bậc tiêu chí'],
-    [await countStandardsUsing(tx, scope), 'tiêu chuẩn chức vụ'],
+    [await countStandardsUsing(tx, scope), 'nhóm tiêu chuẩn chức vụ'],
     [await countExcludedExperienceTypes(tx, scope), 'cấu hình loại trừ kinh nghiệm'],
   ]);
 }

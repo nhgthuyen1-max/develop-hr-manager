@@ -163,7 +163,13 @@ describe('B18 dữ liệu mẫu', () => {
     expect(result.standardsAdded).toBeGreaterThan(0);
     const perPerson = getSqlite().prepare('SELECT MAX(n) AS m FROM (SELECT COUNT(*) AS n FROM planning_entries GROUP BY employee_id)').get() as { m: number };
     expect(perPerson.m).toBeLessThanOrEqual(3);
-    expect(count('position_standards')).toBeGreaterThan(0);
+    expect(count('position_standard_groups', 'is_default = 1')).toBeGreaterThan(0);
+    const demoGroup = getSqlite().prepare(
+      `SELECT g.id, (SELECT code FROM lookup_items WHERE id = g.position_id) AS position_code FROM position_standard_groups g WHERE g.is_default = 0`).all() as { id: number; position_code: string }[];
+    expect(demoGroup).toHaveLength(1);
+    expect(demoGroup[0].position_code).toBe('PHOTRUONGKHOA');
+    expect(count('position_standard_group_departments', `group_id = ${demoGroup[0].id}`)).toBe(2);
+    expect(count('position_standard_pro_options', `group_id = ${demoGroup[0].id}`)).toBe(2);
     expect(count('criteria_sources', "criterion = 'EXPERIENCE'")).toBe(1);
     const withPosition = count(
       'function_records',

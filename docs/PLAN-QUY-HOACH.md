@@ -510,3 +510,176 @@ QH-US1: B01, B04, U01, F03 · QH-US2: B01, B02, B03, U01, F02 · QH-US3: B05, B0
 - **Đ2b-Q3** Bản cài cũ đã dùng chức năng khác (không phải bản seed) làm nguồn chứng chỉ: cần ADMIN đổi tên/tạo chức năng "Chứng chỉ quản lý" (không tự đổi tên chức năng do người dùng tạo).
 - **Đ2b-Q4** Xóa/ẩn chức năng "Chứng chỉ quản lý" không còn bị chặn (trước đây chặn vì là nguồn); xóa mềm làm danh sách chứng chỉ trống, các tiêu chuẩn đã chọn giữ nguyên dữ liệu.
 
+---
+
+## 11. Đợt 3 (2026-12-04) — Tiêu chuẩn chức vụ: 2 trình độ, chuyên ngành, nhóm khoa/phòng
+
+> Theo yêu cầu của Thuyen ngày 2026-12-04. Chỉnh sửa vừa: mục 0–10 giữ nguyên, riêng các chỗ sau được mục này **thay thế**: "tiêu chuẩn theo khoa/phòng" trong 1.2 Ngoài phạm vi; Đ8 "1 bộ / chức vụ"; 4.3 bước 2 và bước 5 "Chuyên môn"; DTO tiêu chuẩn ở QH-B09/CS-B01. Task: `CS3-B..` backend, `CS3-U..` UI-SPEC, `CS3-F..` frontend, `CS3-T..` kiểm thử. Quy ước như mục 6. Trạng thái: **chờ Thuyen duyệt**.
+> Thuật ngữ: **PA** = phương án trình độ chuyên môn (1 trình độ tối thiểu + tập chuyên ngành). **Nhóm** = nhóm khoa/phòng trong 1 chức vụ; **nhóm mặc định** = "Các khoa/phòng còn lại".
+
+### 11.1 Câu hỏi mở (đã chọn mặc định để không chặn việc; Thuyen xác nhận hoặc sửa)
+- **CS3-Q1 "Có dữ liệu" và cách ghép 2 trình độ.** Mặc định theo 11.4: có PA đạt → Đạt; nếu không, có PA trượt khi đủ dữ liệu → **Không đạt**; còn lại → Chưa đủ dữ liệu. Ví dụ: người có Thạc sĩ nhưng **chưa nhập chuyên ngành**, đồng thời không đạt PA2 → "Không đạt", kèm cảnh báo "PA1: Thạc sĩ chưa nhập chuyên ngành". Ảnh hưởng thực tế nhỏ: cả "Không đạt" và "Chưa đủ dữ liệu" đều nằm trong danh sách "Chưa đạt", chỉ khác nhãn.
+- **CS3-Q2 Danh mục "Chuyên ngành".** Danh mục này phải nằm trong **chức năng đang là nguồn Trình độ chuyên môn** (bản seed: "Trình độ chuyên môn"), và được dùng qua 1 trường kiểu **Danh mục riêng**. Lý do: trình độ và chuyên ngành phải lấy từ cùng 1 bản ghi văn bằng. Trường `chuyen_nganh` hiện là **văn bản** và đã có dữ liệu nên không đổi kiểu được (409 `FIELD_TYPE_LOCKED`, `functions/fields-service.ts:159`). Vì vậy Thuyen cần tạo danh mục "Chuyên ngành" và 1 trường Danh mục mới (vd "Chuyên ngành (DM)"), rồi nhập lại dữ liệu (tay hoặc Excel). **Mặc định: không tự chuyển văn bản sang danh mục.** Thuyen có muốn công cụ chuyển một lần (khớp tên không dấu) ở đợt sau không?
+- **CS3-Q3** Chỉ yêu cầu chuyên ngành mà không yêu cầu trình độ: mặc định **không cho**. Muốn chọn chuyên ngành thì PA phải có trình độ; có thể chọn trình độ thấp nhất.
+- **CS3-Q4** Ứng viên "cấp tương đương tại khoa/phòng khác" được xét theo **tiêu chuẩn của nhóm chứa khoa/phòng D đang rà soát** (tức vị trí cần bổ nhiệm), không theo khoa/phòng ghi trên dòng quy hoạch của họ. Với ứng viên quy hoạch P tại D, hai cách này cho cùng kết quả.
+- **CS3-Q5** Muốn chuyển khoa/phòng sang nhóm khác: mặc định phải **bỏ khỏi nhóm cũ trước**. Trong ô chọn, khoa đó bị khóa kèm chú thích "thuộc nhóm X". Hệ thống không tự chuyển.
+- **CS3-Q6** Nhóm đặt **riêng cho từng chức vụ**, không dùng chung giữa các chức vụ ("mẫu nhóm" để ở đợt sau). Khi tạo nhóm mới, tiêu chí được **sao chép từ nhóm mặc định** để sửa tiếp.
+- **CS3-Q7** Mỗi nhóm có đủ **4 tiêu chí riêng** (chuyên môn, LLCT, chứng chỉ, kinh nghiệm), không chỉ riêng tiêu chí trình độ.
+- **CS3-Q8** Một văn bằng chỉ có **1 chuyên ngành** (trường Danh mục chọn 1 giá trị). Người có 2 chuyên ngành thì nhập 2 bản ghi.
+
+### 11.2 Phạm vi
+- **Trong phạm vi:** (a) mỗi nhóm có 1–2 PA trình độ (ô tick hiện PA2); (b) chọn nhiều chuyên ngành cho mỗi PA, tự tìm nguồn danh mục "Chuyên ngành", xử lý êm khi chưa có; (c) nhóm khoa/phòng theo chức vụ và nhóm mặc định luôn có; migration, API, rà soát, xuất Excel, trang Rà soát, version, nhật ký, chặn xóa vĩnh viễn, seed demo, ADMIN-GUIDE.
+- **Ngoài phạm vi:** chuyển dữ liệu chuyên ngành dạng văn bản sang danh mục (CS3-Q2); mẫu nhóm dùng chung giữa các chức vụ; hơn 2 PA; chuyên ngành cho LLCT hoặc chứng chỉ; chia nhóm theo đơn vị (unit); đổi thuật toán LLCT, chứng chỉ, kinh nghiệm; nhập/xuất Excel cho tiêu chuẩn; chuyển khoa giữa 2 nhóm trong 1 thao tác.
+
+### 11.3 User stories & tiêu chí nghiệm thu
+
+**CS3-US1 Hai trình độ tối thiểu.** Là ADMIN, tôi muốn đặt 2 trình độ thay thế nhau (vd Thạc sĩ hoặc CKII) để không loại nhầm người có văn bằng tương đương.
+- Ngay dưới "Trình độ chuyên môn tối thiểu" có checkbox "Thêm trình độ thay thế (chỉ cần đạt 1 trong 2)". Khi PA1 trống, checkbox bị khóa và có gợi ý "Chọn trình độ thứ nhất trước". Tick → hiện PA2 (Combobox trình độ, bắt buộc, kèm ô chuyên ngành). Bỏ tick → ẩn PA2 và xóa lựa chọn của PA2. Tick mà PA2 trống → lỗi "Chọn trình độ thứ hai hoặc bỏ tick", không gửi request. Xóa PA1 trong khi đang tick → lỗi "Chọn trình độ thứ nhất hoặc bỏ tick trình độ thứ hai", không gửi request.
+- API: `proOptions` có 0–2 phần tử. Trả 400 theo trường khi: hơn 2 phần tử (`proOptions`); PA2 giống hệt PA1, tức cùng trình độ và cùng tập chuyên ngành (`proOptions.1`); trình độ chưa xếp bậc (`proOptions.<i>.minItemId`); gửi trường cũ `minProItemId` (do `.strict()`).
+- Rà soát đúng toàn bộ bảng ví dụ 11.4. Nếu tiêu chuẩn chỉ có 1 PA và không chọn chuyên ngành thì kết quả và câu lý do **giống hệt hiện nay** (test cũ vẫn xanh).
+- Trang Rà soát hiện "tối thiểu Thạc sĩ (chuyên ngành: QLBV, YTCC) **hoặc** tối thiểu CKII (chuyên ngành: Nội khoa)". PA không chọn chuyên ngành thì không hiện phần ngoặc.
+
+**CS3-US2 Chuyên ngành.** Là ADMIN, tôi muốn yêu cầu văn bằng thuộc một số chuyên ngành để tiêu chuẩn sát với vị trí.
+- Mỗi PA có ô chọn nhiều "Chuyên ngành": tìm theo tên không dấu (như ô chứng chỉ), mục đã chọn hiện thành chip có nút bỏ, có nút "Bỏ hết". Để trống nghĩa là không yêu cầu chuyên ngành. Ô bị khóa khi PA chưa chọn trình độ.
+- Ô chuyên ngành có 3 trạng thái rỗng, form vẫn lưu được các tiêu chí khác (với chuyên ngành rỗng):
+  1. Chưa đặt nguồn Trình độ chuyên môn → "Chưa đặt nguồn Trình độ chuyên môn" + link **Cấu hình nguồn** (`/admin/criteria-sources`).
+  2. Chức năng nguồn chưa có danh mục "Chuyên ngành" → `Chưa có danh mục "Chuyên ngành" trong chức năng "<tên chức năng nguồn>".` + link **Tạo ở Chức năng** (`/admin/functions/<id>`).
+  3. Danh mục rỗng → "Danh mục Chuyên ngành chưa có mục nào." + link **Mở chức năng**.
+- Tiêu chuẩn đã lưu chuyên ngành nhưng sau đó nguồn bị mất: form hiện các chip "Mục #<id>" ở chế độ chỉ đọc, nút "Bỏ hết" vẫn dùng được. Rà soát PA đó trả `NO_DATA` "Chưa có danh mục Chuyên ngành".
+- API `majorItemIds`: tối đa 50 mục mỗi PA. Trả 400 theo trường `proOptions.<i>.majorItemIds` khi: trùng mục; mục không thuộc danh mục nguồn hoặc đã xóa; mục đang ẩn mà trước đó chưa có trong PA; chưa có nguồn mà vẫn gửi mục.
+- `GET /api/position-standards/major-source` (mọi vai trò) → `{status: 'OK'|'NO_PRO_SOURCE'|'NO_MAJOR_FIELD', functionId, functionName, fieldId, catalogId, items[{id, code, name, isActive}]}`. `items` gồm mọi mục chưa xóa (kể cả đang ẩn), sắp theo tên tiếng Việt.
+
+**CS3-US3 Tiêu chuẩn theo nhóm khoa/phòng.** Là ADMIN, tôi muốn đặt tiêu chuẩn riêng cho 1 nhóm khoa/phòng (vd "Phó trưởng khoa" của khối Cận lâm sàng) để phản ánh yêu cầu chuyên môn khác nhau.
+- Khi chọn 1 chức vụ, panel bên phải liệt kê các nhóm: nhóm mặc định "Các khoa/phòng còn lại" đứng đầu, luôn có, không xóa và không đổi tên được; sau đó là các nhóm tự đặt (tên, số khoa/phòng). Có nút "+ Thêm nhóm khoa/phòng". Nhóm đang chọn lưu trên URL `?positionId=&groupId=` (`groupId=default` cho nhóm mặc định).
+- Nhóm mới gồm: tên (bắt buộc, 1–100 ký tự, không trùng tên nhóm khác trong cùng chức vụ, so không dấu); ≥ 1 khoa/phòng (ô chọn nhiều, tìm không dấu, chia theo đơn vị; khoa đã thuộc nhóm khác bị khóa kèm "thuộc nhóm X"); tiêu chí sao chép từ nhóm mặc định. Mỗi chức vụ có tối đa 30 nhóm tự đặt.
+- Mỗi khoa/phòng chỉ thuộc **tối đa 1 nhóm tự đặt trong cùng chức vụ** (DB chốt bằng UNIQUE). Khoa không thuộc nhóm nào dùng nhóm mặc định. Hai ADMIN cùng thêm 1 khoa vào 2 nhóm khác nhau → 1 người thành công, người kia nhận 409 `DEPARTMENT_IN_OTHER_GROUP`, lỗi hiện dưới ô khoa/phòng và nêu tên khoa cùng tên nhóm.
+- Xóa nhóm tự đặt: hộp xác nhận nêu "N khoa/phòng sẽ dùng tiêu chuẩn nhóm 'Các khoa/phòng còn lại'" → các khoa đó về nhóm mặc định. Xóa hoặc đổi tên nhóm mặc định → 400.
+- Rà soát P tại D dùng nhóm tự đặt chứa D; nếu không có thì dùng nhóm mặc định; nhóm mặc định chưa khai báo → `standardConfigured=false`, mọi tiêu chí `NOT_REQUIRED` như cũ (kể cả khi chức vụ có nhóm tự đặt khác). Trang Rà soát hiện "Nhóm tiêu chuẩn: <tên>", ADMIN có thêm link "Sửa tiêu chuẩn" tới đúng nhóm. File Excel thêm sheet "Tiêu chuẩn áp dụng".
+- Version: mỗi nhóm có `version` riêng. Lệch version khi sửa hoặc xóa → 409 `VERSION_CONFLICT`, form mở `VersionConflictDialog` như hiện nay. Có thay đổi chưa lưu mà chuyển nhóm hoặc chuyển chức vụ → hộp "Bạn có thay đổi chưa lưu" như hiện nay.
+- Nhật ký: entity `positionStandard`, `entityId` = positionId; `before`/`after` có thêm `groupId`, `groupName`, `isDefault`, `departmentIds`, `proOptions`. Hành động: `CREATE` (tạo nhóm, hoặc lưu nhóm mặc định lần đầu), `UPDATE`, `DELETE` (xóa nhóm tự đặt).
+- Danh sách chức vụ bên trái: "Đã khai báo" ⇔ nhóm mặc định đã lưu; có thêm chip "+N nhóm" khi chức vụ có nhóm tự đặt.
+- Khoa/phòng đang ẩn hoặc đã xóa mềm vẫn được giữ trong nhóm (chip "(đã ẩn)"/"(đã xóa)") nhưng không thêm mới được (400). Xóa vĩnh viễn khoa/phòng đang thuộc nhóm → 409 "đang thuộc nhóm tiêu chuẩn của N chức vụ". Xóa vĩnh viễn chức vụ đang có nhóm → 409 như hiện nay (đếm theo nhóm).
+- Quyền: các GET dùng được với mọi vai trò; ghi chỉ ADMIN (USER → 403); cổng ghi đóng → 503; thiếu CSRF → 403; nhóm không thuộc chức vụ → 404.
+- Migration: mỗi dòng `position_standards` cũ → 1 nhóm mặc định, giữ nguyên tiêu chí, `version`, `updated_*`; `min_pro_item_id` → PA1 không có chuyên ngành; chứng chỉ chuyển theo nhóm. Kết quả rà soát mọi cặp chức vụ × khoa/phòng của `seed:demo` trước và sau migration giống hệt nhau (so JSON, chỉ bỏ qua trường `standard`). Chạy lại lần 2 không đổi gì; `foreign_key_check` rỗng.
+
+### 11.4 Quy tắc rà soát Trình độ chuyên môn (thay 4.3 bước 5 "Chuyên môn")
+**Dữ liệu.** Mỗi bản ghi chưa xóa của chức năng nguồn PRO thuộc nhân sự là 1 **văn bằng** = {trình độ = giá trị trường nguồn PRO (seed: `loai_bang`); chuyên ngành = giá trị trường Chuyên ngành (Danh mục), có thể trống}. Bậc lấy từ `criteria_item_ranks` (seed: Trung cấp 1 < Cao đẳng 2 < Đại học 3 < CKI = Thạc sĩ 4 < CKII = Tiến sĩ 5; "Chứng chỉ" không có bậc).
+
+**Định nghĩa.**
+- Văn bằng **có trình độ** ⇔ trình độ của nó đã được xếp bậc.
+- PA i = (trình độ tối thiểu Lᵢ, bậc rᵢ; tập chuyên ngành Mᵢ, rỗng = không yêu cầu). Văn bằng **đáp ứng PA i** ⇔ bậc ≥ rᵢ **và** (Mᵢ rỗng **hoặc** chuyên ngành ∈ Mᵢ). Cả 2 điều kiện phải đúng trên **cùng 1 văn bằng**. So khớp chuyên ngành theo id, nên mục đã bị ẩn hoặc xóa mềm vẫn khớp.
+- Kết quả PA i, xét theo thứ tự: (1) nguồn PRO hỏng → `NO_DATA` "Chưa cấu hình nguồn dữ liệu"; Lᵢ mất bậc → `NO_DATA` như cũ. (2) Mᵢ ≠ ∅ và nguồn chuyên ngành không dùng được → `NO_DATA` "Chưa có danh mục Chuyên ngành". (3) Có văn bằng đáp ứng → `PASS`. (4) Không có văn bằng nào có trình độ → `NO_DATA` "Chưa có dữ liệu Trình độ chuyên môn". (5) Mᵢ ≠ ∅ và có văn bằng bậc ≥ rᵢ nhưng chuyên ngành trống → `NO_DATA` "<trình độ> chưa nhập chuyên ngành". (6) Còn lại → `FAIL`.
+- **"Nhân sự có dữ liệu của trình độ i"** ⇔ kết quả PA i khác `NO_DATA`.
+
+**Ghép kết quả.** Không có PA nào → `NOT_REQUIRED`. Có 1 PA → lấy kết quả PA đó. Có 2 PA: có PA `PASS` → `PASS`; nếu không, có PA `FAIL` → `FAIL` (lý do ghép "PA1: …; PA2: …"; lý do của PA `NO_DATA` chuyển vào `warnings[]`); nếu không → `NO_DATA` (ghép lý do, bỏ câu trùng). Cách ghép này đúng yêu cầu của Thuyen: có dữ liệu của cả 2 trình độ thì chỉ cần đạt 1; chỉ có dữ liệu của 1 trình độ thì phải đạt trình độ đó. Hiểu "có dữ liệu" theo tiêu chuẩn (đã nhập 2 trình độ) hay theo hồ sơ nhân sự đều cho cùng kết quả `PASS`; hai cách chỉ khác nhau ở chỗ ra `FAIL` hay `NO_DATA`, đã chốt ở CS3-Q1.
+
+**Câu lý do `FAIL`.** Mᵢ rỗng: "Trình độ chuyên môn: <trình độ cao nhất>, yêu cầu tối thiểu <Lᵢ>" (như cũ). Mᵢ ≠ ∅: "Chưa có bằng từ <Lᵢ> trở lên thuộc chuyên ngành <M…>; đang có: <trình độ – chuyên ngành>, …". Văn bằng chưa có chuyên ngành hiện "<trình độ> – chưa nhập chuyên ngành". Liệt kê tối đa 5 văn bằng, nhiều hơn thì thêm "…".
+
+**Ví dụ.** Tiêu chuẩn: PA1 = từ Thạc sĩ, chuyên ngành {Quản lý bệnh viện (QLBV), Y tế công cộng (YTCC)}; PA2 = từ CKII, chuyên ngành {Nội khoa}.
+
+| # | Văn bằng của nhân sự | PA1 | PA2 | Kết quả |
+|---|----------------------|-----|-----|---------|
+| 1 | Thạc sĩ – QLBV | PASS | FAIL | **PASS** |
+| 2 | CKII – Nội khoa | FAIL | PASS | **PASS** |
+| 3 | Tiến sĩ – QLBV | PASS (bậc 5 ≥ 4) | FAIL | **PASS** |
+| 4 | Thạc sĩ – Kinh tế y tế; Đại học – QLBV | FAIL (không có văn bằng nào đạt cả 2 điều kiện) | FAIL | **FAIL**, lý do của 2 PA |
+| 5 | Thạc sĩ (chưa nhập chuyên ngành) | NO_DATA | FAIL (bậc 4 < 5) | **FAIL** + cảnh báo "PA1: Thạc sĩ chưa nhập chuyên ngành" |
+| 6 | CKII (chưa nhập chuyên ngành) | NO_DATA | NO_DATA | **NO_DATA** |
+| 7 | Không có bản ghi, hoặc chỉ có "Chứng chỉ" (không bậc) | NO_DATA | NO_DATA | **NO_DATA** "Chưa có dữ liệu Trình độ chuyên môn" |
+| 8 | Đại học – QLBV | FAIL | FAIL | **FAIL** |
+| 9 | Thạc sĩ – QLBV (bản ghi 1); CKII – trống (bản ghi 2) | PASS | NO_DATA | **PASS** |
+
+Trường hợp biên: (a) chỉ có PA1 = từ Đại học, không chọn chuyên ngành → giống hệt hiện nay (hồi quy). (b) PA1 = từ Đại học, không chọn chuyên ngành, và PA2 = từ Thạc sĩ {QLBV}: PA2 không mở rộng thêm ai nhưng vẫn cho lưu. (c) Trường Chuyên ngành bị xóa sau khi đã lưu tiêu chuẩn → các PA có chọn chuyên ngành trả `NO_DATA` "Chưa có danh mục Chuyên ngành"; PA không chọn chuyên ngành không bị ảnh hưởng.
+
+### 11.5 Thiết kế ngắn
+
+**Migration `008_standard_groups`** (thêm cuối `backend/src/db/migrations/index.ts`; `migrateSafely` tự sao lưu trước; dựng bảng theo cách của 006: `PRAGMA defer_foreign_keys=ON`, sau đó `foreign_key_check` phải rỗng):
+
+| Bảng | Nội dung |
+|------|----------|
+| `position_standard_groups` (mới, thay `position_standards`) | `id` PK, `position_id` → `lookup_items`, `is_default` 0/1, `name`, `sort_order`, `min_political_item_id?`, `require_lower_experience`, `min_lower_years`, `note?`, `version`, `updated_at`, `updated_by`. UNIQUE (`position_id`) WHERE `is_default=1`; UNIQUE (`position_id`,`name`). Tên nhóm mặc định là hằng số "Các khoa/phòng còn lại". |
+| `position_standard_group_departments` (mới) | `group_id` → nhóm, `position_id` (lưu thêm để chốt UNIQUE; service bảo đảm bằng `position_id` của nhóm), `department_id` → `departments`. PK (`group_id`,`department_id`); **UNIQUE (`position_id`,`department_id`)**. Chỉ nhóm tự đặt mới có dòng ở bảng này. |
+| `position_standard_pro_options` (mới) | `group_id`, `slot` CHECK IN (1,2), `min_item_id` → `function_catalog_items`. PK (`group_id`,`slot`). Có slot 2 thì phải có slot 1 (service kiểm tra, có test). |
+| `position_standard_pro_majors` (mới) | `group_id`, `slot`, `catalog_item_id` → `function_catalog_items`. PK 3 cột; FK (`group_id`,`slot`) → `pro_options`. |
+| `position_standard_certs` | Dựng lại: thay `position_id` bằng `group_id`; PK (`group_id`,`cert_group`,`catalog_item_id`). |
+| `position_standards` | Chép sang nhóm mặc định (11.3) rồi xóa bảng. |
+
+Code tham chiếu bảng cũ phải sửa: `lib/purge-helpers.ts` (`countStandardsUsing` đếm LLCT, PA, chuyên ngành, chứng chỉ), `modules/lookups/entity.ts:20` (đếm nhóm), `modules/departments/entity.ts` (chặn xóa vĩnh viễn và nêu impact khi khoa thuộc nhóm), `db/seed/planning-sample.ts`, `db/schema.ts`.
+
+**Nguồn chuyên ngành** — `backend/src/modules/planning/major-source.ts`, hàm `findMajorSource(tx)` (cách làm như `cert-source.ts`):
+- Lấy chức năng và trường của **nguồn PRO** (`criteria_sources` PRO; chức năng và trường chưa xóa). Không có → `NO_PRO_SOURCE`.
+- Trong chức năng đó, xét các trường kiểu `catalog` chưa xóa, khác trường PRO, có `catalogId`. Ưu tiên (1) danh mục có tên chuẩn hóa (`normalize`) đúng bằng "chuyen nganh"; (2) trường có nhãn chuẩn hóa chứa "chuyen nganh". Có nhiều ứng viên thì chọn theo `sort_order`, `id`. Không có → `NO_MAJOR_FIELD`. **Không** lấy trường catalog đầu tiên làm dự phòng, để tránh chọn nhầm "Loại bằng".
+
+**API**
+
+| Endpoint | Nội dung |
+|----------|----------|
+| `GET /position-standards` | Mỗi chức vụ có cấp: `{positionId, code, name, rankLevel, isActive, configured, groups: GroupDto[]}` (nhóm mặc định đứng đầu, sau đó theo `sort_order`, tên). |
+| `GET /position-standards/:positionId` | 1 chức vụ, cùng cấu trúc. |
+| `PUT /position-standards/:positionId/groups/default` | Tạo hoặc sửa nhóm mặc định. Body = tiêu chí + `version` (0 hoặc bỏ trống khi chưa có). |
+| `POST /position-standards/:positionId/groups` | Tạo nhóm tự đặt `{name, departmentIds, …tiêu chí}` → 201. |
+| `PUT /position-standards/:positionId/groups/:groupId` | Sửa `{name, departmentIds, …tiêu chí, version}`. |
+| `DELETE /position-standards/:positionId/groups/:groupId` | Body `{version}` → 200 `{id, deleted:true}`. Gọi với nhóm mặc định → 400. |
+| `PUT /position-standards/:positionId` | Giữ lại làm bí danh của `/groups/default`, dùng body mới (để test/E2E cũ ít phải sửa). |
+| `GET /position-standards/major-source` | Như CS3-US2. |
+| `GET /appointment/review`, `/review/export` | `standard` = `GroupDto` của nhóm áp dụng. Frontend lấy cấp từ `position.rankLevel`. |
+
+- `GroupDto` = `{id|null (null = nhóm mặc định chưa lưu), isDefault, name, departments:[{id, name, unitName, isActive, deleted}], proOptions:[{minItemId, majorItemIds[]}], minPoliticalItemId, certAnyItemIds, certAllItemIds, requireLowerExperience, minLowerYears, note, configured, version, updatedAt}`.
+- Tiêu chí trong body: thay `minProItemId` bằng `proOptions`. Các quy tắc chứng chỉ, LLCT, kinh nghiệm giữ như mục 9/10.
+- Lỗi: 400 theo trường (`name`, `departmentIds`, `proOptions`, `proOptions.<i>.minItemId`, `proOptions.<i>.majorItemIds`, các trường cũ); 404; 409 `VERSION_CONFLICT`, `DEPARTMENT_IN_OTHER_GROUP`, `POSITION_NO_RANK`.
+
+**Rà soát (`loader.ts`)**: tìm nhóm bằng 1 truy vấn qua `group_departments` (`position_id=P AND department_id=D`), không có thì dùng nhóm mặc định. Trong `CandidateFacts`, thay `proItemIds` bằng `proRecords: {levelItemId, majorItemId}[]`, đọc từ cùng bản ghi theo khóa trường PRO và khóa trường Chuyên ngành. Nạp thêm tên chuyên ngành bằng `addMissingNames`. `StandardRule` thay `minProItemId` bằng `proOptions`.
+**Excel**: thêm sheet "Tiêu chuẩn áp dụng" gồm các dòng Chức vụ, Khoa/phòng, Nhóm tiêu chuẩn và 4 tiêu chí (câu chữ như trang Rà soát). Sheet "Chưa đạt" giữ nguyên cột, dùng lý do mới. Tên tệp không đổi.
+
+### 11.6 Danh sách task
+
+- [x] CS3-B01 — Migration 008, kiểu Kysely, seed demo, sửa chỗ tham chiếu bảng cũ
+  Phụ thuộc: — | Agent: coder | File: `backend/src/db/migrations/{008_standard_groups,index}.ts`, `backend/src/db/schema.ts`, `backend/src/db/seed/planning-sample.ts`, `backend/src/lib/purge-helpers.ts`, `backend/src/modules/{lookups,departments}/entity.ts`, `backend/tests/{planning-migration,backup-migrate,trash-purge}.test.ts` | Ước lượng: M
+  Xong khi: test migration đạt: tiêu chuẩn cũ → nhóm mặc định (giữ `version`, `updated_*`, LLCT, kinh nghiệm, ghi chú; `min_pro_item_id` → PA1; chứng chỉ ANY/ALL theo nhóm); chức vụ chưa có tiêu chuẩn không sinh nhóm; UNIQUE khoa/chức vụ và UNIQUE nhóm mặc định chặn đúng; `foreign_key_check` rỗng; chạy 2 lần không lỗi. `seed:demo` tạo 1 nhóm tự đặt cho "Phó trưởng khoa" (2 khoa) có tiêu chuẩn 2 PA. Xóa vĩnh viễn khoa/phòng, mục danh mục, chức vụ đang được nhóm dùng → 409 kèm số đếm đúng.
+- [ ] CS3-B02 — Nguồn chuyên ngành + `GET /position-standards/major-source`
+  Phụ thuộc: CS3-B01 | Agent: coder | File: `backend/src/modules/planning/major-source.ts`, `backend/src/modules/position-standards/{routes,service}.ts`, `backend/tests/major-source.test.ts` | Ước lượng: S
+  Xong khi: test đủ 3 trạng thái (`NO_PRO_SOURCE`; `NO_MAJOR_FIELD` khi chỉ có trường văn bản `chuyen_nganh` như bản seed; `OK` khi có danh mục tên "Chuyên ngành", kể cả viết khác dấu hoặc hoa thường); có trường theo nhãn nhưng không có danh mục đúng tên → vẫn tìm ra; không chọn trường PRO hay trường catalog khác; `items` gồm cả mục đang ẩn, không gồm mục đã xóa, sắp theo tên; USER đọc được.
+- [ ] CS3-B03 — Service/schemas/routes cho nhóm, PA và chuyên ngành; version; nhật ký
+  Phụ thuộc: CS3-B02 | Agent: coder | File: `backend/src/modules/position-standards/{schemas,service,routes}.ts`, `backend/tests/position-standards.test.ts` | Ước lượng: L
+  Xong khi: test đủ các tiêu chí API trong CS3-US1, US2, US3: tạo/sửa/xóa nhóm 200/201; tên trùng (so không dấu) → 400; khoa trùng nhóm khác → 409 `DEPARTMENT_IN_OTHER_GROUP`, không ghi gì; khoa ẩn/xóa thêm mới → 400, đã có thì giữ được; quá 30 nhóm → 400; nhóm mặc định không xóa/đổi tên được; mọi trường hợp 400 của `proOptions`/`majorItemIds`; lệch version → 409; USER 403; cổng ghi 503; bí danh `PUT /:positionId` hoạt động; nhật ký CREATE/UPDATE/DELETE có đủ trường ở 11.3.
+- [ ] CS3-B04 — Hàm thuần rà soát Trình độ chuyên môn 2 PA + chuyên ngành
+  Phụ thuộc: CS3-B01 (kiểu dữ liệu) | Agent: coder | File: `backend/src/modules/appointment/review.ts`, `backend/tests/appointment-review.test.ts` | Ước lượng: S
+  Xong khi: test đúng toàn bộ 9 dòng bảng ví dụ 11.4 và các biên (a)–(c), cả trạng thái và câu lý do/cảnh báo; test cũ về chuyên môn vẫn xanh mà không phải sửa câu chữ.
+- [ ] CS3-B05 — Loader chọn nhóm theo khoa/phòng, dữ kiện văn bằng, xuất Excel, hiệu năng
+  Phụ thuộc: CS3-B03, CS3-B04 | Agent: coder | File: `backend/src/modules/appointment/{loader,export}.ts`, `backend/tests/{appointment-review,appointment-export,qa-planning}.test.ts` | Ước lượng: M
+  Xong khi: test API: D thuộc nhóm tự đặt → dùng tiêu chí của nhóm đó; D không thuộc nhóm nào → dùng nhóm mặc định; mặc định chưa khai báo → `standardConfigured=false`; ứng viên khoa khác được xét theo nhóm của D (CS3-Q4); `standard` trả `GroupDto`; trình độ và chuyên ngành ghép trên cùng bản ghi (dòng 4 ở 11.4); nguồn chuyên ngành mất → `NO_DATA`; Excel có sheet "Tiêu chuẩn áp dụng" và lý do mới; kết quả `seed:demo` trước/sau migration như nhau; `npm run perf:planning -w backend` p95 ≤ 500 ms, xuất ≤ 3 s.
+- [ ] CS3-U01 — UI-SPEC mục 18 (cần xong trước CS3-F02..F04)
+  Phụ thuộc: — | Agent: ui-ux-designer | File: `docs/UI-SPEC.md` (mục mới 18; ghi rõ chỗ thay 15.8a "Trình độ", 15.13 "Tiêu chuẩn áp dụng", 16.2/17.1) | Ước lượng: M
+  Xong khi: có wireframe cho: danh sách nhóm trong panel chức vụ (mặc định + tự đặt, chip "+N nhóm" ở danh sách trái); form nhóm (tên, ô chọn nhiều khoa/phòng chia theo đơn vị, khoa bị khóa "thuộc nhóm X", chip đã ẩn/đã xóa); khối Trình độ (PA1, checkbox, PA2, ô chuyên ngành chọn nhiều có chip và "Bỏ hết") với các trạng thái khóa/rỗng 1–3/lỗi/mục mất nguồn; hộp xóa nhóm; dòng "Nhóm tiêu chuẩn" ở trang Rà soát; microcopy cho mọi lỗi 400/409 mới; hành vi bàn phím và nhãn a11y của ô chọn nhiều.
+- [ ] CS3-F01 — API client + thành phần chọn nhiều có tìm kiếm
+  Phụ thuộc: CS3-B03, CS3-U01 | Agent: coder | File: `frontend/src/api/{positionStandards,appointment}.ts`, mới `frontend/src/components/ui/MultiCombobox.tsx` + `MultiCombobox.test.tsx` | Ước lượng: M
+  Xong khi: kiểu dữ liệu khớp 11.5; hook `useMajorSource` và các hàm tạo/sửa/xóa nhóm; `MultiCombobox`: tìm không dấu (`utils/normalize`), chip, bỏ từng chip, "Bỏ hết", mục bị khóa có lý do, mục đã ẩn chỉ hiện khi đã chọn, dùng được bằng bàn phím, danh sách 500 mục vẫn hiển thị (giới hạn 50 kết quả mỗi lần lọc); test thành phần xanh.
+- [ ] CS3-F02 — Khối Trình độ chuyên môn: 2 PA + chuyên ngành
+  Phụ thuộc: CS3-F01, CS3-B02 | Agent: coder | File: `frontend/src/pages/admin/position-standards/{StandardForm.tsx, mới ProOptions.tsx, position-standards.test.tsx}` | Ước lượng: M
+  Xong khi: test theo CS3-US1/US2: checkbox khóa khi PA1 trống; tick thì hiện PA2, bỏ tick thì xóa PA2; 2 lỗi chặn gửi; chuyên ngành khóa khi PA chưa có trình độ; đủ 3 trạng thái rỗng kèm link đúng; mục mất nguồn hiện "Mục #id"; lỗi 400 `proOptions.*` hiện đúng ô; payload đúng `proOptions`; "Hủy thay đổi" khôi phục cả PA2 và chuyên ngành.
+- [ ] CS3-F03 — Nhóm khoa/phòng trên trang Tiêu chuẩn chức vụ
+  Phụ thuộc: CS3-F02 | Agent: coder | File: `frontend/src/pages/admin/position-standards/{PositionStandardsPage.tsx, mới StandardGroups.tsx, mới GroupDepartmentsField.tsx, position-standards.test.tsx}` | Ước lượng: L
+  Xong khi: test: nhóm mặc định đứng đầu, không có nút xóa/đổi tên; tạo nhóm (tiêu chí sao chép từ mặc định) → nhóm hiện trong danh sách và URL có `groupId`; khoa thuộc nhóm khác bị khóa; 409 `DEPARTMENT_IN_OTHER_GROUP` hiện dưới ô khoa; xóa nhóm có xác nhận nêu số khoa; chuyển nhóm khi còn thay đổi chưa lưu → hộp cảnh báo; 409 version → `VersionConflictDialog`; chip "+N nhóm" ở danh sách trái; USER vào trang → `/403` như cũ.
+- [ ] CS3-F04 — Trang Rà soát: nhóm áp dụng và tiêu chuẩn mới
+  Phụ thuộc: CS3-B05, CS3-F01 | Agent: coder | File: `frontend/src/pages/appointment/{ReviewPage,CriteriaCell}.tsx`, `frontend/src/pages/appointment/review.test.tsx`, `frontend/src/qa-planning.test.tsx` | Ước lượng: S
+  Xong khi: "Tiêu chuẩn áp dụng" hiện "Nhóm tiêu chuẩn: <tên>" và câu chữ PA theo CS3-US1; ADMIN thấy link sửa tới `?positionId=&groupId=`, USER không thấy; cảnh báo PA (`warnings`) hiện trong ô tiêu chí; cấp lấy từ `position.rankLevel`; test cũ được cập nhật và xanh.
+- [ ] CS3-F05 — Hướng dẫn ADMIN + E2E
+  Phụ thuộc: CS3-F03, CS3-F04 | Agent: coder | File: `docs/ADMIN-GUIDE.md`, `frontend/e2e/planning.spec.ts` | Ước lượng: S
+  Xong khi: ADMIN-GUIDE có: cách tạo danh mục và trường "Chuyên ngành" (kèm lưu ý trường văn bản cũ không đổi kiểu được, CS3-Q2), 2 trình độ và quy tắc ghép (bảng 11.4 rút gọn), nhóm khoa/phòng; E2E: ADMIN tạo nhóm cho "Phó trưởng khoa" với PA khác nhóm mặc định → rà soát 1 khoa trong nhóm và 1 khoa ngoài nhóm ra kết quả khác nhau đúng như mong đợi.
+- [ ] CS3-T01 — Kiểm thử và review
+  Phụ thuộc: CS3-B01..B05, CS3-F01..F05 | Agent: tester | File: `docs/REVIEW.md` | Ước lượng: S
+  Xong khi: `npm test` cả 2 workspace, ESLint và `tsc` sạch; đối chiếu từng tiêu chí 11.3 và bảng 11.4; thử nâng cấp trên bản sao DB thật hoặc `seed:large` (thời gian migrate ≤ 15 s, rà soát trước/sau như nhau); kiểm tra quyền 401/403, CSRF, cổng ghi; ghi `docs/REVIEW.md`. Sau khi đạt, Điều phối viên đóng gói bản Windows theo CLAUDE.md (`npm ci && npm run release:exe`, commit zip và chép vào `/mnt/project-files/hr-manager/release/`).
+
+**Thứ tự:** CS3-B01 → CS3-B02 → CS3-B03; CS3-B04 làm sau CS3-B01; (CS3-B03, CS3-B04) → CS3-B05. CS3-U01 chạy song song backend. CS3-F01 (cần CS3-B03, CS3-U01) → CS3-F02 → CS3-F03; CS3-F04 (cần CS3-B05, CS3-F01); (CS3-F03, CS3-F04) → CS3-F05 → CS3-T01. Không có phụ thuộc vòng.
+**Ánh xạ:** CS3-US1: B01, B03, B04, B05, U01, F01, F02, F04, F05, T01 · CS3-US2: B02, B03, B04, B05, U01, F01, F02, F05, T01 · CS3-US3: B01, B03, B05, U01, F01, F03, F04, F05, T01.
+
+### 11.7 Rủi ro
+| Rủi ro | Ảnh hưởng | Giảm thiểu |
+|--------|-----------|-----------|
+| Dữ liệu chuyên ngành hiện là văn bản tự do | Đặt yêu cầu chuyên ngành thì gần như mọi người ra "Chưa đủ dữ liệu" hoặc trượt | Ô chuyên ngành để trống thì không yêu cầu (mặc định); ADMIN-GUIDE hướng dẫn tạo trường Danh mục và nhập lại; công cụ chuyển đổi để đợt sau (CS3-Q2). |
+| Bỏ bảng `position_standards` | Code hoặc test cũ còn trỏ bảng cũ | CS3-B01 liệt kê và sửa mọi chỗ (grep `position_standards`); test migration + bộ test cũ phải xanh; sao lưu tự động trước migrate. |
+| Hai ADMIN sửa nhóm cùng lúc | Ghi đè, hoặc 1 khoa nằm ở 2 nhóm | `version` theo nhóm; UNIQUE (`position_id`,`department_id`) trong DB → 409. |
+| Tìm sai trường "Chuyên ngành" | Tiêu chuẩn so với nhầm dữ liệu | Không dùng trường catalog đầu tiên làm dự phòng; chỉ khớp tên danh mục hoặc nhãn "chuyên ngành"; form hiện tên chức năng/trường đang dùng. |
+| Khoa bị xóa mềm hoặc ẩn vẫn nằm trong nhóm | Người dùng khó hiểu | Hiện chip "(đã ẩn)"/"(đã xóa)"; không thêm mới được; khôi phục khoa thì khoa về đúng nhóm. |
+| Kết quả "Không đạt" cho người mới thiếu dữ liệu chuyên ngành (CS3-Q1) | Gắn nhãn chưa đúng | Có cảnh báo nêu rõ phần thiếu; cả 2 nhãn đều nằm trong danh sách "Chưa đạt"; đổi thứ tự ưu tiên chỉ cần sửa 1 hàm thuần nếu Thuyen muốn. |
+| Thêm truy vấn chọn nhóm và nạp tên chuyên ngành | Rà soát chậm hơn | Chỉ thêm 1 truy vấn theo khóa có index; đo bằng `perf:planning` ở CS3-B05. |

@@ -108,34 +108,67 @@ function ensureCriteriaSources(targets: Map<string, Target>): void {
     .run(history.definition.id, JSON.stringify(fieldMap));
 }
 
-/** Thêm tiêu chuẩn cho chức vụ có cấp mà chưa khai báo; trả số chức vụ được thêm. */
+const DEFAULT_GROUP_NAME = 'Các khoa/phòng còn lại';
+const DEMO_GROUP_POSITION_CODE = 'PHOTRUONGKHOA';
+const DEMO_GROUP_NAME = 'Khối khoa lâm sàng mẫu';
+const DEMO_GROUP_DEPARTMENTS = 2;
+
+/** Thêm nhóm mặc định cho chức vụ có cấp mà chưa khai báo; trả số chức vụ được thêm. */
 function ensureStandards(positions: Position[], targets: Map<string, Target>): number {
   const sqlite = getSqlite();
   const pro = targets.get(PRO_CODE) as Target;
   const political = targets.get(POLITICAL_CODE) as Target;
   const cert = targets.get(CERT_CODE) as Target;
-  const exists = sqlite.prepare('SELECT 1 FROM position_standards WHERE position_id = ?');
+  const exists = sqlite.prepare('SELECT 1 FROM position_standard_groups WHERE position_id = ? AND is_default = 1');
   const insert = sqlite.prepare(
-    'INSERT INTO position_standards (position_id, min_pro_item_id, min_political_item_id, require_lower_experience, min_lower_years) VALUES (?, ?, ?, ?, ?)',
+    'INSERT INTO position_standard_groups (position_id, is_default, name, min_political_item_id, require_lower_experience, min_lower_years) VALUES (?, 1, ?, ?, ?, ?)',
   );
-  const insertCert = sqlite.prepare('INSERT INTO position_standard_certs (position_id, cert_group, catalog_item_id) VALUES (?, ?, ?)');
+  const insertOption = sqlite.prepare('INSERT INTO position_standard_pro_options (group_id, slot, min_item_id) VALUES (?, 1, ?)');
+  const insertCert = sqlite.prepare('INSERT INTO position_standard_certs (group_id, cert_group, catalog_item_id) VALUES (?, ?, ?)');
   let added = 0;
   for (const position of positions) {
     if (position.rank === null || exists.get(position.id)) continue;
     const std = standardForRank(position.rank);
-    insert.run(
-      position.id, std.pro ? pro.itemByCode.get(std.pro) ?? null : null, std.political ? political.itemByCode.get(std.political) ?? null : null,
-      std.years > 0 ? 1 : 0, std.years,
-    );
+    const groupId = Number(insert.run(
+      position.id, DEFAULT_GROUP_NAME, std.political ? political.itemByCode.get(std.political) ?? null : null, std.years > 0 ? 1 : 0, std.years,
+    ).lastInsertRowid);
+    const proItem = std.pro ? pro.itemByCode.get(std.pro) : undefined;
+    if (proItem !== undefined) insertOption.run(groupId, proItem);
     for (const [group, codes] of [['ANY', std.certsAny], ['ALL', std.certsAll]] as const) {
       for (const code of codes) {
         const id = cert.itemByCode.get(code);
-        if (id !== undefined) insertCert.run(position.id, group, id);
+        if (id !== undefined) insertCert.run(groupId, group, id);
       }
     }
     added += 1;
   }
   return added;
+}
+
+/**
+ * Nhóm tự đặt mẫu cho "Phó trưởng khoa": 2 khoa/phòng đầu tiên, tiêu chí sao chép từ nhóm mặc định rồi đặt 2 phương án
+ * trình độ (Thạc sĩ hoặc CKII). Chỉ tạo khi chức vụ có nhóm mặc định, chưa có nhóm này và còn đủ khoa/phòng; idempotent.
+ */
+function ensureDemoGroup(positions: Position[], targets: Map<string, Target>, departmentIds: number[]): void {
+  const sqlite = getSqlite();
+  const position = positions.find((p) => p.code === DEMO_GROUP_POSITION_CODE);
+  if (!position || departmentIds.length < DEMO_GROUP_DEPARTMENTS) return;
+  if (sqlite.prepare('SELECT 1 FROM position_standard_groups WHERE position_id = ? AND name = ?').get(position.id, DEMO_GROUP_NAME)) return;
+  const base = sqlite.prepare('SELECT id, min_political_item_id, require_lower_experience, min_lower_years FROM position_standard_groups WHERE position_id = ? AND is_default = 1')
+    .get(position.id) as { id: number; min_political_item_id: number | null; require_lower_experience: number; min_lower_years: number } | undefined;
+  const pro = targets.get(PRO_CODE) as Target;
+  const [ths, ckii] = [pro.itemByCode.get('THS'), pro.itemByCode.get('CKII')];
+  if (!base || ths === undefined || ckii === undefined) return;
+  const free = [...departmentIds].sort((a, b) => a - b).filter((id) => !sqlite.prepare('SELECT 1 FROM position_standard_group_departments WHERE position_id = ? AND department_id = ?').get(position.id, id));
+  if (free.length < DEMO_GROUP_DEPARTMENTS) return;
+  const groupId = Number(sqlite.prepare(
+    'INSERT INTO position_standard_groups (position_id, is_default, name, sort_order, min_political_item_id, require_lower_experience, min_lower_years) VALUES (?, 0, ?, 1, ?, ?, ?)',
+  ).run(position.id, DEMO_GROUP_NAME, base.min_political_item_id, base.require_lower_experience, base.min_lower_years).lastInsertRowid);
+  for (const departmentId of free.slice(0, DEMO_GROUP_DEPARTMENTS)) {
+    sqlite.prepare('INSERT INTO position_standard_group_departments (group_id, position_id, department_id) VALUES (?, ?, ?)').run(groupId, position.id, departmentId);
+  }
+  sqlite.prepare('INSERT INTO position_standard_pro_options (group_id, slot, min_item_id) VALUES (?, 1, ?), (?, 2, ?)').run(groupId, ths, groupId, ckii);
+  sqlite.prepare('INSERT INTO position_standard_certs (group_id, cert_group, catalog_item_id) SELECT ?, cert_group, catalog_item_id FROM position_standard_certs WHERE group_id = ?').run(groupId, base.id);
 }
 
 // ---------------------------------------------------------------- bản ghi
@@ -251,6 +284,7 @@ export async function seedPlanningSample(options: PlanningSampleOptions): Promis
 
   sqlite.transaction(() => {
     result.standardsAdded = ensureStandards(positions, targets);
+    ensureDemoGroup(positions, targets, departmentIds);
     ensureCriteriaSources(targets);
     for (const { id } of employees) {
       if (planned.has(id)) continue;

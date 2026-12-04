@@ -39,6 +39,10 @@ const exists = (table: string, id: number): boolean => count(table, `id = ${id}`
 
 const makeUnit = () => insert('units', { code: next('U'), name: next('Đơn vị ') });
 const makeDept = (unitId: number) => insert('departments', { unit_id: unitId, code: next('K'), name: next('Khoa ') });
+/** Nhóm mặc định (đồng bộ) của chức vụ; trả id nhóm. */
+const makeStandardGroup = (positionId: number, politicalItemId: number | null = null, isDefault = 1, name = 'Các khoa/phòng còn lại'): number =>
+  Number(getSqlite().prepare('INSERT INTO position_standard_groups (position_id, is_default, name, min_political_item_id) VALUES (?, ?, ?, ?)')
+    .run(positionId, isDefault, name, politicalItemId).lastInsertRowid);
 const makeLookup = (type: string, extra: Record<string, unknown> = {}) => insert('lookup_items', { type, code: next(type), name: next('Mục '), ...extra });
 
 interface Base { unitId: number; deptId: number; typeId: number }
@@ -414,8 +418,8 @@ describe('CS-B04 chặn 409 khi còn tham chiếu', () => {
     expect(exists('planning_entries', entryId)).toBe(true);
 
     const standard = await trash('lookup_items', await makeLookup('POSITION', { rank_level: 3 }));
-    getSqlite().prepare('INSERT INTO position_standards (position_id) VALUES (?)').run(standard);
-    await expectBlocked('lookup', standard, 'lookup_items', /1 tiêu chuẩn chức vụ/);
+    makeStandardGroup(standard);
+    await expectBlocked('lookup', standard, 'lookup_items', /1 nhóm tiêu chuẩn chức vụ/);
   });
 
   it('lookup đang được bản ghi (qua trường lookup) dùng', async () => {
@@ -450,6 +454,12 @@ describe('CS-B04 chặn 409 khi còn tham chiếu', () => {
     const positionId = await makeLookup('POSITION', { rank_level: 2 });
     await makePlanning(await makeEmployee(), positionId, dept4);
     await expectBlocked('department', dept4, 'departments', /1 mục quy hoạch/);
+
+    const dept5 = await trash('departments', await makeDept(base.unitId));
+    const customGroup = makeStandardGroup(positionId, null, 0, 'Nhóm riêng');
+    getSqlite().prepare('INSERT INTO position_standard_group_departments (group_id, position_id, department_id) VALUES (?, ?, ?)').run(customGroup, positionId, dept5);
+    await expectBlocked('department', dept5, 'departments', /1 nhóm tiêu chuẩn chức vụ/);
+    expect(exists('departments', dept5)).toBe(true);
   });
 
   it('catalogItem đang nằm trong dữ liệu bản ghi, dòng xếp bậc PRO, tiêu chuẩn hoặc loại trừ kinh nghiệm', async () => {
@@ -468,14 +478,18 @@ describe('CS-B04 chặn 409 khi còn tham chiếu', () => {
 
     const inStandard = await trash('function_catalog_items', await makeItem(catalogId));
     const positionId = await makeLookup('POSITION', { rank_level: 2 });
-    getSqlite().prepare('INSERT INTO position_standards (position_id, min_pro_item_id) VALUES (?, ?)').run(positionId, inStandard);
-    await expectBlocked('catalogItem', inStandard, 'function_catalog_items', /1 tiêu chuẩn chức vụ/);
+    const proGroup = makeStandardGroup(positionId);
+    getSqlite().prepare('INSERT INTO position_standard_pro_options (group_id, slot, min_item_id) VALUES (?, 1, ?)').run(proGroup, inStandard);
+    await expectBlocked('catalogItem', inStandard, 'function_catalog_items', /1 nhóm tiêu chuẩn chức vụ/);
+
+    const inMajor = await trash('function_catalog_items', await makeItem(catalogId));
+    getSqlite().prepare('INSERT INTO position_standard_pro_majors (group_id, slot, catalog_item_id) VALUES (?, 1, ?)').run(proGroup, inMajor);
+    await expectBlocked('catalogItem', inMajor, 'function_catalog_items', /1 nhóm tiêu chuẩn chức vụ/);
 
     const inCert = await trash('function_catalog_items', await makeItem(catalogId));
     const certPosition = await makeLookup('POSITION', { rank_level: 3 });
-    getSqlite().prepare('INSERT INTO position_standards (position_id) VALUES (?)').run(certPosition);
-    getSqlite().prepare("INSERT INTO position_standard_certs (position_id, cert_group, catalog_item_id) VALUES (?, 'ANY', ?)").run(certPosition, inCert);
-    await expectBlocked('catalogItem', inCert, 'function_catalog_items', /1 tiêu chuẩn chức vụ/);
+    getSqlite().prepare("INSERT INTO position_standard_certs (group_id, cert_group, catalog_item_id) VALUES (?, 'ANY', ?)").run(makeStandardGroup(certPosition), inCert);
+    await expectBlocked('catalogItem', inCert, 'function_catalog_items', /1 nhóm tiêu chuẩn chức vụ/);
   });
 
   it('catalog còn được trường (kể cả đã xóa) gắn, hoặc có mục đang được dùng', async () => {
@@ -512,9 +526,9 @@ describe('CS-B04 chặn 409 khi còn tham chiếu', () => {
     const fnId = await makeFunction();
     const itemId = await makeItem(await makeCatalog(fnId));
     const positionId = await makeLookup('POSITION', { rank_level: 5 });
-    getSqlite().prepare('INSERT INTO position_standards (position_id, min_political_item_id) VALUES (?, ?)').run(positionId, itemId);
+    makeStandardGroup(positionId, itemId);
     await trash('functions', fnId);
-    await expectBlocked('function', fnId, 'functions', /1 tiêu chuẩn chức vụ/);
+    await expectBlocked('function', fnId, 'functions', /1 nhóm tiêu chuẩn chức vụ/);
     expect(exists('function_catalog_items', itemId)).toBe(true);
   });
 
