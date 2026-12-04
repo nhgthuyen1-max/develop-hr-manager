@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CriterionKey, CriterionResult, CriterionStatus, ReviewPerson, ReviewResult } from '../../api/appointment';
+import type { StandardGroup } from '../../api/positionStandards';
 import { layoutHandlers } from '../../test/fixtures';
 import { adminUser, errorResponse, jsonResponse, mockApi, normalUser } from '../../test/mockApi';
 import { renderApp } from '../../test/renderApp';
@@ -32,9 +33,9 @@ const person = (id: number, code: string, name: string, extra: Partial<ReviewPer
   overall: 'QUALIFIED', criteria: criteria(), ...extra,
 });
 
-const standard = {
-  positionId: 3, code: 'TK', name: 'Trưởng khoa', rankLevel: 3, isActive: true, configured: true, minProItemId: 71, minPoliticalItemId: null,
-  certAnyItemIds: [80, 81], certAllItemIds: [82], requireLowerExperience: true, minLowerYears: 2, note: null, version: 1, updatedAt: null,
+const standard: StandardGroup = {
+  id: 30, isDefault: true, name: 'Các khoa/phòng còn lại', departments: [], proOptions: [{ minItemId: 71, majorItemIds: [] }], minPoliticalItemId: null,
+  certAnyItemIds: [80, 81], certAllItemIds: [82], requireLowerExperience: true, minLowerYears: 2, note: null, configured: true, version: 1, updatedAt: null,
 };
 
 const review = (extra: Partial<ReviewResult> = {}): ReviewResult => ({
@@ -61,7 +62,7 @@ const setup = (extra: Handlers = {}, user: { role: 'ADMIN' | 'USER' } = adminUse
     'GET /lookups/POSITION': jsonResponse(200, { data: positions, total: 3 }),
     'GET /departments': jsonResponse(200, { data: [{ ...lookup(1, 'KN', 'Khoa Nội'), unitId: 1 }, { ...lookup(2, 'KNG', 'Khoa Ngoại'), unitId: 1 }], total: 2 }),
     'GET /units': jsonResponse(200, { data: [lookup(1, 'BVA', 'BV A')], total: 1 }),
-    'GET /functions': jsonResponse(200, { data: [{ id: 1, code: 'x', name: 'x', description: null, sortOrder: 1, isActive: true, fields: [], catalogs: [{ id: 1, name: 'c', items: [{ id: 71, code: 'DH', name: 'Đại học', sortOrder: 1, isActive: true, deleted: false }, { id: 80, code: 'A', name: 'QLNN CV', sortOrder: 2, isActive: true, deleted: false }, { id: 81, code: 'B', name: 'QL BV', sortOrder: 3, isActive: true, deleted: false }, { id: 82, code: 'C', name: 'QL Dược', sortOrder: 4, isActive: true, deleted: false }] }] }] }),
+    'GET /functions': jsonResponse(200, { data: [{ id: 1, code: 'x', name: 'x', description: null, sortOrder: 1, isActive: true, fields: [], catalogs: [{ id: 1, name: 'c', items: [{ id: 71, code: 'DH', name: 'Đại học', sortOrder: 1, isActive: true, deleted: false }, { id: 80, code: 'A', name: 'QLNN CV', sortOrder: 2, isActive: true, deleted: false }, { id: 81, code: 'B', name: 'QL BV', sortOrder: 3, isActive: true, deleted: false }, { id: 82, code: 'C', name: 'QL Dược', sortOrder: 4, isActive: true, deleted: false }, { id: 90, code: 'THS', name: 'Thạc sĩ', sortOrder: 5, isActive: true, deleted: false }, { id: 91, code: 'CKII', name: 'CKII', sortOrder: 6, isActive: true, deleted: false }, { id: 92, code: 'QLBV', name: 'QLBV', sortOrder: 7, isActive: true, deleted: false }, { id: 93, code: 'YTCC', name: 'YTCC', sortOrder: 8, isActive: true, deleted: false }, { id: 94, code: 'NK', name: 'Nội khoa', sortOrder: 9, isActive: true, deleted: false }] }] }] }),
     'GET /appointment/review': jsonResponse(200, review()),
     ...extra,
   });
@@ -112,6 +113,51 @@ describe('trang Rà soát', () => {
     expect(screen.getByText('Lý luận chính trị: Không yêu cầu')).toBeInTheDocument();
     expect(screen.getByText('Chứng chỉ quản lý: 1 trong: QLNN CV, QL BV; phải có: QL Dược')).toBeInTheDocument();
     expect(screen.getByText('Kinh nghiệm cấp liền kề: tối thiểu 2 năm giữ chức vụ cấp ≥ 2')).toBeInTheDocument();
+  });
+
+  it('tiêu chuẩn áp dụng: nhóm tự đặt, 2 phương án nối "hoặc" kèm chuyên ngành; ADMIN có link Sửa tiêu chuẩn tới đúng nhóm; USER không thấy', async () => {
+    const group: StandardGroup = {
+      ...standard, id: 55, isDefault: false, name: 'Khối Cận lâm sàng',
+      proOptions: [{ minItemId: 90, majorItemIds: [92, 93] }, { minItemId: 91, majorItemIds: [94] }],
+    };
+    setup({ 'GET /appointment/review': jsonResponse(200, review({ standard: group })) });
+    const user = userEvent.setup();
+    const first = renderApp(URL_OK);
+    await screen.findByRole('heading', { name: /Kết quả cho/ });
+    await user.click(screen.getByText('Tiêu chuẩn áp dụng'));
+    expect(screen.getByText('Nhóm tiêu chuẩn: Khối Cận lâm sàng')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Sửa tiêu chuẩn' })).toHaveAttribute('href', '/admin/position-standards?positionId=3&groupId=55');
+    expect(screen.getByText('Trình độ chuyên môn: tối thiểu Thạc sĩ (chuyên ngành: QLBV, YTCC) hoặc tối thiểu CKII (chuyên ngành: Nội khoa)')).toBeInTheDocument();
+    first.unmount();
+    setup({ 'GET /appointment/review': jsonResponse(200, review({ standard: group })) }, normalUser);
+    renderApp(URL_OK);
+    await screen.findByRole('heading', { name: /Kết quả cho/ });
+    await user.click(screen.getByText('Tiêu chuẩn áp dụng'));
+    expect(screen.getByText('Nhóm tiêu chuẩn: Khối Cận lâm sàng')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Sửa tiêu chuẩn' })).not.toBeInTheDocument();
+  });
+
+  it('nhóm mặc định hiện tên mặc định, link sửa dùng groupId=default; chưa khai báo hiện "chưa khai báo"; cảnh báo PA hiện kèm nhãn "Lưu ý:"', async () => {
+    setup({
+      'GET /appointment/review': jsonResponse(200, review({
+        notQualified: [person(4, 'CB004', 'Phạm D', { overall: 'NOT_QUALIFIED', criteria: criteria({ PRO: ['FAIL', 'PA1: …', ['PA2: Thạc sĩ chưa nhập chuyên ngành']] }) })],
+      })),
+    });
+    const user = userEvent.setup();
+    const first = renderApp(`${URL_OK}&tab=notqualified`);
+    await screen.findByRole('heading', { name: /Kết quả cho/ });
+    expect(screen.getByText('Lưu ý:')).toBeInTheDocument();
+    expect(screen.getByText('PA2: Thạc sĩ chưa nhập chuyên ngành')).toBeInTheDocument();
+    await user.click(screen.getByText('Tiêu chuẩn áp dụng'));
+    expect(screen.getByText('Nhóm tiêu chuẩn: Các khoa/phòng còn lại')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Sửa tiêu chuẩn' })).toHaveAttribute('href', '/admin/position-standards?positionId=3&groupId=default');
+    first.unmount();
+    setup({ 'GET /appointment/review': jsonResponse(200, review({ standardConfigured: false, standard: { ...standard, id: null, configured: false, proOptions: [] } })) });
+    renderApp(URL_OK);
+    await screen.findByRole('heading', { name: /Kết quả cho/ });
+    await user.click(screen.getByText('Tiêu chuẩn áp dụng'));
+    expect(screen.getByText('Nhóm tiêu chuẩn: chưa khai báo')).toBeInTheDocument();
+    expect(screen.getByText('Trình độ chuyên môn: Không yêu cầu')).toBeInTheDocument();
   });
 
   it('tab Chưa đạt: kết luận, lý do từng tiêu chí, liên kết Chuẩn hóa, lọc nhanh theo kết luận; tab lưu trên URL', async () => {

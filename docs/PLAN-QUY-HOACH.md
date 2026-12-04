@@ -660,7 +660,7 @@ Code tham chiếu bảng cũ phải sửa: `lib/purge-helpers.ts` (`countStandar
 - [x] CS3-F03 — Nhóm khoa/phòng trên trang Tiêu chuẩn chức vụ
   Phụ thuộc: CS3-F02 | Agent: coder | File: `frontend/src/pages/admin/position-standards/{PositionStandardsPage.tsx, mới StandardGroups.tsx, mới GroupDepartmentsField.tsx, position-standards.test.tsx}` | Ước lượng: L
   Xong khi: test: nhóm mặc định đứng đầu, không có nút xóa/đổi tên; tạo nhóm (tiêu chí sao chép từ mặc định) → nhóm hiện trong danh sách và URL có `groupId`; khoa thuộc nhóm khác bị khóa; 409 `DEPARTMENT_IN_OTHER_GROUP` hiện dưới ô khoa; xóa nhóm có xác nhận nêu số khoa; chuyển nhóm khi còn thay đổi chưa lưu → hộp cảnh báo; 409 version → `VersionConflictDialog`; chip "+N nhóm" ở danh sách trái; USER vào trang → `/403` như cũ.
-- [ ] CS3-F04 — Trang Rà soát: nhóm áp dụng và tiêu chuẩn mới
+- [x] CS3-F04 — Trang Rà soát: nhóm áp dụng và tiêu chuẩn mới
   Phụ thuộc: CS3-B05, CS3-F01 | Agent: coder | File: `frontend/src/pages/appointment/{ReviewPage,CriteriaCell}.tsx`, `frontend/src/pages/appointment/review.test.tsx`, `frontend/src/qa-planning.test.tsx` | Ước lượng: S
   Xong khi: "Tiêu chuẩn áp dụng" hiện "Nhóm tiêu chuẩn: <tên>" và câu chữ PA theo CS3-US1; ADMIN thấy link sửa tới `?positionId=&groupId=`, USER không thấy; cảnh báo PA (`warnings`) hiện trong ô tiêu chí; cấp lấy từ `position.rankLevel`; test cũ được cập nhật và xanh.
 - [ ] CS3-F05 — Hướng dẫn ADMIN + E2E

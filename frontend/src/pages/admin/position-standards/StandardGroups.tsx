@@ -87,7 +87,7 @@ export function StandardGroups({ standard, groupParam, requestChange, navigateGr
   return (
     <div className="flex flex-col gap-3">
       <section aria-label="Nhóm tiêu chuẩn" className="flex flex-col gap-2">
-        <h3 className="text-sm font-medium text-ink-600">Nhóm tiêu chuẩn</h3>
+        <p className="text-sm font-medium text-ink-600">Nhóm tiêu chuẩn</p>
         <div className="flex flex-wrap items-end gap-2">
           <div className="min-w-0 flex-1">
             <Tabs label="Nhóm tiêu chuẩn" idPrefix={ID_PREFIX} items={items} value={activeKey} onChange={select} />

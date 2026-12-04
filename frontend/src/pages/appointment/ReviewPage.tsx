@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Download, TriangleAlert } from 'lucide-react';
 import { downloadReviewExport, fetchReview, type ReviewParams, type ReviewResult } from '../../api/appointment';
+import type { ProOption } from '../../api/positionStandards';
 import { isApiError } from '../../api/client';
 import { errorMessage } from '../../api/errors';
 import { saveBlob } from '../../api/download';
@@ -41,6 +42,7 @@ function Banner({ children }: { children: React.ReactNode }) {
 
 /** "Tiêu chuẩn áp dụng" (thu gọn): tên mục tra từ danh mục của các chức năng. */
 function StandardSummary({ result }: { result: ReviewResult }) {
+  const isAdmin = useIsAdmin();
   const functions = useFunctions();
   const positions = useLookupItems('POSITION');
   const names = useMemo(() => {
@@ -50,7 +52,7 @@ function StandardSummary({ result }: { result: ReviewResult }) {
   }, [functions.data]);
   const nameOf = (id: number) => names.get(id) ?? `Mục #${id}`;
   const { standard } = result;
-  const lowerRank = (positions.data ?? []).reduce<number | null>((best, item) => (!item.deleted && typeof item.rankLevel === 'number' && item.rankLevel < standard.rankLevel && (best === null || item.rankLevel > best) ? item.rankLevel : best), null);
+  const lowerRank = (positions.data ?? []).reduce<number | null>((best, item) => (!item.deleted && typeof item.rankLevel === 'number' && item.rankLevel < result.position.rankLevel && (best === null || item.rankLevel > best) ? item.rankLevel : best), null);
   const certParts = [
     standard.certAnyItemIds.length > 0 ? `1 trong: ${standard.certAnyItemIds.map(nameOf).join(', ')}` : null,
     standard.certAllItemIds.length > 0 ? `phải có: ${standard.certAllItemIds.map(nameOf).join(', ')}` : null,
@@ -61,8 +63,10 @@ function StandardSummary({ result }: { result: ReviewResult }) {
       ? `tối thiểu ${standard.minLowerYears} năm`
       : `tối thiểu ${standard.minLowerYears} năm giữ chức vụ cấp ≥ ${lowerRank}`
     : 'Không yêu cầu';
+  const proText = (option: ProOption) =>
+    `tối thiểu ${nameOf(option.minItemId)}${option.majorItemIds.length > 0 ? ` (chuyên ngành: ${option.majorItemIds.map(nameOf).join(', ')})` : ''}`;
   const lines: Array<[string, string]> = [
-    ['Trình độ chuyên môn', standard.minProItemId === null ? 'Không yêu cầu' : `tối thiểu ${nameOf(standard.minProItemId)}`],
+    ['Trình độ chuyên môn', standard.proOptions.length === 0 ? 'Không yêu cầu' : standard.proOptions.map(proText).join(' hoặc ')],
     ['Lý luận chính trị', standard.minPoliticalItemId === null ? 'Không yêu cầu' : `tối thiểu ${nameOf(standard.minPoliticalItemId)}`],
     ['Chứng chỉ quản lý', cert],
     ['Kinh nghiệm cấp liền kề', experience],
@@ -70,6 +74,14 @@ function StandardSummary({ result }: { result: ReviewResult }) {
   return (
     <details className="mb-3 rounded border border-line bg-surface px-3 py-2">
       <summary className="cursor-pointer font-medium">Tiêu chuẩn áp dụng</summary>
+      <p className="mt-2 flex flex-wrap items-center gap-2">
+        <span>Nhóm tiêu chuẩn: {result.standardConfigured ? standard.name : 'chưa khai báo'}</span>
+        {isAdmin && result.standardConfigured && (
+          <Link className="text-sm text-primary-700 hover:underline" to={`/admin/position-standards?positionId=${result.position.id}&groupId=${standard.isDefault ? 'default' : standard.id}`}>
+            Sửa tiêu chuẩn
+          </Link>
+        )}
+      </p>
       <ul className="mt-2 list-disc pl-5">
         {lines.map(([label, value]) => (
           <li key={label}>{label}: {value}</li>

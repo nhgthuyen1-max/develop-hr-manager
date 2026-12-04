@@ -69,7 +69,10 @@ export function CriterionCell({ criterion }: { criterion: CriterionResult }) {
       {criterion.warnings.map((warning) => (
         <p key={warning} className="mt-0.5 flex items-start gap-1 text-xs text-warn-800">
           <TriangleAlert className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
-          {warning}
+          <span>
+            <span className="font-medium">Lưu ý: </span>
+            {warning}
+          </span>
         </p>
       ))}
     </div>
