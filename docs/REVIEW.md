@@ -430,3 +430,54 @@ Không bug nào chạm giới hạn 3 lần kiểm nên KHÔNG có `docs/BLOCKED
 
 **Kết luận cuối: PASS** (không còn Critical/High; QH-F-M1, L1, L2, L9 đã đóng; L3..L8 còn mở mức Low).
 
+
+---
+
+# Đợt 2 (CS-B01..B04, CS-F01..F05; commit 0aef081..8aa8f62) — kiểm lần 1/3
+
+Phạm vi: chứng chỉ 2 nhóm (ANY/ALL, ≤ 3 mỗi nhóm), migration 006, nguồn MGMT_CERT không xếp bậc, sidebar 3 phân hệ, xóa vĩnh viễn ở Thùng rác. Đối chiếu `docs/PLAN-QUY-HOACH.md` mục 9 và `docs/UI-SPEC.md` mục 16.
+
+## CS-R1. Kết quả chạy thật (Node 22)
+| Lệnh | Kết quả |
+|------|---------|
+| `npm run typecheck` | Sạch (backend + frontend) |
+| `npm run lint` | Sạch |
+| `npm test -w backend` | 42 tệp, 691 test xanh |
+| `npm test -w frontend` | 36 tệp, 424 test xanh |
+| `npm run test:e2e` | 17/17 xanh (gồm: chứng chỉ 2 nhóm lưu/tải lại/Rà soát; xóa mềm rồi xóa vĩnh viễn + Nhật ký PURGE; USER không vào được Tiêu chuẩn chức vụ) |
+| Test QA mới `backend/tests/qa-cs-round2.test.ts` | 3/3 xanh: 3+3 khác nhau đúng giới hạn lưu được; `null`/chuỗi/số/đối tượng cho nhóm → 400; số thực/âm/0 trong nhóm → 400 |
+
+## CS-R2. Migration 006 thử trên DB cũ thật
+Dựng DB bằng mã commit 0322079 (`seed demo`, tức DB trước đợt 2, đã có 8 tiêu chuẩn, 8 dòng chứng chỉ ở chế độ SPECIFIC/ANY/NONE) cộng 2 dòng `audit_logs`, rồi chạy `cli migrate` bằng mã HEAD:
+- Bản sao lưu "premigrate" được tạo tự động; migration 006 chạy thành công.
+- `SPECIFIC` → nhóm ALL (CV 1, 2: mục 72); `ANY` → nhóm ANY (CV 3, 5: mục 71, 73, 74); `NONE` không còn dòng chứng chỉ. Cả 8 tiêu chuẩn còn nguyên, `version` giữ.
+- `audit_logs` giữ 2 dòng, đủ 4 index, `foreign_key_check` rỗng, `integrity_check = ok`.
+- Nguồn MGMT_CERT giữ nguyên vì DB đã có tiêu chuẩn chọn chứng chỉ (đúng CS-Q1). Test `planning-migration.test.ts` còn phủ trường hợp chưa có chứng chỉ (trỏ lại sang "Trình độ chuyên môn").
+Kết luận: ĐẠT.
+
+## CS-R3. Đối chiếu trọng tâm
+| Hạng mục | Kết quả |
+|----------|---------|
+| (1a) Lỗi gốc ô chọn chứng chỉ không hiện | Gốc: form cũ dùng `rankedItemsOf` (chỉ mục đã xếp bậc) nên danh mục chưa xếp bậc thì rỗng. Nay `allItemsOf` (`sourceItems.ts`) lấy mọi mục chưa xóa của danh mục nguồn; có trạng thái rỗng kèm link. Test frontend + e2e xác nhận. ĐẠT |
+| (1b) 2 nhóm ≤ 3, không trùng trong nhóm và giữa 2 nhóm | Backend `assertCertGroups` (400 theo `certAnyItemIds`/`certAllItemIds`), frontend `certGroupProblem` + loại mục đã chọn khỏi 5 ô còn lại. Trường cũ `certMode`/`certItemIds` bị `.strict()` từ chối. ĐẠT |
+| (1c) Logic rà soát | `review.ts` `evaluateCert`: không nhóm nào → NOT_REQUIRED; đạt ⇔ (ANY rỗng hoặc ≥ 1) VÀ (ALL rỗng hoặc đủ); lý do ghép đủ 2 nhóm trượt. Bảng chân trị đã có test (`appointment-review.test.ts` 105–141). ĐẠT |
+| (2) Sidebar | Đúng 3 phân hệ, nhãn và thứ tự theo UI-SPEC 16.4; USER không thấy "Tiêu chuẩn chức vụ" và không có phân hệ 3; chip "Chuẩn hóa chức vụ cũ" theo điều kiện; `/planning` có `end`. Test `Sidebar.test.tsx` + e2e USER. ĐẠT |
+| (3) Xóa vĩnh viễn | 2 bước (`purge-request` rồi `DELETE`), token riêng `purge:<entity>` (token xóa mềm không dùng lẫn, đã có test), 409 ở hộp 1 ẩn "Tiếp tục", nút `variant="danger"` có icon + chữ, audit `PURGE` (migration 006 mở CHECK), tệp trên đĩa chỉ xóa SAU khi transaction thành công (lỗi xóa tệp chỉ ghi log), preview chạy thử rồi ROLLBACK (không đổi dữ liệu, không ghi nhật ký), chặn 409 khi còn tham chiếu kể cả mục đã xóa mềm, FK còn sót được đổi thành 409, 404 khi chưa ở trong thùng rác, USER 403/chưa đăng nhập 401/thiếu CSRF 403/cổng ghi đóng 503. 11 loại thực thể có `purge`. ĐẠT |
+| (4) Hồi quy | Toàn bộ test xanh, không `it.fails`/skip mới |
+| Bảo mật | Không SQL ghép chuỗi từ người dùng (tên bảng lấy từ registry; `sql.table`); xác nhận bằng token + gõ lại mã; không có xóa hàng loạt |
+
+## CS-R4. Danh sách phát hiện
+Không có Critical/High/Medium. "Lần kiểm" = số lần đã kiểm bug đó (tối đa 3).
+
+| ID | Mức | Vị trí | Vấn đề | Cách tái hiện | Gợi ý sửa | Lần kiểm |
+|----|-----|--------|--------|---------------|-----------|----------|
+| CS-L1 | Low | `backend/src/modules/position-standards/service.ts` (`assertCertGroups`, `assertCertItems`) và `frontend/.../CertGroups.tsx` (hiện nguyên văn `fields[key]`) | Câu lỗi 400 lệch microcopy UI-SPEC 16.2/16.7: backend trả "Chứng chỉ bị trùng trong nhóm" / "Chứng chỉ không được nằm ở cả 2 nhóm" / "Chứng chỉ phải thuộc danh mục nguồn và chưa bị xóa"; spec yêu cầu "Mỗi chứng chỉ chỉ chọn một lần, và không chọn ở cả hai nhóm" và "Chứng chỉ không còn trong danh mục nguồn, hãy chọn lại". UI chặn trùng nên chỉ thấy khi dữ liệu đổi giữa chừng | PUT `{certAnyItemIds:[a], certAllItemIds:[a]}` | Đổi chuỗi ở backend cho đúng spec (test hiện tại chỉ kiểm tên trường nên không vỡ) | 1/3 |
+| CS-L2 | Low | `backend/src/modules/position-standards/schemas.ts:9` (`.default([])`) | Bỏ hẳn `certAnyItemIds`/`certAllItemIds` khỏi body PUT vẫn trả 200 và XÓA chứng chỉ đang có (client cũ hoặc script quên trường sẽ mất dữ liệu âm thầm). `certMode` cũ thì bị chặn (`.strict()`), nhưng body không có cả `certMode` lẫn nhóm mới lại qua | PUT body chỉ có `minProItemId, minPoliticalItemId, requireLowerExperience, minLowerYears` lên chức vụ đã có chứng chỉ → `certAny/AllItemIds` về `[]` | Bỏ `.default([])` (bắt buộc truyền, UI-SPEC 16.2 đã liệt kê hai trường trong body PUT); sửa các test đang dựa vào mặc định | 1/3 |
+| CS-L3 | Low | `backend/src/lib/soft-delete.ts` `previewPurge` | Bước 1 (`purge-request`) chạy thật toàn bộ xóa rồi ROLLBACK: với hồ sơ có hàng nghìn bản ghi sẽ giữ khóa ghi SQLite và chặn vòng lặp sự kiện lâu hơn cần thiết chỉ để đếm. Đúng chức năng, không mất dữ liệu | Thùng rác có hồ sơ rất nhiều bản ghi, bấm "Xóa vĩnh viễn", đo thời gian bước 1 | Chấp nhận được cho LAN; nếu chậm thì đếm bằng `SELECT COUNT(*)` thay vì xóa thử | 1/3 |
+
+Ghi chú không tính lỗi: (1) DB đã chuyển đổi bằng bản cũ vẫn dùng `show_in_list` cũ (đã nêu ở QH-F-7); (2) chưa kiểm hiển thị thật ở trình duyệt/tương phản màu và responsive < 640 của hộp xóa vĩnh viễn (jsdom không đo); e2e chỉ chạy Chromium.
+
+## CS-R5. Kết luận đợt 2
+Không có bug nào chạm giới hạn 3 lần kiểm, nên KHÔNG có `docs/BLOCKED-*.md`.
+
+**PASS** (không còn Critical/High; CS-L1..L3 mức Low, không chặn).
