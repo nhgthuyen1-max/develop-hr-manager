@@ -277,9 +277,10 @@ Quy ước như PLAN.md mục 6 (1 phiên/task; backend kèm test, `npm test -w 
   Phụ thuộc: QH-B04, QH-B07 | Agent: coder | File: `backend/src/modules/position-standards/{routes,service,schemas}.ts`, `backend/src/app.ts`, `backend/tests/position-standards.test.ts` | Ước lượng: S
   Xong khi: test QH-US5 phần tiêu chuẩn; GET danh sách mọi chức vụ có cấp kèm cờ đã khai báo.
   Ghi chú: DTO `{positionId, code, name, rankLevel, isActive, configured, minProItemId, minPoliticalItemId, certMode, certItemIds, requireLowerExperience, minLowerYears, note, version, updatedAt}`; chưa khai báo → mặc định, `version` 0. PUT: `SPECIFIC` đúng 1 chứng chỉ, `ANY` ≥ 1, `NONE` không có; mọi mục phải đã xếp bậc ở nguồn tương ứng; `version` tùy chọn (lệch → 409 `VERSION_CONFLICT`); chức vụ không cấp/`KHONG` → 409 `POSITION_NO_RANK` (cả GET một chức vụ).
-- [ ] QH-B10 — Quy hoạch: CRUD, tối đa 3, danh sách
+- [x] QH-B10 — Quy hoạch: CRUD, tối đa 3, danh sách
   Phụ thuộc: QH-B04, QH-B06 | Agent: coder | File: `backend/src/modules/planning/{entries-routes,entries-service,entity,schemas}.ts`, `backend/src/app.ts`, `backend/tests/planning-entries.test.ts` | Ước lượng: M
   Xong khi: test QH-US6 đầy đủ (gồm "Không" → 400, đồng thời, khôi phục 409); `GET /planning-entries` lọc + phân trang + `staffCode`.
+  Ghi chú: slot trống nhỏ nhất; PATCH một phần (bắt buộc `version`; chỉ kiểm tra lại chức vụ/khoa/tệp khi đổi; không đổi gì thì không tăng version); `unitId` lọc theo đơn vị của khoa/phòng quy hoạch; `activeOnly` = nhân sự `WORKING` và `term_end_year` >= năm hiện tại; khôi phục giữ slot cũ nếu trống, không thì lấy slot trống nhỏ nhất; thêm sửa `delete-requests/entities.ts` để đăng ký entity.
 - [ ] QH-B11 — Thuật toán & API rà soát
   Phụ thuộc: QH-B05, QH-B09, QH-B10 | Agent: coder | File: `backend/src/modules/appointment/{review,loader,routes}.ts`, `backend/src/app.ts`, `backend/tests/appointment-review.test.ts` | Ước lượng: L
   Xong khi: test hàm thuần mọi nhánh 4.3 (r' bỏ qua "Không"/chức vụ không cấp, dòng chờ → NO_DATA không phải FAIL, PASS kèm cảnh báo, gộp chồng lấn, loại Nghỉ việc, sai ngày, `curHeld`); test API bộ A–N; 400/404/409/401.

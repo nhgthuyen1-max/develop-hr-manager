@@ -24,6 +24,7 @@ import { createImportsRouter } from './modules/import/routes';
 import type { ImportTestHooks } from './modules/import/types';
 import { createLibraryRouter } from './modules/library/routes';
 import { createLookupsRouter } from './modules/lookups/routes';
+import { createEmployeePlanningRouter, createPlanningEntriesRouter } from './modules/planning/entries-routes';
 import { createPlanningRouter } from './modules/planning/routes';
 import { createPositionStandardsRouter } from './modules/position-standards/routes';
 import { createRecordsRouter } from './modules/records/routes';
@@ -74,6 +75,7 @@ export function createApp({ config, logger, importTestHooks }: AppDeps): Express
   api.use('/departments', createDepartmentsRouter());
   api.use('/lookups', createLookupsRouter());
   api.use('/employees/:id/records', createRecordsRouter());
+  api.use('/employees/:id/planning-entries', createEmployeePlanningRouter());
   api.use('/employees', createEmployeesRouter(config));
   api.use('/files', createFilesRouter(config));
   api.use('/library', createLibraryRouter(config));
@@ -82,6 +84,7 @@ export function createApp({ config, logger, importTestHooks }: AppDeps): Express
   api.use('/stats', createStatsRouter());
   api.use('/system', createSystemRouter(config));
   api.use('/planning', createPlanningRouter());
+  api.use('/planning-entries', createPlanningEntriesRouter());
   api.use('/position-standards', createPositionStandardsRouter());
   api.use('/audit', createAuditRouter());
   api.use('/delete-requests', createDeleteRequestsRouter());
