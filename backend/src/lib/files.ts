@@ -11,6 +11,8 @@ import { badRequest } from './errors';
 import { isGateOpen } from './write-gate';
 
 export type FileKind = 'PHOTO' | 'ATTACHMENT';
+/** Khu lưu trên đĩa: thêm `LIBRARY` (thư viện dùng chung, bảng `library_files`, không nằm trong bảng `files`). */
+export type StorageKind = FileKind | 'LIBRARY';
 type Signature = 'pdf' | 'ole' | 'zip' | 'jpg' | 'png';
 
 export const MB = 1024 * 1024;
@@ -35,9 +37,14 @@ const TYPE_RULES: Record<string, TypeRule> = {
   png: { signature: 'png', mime: 'image/png' },
 };
 
-const KIND_RULES: Record<FileKind, { extensions: string[]; maxBytes: number; label: string }> = {
+const KIND_RULES: Record<StorageKind, { extensions: string[]; maxBytes: number; label: string }> = {
   PHOTO: { extensions: ['jpg', 'jpeg', 'png'], maxBytes: PHOTO_MAX_BYTES, label: 'JPG, PNG' },
   ATTACHMENT: {
+    extensions: ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'jpg', 'jpeg', 'png'],
+    maxBytes: ATTACHMENT_MAX_BYTES,
+    label: 'PDF, DOC, DOCX, XLS, XLSX, JPG, PNG',
+  },
+  LIBRARY: {
     extensions: ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'jpg', 'jpeg', 'png'],
     maxBytes: ATTACHMENT_MAX_BYTES,
     label: 'PDF, DOC, DOCX, XLS, XLSX, JPG, PNG',
@@ -74,7 +81,7 @@ export function cleanOriginalName(name: string): string {
 }
 
 /** Kiểm tra phần mở rộng, kích thước và chữ ký tệp (không tin mimetype do trình duyệt gửi). */
-export function validateUpload(file: UploadedFile | undefined, kind: FileKind): ValidatedUpload {
+export function validateUpload(file: UploadedFile | undefined, kind: StorageKind): ValidatedUpload {
   const rule = KIND_RULES[kind];
   if (!file) throw badRequest('Chưa chọn tệp', { file: 'Chưa chọn tệp' });
   const originalName = cleanOriginalName(file.originalname);
@@ -97,7 +104,7 @@ export function validateUpload(file: UploadedFile | undefined, kind: FileKind): 
 }
 
 /** Middleware multer (bộ nhớ) cho đúng 1 tệp ở trường `file`; lỗi multer → 400 tiếng Việt. */
-export function singleFileUpload(kind: FileKind): RequestHandler {
+export function singleFileUpload(kind: StorageKind): RequestHandler {
   const maxBytes = KIND_RULES[kind].maxBytes;
   const upload = multer({
     storage: multer.memoryStorage(),
@@ -114,15 +121,16 @@ export function singleFileUpload(kind: FileKind): RequestHandler {
   };
 }
 
-const subDir = (kind: FileKind): string => (kind === 'PHOTO' ? 'photos' : 'files');
+const SUB_DIRS: Record<StorageKind, string> = { PHOTO: 'photos', ATTACHMENT: 'files', LIBRARY: 'library' };
+const subDir = (kind: StorageKind): string => SUB_DIRS[kind];
 
 /** Đường dẫn tuyệt đối của tệp trên đĩa (tên = UUID, không phần mở rộng, nằm ngoài thư mục web). */
-export function storedPath(config: Pick<AppConfig, 'uploadsDir'>, kind: FileKind, uuid: string): string {
+export function storedPath(config: Pick<AppConfig, 'uploadsDir'>, kind: StorageKind, uuid: string): string {
   return path.join(config.uploadsDir, subDir(kind), uuid);
 }
 
 /** Ghi tệp lên đĩa và trả uuid; người gọi chèn dòng `files` rồi xóa tệp nếu việc đó lỗi. */
-export function writeStoredFile(config: Pick<AppConfig, 'uploadsDir'>, kind: FileKind, buffer: Buffer): string {
+export function writeStoredFile(config: Pick<AppConfig, 'uploadsDir'>, kind: StorageKind, buffer: Buffer): string {
   const uuid = randomUUID();
   const target = storedPath(config, kind, uuid);
   fs.mkdirSync(path.dirname(target), { recursive: true });
@@ -130,7 +138,7 @@ export function writeStoredFile(config: Pick<AppConfig, 'uploadsDir'>, kind: Fil
   return uuid;
 }
 
-export function removeStoredFile(config: Pick<AppConfig, 'uploadsDir'>, kind: FileKind, uuid: string): void {
+export function removeStoredFile(config: Pick<AppConfig, 'uploadsDir'>, kind: StorageKind, uuid: string): void {
   fs.rmSync(storedPath(config, kind, uuid), { force: true });
 }
 
@@ -140,7 +148,7 @@ export interface FileRecord {
   original_name: string;
   mime: string;
   size: number;
-  kind: FileKind;
+  kind: StorageKind;
 }
 
 export async function insertFileRow(
