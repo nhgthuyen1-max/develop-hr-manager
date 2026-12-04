@@ -15,7 +15,8 @@ import {
   resolveCatalogCode,
 } from './cells';
 import { definitionHash, ImportColumn } from './columns';
-import { buildFunctionColumns } from './columns-function';
+import { buildFunctionColumns, loadLookupChoices } from './columns-function';
+import type { LookupChoice } from './columns-function';
 import { canonicalRecord, DuplicateDetector, loadExistingCanonicals } from './duplicates';
 import { columnLetter, rawToText } from './row-utils';
 import { loadStaffByCode } from './staff-lookup';
@@ -57,8 +58,9 @@ class FunctionHandler implements TargetHandler {
   constructor(
     private readonly definition: FunctionDefinition,
     private readonly duplicatePolicy: 'SKIP' | 'ALLOW',
+    private readonly lookupChoices: readonly LookupChoice[],
   ) {
-    this.columns = buildFunctionColumns(definition);
+    this.columns = buildFunctionColumns(definition, lookupChoices);
     this.definitionHash = definitionHash(this.columns);
     this.functionCode = definition.code;
     for (const catalog of definition.catalogs) {
@@ -95,7 +97,9 @@ class FunctionHandler implements TargetHandler {
       default: {
         const code = convertCode(raw);
         if (!code.ok || code.value === null) return code;
-        const items = this.choicesByCatalog.get(column.catalogId as number) ?? [];
+        const items = column.kind === 'lookup'
+          ? this.lookupChoices.filter((l) => l.type === column.lookupType)
+          : (this.choicesByCatalog.get(column.catalogId as number) ?? []);
         const item = resolveCatalogCode(code.value, items, column.catalogName ?? column.label);
         return item.ok ? { ok: true, value: item.value.id } : item;
       }
@@ -106,8 +110,9 @@ class FunctionHandler implements TargetHandler {
     if (value === undefined || value === null) return null;
     if (column.kind === 'date') return formatDateVN(String(value));
     if (column.kind === 'checkbox') return value === true ? 'Có' : 'Không';
-    if (column.kind === 'catalog') {
-      const item = this.choicesByCatalog.get(column.catalogId as number)?.find((c) => c.id === value);
+    if (column.kind === 'catalog' || column.kind === 'lookup') {
+      const pool = column.kind === 'lookup' ? this.lookupChoices : (this.choicesByCatalog.get(column.catalogId as number) ?? []);
+      const item = pool.find((c) => c.id === value);
       return item ? `${item.code} — ${item.name}` : String(value);
     }
     return String(value);
@@ -237,7 +242,7 @@ export async function createFunctionHandler(
   if (!definition.isActive) {
     throw conflict(`Chức năng "${definition.name}" đang tắt nên không nhập được`, { functionId: 'Chức năng đang tắt' }, 'IMPORT_NOT_SUPPORTED');
   }
-  return new FunctionHandler(definition, duplicatePolicy);
+  return new FunctionHandler(definition, duplicatePolicy, await loadLookupChoices(definition));
 }
 
 export const requireFunctionImportMode = (mode: string): void => {

@@ -249,10 +249,11 @@ Quy ước như PLAN.md mục 6 (1 phiên/task; backend kèm test, `npm test -w 
   Phụ thuộc: QH-B01 | Agent: coder | File: `backend/src/modules/functions/{schemas,fields-service}.ts`, `backend/src/modules/records/{dynamic-validator,service,indexer}.ts`, `backend/src/modules/employees/{list-query,export}.ts`, `backend/src/modules/stats/service.ts`, `backend/src/modules/lookups/entity.ts`, `backend/src/db/dialect.ts`, `backend/tests/field-lookup.test.ts` | Ước lượng: L
   Xong khi: test QH-US2 phần API (tạo trường 201/400, đổi kiểu 409, lưu bản ghi 400/200 với mục ẩn/xóa, `inRecords`, `ff.`, thống kê, xuất tên, impact "N bản ghi chức năng"); test cũ của chức năng động xanh.
   Ghi chú thực hiện: `ValidatorContext.lookups` (nạp mọi mục thuộc loại mà trường lookup trỏ tới, gồm ẩn/xóa); `buildRecordSearchText` thêm tham số `lookups` (mặc định rỗng); `countRecordsUsingLookupItem` ở `functions/shared.ts` (impact luôn thêm "N bản ghi chức năng"); `jsonExtract` nay nhận khóa có chữ hoa (`lookupType`). Không cần sửa `dialect.ts` ngoài đó.
-- [ ] QH-B03 — Nhập Excel cho trường `lookup`
+- [x] QH-B03 — Nhập Excel cho trường `lookup`
   Phụ thuộc: QH-B02 | Agent: coder | File: `backend/src/modules/import/{template,columns,columns-function,function-importer}.ts`, `backend/tests/import-lookup.test.ts` | Ước lượng: M
   Xong khi: biểu mẫu QTCT có cột `chuc_vu` (" *") và `chuc_danh`, sheet "Danh mục" có Chức vụ (gồm `KHONG`) và CDNN đang hoạt động; mã không phân biệt hoa/thường nhận; tên/mã ẩn/xóa/sai loại/trống khi bắt buộc → lỗi dòng; phát hiện trùng hoạt động với giá trị lookup; test nhập cũ xanh.
 - [ ] QH-B04 — Cấp bậc chức vụ & mục hệ thống "Không"
+  Ghi chú thực hiện: `buildFunctionColumns(definition, lookupChoices)` + `loadLookupChoices` (mục hoạt động, chưa xóa); cột kind `lookup` có `lookupType` (chỉ vào băm khi có, nên băm biểu mẫu cũ không đổi); trùng hoạt động dùng id nên không cần sửa `duplicates.ts`.
   Phụ thuộc: QH-B01 | Agent: coder | File: `backend/src/lib/code-list.ts`, `backend/src/modules/lookups/{routes,specs,entity}.ts`, `backend/src/modules/departments/entity.ts`, `backend/tests/lookups-rank.test.ts` | Ước lượng: S
   Xong khi: test QH-US1 (gồm `KHONG`: cấp → 400, ẩn → 409, xóa → 409, đổi tên 200; `isSystem` trong GET); impact chức vụ/khoa có số mục quy hoạch.
 - [ ] QH-B05 — Chuyển đổi Quá trình công tác + lệnh dry-run + trạng thái

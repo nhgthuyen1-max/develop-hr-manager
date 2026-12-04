@@ -1,8 +1,29 @@
+import { getDb } from '../../db/connection';
 import { conflict } from '../../lib/errors';
 import { TEXT_MAX_MULTILINE, TEXT_MAX_SINGLE_LINE } from '../functions/schemas';
 import type { FunctionDefinition } from '../functions/service';
 import type { ImportColumn } from './columns';
 import { Choice } from './columns';
+import { LOOKUP_TYPES } from '../lookups/types';
+
+/** Mục danh mục chung đang hoạt động, chưa xóa — nguồn cho cột `lookup` (sheet "Danh mục" và tra mã). */
+export interface LookupChoice {
+  id: number;
+  type: string;
+  code: string;
+  name: string;
+}
+
+const LOOKUP_LABELS = new Map<string, string>(LOOKUP_TYPES.map((t) => [t.type, t.label]));
+
+/** Nạp mục dùng được của mọi loại mà trường `lookup` của chức năng trỏ tới. */
+export async function loadLookupChoices(definition: FunctionDefinition): Promise<LookupChoice[]> {
+  const types = [...new Set(definition.fields.filter((f) => f.type === 'lookup').map((f) => f.options.lookupType as string))];
+  if (types.length === 0) return [];
+  return getDb().selectFrom('lookup_items').select(['id', 'type', 'code', 'name'])
+    .where('type', 'in', types).where('deleted_at', 'is', null).where('is_active', '=', 1)
+    .orderBy('sort_order').orderBy('id').execute();
+}
 
 const staffCodeColumn: ImportColumn = {
   key: 'staffCode', label: 'Mã CBVC', kind: 'text', required: true, textFormat: true, maxLength: 20,
@@ -12,7 +33,7 @@ const staffCodeColumn: ImportColumn = {
  * Cột biểu mẫu của một chức năng: Mã CBVC + mọi trường chưa xóa có kiểu khác `file`, theo `sort_order`.
  * 409 nếu có trường `file` bắt buộc hoặc không còn trường nhập được (bản ghi nhập sẽ luôn thiếu tệp/không có dữ liệu).
  */
-export function buildFunctionColumns(definition: FunctionDefinition): ImportColumn[] {
+export function buildFunctionColumns(definition: FunctionDefinition, lookupChoices: readonly LookupChoice[] = []): ImportColumn[] {
   const requiredFile = definition.fields.find((f) => f.type === 'file' && f.required);
   if (requiredFile) {
     throw conflict(
@@ -49,6 +70,12 @@ export function buildFunctionColumns(definition: FunctionDefinition): ImportColu
       column.choices = (catalog?.items ?? [])
         .filter((item) => item.isActive && !item.deleted)
         .map((item): Choice => ({ code: item.code, name: item.name }));
+    }
+    if (field.type === 'lookup') {
+      const type = options.lookupType as string;
+      column.lookupType = type;
+      column.catalogName = LOOKUP_LABELS.get(type) ?? field.label;
+      column.choices = lookupChoices.filter((item) => item.type === type).map((item): Choice => ({ code: item.code, name: item.name }));
     }
     return column;
   });

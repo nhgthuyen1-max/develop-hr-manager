@@ -39,7 +39,7 @@ const GENERAL_RULES = [
 ];
 
 const KIND_LABEL: Record<ImportColumn['kind'], string> = {
-  text: 'Văn bản', number: 'Số', date: 'Ngày', catalog: 'Danh mục (nhập mã)', checkbox: 'Có/Không', gender: 'Danh mục (nhập mã)',
+  text: 'Văn bản', number: 'Số', date: 'Ngày', catalog: 'Danh mục (nhập mã)', checkbox: 'Có/Không', gender: 'Danh mục (nhập mã)', lookup: 'Danh mục (nhập mã)',
 };
 
 const headerLabel = (column: ImportColumn): string => `${column.label}${column.required ? ' *' : ''}`;
@@ -56,7 +56,7 @@ function constraintText(column: ImportColumn): string {
     if (column.max !== undefined) parts.push(`Tối đa ${column.max}`);
   }
   if (column.kind === 'date') parts.push('Dạng dd/MM/yyyy');
-  if (column.kind === 'catalog' || column.kind === 'gender') {
+  if (column.kind === 'catalog' || column.kind === 'gender' || column.kind === 'lookup') {
     parts.push(`Nhập MÃ thuộc danh mục "${column.catalogName ?? column.label}" (xem sheet "${CATALOG_SHEET_NAME}")`);
   }
   if (column.kind === 'checkbox') parts.push('Có/Không (x, 1/0, TRUE/FALSE cũng được; trống = Không)');
@@ -96,7 +96,7 @@ function addCatalogSheet(workbook: ExcelJS.Workbook, columns: ImportColumn[]): M
   const positions = new Map<string, { letter: string; count: number }>();
   let next = 1;
   for (const column of columns) {
-    if (column.kind !== 'catalog' && column.kind !== 'gender') continue;
+    if (column.kind !== 'catalog' && column.kind !== 'gender' && column.kind !== 'lookup') continue;
     const choices: readonly Choice[] = column.choices ?? [];
     sheet.getCell(1, next).value = safeCell(column.catalogName ?? column.label);
     sheet.getCell(1, next).font = { bold: true };
