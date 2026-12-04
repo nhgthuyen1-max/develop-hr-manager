@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { FunctionDefinition } from '../../../api/functions';
 import type { CriterionSource } from '../../../api/planning';
-import type { PositionStandard } from '../../../api/positionStandards';
+import type { MajorSource, PositionStandard, StandardGroup } from '../../../api/positionStandards';
 import { layoutHandlers } from '../../../test/fixtures';
 import { errorResponse, jsonResponse, mockApi } from '../../../test/mockApi';
 import { renderApp } from '../../../test/renderApp';
@@ -12,14 +12,18 @@ afterEach(() => vi.unstubAllGlobals());
 
 type Handlers = Parameters<typeof mockApi>[0];
 
-const std = (positionId: number, name: string, rankLevel: number, extra: Partial<PositionStandard> = {}): PositionStandard => ({
-  positionId, code: name.toUpperCase().replace(/\s/g, ''), name, rankLevel, isActive: true, configured: false,
-  minProItemId: null, minPoliticalItemId: null, certAnyItemIds: [], certAllItemIds: [], requireLowerExperience: false, minLowerYears: 0,
-  note: null, version: 0, updatedAt: null, ...extra,
+const grp = (extra: Partial<StandardGroup> = {}): StandardGroup => ({
+  id: null, isDefault: true, name: 'Các khoa/phòng còn lại', departments: [], proOptions: [], minPoliticalItemId: null, certAnyItemIds: [], certAllItemIds: [],
+  requireLowerExperience: false, minLowerYears: 0, note: null, configured: false, version: 0, updatedAt: null, ...extra,
+});
+/** `group` ghi đè nhóm mặc định; `custom` là các nhóm tự đặt. */
+const std = (positionId: number, name: string, rankLevel: number, extra: { configured?: boolean; group?: Partial<StandardGroup>; custom?: StandardGroup[] } = {}): PositionStandard => ({
+  positionId, code: name.toUpperCase().replace(/\s/g, ''), name, rankLevel, isActive: true, configured: extra.configured ?? false,
+  groups: [grp({ configured: extra.configured ?? false, id: extra.configured ? positionId * 10 : null, ...extra.group }), ...(extra.custom ?? [])],
 });
 const standards = [
-  std(1, 'Điều dưỡng trưởng', 1, { configured: true, version: 2 }),
-  std(2, 'Phó trưởng khoa', 2, { configured: true, version: 1 }),
+  std(1, 'Điều dưỡng trưởng', 1, { configured: true, group: { version: 2 } }),
+  std(2, 'Phó trưởng khoa', 2, { configured: true, group: { version: 1 } }),
   std(3, 'Trưởng khoa', 3),
   std(4, 'Trưởng phòng', 3),
 ];
@@ -52,6 +56,16 @@ const sources = [
 const certSource = (itemsOf = functions[1].catalogs[0].items as ReturnType<typeof item>[]) => jsonResponse(200, {
   functionId: 2, fieldId: 200, items: itemsOf.map(({ id, code, name, isActive }) => ({ id, code, name, isActive })),
 });
+const MAJORS = [
+  { id: 600, code: 'QLBV', name: 'Quản lý bệnh viện', isActive: true },
+  { id: 601, code: 'YTCC', name: 'Y tế công cộng', isActive: true },
+  { id: 602, code: 'NK', name: 'Nội khoa', isActive: true },
+  { id: 603, code: 'CU', name: 'Ngoại khoa cũ', isActive: false },
+];
+/** Nguồn chuyên ngành do backend suy ra (`GET /position-standards/major-source`). */
+const majorSource = (extra: Partial<MajorSource> = {}) => jsonResponse(200, {
+  status: 'OK', functionId: 1, functionName: 'Trình độ chuyên môn', fieldId: 101, catalogId: 12, items: MAJORS, ...extra,
+} satisfies MajorSource);
 const NO_CERT_FUNCTION = jsonResponse(200, { functionId: null, fieldId: null, items: [] });
 
 const setup = (extra: Handlers = {}) =>
@@ -60,10 +74,17 @@ const setup = (extra: Handlers = {}) =>
     'GET /planning/work-history/pending': errorResponse(409, 'CONFLICT', 'x'),
     'GET /position-standards': jsonResponse(200, { data: standards }),
     'GET /position-standards/cert-source': certSource(),
+    'GET /position-standards/major-source': majorSource(),
     'GET /planning/criteria-sources': jsonResponse(200, { data: sources }),
     'GET /functions': jsonResponse(200, { data: functions }),
     ...extra,
   });
+
+/** Mở ô chọn một và chọn mục có tên khớp `option`. */
+const pick = async (user: ReturnType<typeof userEvent.setup>, form: ReturnType<typeof within>, label: RegExp, option: RegExp) => {
+  await user.click(form.getByRole('combobox', { name: label }));
+  await user.click(await screen.findByRole('option', { name: option }));
+};
 
 const open = (path = '/admin/position-standards') => renderApp(path);
 const panel = async (name: string) => screen.findByRole('form', { name: `Tiêu chuẩn ${name}` });
@@ -147,7 +168,7 @@ describe('trang Tiêu chuẩn chức vụ', () => {
   });
 
   it('lỗi 400 của backend hiện dưới đúng nhóm', async () => {
-    setup({ 'PUT /position-standards/3': errorResponse(400, 'VALIDATION_ERROR', 'x', { certAllItemIds: 'Chứng chỉ không còn trong danh mục nguồn, hãy chọn lại' }) });
+    setup({ 'PUT /position-standards/3/groups/default': errorResponse(400, 'VALIDATION_ERROR', 'x', { certAllItemIds: 'Chứng chỉ không còn trong danh mục nguồn, hãy chọn lại' }) });
     const user = userEvent.setup();
     open();
     const form = within(await panel('Trưởng khoa'));
@@ -182,7 +203,7 @@ describe('trang Tiêu chuẩn chức vụ', () => {
   });
 
   it('dữ liệu cũ 4 chứng chỉ: hiện đủ 4 ô, báo "Tối đa 3 chứng chỉ" và chặn lưu', async () => {
-    const legacy = [std(1, 'Điều dưỡng trưởng', 1), std(3, 'Trưởng khoa', 3, { configured: true, version: 1, certAnyItemIds: [80, 81, 82, 83] })];
+    const legacy = [std(1, 'Điều dưỡng trưởng', 1), std(3, 'Trưởng khoa', 3, { configured: true, group: { version: 1, certAnyItemIds: [80, 81, 82, 83] } })];
     const { calls } = setup({ 'GET /position-standards': jsonResponse(200, { data: legacy }) });
     const user = userEvent.setup();
     open('/admin/position-standards?positionId=3');
@@ -194,7 +215,7 @@ describe('trang Tiêu chuẩn chức vụ', () => {
   });
 
   it('"Hủy thay đổi" khôi phục cả 2 nhóm', async () => {
-    const saved = [std(3, 'Trưởng khoa', 3, { configured: true, version: 1, certAnyItemIds: [80], certAllItemIds: [81] })];
+    const saved = [std(3, 'Trưởng khoa', 3, { configured: true, group: { version: 1, certAnyItemIds: [80], certAllItemIds: [81] } })];
     setup({ 'GET /position-standards': jsonResponse(200, { data: saved }) });
     const user = userEvent.setup();
     open('/admin/position-standards?positionId=3');
@@ -210,10 +231,10 @@ describe('trang Tiêu chuẩn chức vụ', () => {
   it('lưu: PUT đúng body kèm version, toast và danh sách được tải lại', async () => {
     let saved = false;
     const { calls } = setup({
-      'GET /position-standards': () => jsonResponse(200, { data: saved ? standards.map((s) => (s.positionId === 3 ? { ...s, configured: true, version: 1 } : s)) : standards }),
-      'PUT /position-standards/3': () => {
+      'GET /position-standards': () => jsonResponse(200, { data: saved ? standards.map((s) => (s.positionId === 3 ? std(3, 'Trưởng khoa', 3, { configured: true, group: { version: 1 } }) : s)) : standards }),
+      'PUT /position-standards/3/groups/default': () => {
         saved = true;
-        return jsonResponse(200, { ...standards[2], configured: true, version: 1 });
+        return jsonResponse(200, std(3, 'Trưởng khoa', 3, { configured: true, group: { version: 1 } }));
       },
     });
     const user = userEvent.setup();
@@ -232,7 +253,7 @@ describe('trang Tiêu chuẩn chức vụ', () => {
     await user.click(form.getByRole('button', { name: 'Lưu tiêu chuẩn' }));
     expect(await screen.findByText('Đã lưu tiêu chuẩn chức vụ Trưởng khoa')).toBeInTheDocument();
     expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({
-      minProItemId: null, minPoliticalItemId: null, certAnyItemIds: [81], certAllItemIds: [82], requireLowerExperience: true, minLowerYears: 2.5, note: 'Ghi chú', version: 0,
+      proOptions: [], minPoliticalItemId: null, certAnyItemIds: [81], certAllItemIds: [82], requireLowerExperience: true, minLowerYears: 2.5, note: 'Ghi chú', version: 0,
     });
     await waitFor(() => expect(calls.filter((c) => c.path === '/position-standards' && c.method === 'GET').length).toBeGreaterThan(1));
   });
@@ -249,12 +270,12 @@ describe('trang Tiêu chuẩn chức vụ', () => {
     expect(high.getByText(/Cấp liền kề thấp hơn: cấp 2 \(Phó trưởng khoa\)/)).toBeInTheDocument();
   });
 
-  it('ánh xạ lỗi: 400 minProItemId dưới ô; 409 POSITION_NO_RANK khối lỗi; số năm ngoài 0–40 báo ở client', async () => {
+  it('ánh xạ lỗi: 400 proOptions.0.minItemId dưới ô trình độ; 409 POSITION_NO_RANK khối lỗi; số năm ngoài 0–40 báo ở client', async () => {
     let mode = 'field';
     const { calls } = setup({
-      'PUT /position-standards/3': () =>
+      'PUT /position-standards/3/groups/default': () =>
         mode === 'field'
-          ? errorResponse(400, 'VALIDATION_ERROR', 'Có mục chưa được xếp bậc', { minProItemId: 'Chỉ chọn mục đã được xếp bậc' })
+          ? errorResponse(400, 'VALIDATION_ERROR', 'Có mục chưa được xếp bậc', { 'proOptions.0.minItemId': 'Chỉ chọn mục đã được xếp bậc' })
           : errorResponse(409, 'POSITION_NO_RANK', 'Chức vụ chưa có cấp bậc'),
     });
     const user = userEvent.setup();
@@ -267,8 +288,10 @@ describe('trang Tiêu chuẩn chức vụ', () => {
     expect(calls.some((c) => c.method === 'PUT')).toBe(false);
     await user.clear(form.getByRole('textbox', { name: /Tối thiểu/ }));
     await user.type(form.getByRole('textbox', { name: /Tối thiểu/ }), '1');
+    await pick(user, form, /Trình độ chuyên môn tối thiểu/, /Đại học/);
     await user.click(form.getByRole('button', { name: 'Lưu tiêu chuẩn' }));
-    expect(await form.findByText('Chỉ chọn mục đã được xếp bậc')).toBeInTheDocument();
+    expect(await form.findByText('Trình độ này chưa được xếp bậc. Hãy xếp bậc ở Nguồn dữ liệu tiêu chí.')).toBeInTheDocument();
+    expect(form.getByRole('link', { name: 'Nguồn dữ liệu tiêu chí' })).toHaveAttribute('href', '/admin/criteria-sources');
     mode = 'rank';
     await user.click(form.getByRole('button', { name: 'Lưu tiêu chuẩn' }));
     expect(await form.findByText(/Chức vụ chưa có cấp bậc, hãy gán cấp bậc trước/)).toBeInTheDocument();
@@ -278,8 +301,8 @@ describe('trang Tiêu chuẩn chức vụ', () => {
   it('409 VERSION_CONFLICT: hộp "Tiêu chuẩn đã được người khác cập nhật"; tải lại nạp phiên bản mới', async () => {
     let fresh = false;
     setup({
-      'GET /position-standards': () => jsonResponse(200, { data: fresh ? standards.map((s) => (s.positionId === 3 ? { ...s, configured: true, version: 5, note: 'Mới' } : s)) : standards }),
-      'PUT /position-standards/3': errorResponse(409, 'VERSION_CONFLICT', 'Đã đổi', { version: '5' }),
+      'GET /position-standards': () => jsonResponse(200, { data: fresh ? standards.map((s) => (s.positionId === 3 ? std(3, 'Trưởng khoa', 3, { configured: true, group: { version: 5, note: 'Mới' } }) : s)) : standards }),
+      'PUT /position-standards/3/groups/default': errorResponse(409, 'VERSION_CONFLICT', 'Đã đổi', { version: '5' }),
     });
     const user = userEvent.setup();
     open();
@@ -323,6 +346,181 @@ describe('trang Tiêu chuẩn chức vụ', () => {
     fail = false;
     await user.click(screen.getByRole('button', { name: 'Thử lại' }));
     expect(await screen.findByRole('listbox', { name: 'Chức vụ có cấp bậc' })).toBeInTheDocument();
+  });
+});
+
+describe('khối Trình độ chuyên môn: 2 phương án + chuyên ngành', () => {
+  const ALT = 'Thêm trình độ thay thế (chỉ cần đạt 1 trong 2)';
+  const MAJOR_LABEL = 'Chuyên ngành';
+  const MAJOR2_LABEL = 'Chuyên ngành của trình độ thay thế';
+
+  it('ô tick khóa khi trình độ thứ nhất trống; tick hiện khung thay thế, bỏ tick xóa lựa chọn của nó', async () => {
+    setup();
+    const user = userEvent.setup();
+    open();
+    const form = within(await panel('Trưởng khoa'));
+    expect(form.getByRole('checkbox', { name: ALT })).toBeDisabled();
+    expect(form.getByText('Chọn trình độ thứ nhất trước')).toBeInTheDocument();
+    expect(form.getByRole('combobox', { name: MAJOR_LABEL })).toBeDisabled();
+    await pick(user, form, /Trình độ chuyên môn tối thiểu/, /Trung cấp/);
+    expect(form.getByRole('checkbox', { name: ALT })).toBeEnabled();
+    await user.click(form.getByRole('checkbox', { name: ALT }));
+    await pick(user, form, /Trình độ thay thế – trình độ tối thiểu/, /Đại học/);
+    expect(form.getByRole('combobox', { name: /Trình độ thay thế – trình độ tối thiểu/ })).toHaveValue('Đại học');
+    await user.click(form.getByRole('checkbox', { name: ALT }));
+    expect(form.queryByRole('combobox', { name: /Trình độ thay thế/ })).not.toBeInTheDocument();
+    await user.click(form.getByRole('checkbox', { name: ALT }));
+    expect(form.getByRole('combobox', { name: /Trình độ thay thế – trình độ tối thiểu/ })).toHaveValue('');
+  });
+
+  it('mục đã chọn ở một phương án bị loại khỏi danh sách phương án kia', async () => {
+    setup();
+    const user = userEvent.setup();
+    open();
+    const form = within(await panel('Trưởng khoa'));
+    await pick(user, form, /Trình độ chuyên môn tối thiểu/, /Trung cấp/);
+    await user.click(form.getByRole('checkbox', { name: ALT }));
+    await user.click(form.getByRole('combobox', { name: /Trình độ thay thế – trình độ tối thiểu/ }));
+    const names = (await screen.findAllByRole('option')).map((o) => o.textContent ?? '');
+    expect(names.join()).not.toContain('Trung cấp');
+    expect(names.join()).toContain('Đại học');
+  });
+
+  it('tick mà trình độ thứ hai trống, hoặc xóa trình độ thứ nhất khi đang tick: báo lỗi, không gọi PUT', async () => {
+    const { calls } = setup();
+    const user = userEvent.setup();
+    open();
+    const form = within(await panel('Trưởng khoa'));
+    await pick(user, form, /Trình độ chuyên môn tối thiểu/, /Trung cấp/);
+    await user.click(form.getByRole('checkbox', { name: ALT }));
+    await user.click(form.getByRole('button', { name: 'Lưu tiêu chuẩn' }));
+    expect(await form.findByText('Chọn trình độ thứ hai hoặc bỏ tick')).toBeInTheDocument();
+    expect(form.getByRole('combobox', { name: /Trình độ thay thế – trình độ tối thiểu/ })).toHaveFocus();
+    await user.click(form.getByRole('button', { name: 'Xóa lựa chọn Trình độ chuyên môn tối thiểu' }));
+    await user.click(form.getByRole('button', { name: 'Lưu tiêu chuẩn' }));
+    expect(await form.findByText('Chọn trình độ thứ nhất hoặc bỏ tick trình độ thứ hai')).toBeInTheDocument();
+    expect(calls.some((c) => c.method === 'PUT')).toBe(false);
+  });
+
+  it('lưu 2 phương án kèm chuyên ngành: payload proOptions đúng', async () => {
+    const { calls } = setup({ 'PUT /position-standards/3/groups/default': () => jsonResponse(200, std(3, 'Trưởng khoa', 3, { configured: true, group: { version: 1 } })) });
+    const user = userEvent.setup();
+    open();
+    const form = within(await panel('Trưởng khoa'));
+    await pick(user, form, /Trình độ chuyên môn tối thiểu/, /Trung cấp/);
+    await pick(user, form, /^Chuyên ngành$/, /Quản lý bệnh viện/);
+    await user.click(screen.getByRole('option', { name: /Y tế công cộng/ }));
+    expect(screen.queryByRole('option', { name: /Ngoại khoa cũ/ })).not.toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    await user.click(form.getByRole('checkbox', { name: ALT }));
+    await pick(user, form, /Trình độ thay thế – trình độ tối thiểu/, /Đại học/);
+    await pick(user, form, new RegExp(`^${MAJOR2_LABEL}$`), /Nội khoa/);
+    await user.keyboard('{Escape}');
+    await user.click(form.getByRole('button', { name: 'Lưu tiêu chuẩn' }));
+    expect(await screen.findByText('Đã lưu tiêu chuẩn chức vụ Trưởng khoa')).toBeInTheDocument();
+    expect((calls.find((c) => c.method === 'PUT')?.body as { proOptions: unknown }).proOptions).toEqual([
+      { minItemId: 70, majorItemIds: [600, 601] },
+      { minItemId: 71, majorItemIds: [602] },
+    ]);
+  });
+
+  it('chuyên ngành: bỏ từng chip, "Bỏ hết"; "Hủy thay đổi" khôi phục cả phương án thay thế và chuyên ngành', async () => {
+    const saved = [std(3, 'Trưởng khoa', 3, { configured: true, group: { version: 1, proOptions: [{ minItemId: 70, majorItemIds: [600, 601] }, { minItemId: 71, majorItemIds: [602] }] } })];
+    setup({ 'GET /position-standards': jsonResponse(200, { data: saved }) });
+    const user = userEvent.setup();
+    open('/admin/position-standards?positionId=3');
+    const form = within(await panel('Trưởng khoa'));
+    expect(form.getByRole('checkbox', { name: ALT })).toBeChecked();
+    expect(form.getByText('Quản lý bệnh viện')).toBeInTheDocument();
+    await user.click(form.getByRole('button', { name: 'Bỏ Quản lý bệnh viện' }));
+    expect(form.queryByText('Quản lý bệnh viện')).not.toBeInTheDocument();
+    await user.click(form.getByRole('button', { name: `Bỏ hết ${MAJOR2_LABEL}` }));
+    await user.click(form.getByRole('checkbox', { name: ALT }));
+    expect(form.queryByText('Nội khoa')).not.toBeInTheDocument();
+    await user.click(form.getByRole('button', { name: 'Hủy thay đổi' }));
+    expect(form.getByRole('checkbox', { name: ALT })).toBeChecked();
+    expect(form.getByText('Quản lý bệnh viện')).toBeInTheDocument();
+    expect(form.getByText('Nội khoa')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['NO_PRO_SOURCE', { status: 'NO_PRO_SOURCE', functionId: null, functionName: null, fieldId: null, catalogId: null, items: [] }, 'Chưa đặt nguồn Trình độ chuyên môn', 'Cấu hình nguồn', '/admin/criteria-sources'],
+    ['NO_MAJOR_FIELD', { status: 'NO_MAJOR_FIELD', catalogId: null, fieldId: null, items: [] }, 'Chưa có danh mục "Chuyên ngành" trong chức năng "Trình độ chuyên môn".', 'Tạo ở Chức năng', '/admin/functions/1'],
+    ['danh mục rỗng', { items: [] }, 'Danh mục Chuyên ngành chưa có mục nào.', 'Mở chức năng', '/admin/functions/1'],
+  ] as const)('chưa có danh mục chuyên ngành (%s): thông báo kèm link, ô khóa, vẫn lưu được tiêu chí khác', async (_name, source, message, linkName, href) => {
+    const { calls } = setup({
+      'GET /position-standards/major-source': majorSource(source as Partial<MajorSource>),
+      'PUT /position-standards/3/groups/default': () => jsonResponse(200, std(3, 'Trưởng khoa', 3, { configured: true })),
+    });
+    const user = userEvent.setup();
+    open();
+    const form = within(await panel('Trưởng khoa'));
+    await pick(user, form, /Trình độ chuyên môn tối thiểu/, /Đại học/);
+    expect(await form.findByText(message)).toBeInTheDocument();
+    expect(form.getByRole('link', { name: linkName })).toHaveAttribute('href', href);
+    expect(form.getByRole('combobox', { name: MAJOR_LABEL })).toBeDisabled();
+    await user.click(form.getByRole('button', { name: 'Lưu tiêu chuẩn' }));
+    await screen.findByText('Đã lưu tiêu chuẩn chức vụ Trưởng khoa');
+    expect((calls.find((c) => c.method === 'PUT')?.body as { proOptions: unknown }).proOptions).toEqual([{ minItemId: 71, majorItemIds: [] }]);
+  });
+
+  it('đã lưu chuyên ngành nhưng nguồn mất: chip chỉ đọc "Mục #id", "Bỏ hết" vẫn dùng được', async () => {
+    const saved = [std(3, 'Trưởng khoa', 3, { configured: true, group: { version: 1, proOptions: [{ minItemId: 71, majorItemIds: [600] }] } })];
+    setup({
+      'GET /position-standards': jsonResponse(200, { data: saved }),
+      'GET /position-standards/major-source': majorSource({ status: 'NO_MAJOR_FIELD', catalogId: null, fieldId: null, items: [] }),
+    });
+    const user = userEvent.setup();
+    open('/admin/position-standards?positionId=3');
+    const form = within(await panel('Trưởng khoa'));
+    expect(form.getByText('Mục #600')).toBeInTheDocument();
+    expect(form.queryByRole('button', { name: 'Bỏ Mục #600' })).not.toBeInTheDocument();
+    await user.click(form.getByRole('button', { name: `Bỏ hết ${MAJOR_LABEL}` }));
+    expect(form.queryByText('Mục #600')).not.toBeInTheDocument();
+  });
+
+  it('mục chuyên ngành đang ẩn đã có trong tiêu chuẩn hiện chip "(đã ẩn)"', async () => {
+    const saved = [std(3, 'Trưởng khoa', 3, { configured: true, group: { version: 1, proOptions: [{ minItemId: 71, majorItemIds: [603] }] } })];
+    setup({ 'GET /position-standards': jsonResponse(200, { data: saved }) });
+    open('/admin/position-standards?positionId=3');
+    const form = within(await panel('Trưởng khoa'));
+    expect(form.getByText('Ngoại khoa cũ (đã ẩn)')).toBeInTheDocument();
+  });
+
+  it('lỗi 400 proOptions.* hiện đúng ô', async () => {
+    let mode = 0;
+    const replies = [
+      { 'proOptions.1': 'x' },
+      { 'proOptions.0.majorItemIds': 'x' },
+      { proOptions: 'x' },
+    ];
+    setup({ 'PUT /position-standards/3/groups/default': () => errorResponse(400, 'VALIDATION_ERROR', 'x', replies[mode]) });
+    const user = userEvent.setup();
+    open();
+    const form = within(await panel('Trưởng khoa'));
+    await pick(user, form, /Trình độ chuyên môn tối thiểu/, /Trung cấp/);
+    await user.click(form.getByRole('checkbox', { name: ALT }));
+    await pick(user, form, /Trình độ thay thế – trình độ tối thiểu/, /Đại học/);
+    await user.click(form.getByRole('button', { name: 'Lưu tiêu chuẩn' }));
+    expect(await form.findByText('Trình độ thay thế đang trùng trình độ thứ nhất. Hãy đổi trình độ hoặc chuyên ngành.')).toBeInTheDocument();
+    mode = 1;
+    await user.click(form.getByRole('button', { name: 'Lưu tiêu chuẩn' }));
+    expect(await form.findByText(/Chuyên ngành không còn trong danh mục/)).toBeInTheDocument();
+    mode = 2;
+    await user.click(form.getByRole('button', { name: 'Lưu tiêu chuẩn' }));
+    expect(await form.findByText('Chỉ được đặt tối đa 2 trình độ')).toBeInTheDocument();
+  });
+
+  it('lỗi tải nguồn chuyên ngành: banner kèm Thử lại', async () => {
+    let fail = true;
+    setup({ 'GET /position-standards/major-source': () => (fail ? errorResponse(500, 'INTERNAL', 'Lỗi') : majorSource()) });
+    const user = userEvent.setup();
+    open();
+    const form = within(await panel('Trưởng khoa'));
+    expect(await form.findByText('Không tải được danh mục Chuyên ngành')).toBeInTheDocument();
+    fail = false;
+    await user.click(form.getByRole('button', { name: 'Thử lại' }));
+    await waitFor(() => expect(form.queryByText('Không tải được danh mục Chuyên ngành')).not.toBeInTheDocument());
   });
 });
 

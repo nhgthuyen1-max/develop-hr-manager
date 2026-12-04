@@ -4,9 +4,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { GATE_SAVE_MESSAGE, isGateError } from '../../../api/client';
 import type { FunctionDefinition } from '../../../api/functions';
 import type { CriterionSource } from '../../../api/planning';
-import { POSITION_STANDARDS_QUERY_KEY, savePositionStandard, type CertSource, type PositionStandard, type PositionStandardInput } from '../../../api/positionStandards';
+import { POSITION_STANDARDS_QUERY_KEY, saveDefaultGroup, type CertSource, type CriteriaInput, type PositionStandard, type StandardGroup } from '../../../api/positionStandards';
 import { Button } from '../../../components/ui/Button';
-import { Combobox, type ComboboxOption } from '../../../components/ui/Combobox';
+import { Combobox } from '../../../components/ui/Combobox';
 import { NumberInput, parseNumber } from '../../../components/ui/NumberInput';
 import { RankBadge } from '../../../components/ui/RankBadge';
 import { Switch } from '../../../components/ui/Switch';
@@ -15,7 +15,8 @@ import { useToast } from '../../../components/ui/Toast';
 import { VersionConflictDialog } from '../../../components/ui/VersionConflictDialog';
 import { toSubmitError, type SubmitError } from '../formErrors';
 import { CertGroups, certGroupIds, certGroupProblem, toCertGroup, type CertGroupKey, type CertGroupState } from './CertGroups';
-import { NO_SOURCE_MESSAGE, rankedItemsOf, type RankedItem } from './sourceItems';
+import { ProOptions, proOptionsOf, proProblems, toProState, type MajorSourceState, type ProErrors, type ProState } from './ProOptions';
+import { NO_SOURCE_MESSAGE, rankedItemsOf, rankedOptions } from './sourceItems';
 
 const NOTE_MAX = 500;
 const YEARS_MAX = 40;
@@ -27,7 +28,7 @@ export interface RankedPosition {
 }
 
 interface FormState {
-  pro: number | null;
+  pro: ProState;
   political: number | null;
   certAny: CertGroupState;
   certAll: CertGroupState;
@@ -36,14 +37,14 @@ interface FormState {
   note: string;
 }
 
-const toForm = (standard: PositionStandard): FormState => ({
-  pro: standard.minProItemId,
-  political: standard.minPoliticalItemId,
-  certAny: toCertGroup(standard.certAnyItemIds),
-  certAll: toCertGroup(standard.certAllItemIds),
-  requireLower: standard.requireLowerExperience,
-  years: String(standard.minLowerYears).replace('.', ','),
-  note: standard.note ?? '',
+const toForm = (group: StandardGroup): FormState => ({
+  pro: toProState(group.proOptions),
+  political: group.minPoliticalItemId,
+  certAny: toCertGroup(group.certAnyItemIds),
+  certAll: toCertGroup(group.certAllItemIds),
+  requireLower: group.requireLowerExperience,
+  years: String(group.minLowerYears).replace('.', ','),
+  note: group.note ?? '',
 });
 
 const CERT_KEYS: CertGroupKey[] = ['certAnyItemIds', 'certAllItemIds'];
@@ -54,30 +55,48 @@ const focusFirstCertSlot = (problems: Record<string, string>) => {
   if (key) document.getElementById(`${key}-1`)?.focus();
 };
 
-const sameForm = (a: FormState, b: FormState): boolean => JSON.stringify(a) === JSON.stringify(b);
+const PRO_ERROR_KEYS = ['proOptions', 'proOptions.1', 'proOptions.0.minItemId', 'proOptions.1.minItemId', 'proOptions.0.majorItemIds', 'proOptions.1.majorItemIds', 'proFirst', 'proSecond'];
 
-const itemOptions = (items: RankedItem[], keep: number | null): ComboboxOption[] => {
-  const options: ComboboxOption[] = items.map((item) => ({ value: item.id, label: item.name, code: item.code, isActive: item.isActive, description: `bậc ${item.rank}` }));
-  if (keep !== null && !options.some((option) => option.value === keep)) options.push({ value: keep, label: `Mục #${keep} (không còn xếp bậc)`, isActive: false });
-  return options;
-};
+const RANK_MESSAGE = 'Trình độ này chưa được xếp bậc. Hãy xếp bậc ở Nguồn dữ liệu tiêu chí.';
+
+/** Đổi lỗi của khối Trình độ (client + 400 `proOptions.*`) sang câu hiển thị (UI-SPEC 18.3). */
+function proErrorsOf(fieldError: (key: string) => string | undefined): ProErrors {
+  const has = (key: string) => fieldError(key) !== undefined;
+  return {
+    first: fieldError('proFirst') ?? (has('proOptions.0.minItemId') ? RANK_MESSAGE : undefined),
+    second: fieldError('proSecond') ?? (has('proOptions.1.minItemId') ? RANK_MESSAGE : undefined),
+    major1: has('proOptions.0.majorItemIds') ? MAJOR_MESSAGE : undefined,
+    major2: has('proOptions.1.majorItemIds') ? MAJOR_MESSAGE : undefined,
+    box2: has('proOptions.1') ? 'Trình độ thay thế đang trùng trình độ thứ nhất. Hãy đổi trình độ hoặc chuyên ngành.' : undefined,
+    group: has('proOptions') ? 'Chỉ được đặt tối đa 2 trình độ' : undefined,
+    rankLink1: has('proOptions.0.minItemId'),
+    rankLink2: has('proOptions.1.minItemId'),
+  };
+}
+
+const MAJOR_MESSAGE = 'Chuyên ngành không còn trong danh mục (trùng, đã xóa hoặc đã ẩn). Hãy bỏ khỏi danh sách và chọn lại.';
+
+const sameForm = (a: FormState, b: FormState): boolean => JSON.stringify(a) === JSON.stringify(b);
 
 interface Props {
   standard: PositionStandard;
+  /** Nhóm đang sửa. */
+  group: StandardGroup;
   positions: RankedPosition[];
   sources: CriterionSource[];
   functions: FunctionDefinition[];
   /** Chứng chỉ lấy từ chức năng "Chứng chỉ quản lý" (không qua nguồn tiêu chí). */
   certSource: CertSource;
+  major: MajorSourceState;
   onDirtyChange: (dirty: boolean) => void;
   onReloadRequested: () => Promise<void>;
 }
 
 /** Panel khai báo 4 tiêu chí của một chức vụ (UI-SPEC 15.8a). Đặt `key` theo chức vụ + phiên bản để nạp lại. */
-export function StandardForm({ standard, positions, sources, functions, certSource, onDirtyChange, onReloadRequested }: Props) {
+export function StandardForm({ standard, group, positions, sources, functions, certSource, major, onDirtyChange, onReloadRequested }: Props) {
   const toast = useToast();
   const queryClient = useQueryClient();
-  const initial = useRef(toForm(standard));
+  const initial = useRef(toForm(group));
   const [form, setForm] = useState<FormState>(initial.current);
   const [local, setLocal] = useState<Record<string, string>>({});
   const [error, setError] = useState<SubmitError | null>(null);
@@ -87,7 +106,7 @@ export function StandardForm({ standard, positions, sources, functions, certSour
   const submitRef = useRef<() => Promise<void>>();
 
   const sourceOf = (criterion: CriterionSource['criterion']) => sources.find((source) => source.criterion === criterion);
-  const pro = rankedItemsOf(sourceOf('PRO'), functions);
+  const proItems = rankedItemsOf(sourceOf('PRO'), functions);
   const political = rankedItemsOf(sourceOf('POLITICAL'), functions);
   const certs = certSource.items;
   const hasSource = (criterion: CriterionSource['criterion']) => sourceOf(criterion)?.functionId != null;
@@ -105,6 +124,7 @@ export function StandardForm({ standard, positions, sources, functions, certSour
 
   const validate = (): Record<string, string> => {
     const problems: Record<string, string> = {};
+    Object.assign(problems, proProblems(form.pro));
     const years = parseNumber(form.years);
     if (years === null || years < 0 || years > YEARS_MAX) problems.minLowerYears = `Số năm từ 0 đến ${YEARS_MAX}`;
     else if (Math.round(years * 10) / 10 !== years) problems.minLowerYears = 'Số năm tối đa 1 chữ số thập phân';
@@ -121,22 +141,24 @@ export function StandardForm({ standard, positions, sources, functions, certSour
     setLocal(problems);
     setError(null);
     if (Object.keys(problems).length > 0) {
-      focusFirstCertSlot(problems);
+      if (problems.proFirst) document.getElementById('std-pro-1')?.focus();
+      else if (problems.proSecond) document.getElementById('std-pro-2')?.focus();
+      else focusFirstCertSlot(problems);
       return;
     }
-    const input: PositionStandardInput = {
-      minProItemId: form.pro,
+    const input: CriteriaInput & { version: number } = {
+      proOptions: proOptionsOf(form.pro),
       minPoliticalItemId: form.political,
       certAnyItemIds: certGroupIds(form.certAny),
       certAllItemIds: certGroupIds(form.certAll),
       requireLowerExperience: noLower ? false : form.requireLower,
       minLowerYears: parseNumber(form.years) ?? 0,
       note: form.note.trim() === '' ? null : form.note.trim(),
-      version: standard.version,
+      version: group.version,
     };
     setBusy(true);
     try {
-      await savePositionStandard(standard.positionId, input);
+      await saveDefaultGroup(standard.positionId, input);
       void queryClient.invalidateQueries({ queryKey: POSITION_STANDARDS_QUERY_KEY });
       onDirtyChange(false);
       toast.success(`Đã lưu tiêu chuẩn chức vụ ${standard.name}`);
@@ -171,25 +193,9 @@ export function StandardForm({ standard, positions, sources, functions, certSour
     ) : null;
   };
 
-  const criterionCombo = (id: string, label: string, criterion: 'PRO' | 'POLITICAL', items: RankedItem[], value: number | null, errorKey: string, onChange: (value: number | null) => void) => (
-    <div>
-      <Combobox
-        id={id}
-        label={label}
-        options={itemOptions(items, value)}
-        value={value}
-        disabled={!hasSource(criterion)}
-        placeholder="Không yêu cầu"
-        hint={hasSource(criterion) ? undefined : NO_SOURCE_MESSAGE}
-        error={fieldError(errorKey)}
-        onChange={(next) => onChange(next === null ? null : Number(next))}
-      />
-      {sourceLink(errorKey)}
-    </div>
-  );
-
+  const proErrors = proErrorsOf(fieldError);
   const noRank = error?.status === 409 && error.code === 'POSITION_NO_RANK';
-  const general = error && !noRank && (error.status === 0 || Object.keys(error.fields).every((key) => !['minProItemId', 'minPoliticalItemId', 'certAnyItemIds', 'certAllItemIds', 'minLowerYears', 'note'].includes(key))) ? error.message : null;
+  const general = error && !noRank && (error.status === 0 || Object.keys(error.fields).every((key) => ![...PRO_ERROR_KEYS, 'minPoliticalItemId', 'certAnyItemIds', 'certAllItemIds', 'minLowerYears', 'note'].includes(key))) ? error.message : null;
   const dirty = !sameForm(form, initial.current);
 
   return (
@@ -214,8 +220,21 @@ export function StandardForm({ standard, positions, sources, functions, certSour
         </p>
       )}
       {general && <p role="alert" className="rounded border border-danger-700 bg-danger-50 p-3 text-danger-700">{general}</p>}
-      {criterionCombo('std-pro', 'Trình độ chuyên môn tối thiểu', 'PRO', pro, form.pro, 'minProItemId', (value) => set({ pro: value }))}
-      {criterionCombo('std-political', 'Lý luận chính trị tối thiểu', 'POLITICAL', political, form.political, 'minPoliticalItemId', (value) => set({ political: value }))}
+      <ProOptions state={form.pro} items={proItems} hasSource={hasSource('PRO')} major={major} errors={proErrors} onChange={(pro) => set({ pro })} />
+      <div>
+        <Combobox
+          id="std-political"
+          label="Lý luận chính trị tối thiểu"
+          options={rankedOptions(political, form.political)}
+          value={form.political}
+          disabled={!hasSource('POLITICAL')}
+          placeholder="Không yêu cầu"
+          hint={hasSource('POLITICAL') ? undefined : NO_SOURCE_MESSAGE}
+          error={fieldError('minPoliticalItemId')}
+          onChange={(next) => set({ political: next === null ? null : Number(next) })}
+        />
+        {sourceLink('minPoliticalItemId')}
+      </div>
 
       <CertGroups
         any={form.certAny}

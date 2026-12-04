@@ -1,5 +1,6 @@
 import type { FunctionDefinition, FunctionField } from '../../../api/functions';
 import type { CriterionSource } from '../../../api/planning';
+import type { ComboboxOption } from '../../../components/ui/Combobox';
 
 export interface RankedItem {
   id: number;
@@ -40,3 +41,12 @@ export const CRITERION_TITLES = {
 } as const;
 
 export const NO_SOURCE_MESSAGE = 'Chưa chọn nguồn dữ liệu — cấu hình ở Quản trị › Nguồn dữ liệu tiêu chí.';
+
+/** Tùy chọn Combobox cho mục đã xếp bậc, loại các mục đang bị ô khác chiếm (`exclude`); `keep` mất xếp bậc vẫn hiện để bỏ được. */
+export function rankedOptions(items: RankedItem[], keep: number | null, exclude: number | null = null): ComboboxOption[] {
+  const options: ComboboxOption[] = items
+    .filter((item) => item.id !== exclude)
+    .map((item) => ({ value: item.id, label: item.name, code: item.code, isActive: item.isActive, description: `bậc ${item.rank}` }));
+  if (keep !== null && !options.some((option) => option.value === keep)) options.push({ value: keep, label: `Mục #${keep} (không còn xếp bậc)`, isActive: false });
+  return options;
+}

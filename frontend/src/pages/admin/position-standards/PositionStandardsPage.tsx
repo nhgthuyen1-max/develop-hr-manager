@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Check, Circle } from 'lucide-react';
 import { useFunctions } from '../../../api/functions';
 import { useCriteriaSources } from '../../../api/planning';
-import { POSITION_STANDARDS_QUERY_KEY, useCertSource, usePositionStandards, type PositionStandard } from '../../../api/positionStandards';
+import { POSITION_STANDARDS_QUERY_KEY, useCertSource, useMajorSource, usePositionStandards, type PositionStandard } from '../../../api/positionStandards';
 import { PageHeader } from '../../../components/layout/PageHeader';
 import { Button } from '../../../components/ui/Button';
 import { Checkbox } from '../../../components/ui/Checkbox';
@@ -26,6 +26,7 @@ function StandardsPanel({ onDirtyChange, bypass }: { onDirtyChange: (dirty: bool
   const sources = useCriteriaSources();
   const functions = useFunctions();
   const certSource = useCertSource();
+  const majorSource = useMajorSource();
   const [search, setSearch] = useState('');
   const [onlyMissing, setOnlyMissing] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -45,6 +46,7 @@ function StandardsPanel({ onDirtyChange, bypass }: { onDirtyChange: (dirty: bool
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hasParam, selectedId]);
   const selected = list.find((item) => item.positionId === selectedId) ?? null;
+  const defaultGroup = selected?.groups.find((group) => group.isDefault) ?? null;
 
   const visible = useMemo(() => {
     const needle = normalizeText(search);
@@ -159,14 +161,16 @@ function StandardsPanel({ onDirtyChange, bypass }: { onDirtyChange: (dirty: bool
             />
           ) : !sources.data || !functions.data || !certSource.data ? (
             <Skeleton className="h-64 w-full" />
-          ) : selected ? (
+          ) : selected && defaultGroup ? (
             <StandardForm
-              key={`${selected.positionId}-${selected.version}-${resetKey}`}
+              key={`${selected.positionId}-${defaultGroup.version}-${resetKey}`}
               standard={selected}
+              group={defaultGroup}
               positions={positions}
               sources={sources.data}
               functions={functions.data}
               certSource={certSource.data}
+              major={{ data: majorSource.data, loading: majorSource.isPending, failed: majorSource.isError, onRetry: () => void majorSource.refetch() }}
               onDirtyChange={markDirty}
               onReloadRequested={reloadStandards}
             />

@@ -648,13 +648,13 @@ Code tham chiếu bảng cũ phải sửa: `lib/purge-helpers.ts` (`countStandar
 - [x] CS3-B05 — Loader chọn nhóm theo khoa/phòng, dữ kiện văn bằng, xuất Excel, hiệu năng
   Phụ thuộc: CS3-B03, CS3-B04 | Agent: coder | File: `backend/src/modules/appointment/{loader,export}.ts`, `backend/tests/{appointment-review,appointment-export,qa-planning}.test.ts` | Ước lượng: M
   Xong khi: test API: D thuộc nhóm tự đặt → dùng tiêu chí của nhóm đó; D không thuộc nhóm nào → dùng nhóm mặc định; mặc định chưa khai báo → `standardConfigured=false`; ứng viên khoa khác được xét theo nhóm của D (CS3-Q4); `standard` trả `GroupDto`; trình độ và chuyên ngành ghép trên cùng bản ghi (dòng 4 ở 11.4); nguồn chuyên ngành mất → `NO_DATA`; Excel có sheet "Tiêu chuẩn áp dụng" và lý do mới; kết quả `seed:demo` trước/sau migration như nhau; `npm run perf:planning -w backend` p95 ≤ 500 ms, xuất ≤ 3 s.
-- [ ] CS3-U01 — UI-SPEC mục 18 (cần xong trước CS3-F02..F04)
+- [x] CS3-U01 — UI-SPEC mục 18 (cần xong trước CS3-F02..F04)
   Phụ thuộc: — | Agent: ui-ux-designer | File: `docs/UI-SPEC.md` (mục mới 18; ghi rõ chỗ thay 15.8a "Trình độ", 15.13 "Tiêu chuẩn áp dụng", 16.2/17.1) | Ước lượng: M
   Xong khi: có wireframe cho: danh sách nhóm trong panel chức vụ (mặc định + tự đặt, chip "+N nhóm" ở danh sách trái); form nhóm (tên, ô chọn nhiều khoa/phòng chia theo đơn vị, khoa bị khóa "thuộc nhóm X", chip đã ẩn/đã xóa); khối Trình độ (PA1, checkbox, PA2, ô chuyên ngành chọn nhiều có chip và "Bỏ hết") với các trạng thái khóa/rỗng 1–3/lỗi/mục mất nguồn; hộp xóa nhóm; dòng "Nhóm tiêu chuẩn" ở trang Rà soát; microcopy cho mọi lỗi 400/409 mới; hành vi bàn phím và nhãn a11y của ô chọn nhiều.
-- [ ] CS3-F01 — API client + thành phần chọn nhiều có tìm kiếm
+- [x] CS3-F01 — API client + thành phần chọn nhiều có tìm kiếm
   Phụ thuộc: CS3-B03, CS3-U01 | Agent: coder | File: `frontend/src/api/{positionStandards,appointment}.ts`, mới `frontend/src/components/ui/MultiCombobox.tsx` + `MultiCombobox.test.tsx` | Ước lượng: M
   Xong khi: kiểu dữ liệu khớp 11.5; hook `useMajorSource` và các hàm tạo/sửa/xóa nhóm; `MultiCombobox`: tìm không dấu (`utils/normalize`), chip, bỏ từng chip, "Bỏ hết", mục bị khóa có lý do, mục đã ẩn chỉ hiện khi đã chọn, dùng được bằng bàn phím, danh sách 500 mục vẫn hiển thị (giới hạn 50 kết quả mỗi lần lọc); test thành phần xanh.
-- [ ] CS3-F02 — Khối Trình độ chuyên môn: 2 PA + chuyên ngành
+- [x] CS3-F02 — Khối Trình độ chuyên môn: 2 PA + chuyên ngành
   Phụ thuộc: CS3-F01, CS3-B02 | Agent: coder | File: `frontend/src/pages/admin/position-standards/{StandardForm.tsx, mới ProOptions.tsx, position-standards.test.tsx}` | Ước lượng: M
   Xong khi: test theo CS3-US1/US2: checkbox khóa khi PA1 trống; tick thì hiện PA2, bỏ tick thì xóa PA2; 2 lỗi chặn gửi; chuyên ngành khóa khi PA chưa có trình độ; đủ 3 trạng thái rỗng kèm link đúng; mục mất nguồn hiện "Mục #id"; lỗi 400 `proOptions.*` hiện đúng ô; payload đúng `proOptions`; "Hủy thay đổi" khôi phục cả PA2 và chuyên ngành.
 - [ ] CS3-F03 — Nhóm khoa/phòng trên trang Tiêu chuẩn chức vụ
