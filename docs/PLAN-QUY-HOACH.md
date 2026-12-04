@@ -203,7 +203,7 @@ Chạy khi khởi động, **sau** `migrateSafely` (đã tự sao lưu DB vì c�
    - **Kinh nghiệm:**
      a. Tắt → `NOT_REQUIRED`. r' = cấp lớn nhất < r trong POSITION chưa xóa **có cấp** ("Không" và chức vụ không cấp bị bỏ); không có → `NOT_REQUIRED`. Nguồn hỏng → `NO_DATA` "Chưa cấu hình nguồn kinh nghiệm".
      b. Mỗi bản ghi nguồn: `loai` ∈ loại bị loại → bỏ (G1). `chuc_vu` trống → `pending++`. Chức vụ có cấp trống (gồm "Không") hoặc < r' → bỏ. Ngày sai (G7) → `invalid++`.
-     c. Khoảng [`tu_ngay`, `den_ngay` ?? `today`], gộp chồng lấn, `years` = ngày / 365,25.
+     c. Khoảng [`tu_ngay`, `den_ngay` ?? `today`] gồm cả ngày đầu và ngày cuối (cộng 1 ngày mỗi khoảng; 2020-01-01..2021-12-31 = 2 năm), `den_ngay` > `today` thì cắt về `today`, `tu_ngay` > `today` thì `invalid++`; gộp chồng lấn/liền kề, `years` = ngày / 365,25.
      d. `curHeld` = `employees.position_id` có cấp ≥ r'; `curDated` = có dòng cùng chức vụ đó, `den_ngay` trống.
      e. `min_lower_years = 0`: có khoảng hợp lệ hoặc `curHeld` → `PASS` (G6). `> 0`: `years ≥ N` → `PASS`. Chưa PASS: `pending + invalid > 0` → `NO_DATA` "N dòng Quá trình công tác chưa chọn chức vụ / sai ngày" (kèm link màn hình chuẩn hóa/hồ sơ); hoặc `curHeld && !curDated` → `NO_DATA` "Đang giữ <chức vụ> nhưng chưa có ngày bổ nhiệm"; còn lại → `FAIL` "Đã giữ cấp ≥ r' tổng x năm, yêu cầu N năm" / "Chưa giữ chức vụ cấp ≥ r'". PASS mà vẫn có dòng chờ → giữ PASS + `warnings[]`.
 6. Kết luận: có FAIL → `NOT_QUALIFIED`; có NO_DATA → `INSUFFICIENT_DATA`; còn lại `QUALIFIED`.

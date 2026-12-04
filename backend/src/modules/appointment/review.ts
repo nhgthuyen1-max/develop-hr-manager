@@ -100,19 +100,19 @@ export function dayNumber(value: string | null): number | null {
   return ms / DAY_MS;
 }
 
-/** Tổng số ngày của các khoảng sau khi gộp chồng lấn. */
+/** Tổng số ngày của các khoảng [bắt đầu, kết thúc] (gồm cả hai đầu) sau khi gộp chồng lấn và liền kề. */
 export function mergedDays(intervals: [number, number][]): number {
   const sorted = [...intervals].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   let total = 0;
   let current: [number, number] | null = null;
   for (const [start, end] of sorted) {
-    if (current !== null && start <= current[1]) current[1] = Math.max(current[1], end);
+    if (current !== null && start <= current[1] + 1) current[1] = Math.max(current[1], end);
     else {
-      if (current !== null) total += current[1] - current[0];
+      if (current !== null) total += current[1] - current[0] + 1;
       current = [start, end];
     }
   }
-  return current === null ? total : total + current[1] - current[0];
+  return current === null ? total : total + current[1] - current[0] + 1;
 }
 
 const nameOf = (names: ReadonlyMap<number, string>, id: number): string => names.get(id) ?? `#${id}`;
@@ -163,9 +163,9 @@ function scanExperience(rows: ExperienceRow[], lowerRank: number, rules: ReviewR
     const rank = rules.positions.get(row.positionId)?.rankLevel ?? null;
     if (rank === null || rank < lowerRank) continue;
     const from = dayNumber(row.from);
-    const to = row.to === null || row.to === '' ? todayNumber : dayNumber(row.to);
-    if (from === null || to === null || to < from) { scan.invalid += 1; continue; }
-    scan.intervals.push([from, to]);
+    const rawTo = row.to === null || row.to === '' ? todayNumber : dayNumber(row.to);
+    if (from === null || rawTo === null || rawTo < from || from > todayNumber) { scan.invalid += 1; continue; }
+    scan.intervals.push([from, Math.min(rawTo, todayNumber)]);
     if (currentPositionId !== null && row.positionId === currentPositionId && (row.to === null || row.to === '')) scan.currentDated = true;
   }
   return scan;

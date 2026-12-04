@@ -7,8 +7,7 @@ import {
 import { createTestContext, TestContext } from './helpers';
 
 /*
- * Bổ sung của QA cho QH-B01..B13. Các test dùng `it.fails` ghi nhận lỗi ĐÃ BIẾT (xem docs/REVIEW.md, mục QH backend):
- * khi coder sửa xong, test sẽ "đỏ" và phải đổi `it.fails` thành `it`.
+ * Bổ sung của QA cho QH-B01..B13. Các lỗi đã biết (docs/REVIEW.md, QH-BE) đã được sửa.
  */
 
 const POS_DEPUTY = 3;
@@ -30,20 +29,20 @@ const experience = (rows: ExperienceRow[], standard: Partial<StandardRule> = {})
 };
 
 describe('QA: kinh nghiệm — biên ngày', () => {
-  it.fails('khoảng hoàn toàn ở tương lai (từ > hôm nay) KHÔNG được tính là kinh nghiệm (G7)', () => {
+  it('khoảng hoàn toàn ở tương lai (từ > hôm nay) KHÔNG được tính là kinh nghiệm (G7)', () => {
     expect(experience([row(POS_DEPUTY, '2030-01-01', '2035-01-01')]).status).not.toBe('PASS');
   });
 
-  it.fails('khoảng bắt đầu quá khứ, kết thúc tương lai: chỉ tính đến hôm nay', () => {
+  it('khoảng bắt đầu quá khứ, kết thúc tương lai: chỉ tính đến hôm nay', () => {
     // 2025-06-01 → 2040-01-01: đến hôm nay (2026-06-01) mới 1,0 năm < 2 năm.
     expect(experience([row(POS_DEPUTY, '2025-06-01', '2040-01-01')]).status).not.toBe('PASS');
   });
 
-  it.fails('2 năm tròn tính theo ngày đầu–ngày cuối (2020-01-01..2021-12-31) phải ĐẠT yêu cầu 2 năm', () => {
+  it('2 năm tròn tính theo ngày đầu–ngày cuối (2020-01-01..2021-12-31) phải ĐẠT yêu cầu 2 năm', () => {
     expect(experience([row(POS_DEPUTY, '2020-01-01', '2021-12-31')]).status).toBe('PASS');
   });
 
-  it.fails('thông báo FAIL không tự mâu thuẫn ("tổng 2,0 năm, yêu cầu 2 năm")', () => {
+  it('thông báo FAIL không tự mâu thuẫn ("tổng 2,0 năm, yêu cầu 2 năm")', () => {
     const c = experience([row(POS_DEPUTY, '2020-01-01', '2021-12-31')]);
     if (c.status === 'FAIL') expect(c.reason).not.toMatch(/tổng 2,0 năm, yêu cầu 2 năm/);
   });
@@ -141,13 +140,13 @@ describe('QA: API quy hoạch / thư viện / tiêu chuẩn', () => {
     }
   });
 
-  it.fails('Số QĐ tối đa 50 ký tự (PLAN Đ11) — hiện cho phép tới 100', async () => {
+  it('Số QĐ tối đa 50 ký tự (PLAN Đ11) — hiện cho phép tới 100', async () => {
     const emp = await newEmployee();
     const res = await admin.agent.post(`/api/employees/${emp}/planning-entries`).send(payload({ decisionNo: 'x'.repeat(51) }));
     expect(res.status).toBe(400);
   });
 
-  it.fails('nhiệm kỳ tối đa 10 năm (PLAN Đ11) — hiện cho phép 2000–2100', async () => {
+  it('nhiệm kỳ tối đa 10 năm (PLAN Đ11) — hiện cho phép 2000–2100', async () => {
     const emp = await newEmployee();
     const res = await admin.agent.post(`/api/employees/${emp}/planning-entries`).send(payload({ termStartYear: 2000, termEndYear: 2100 }));
     expect(res.status).toBe(400);

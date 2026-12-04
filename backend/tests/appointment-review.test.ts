@@ -53,10 +53,12 @@ describe('review.ts: tiện ích', () => {
   });
 
   it('mergedDays gộp khoảng chồng lấn/liền nhau và giữ khoảng rời nhau', () => {
-    expect(mergedDays([[0, 10], [5, 20]])).toBe(20);
-    expect(mergedDays([[0, 10], [10, 15]])).toBe(15);
-    expect(mergedDays([[0, 5], [10, 15]])).toBe(10);
-    expect(mergedDays([[0, 100], [10, 20]])).toBe(100);
+    // Khoảng gồm cả hai đầu: [0,10] = 11 ngày.
+    expect(mergedDays([[0, 10], [5, 20]])).toBe(21);
+    expect(mergedDays([[0, 10], [10, 15]])).toBe(16);
+    expect(mergedDays([[0, 10], [11, 15]])).toBe(16);
+    expect(mergedDays([[0, 5], [10, 15]])).toBe(12);
+    expect(mergedDays([[0, 100], [10, 20]])).toBe(101);
     expect(mergedDays([])).toBe(0);
   });
 

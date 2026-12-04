@@ -8,7 +8,7 @@ const year = (label: string) =>
 const decisionNo = z
   .string({ error: 'Số quyết định phải là chuỗi' })
   .trim()
-  .max(100, 'Số quyết định quá dài (tối đa 100 ký tự)')
+  .max(50, 'Số quyết định quá dài (tối đa 50 ký tự)')
   .nullable()
   .transform((v) => (v === null || v === '' ? null : v));
 

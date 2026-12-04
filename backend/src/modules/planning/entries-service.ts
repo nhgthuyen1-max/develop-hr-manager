@@ -3,6 +3,7 @@ import { getDb } from '../../db/connection';
 import { audit, changedFields } from '../../lib/audit';
 import { isUniqueViolationOn } from '../../lib/db-errors';
 import { badRequest, conflict, notFound } from '../../lib/errors';
+import { todayVN } from '../../lib/age';
 import { normalize } from '../../lib/normalize';
 import { toPage, type PageParams } from '../../lib/pagination';
 import type { Tx } from '../../lib/soft-delete';
@@ -99,7 +100,10 @@ async function assertLibraryFile(tx: Tx, fileId: number): Promise<void> {
   if (!f) throw badRequest('Tệp không có trong thư viện', { libraryFileId: 'Tệp không có trong thư viện' });
 }
 
+const MAX_TERM_YEARS = 10;
+
 function assertTerm(start: number, end: number): void {
+  if (end - start > MAX_TERM_YEARS) throw badRequest(`Nhiệm kỳ quy hoạch tối đa ${MAX_TERM_YEARS} năm`, { termEndYear: `Nhiệm kỳ quy hoạch tối đa ${MAX_TERM_YEARS} năm` });
   if (end < start) throw badRequest('Năm kết thúc phải từ năm bắt đầu trở đi', { termEndYear: 'Năm kết thúc phải từ năm bắt đầu trở đi' });
 }
 
@@ -207,7 +211,7 @@ export async function listEntries(query: ListEntriesQuery, params: PageParams) {
     conditions.push(sql`(e.search_text LIKE ${needle} ESCAPE '\\' OR LOWER(e.staff_code) LIKE ${`%${escapeLike(query.q.toLowerCase())}%`} ESCAPE '\\')`);
   }
   if (query.activeOnly === 'true' || query.activeOnly === '1') {
-    conditions.push(sql`e.status = 'WORKING' AND x.term_end_year >= ${new Date().getFullYear()}`);
+    conditions.push(sql`e.status = 'WORKING' AND x.term_end_year >= ${Number(todayVN().slice(0, 4))}`);
   }
   const where = sql.join(conditions, sql` AND `);
   const db = getDb();
