@@ -262,3 +262,72 @@ Không có Critical/High. Cột "Lần kiểm" là số lần đã kiểm bug đ
 - Lần kiểm mỗi bug: FE-4 1/3 (đạt, đóng); REL-B20-1..8 mỗi bug 1/3 (chưa đạt/mở). Chưa bug nào chạm 3 lần nên KHÔNG có `docs/BLOCKED-*.md`.
 - Chưa kiểm được: toàn bộ hành vi của `.cmd`, `node-windows`, NSSM, `netsh`, tải `win32-x64.node` trên Windows thật.
 - Đề nghị coder (mức ưu tiên): REL-B20-1 và REL-B20-2 (sửa nhỏ), rồi REL-B20-4..7; REL-B20-3 chờ quyết định của người dùng.
+
+---
+
+# QH-BE. Kiểm thử + review backend Quy hoạch – Bổ nhiệm (QH-B01..B13)
+
+Phạm vi: nhánh `claude/project-thread-trwt0i`, commit `50cdc03`..`479e460`, đối chiếu `docs/PLAN-QUY-HOACH.md` v1.2 (tiêu chí "Xong khi", QH-US1..7, thuật toán 4.3, quyết định Đ4/Đ1/Đ11). Người kiểm: tester. Lần kiểm: 1.
+
+## QH-BE-1. Kết quả chạy thật
+
+| Lệnh | Kết quả |
+|------|---------|
+| `npm run typecheck -w backend` | Sạch, 0 lỗi |
+| `npm test -w backend` (trước khi thêm test) | 39 file, 628 test, tất cả xanh |
+| `npm test -w backend` (sau khi thêm `tests/qa-planning.test.ts`) | 40 file, 636 xanh + 6 `expected fail` (ghi nhận lỗi QH-BE-M1..M3, L1), 0 đỏ |
+| `npm run perf:planning -w backend` (3000 nhân sự, 6000 mục quy hoạch, 33.020 dòng QTCT) | Rà soát p95 86 ms (≤ 500); xuất Excel 151 ms (≤ 3000); chuyển đổi 30.000 dòng 874 ms (≤ 15.000). Tham khảo: 10 kết nối song song cặp đông nhất p97,5 1875 ms (SQLite đồng bộ, không phải tiêu chí) |
+
+Test mới (QA): `backend/tests/qa-planning.test.ts` (14 test): biên ngày kinh nghiệm (5), IDOR sửa mục quy hoạch qua nhân sự khác, 401 cho 8 endpoint mới, 403 cho 6 thao tác ADMIN với USER, đường dẫn trong tên tệp thư viện (tải xuống/đổi tên), `libraryFileId` sai kiểu/không có, thiếu tham số rà soát 400/404, ký tự LIKE/SQL trong `q`, Số QĐ > 50, nhiệm kỳ > 10 năm. Dùng `it.fails` cho lỗi đã biết; coder sửa xong thì test đỏ và phải đổi `it.fails` thành `it`.
+
+## QH-BE-2. Đối chiếu tiêu chí
+
+| Hạng mục | Kết luận |
+|----------|----------|
+| QH-US1 cấp bậc, `KHONG` (400/409, audit, USER 403) | Đạt (đọc mã `lookups/routes.ts`, `lib/code-list.ts`, `lookups/entity.ts` + test `lookups-rank`) |
+| QH-US2 kiểu `lookup`, nhập Excel bằng mã | Đạt (test `field-lookup`, `import-lookup`) |
+| QH-US3 chuyển đổi QTCT (1 transaction, idempotent, FAILED/SKIPPED, dry-run, gán hàng loạt `expectedCount`) | Đạt. Đọc `conversions/qtct-chuc-vu.ts`: ghi đủ bản ghi kể cả đã xóa mềm, dựng lại chỉ mục, không đổi `version`; lỗi giữa chừng rollback và ghi FAILED riêng; `bulkAssign` dùng `version` tối ưu, audit từng bản ghi |
+| QH-US4 thư viện tệp | Đạt: UUID, `wx`, kiểm đuôi + chữ ký + 10 MB, SHA-256 trùng (có xử lý đua UNIQUE), `cleanOriginalName` chặn `..\`, tải xuống `attachment`, xóa chặn khi đang dùng, USER 403 |
+| QH-US5 tiêu chuẩn, nguồn tiêu chí | Đạt (kiểm kiểu trường, thuộc chức năng, mục thuộc danh mục, chặn xóa nguồn) |
+| QH-US6 quy hoạch tối đa 3, trùng, version, LEFT, khôi phục | Đạt, trừ lệch Đ11 (M3, L1). Hai lớp chặn (service + UNIQUE slot) có test đồng thời |
+| QH-US7 rà soát + bộ A–N + xuất Excel | Đạt về thuật toán; lệch ở biên ngày (M1, M2) |
+| Phân quyền | Đạt: mọi route mới có `requireAuth`; ghi ADMIN dùng `requireAdmin`; `delete-requests` toàn bộ ADMIN. Không IDOR (sửa mục quy hoạch ràng buộc `employee_id` + `id`) |
+| Injection | Không thấy: toàn bộ SQL dùng tham số (`sql` template/Kysely); LIKE có `escapeLike` + `ESCAPE`; tên tệp xuất qua `fileSafe`; Excel qua `safeCell` (`= + - @ \t \r`) cho cả 2 sheet |
+| Path traversal | Không thấy: đường dẫn đĩa chỉ từ `uuid` do server sinh; client chỉ gửi id |
+
+## QH-BE-3. Danh sách phát hiện
+
+Không có Critical/High. "Lần kiểm" = số lần đã kiểm bug đó (tối đa 3).
+
+| ID | Mức | Vị trí | Vấn đề | Cách tái hiện | Gợi ý sửa | Lần kiểm |
+|----|-----|--------|--------|---------------|-----------|----------|
+| QH-BE-M1 | Medium | `backend/src/modules/appointment/review.ts:160-171` (`scanExperience`) | Khoảng thời gian ở tương lai vẫn được cộng vào số năm kinh nghiệm: dòng `tu_ngay = 2030-01-01`, `den_ngay = 2035-01-01` ra 5 năm và `PASS`; dòng bắt đầu quá khứ, `den_ngay` tương lai cũng tính quá `today`. Trái G7 ("tu_ngay ở tương lai → bỏ qua, tính vào cảnh báo") và cho kết quả "Đạt" sai chỉ vì nhập nhầm năm | `npx vitest run tests/qa-planning.test.ts -t "tương lai"` (2 test `it.fails`) | Nếu `from > today` thì `invalid++` và bỏ qua; `to = min(to, today)` | 2/3 | **Đạt, đóng** (lần 2, commit 2a7c34d)
+| QH-BE-M2 | Medium | `review.ts:104-116` (`mergedDays`), `review.ts:201` | Khoảng tính `end - start` không bao gồm ngày cuối: `2020-01-01`..`2021-12-31` (đủ 2 năm theo cách nhập thường dùng, `den_ngay` là ngày cuối cùng giữ chức) chỉ ra 730 ngày = 1,998 năm nên FAIL với yêu cầu 2 năm, và thông báo tự mâu thuẫn "Đã giữ cấp ≥ 2 tổng 2,0 năm, yêu cầu 2 năm" (do làm tròn 1 chữ số). Ngưỡng bị lệch 1 ngày/khoảng | `npx vitest run tests/qa-planning.test.ts -t "2 năm tròn"` (2 `it.fails`) | Cộng 1 ngày cho mỗi khoảng sau khi gộp (cuối bao gồm) hoặc so sánh với dung sai; cập nhật PLAN nếu chọn nửa mở; nếu giữ nguyên thì hiển thị 2 chữ số thập phân để thông báo không mâu thuẫn | 2/3 | **Đạt, đóng** (lần 2, commit 2a7c34d)
+| QH-BE-M3 | Medium | `backend/src/modules/planning/schemas.ts:3-5`, `entries-service.ts:102-104` (`assertTerm`) | PLAN Đ11 yêu cầu nhiệm kỳ ≤ 10 năm; code chỉ kiểm 2000–2100 và kết thúc ≥ bắt đầu, nên `2000..2100` (101 năm) được lưu (201) | `npx vitest run tests/qa-planning.test.ts -t "10 năm"` (`it.fails`) | Trong `assertTerm`: `end - start > 10` → 400 theo `termEndYear`; áp dụng cả PATCH | 2/3 | **Đạt, đóng** (lần 2, commit 2a7c34d)
+| QH-BE-L1 | Low | `schemas.ts:9-13` (`decisionNo`) | Số QĐ cho phép 100 ký tự, PLAN Đ11 ghi ≤ 50 | `-t "Số QĐ"` (`it.fails`) | `.max(50, ...)` hoặc cập nhật PLAN lên 100 (chọn một) | 2/3 | **Đạt, đóng** (lần 2, commit 2a7c34d)
+| QH-BE-L2 | Low | `entries-service.ts:210` | `activeOnly` dùng `new Date().getFullYear()` (múi giờ máy chủ) trong khi rà soát dùng `todayVN()`; quanh 0 giờ ngày 1/1 hai nơi có thể lệch năm | Đặt TZ máy chủ UTC, thời điểm 31/12 17:00–24:00 UTC | Dùng `Number(todayVN().slice(0,4))` như `loader.ts:245` | 2/3 | **Đạt, đóng** (lần 2, commit 2a7c34d)
+| QH-BE-L3 | Low | `modules/lookups/entity.ts` (xóa POSITION), `lookups/routes.ts:28-40` (`guardUpdate`), `appointment/loader.ts:163` | Xóa hoặc bỏ cấp bậc (`rankLevel: null`) một chức vụ đang có mục quy hoạch/tiêu chuẩn không bị chặn (bước 1 chỉ cảnh báo "N mục quy hoạch"). Sau đó mục đó biến mất khỏi rà soát (JOIN `p.deleted_at IS NULL`/`rank_level`) mà không có cảnh báo | ADMIN gỡ cấp bậc chức vụ đã có mục quy hoạch, rà soát chức vụ đó vẫn chạy nhưng người cũ không còn trong kết quả | Chặn 409 khi bỏ cấp/xóa chức vụ đang có mục quy hoạch, hoặc ghi rõ hành vi trong ADMIN-GUIDE | 1/3 (không kiểm lại) | **Tồn đọng (Low, không chặn)**
+| QH-BE-L4 | Low (hiệu năng, tham khảo) | `appointment/loader.ts` (rà soát đồng bộ trong 1 transaction) | Cặp đông nhất (1088 ứng viên) khi 10 kết nối song song: p97,5 1875 ms. Đơn lẻ vẫn 67 ms nên đạt Đ9; chỉ là lưu ý nếu nhiều người cùng rà soát | `npm run perf:planning -w backend` | Chưa cần; cân nhắc cache theo (chức vụ, khoa/phòng) ngắn hạn nếu thực tế chậm | 1/3 (không kiểm lại) | **Tồn đọng (Low, không chặn)**
+| QH-BE-L5 | Low | `review.ts` `mergedDays` / `DAYS_PER_YEAR` (G8 365,25) | Sau sửa M2, 2 năm dương lịch không nhuận đủ ngày đầu–ngày cuối (`2021-01-01`..`2022-12-31`) = 730 ngày = 1,9986 năm nên vẫn `FAIL` yêu cầu 2 năm (1 năm `2021-01-01`..`2021-12-31` = 0,9993 cũng FAIL yêu cầu 1 năm). Ngưỡng 730,5 ngày do G8 đã chốt; chỉ lệch vì làm tròn năm nhuận | Gọi `mergedDays([[d('2021-01-01'),d('2022-12-31')]])/365.25` | Tùy chọn: so sánh theo tháng/ngày lịch (cộng năm vào `tu_ngay`) hoặc dung sai 1 ngày/năm; hoặc ghi chú ADMIN-GUIDE | 1/3 | Mới (Low, không chặn) |
+
+Ghi chú không tính lỗi: tiền tố `'` của `safeCell` hiển thị nguyên văn trong Excel (quy ước chung của dự án, đúng yêu cầu "ô bắt đầu = + - @ là văn bản"); `PUT /position-standards` không gửi `version` thì ghi đè (đúng PLAN: "bỏ qua để ghi đè").
+
+## QH-BE-4. Kết luận
+
+### Lần kiểm 2/3 (sau commit 2a7c34d)
+
+| Lệnh | Kết quả |
+|------|---------|
+| `npm run typecheck -w backend` | Sạch |
+| `npm test -w backend` | 40 file, 642 test xanh, 0 đỏ, 0 `expected fail` (6 `it.fails` đã đổi thành `it`) |
+| `npm run perf:planning -w backend` | Rà soát p95 78 ms (≤ 500); xuất Excel 204 ms (≤ 3000); chuyển đổi 30.000 dòng 759 ms (≤ 15.000); song song 10 kết nối p97,5 1878 ms (tham khảo, L4) |
+
+Kết quả từng bug: M1, M2, M3, L1, L2 đều ĐẠT (test tương ứng xanh, đọc mã khớp PLAN 4.3 mục c đã cập nhật; `assertTerm` áp dụng cho cả POST/PATCH; `activeOnly` dùng `todayVN`).
+
+Đánh giá `mergedDays` (gộp liền kề, cộng 1 ngày): hợp lý và khớp PLAN 4.3c. Đã kiểm biên: `[0,10]+[11,15]` = 16 (liền kề gộp đúng, không đếm đôi), `[0,10]+[10,15]` = 16 (chồng 1 ngày), khoảng rời giữ nguyên, rỗng = 0, `from = today` = 1 ngày, `to` cắt về `today`, `from > today` vào `invalid`; `2020-01-01..2021-12-31` = 731 ngày = 2,0014 năm PASS; `..2021-12-30` = FAIL. Ghi nhận biên phụ L5 (Low): 2 năm dương lịch không nhuận = 730 ngày < 730,5 nên vẫn FAIL, do G8 = 365,25. Không chặn.
+
+Tồn đọng (Low, không chặn): L3 (xóa/bỏ cấp bậc chức vụ đang có quy hoạch không bị chặn), L4 (rà soát song song chậm), L5 (biên năm nhuận). Không cần sửa trước khi dùng; coder xử lý khi có thời gian.
+
+**PASS** cho backend Quy hoạch – Bổ nhiệm (không còn Critical/High/Medium).
+
+Vòng kiểm: M1, M2, M3, L1, L2 = 2/3, đã đạt và đóng. L3, L4 = 1/3 (không kiểm lại, tồn đọng). L5 mới 1/3. Chưa bug nào chạm 3 lần nên KHÔNG có `docs/BLOCKED-*.md`.

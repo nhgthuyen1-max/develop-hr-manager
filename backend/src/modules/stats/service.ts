@@ -84,10 +84,10 @@ export async function getFunctionFieldStats(fieldId: number, unitId: number | un
     WHERE ff.id = ${fieldId} AND ff.deleted_at IS NULL`.execute(getDb());
   const field = found[0];
   if (!field) throw notFound('Không tìm thấy trường hoặc trường đã bị xóa');
-  if (field.type !== 'catalog' || field.filterable !== 1) {
+  if ((field.type !== 'catalog' && field.type !== 'lookup') || field.filterable !== 1) {
     throw badRequest('Chỉ thống kê theo trường danh mục cho phép lọc', { fieldId: 'Trường không phải danh mục cho phép lọc' });
   }
-  const catalogId = JSON.parse(field.options ?? '{}').catalogId as number;
+  const options = JSON.parse(field.options ?? '{}');
   const { rows: counted } = await sql<DbRow>`
     SELECT v.v_num AS item_id, COUNT(DISTINCT v.employee_id) AS n FROM record_filter_values v
     JOIN function_records r ON r.id = v.record_id AND r.deleted_at IS NULL
@@ -96,9 +96,9 @@ export async function getFunctionFieldStats(fieldId: number, unitId: number | un
     WHERE v.field_id = ${fieldId} AND ${workingEmployees(unitId)}
     GROUP BY v.v_num`.execute(getDb());
   const counts = new Map(counted.map((r) => [r.item_id as number, r.n as number]));
-  const { rows: items } = await sql<DbRow>`
-    SELECT id, code, name, deleted_at FROM function_catalog_items WHERE catalog_id = ${catalogId}
-    ORDER BY sort_order, id`.execute(getDb());
+  const { rows: items } = field.type === 'lookup'
+    ? await sql<DbRow>`SELECT id, code, name, deleted_at FROM lookup_items WHERE type = ${options.lookupType as string} ORDER BY sort_order, id`.execute(getDb())
+    : await sql<DbRow>`SELECT id, code, name, deleted_at FROM function_catalog_items WHERE catalog_id = ${options.catalogId as number} ORDER BY sort_order, id`.execute(getDb());
   const { rows: total } = await sql<{ n: number }>`SELECT COUNT(*) AS n FROM employees e WHERE ${workingEmployees(unitId)}`.execute(getDb());
   return {
     field: { id: field.id as number, key: field.key as string, label: field.label as string, functionId: field.function_id as number, functionName: field.function_name as string },

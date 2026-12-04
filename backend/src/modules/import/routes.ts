@@ -13,7 +13,7 @@ import { validateBody, validateParams, validateQuery } from '../../middleware/va
 import { isRealDate } from '../audit/service';
 import { listDefinitions } from '../functions/service';
 import { buildEmployeeColumns } from './columns-employee';
-import { buildFunctionColumns } from './columns-function';
+import { buildFunctionColumns, loadLookupChoices } from './columns-function';
 import {
   buildJobErrorFile, commitImport, getImportDetail, ImportDeps, listImports, requireVisibleJob, validateUpload,
 } from './service';
@@ -103,7 +103,7 @@ export function createImportsRouter(config: AppConfig, routerDeps: ImportsRouter
     if (!definition.isActive) {
       throw conflict(`Chức năng "${definition.name}" đang tắt nên không nhập được`, { functionId: 'Chức năng đang tắt' }, 'IMPORT_NOT_SUPPORTED');
     }
-    const columns = buildFunctionColumns(definition);
+    const columns = buildFunctionColumns(definition, await loadLookupChoices(definition));
     const buffer = await buildTemplate({ target: 'function', functionCode: definition.code, columns, maxRows: config.importMaxRows });
     sendTemplate(res, `mau-nhap-${safeFileName(definition.code)}-${compactToday()}.xlsx`, buffer);
   }));

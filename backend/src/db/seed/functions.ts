@@ -1,4 +1,5 @@
 import { FIELD_KEY_PATTERN } from '../../modules/functions/slug';
+import type { LookupType } from '../../modules/lookups/types';
 import { codeOf } from './lookups-data';
 
 type Item = string | [code: string, name: string];
@@ -6,11 +7,13 @@ type Item = string | [code: string, name: string];
 export interface FieldSpec {
   key: string;
   label: string;
-  type: 'text' | 'number' | 'date' | 'catalog' | 'checkbox' | 'file';
+  type: 'text' | 'number' | 'date' | 'catalog' | 'checkbox' | 'file' | 'lookup';
   required?: boolean;
   filterable?: boolean;
   /** Tên danh mục riêng (khớp `catalogs[].name`) cho trường kiểu danh mục. */
   catalog?: string;
+  /** Loại danh mục chung cho trường kiểu `lookup`. */
+  lookup?: LookupType;
   options?: Record<string, unknown>;
 }
 
@@ -23,6 +26,7 @@ export interface FunctionSpec {
 }
 
 const cat = (key: string, label: string, catalog: string, extra: Partial<FieldSpec> = {}): FieldSpec => ({ key, label, type: 'catalog', catalog, ...extra });
+const lookup = (key: string, label: string, lookupType: LookupType, extra: Partial<FieldSpec> = {}): FieldSpec => ({ key, label, type: 'lookup', lookup: lookupType, ...extra });
 const text = (key: string, label: string, extra: Partial<FieldSpec> = {}): FieldSpec => ({ key, label, type: 'text', ...extra });
 const date = (key: string, label: string, extra: Partial<FieldSpec> = {}): FieldSpec => ({ key, label, type: 'date', ...extra });
 const int = (key: string, label: string, options: Record<string, unknown>, extra: Partial<FieldSpec> = {}): FieldSpec =>
@@ -55,7 +59,8 @@ export const DEFAULT_FUNCTIONS: FunctionSpec[] = [
       date('tu_ngay', 'Từ ngày', { required: true }),
       date('den_ngay', 'Đến ngày'),
       text('noi_cong_tac', 'Nơi công tác', { required: true }),
-      text('chuc_vu', 'Chức vụ'),
+      lookup('chuc_vu', 'Chức vụ', 'POSITION', { required: true }),
+      lookup('chuc_danh', 'Chức danh', 'PROFESSIONAL_TITLE'),
       text('so_qd', 'Số QĐ'),
       date('ngay_qd', 'Ngày QĐ'),
     ],
@@ -140,11 +145,40 @@ export const DEFAULT_FUNCTIONS: FunctionSpec[] = [
 ];
 
 /** Mã + tên của một mục (chuỗi trần → mã suy ra từ tên). */
+/** 2 chức năng Quy hoạch (PLAN-QUY-HOACH mục 2): thêm cho DB cũ ở migration `005_planning`, cho cài mới ở seed cơ bản. */
+export const PLANNING_FUNCTIONS: FunctionSpec[] = [
+  {
+    code: 'ly_luan_chinh_tri', name: 'Lý luận chính trị', description: 'Trình độ lý luận chính trị',
+    catalogs: [{ name: 'Trình độ LLCT', items: [['SO_CAP', 'Sơ cấp'], ['TRUNG_CAP', 'Trung cấp'], ['CAO_CAP', 'Cao cấp'], ['CU_NHAN', 'Cử nhân']] }],
+    fields: [
+      cat('trinh_do', 'Trình độ', 'Trình độ LLCT', { required: true, filterable: true }),
+      text('noi_dao_tao', 'Nơi đào tạo'),
+      int('nam_tot_nghiep', 'Năm tốt nghiệp', { min: 1950, max: 2100 }),
+      text('so_van_bang', 'Số văn bằng'),
+      { key: 'tep', label: 'Tệp', type: 'file' },
+    ],
+  },
+  {
+    code: 'chung_chi_boi_duong', name: 'Chứng chỉ bồi dưỡng', description: 'Chứng chỉ quản lý, bồi dưỡng',
+    catalogs: [{
+      name: 'Loại chứng chỉ',
+      items: [['QLNN_CV', 'QLNN ngạch chuyên viên'], ['QLNN_CVC', 'QLNN ngạch chuyên viên chính'], ['QL_BENHVIEN', 'Quản lý bệnh viện'], ['BDLD_PHONG', 'Bồi dưỡng lãnh đạo cấp phòng'], ['KHAC', 'Khác']],
+    }],
+    fields: [
+      cat('loai_chung_chi', 'Loại chứng chỉ', 'Loại chứng chỉ', { required: true, filterable: true }),
+      text('noi_cap', 'Nơi cấp'),
+      date('ngay_cap', 'Ngày cấp'),
+      text('so_chung_chi', 'Số chứng chỉ'),
+      { key: 'tep', label: 'Tệp', type: 'file' },
+    ],
+  },
+];
+
 export const itemOf = (item: Item): { code: string; name: string } =>
   typeof item === 'string' ? { code: codeOf(item), name: item } : { code: item[0], name: item[1] };
 
 // Kiểm tra định nghĩa lúc nạp module: lỗi gõ khóa/danh mục lộ ngay thay vì làm hỏng seed giữa chừng.
-for (const spec of DEFAULT_FUNCTIONS) {
+for (const spec of [...DEFAULT_FUNCTIONS, ...PLANNING_FUNCTIONS]) {
   const catalogNames = new Set(spec.catalogs.map((c) => c.name));
   for (const field of spec.fields) {
     if (!FIELD_KEY_PATTERN.test(field.key)) throw new Error(`Khóa trường seed không hợp lệ: ${spec.code}.${field.key}`);

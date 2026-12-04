@@ -8,6 +8,7 @@ import { rebuildFieldIndex } from '../records/indexer';
 import { MAX_FIELDS_PER_FUNCTION, MAX_FILTERABLE_FIELDS } from './schemas';
 import { countRecordsByValue, countRecordsUsingItem, formatCount } from './shared';
 import { functionAuditView } from './service';
+import { assertNotCriteriaSource } from '../planning/criteria';
 
 async function oneRow(tx: Tx, query: ReturnType<typeof sql<DbRow>>): Promise<DbRow | undefined> {
   return (await query.execute(tx)).rows[0];
@@ -32,6 +33,7 @@ function registerFunction(): void {
         WHERE r.function_id = ${row.id} AND r.deleted_at IS NULL`) as DbRow;
       return `Chức năng có ${formatCount(stats.records)} bản ghi của ${formatCount(stats.employees)} nhân sự`;
     },
+    onDelete: (tx, row) => assertNotCriteriaSource(tx, { functionId: row.id }),
     auditView: functionAuditView,
   });
 }
@@ -47,6 +49,7 @@ function registerField(): void {
       const n = await countRecordsByValue(tx, row.function_id, row.key, 'present');
       return `Trường "${row.label}" có giá trị ở ${formatCount(n)} bản ghi (giá trị được giữ lại, không hiển thị)`;
     },
+    onDelete: (tx, row) => assertNotCriteriaSource(tx, { functionId: row.function_id, fieldId: row.id }),
     canRestore: async (tx, row) => {
       await assertParentAlive(tx, 'functions', row.function_id, 'Chức năng chứa trường này đã bị xóa, hãy khôi phục chức năng trước');
       const clash = await oneRow(tx, sql<DbRow>`

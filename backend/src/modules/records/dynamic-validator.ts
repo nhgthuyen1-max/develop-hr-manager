@@ -24,6 +24,13 @@ export interface CatalogItemInfo {
   usable: boolean;
 }
 
+export interface LookupItemInfo {
+  type: string;
+  name: string;
+  /** Mục còn dùng được: đang bật và chưa xóa. */
+  usable: boolean;
+}
+
 export interface AttachedFileInfo {
   kind: string;
   recordId: number | null;
@@ -34,6 +41,8 @@ export interface AttachedFileInfo {
 export interface ValidatorContext {
   fields: FieldDef[];
   items: Map<number, CatalogItemInfo>;
+  /** Mục danh mục chung (`lookup_items`) theo id, cho trường kiểu `lookup`. */
+  lookups: Map<number, LookupItemInfo>;
   files: Map<number, AttachedFileInfo>;
   /** Id bản ghi đang sửa; null khi tạo mới. Tệp đã gắn bản ghi này vẫn hợp lệ. */
   recordId: number | null;
@@ -101,6 +110,14 @@ function checkFile(field: FieldDef, raw: unknown, ctx: ValidatorContext, unchang
   return { value: raw };
 }
 
+function checkLookup(field: FieldDef, raw: unknown, ctx: ValidatorContext, unchanged: boolean): Outcome {
+  if (typeof raw !== 'number' || !Number.isInteger(raw)) return { error: `${field.label} phải là mã mục danh mục` };
+  const item = ctx.lookups.get(raw);
+  if (!item || item.type !== field.options.lookupType) return { error: `${field.label}: mục không thuộc loại danh mục của trường` };
+  if (!item.usable && !unchanged) return { error: `${field.label}: mục danh mục đã bị ẩn hoặc xóa` };
+  return { value: raw };
+}
+
 function checkValue(field: FieldDef, raw: unknown, ctx: ValidatorContext, existing: RecordData): Outcome {
   const unchanged = hasOwn(existing, field.key) && sameValue(existing[field.key], raw);
   switch (field.type) {
@@ -110,6 +127,7 @@ function checkValue(field: FieldDef, raw: unknown, ctx: ValidatorContext, existi
     case 'checkbox': return checkCheckbox(field, raw);
     case 'catalog': return checkCatalog(field, raw, ctx, unchanged);
     case 'file': return checkFile(field, raw, ctx, unchanged);
+    case 'lookup': return checkLookup(field, raw, ctx, unchanged);
   }
 }
 

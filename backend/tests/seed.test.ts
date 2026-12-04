@@ -5,8 +5,8 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getDb, getSqlite } from '../src/db/connection';
 import { ADMIN_USERNAME, generatePassword, seedBase } from '../src/db/seed/base';
-import { DEFAULT_FUNCTIONS } from '../src/db/seed/functions';
-import { seedDemo } from '../src/db/seed/demo';
+import { DEFAULT_FUNCTIONS, PLANNING_FUNCTIONS } from '../src/db/seed/functions';
+import { seedDemo, seedDemoPlanning } from '../src/db/seed/demo';
 import { seedLarge } from '../src/db/seed/large';
 import { normalizeStaffCode } from '../src/lib/staff-code';
 import { createEmployeeSchema, EMPLOYEE_FIELDS } from '../src/modules/employees/schemas';
@@ -60,11 +60,11 @@ describe('B18 seed cơ bản', () => {
     expect(new Set(codes.map((c) => `${c.type}|${c.code}`)).size).toBe(codes.length);
   });
 
-  it('9 chức năng mặc định đúng 5.5: trường, bắt buộc, lọc, danh mục riêng mã in hoa không dấu', async () => {
-    expect(count('functions')).toBe(9);
+  it('9 chức năng mặc định đúng 5.5 (+2 chức năng Quy hoạch): trường, bắt buộc, lọc, danh mục riêng mã in hoa không dấu', async () => {
+    expect(count('functions')).toBe(11);
     const definitions = await listDefinitions({ includeInactive: true });
     expect(definitions.map((d) => d.name)).toEqual([
-      'Trình độ chuyên môn', 'Quá trình công tác', 'Khen thưởng', 'Kỷ luật', 'Tài sản', 'Thu nhập', 'Gia đình', 'Đảng/Đoàn', 'Tập tin đính kèm',
+      'Trình độ chuyên môn', 'Quá trình công tác', 'Khen thưởng', 'Kỷ luật', 'Tài sản', 'Thu nhập', 'Gia đình', 'Đảng/Đoàn', 'Tập tin đính kèm', 'Lý luận chính trị', 'Chứng chỉ bồi dưỡng',
     ]);
     const byCode = new Map(definitions.map((d) => [d.code, d]));
     const degree = byCode.get('trinh_do_chuyen_mon')!;
@@ -77,7 +77,9 @@ describe('B18 seed cơ bản', () => {
     const degreeCodes = degree.catalogs.find((c) => c.name === 'Loại bằng')!.items.map((i) => i.code);
     expect(degreeCodes).toEqual(['TS', 'CKII', 'THS', 'CKI', 'DAIHOC', 'CAODANG', 'TRUNGCAP', 'CHUNGCHI']);
     for (const definition of definitions) {
-      for (const catalog of definition.catalogs) expect(catalog.items.every((i) => /^[A-Z0-9]+$/.test(i.code))).toBe(true);
+      // 2 chức năng Quy hoạch dùng mã theo kế hoạch (SO_CAP, QLNN_CV…), không bị ràng buộc "chỉ chữ và số".
+      const pattern = PLANNING_FUNCTIONS.some((f) => f.code === definition.code) ? /^[A-Z0-9_]+$/ : /^[A-Z0-9]+$/;
+      for (const catalog of definition.catalogs) expect(catalog.items.every((i) => pattern.test(i.code))).toBe(true);
       for (const field of definition.fields.filter((f) => f.type === 'catalog')) {
         expect(definition.catalogs.some((c) => c.id === field.options.catalogId), `${definition.code}.${field.key}`).toBe(true);
       }
@@ -153,6 +155,26 @@ describe('B18 dữ liệu mẫu', () => {
     const again = await seedDemo();
     expect(again).toEqual({ employeesAdded: 0, recordsAdded: 0 });
     expect(count('employees', "staff_code LIKE 'DM%'")).toBe(50);
+  });
+
+  it('seed:demo quy hoạch: mục quy hoạch ≤ 3/người, tiêu chuẩn chức vụ, QTCT có chức vụ/chức danh; rà soát chạy được; chạy lại không thêm', async () => {
+    const result = await seedDemoPlanning();
+    expect(result.entriesAdded).toBeGreaterThanOrEqual(50);
+    expect(result.standardsAdded).toBeGreaterThan(0);
+    const perPerson = getSqlite().prepare('SELECT MAX(n) AS m FROM (SELECT COUNT(*) AS n FROM planning_entries GROUP BY employee_id)').get() as { m: number };
+    expect(perPerson.m).toBeLessThanOrEqual(3);
+    expect(count('position_standards')).toBeGreaterThan(0);
+    expect(count('criteria_sources', "criterion = 'EXPERIENCE'")).toBe(1);
+    const withPosition = count(
+      'function_records',
+      `function_id = (SELECT id FROM functions WHERE code = 'qua_trinh_cong_tac') AND json_extract(data, '$.chuc_vu') IS NOT NULL AND json_extract(data, '$.chuc_danh') IS NOT NULL`,
+    );
+    expect(withPosition).toBeGreaterThan(50);
+    const entry = getSqlite().prepare('SELECT position_id AS positionId, department_id AS departmentId FROM planning_entries LIMIT 1').get() as { positionId: number; departmentId: number };
+    const { agent } = await ctx.loginAs('USER');
+    const review = await agent.get(`/api/appointment/review?positionId=${entry.positionId}&departmentId=${entry.departmentId}`);
+    expect(review.status).toBe(200);
+    expect(await seedDemoPlanning()).toEqual({ entriesAdded: 0, recordsAdded: 0, standardsAdded: 0 });
   });
 
   it('bản ghi mẫu tìm và lọc được qua API (chỉ mục lọc/search_text đúng)', async () => {

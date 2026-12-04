@@ -203,7 +203,7 @@ Chạy khi khởi động, **sau** `migrateSafely` (đã tự sao lưu DB vì c�
    - **Kinh nghiệm:**
      a. Tắt → `NOT_REQUIRED`. r' = cấp lớn nhất < r trong POSITION chưa xóa **có cấp** ("Không" và chức vụ không cấp bị bỏ); không có → `NOT_REQUIRED`. Nguồn hỏng → `NO_DATA` "Chưa cấu hình nguồn kinh nghiệm".
      b. Mỗi bản ghi nguồn: `loai` ∈ loại bị loại → bỏ (G1). `chuc_vu` trống → `pending++`. Chức vụ có cấp trống (gồm "Không") hoặc < r' → bỏ. Ngày sai (G7) → `invalid++`.
-     c. Khoảng [`tu_ngay`, `den_ngay` ?? `today`], gộp chồng lấn, `years` = ngày / 365,25.
+     c. Khoảng [`tu_ngay`, `den_ngay` ?? `today`] gồm cả ngày đầu và ngày cuối (cộng 1 ngày mỗi khoảng; 2020-01-01..2021-12-31 = 2 năm), `den_ngay` > `today` thì cắt về `today`, `tu_ngay` > `today` thì `invalid++`; gộp chồng lấn/liền kề, `years` = ngày / 365,25.
      d. `curHeld` = `employees.position_id` có cấp ≥ r'; `curDated` = có dòng cùng chức vụ đó, `den_ngay` trống.
      e. `min_lower_years = 0`: có khoảng hợp lệ hoặc `curHeld` → `PASS` (G6). `> 0`: `years ≥ N` → `PASS`. Chưa PASS: `pending + invalid > 0` → `NO_DATA` "N dòng Quá trình công tác chưa chọn chức vụ / sai ngày" (kèm link màn hình chuẩn hóa/hồ sơ); hoặc `curHeld && !curDated` → `NO_DATA` "Đang giữ <chức vụ> nhưng chưa có ngày bổ nhiệm"; còn lại → `FAIL` "Đã giữ cấp ≥ r' tổng x năm, yêu cầu N năm" / "Chưa giữ chức vụ cấp ≥ r'". PASS mà vẫn có dòng chờ → giữ PASS + `warnings[]`.
 6. Kết luận: có FAIL → `NOT_QUALIFIED`; có NO_DATA → `INSUFFICIENT_DATA`; còn lại `QUALIFIED`.
@@ -241,45 +241,58 @@ Chạy khi khởi động, **sau** `migrateSafely` (đã tự sao lưu DB vì c�
 Quy ước như PLAN.md mục 6 (1 phiên/task; backend kèm test, `npm test -w backend` xanh mới `[x]`; UI chỉ ghi `docs/UI-SPEC.md`, song song backend; frontend chờ task UI). Ước lượng: S ≤ 2 giờ, M ≈ nửa ngày, L ≈ 1 ngày.
 
 ### 6.1 [BACKEND]
-- [ ] QH-B01 — Migration `005_planning`, kiểu Kysely, seed mặc định
+- [x] QH-B01 — Migration `005_planning`, kiểu Kysely, seed mặc định
   Phụ thuộc: — | Agent: coder | File: `backend/src/db/migrations/{005_planning,index}.ts`, `backend/src/db/schema.ts`, `backend/src/db/seed/{functions,lookups-data}.ts`, `backend/tests/planning-migration.test.ts` | Ước lượng: L
   Xong khi: bảng/index/CHECK mục 2; `function_fields` nhận `type='lookup'`, dữ liệu/index/FK sau dựng lại còn nguyên (đếm dòng, `PRAGMA foreign_key_check` rỗng); slot 4 / trùng slot → lỗi DB; mục `KHONG` có đúng 1 (cả khi DB đã có `KHONG` đã xóa mềm); chạy 2 lần không lỗi; DB cũ có 2 chức năng mới, cấp bậc, nguồn PRO/POLITICAL/MGMT_CERT; cài mới: QTCT có `chuc_vu` lookup bắt buộc + `chuc_danh`.
-- [ ] QH-B02 — Kiểu trường `lookup`: định nghĩa, validate, bản ghi, tìm, lọc, thống kê, xuất, impact
+  Ghi chú thực hiện: migration chỉ seed mặc định khi DB đã có dữ liệu; cài mới do `seedBase` gọi cùng `applyPlanningDefaults` (`seed/planning-defaults.ts`). 2 chức năng LLCT/Chứng chỉ ở `PLANNING_FUNCTIONS` (không thêm vào `DEFAULT_FUNCTIONS`); `seed.test.ts` cập nhật 9→11 chức năng, `backup-migrate.test.ts` thêm `005_planning`. Thêm tối thiểu ngoài danh sách file: `records/dynamic-validator.ts` (case `lookup` tạm, QH-B02 thay), `functions/schemas.ts` (`lookupType?` trong `FieldOptions`), `seed/sample-data.ts` (sinh giá trị lookup cho demo), `seed/{base,function-insert}.ts`.
+- [x] QH-B02 — Kiểu trường `lookup`: định nghĩa, validate, bản ghi, tìm, lọc, thống kê, xuất, impact
   Phụ thuộc: QH-B01 | Agent: coder | File: `backend/src/modules/functions/{schemas,fields-service}.ts`, `backend/src/modules/records/{dynamic-validator,service,indexer}.ts`, `backend/src/modules/employees/{list-query,export}.ts`, `backend/src/modules/stats/service.ts`, `backend/src/modules/lookups/entity.ts`, `backend/src/db/dialect.ts`, `backend/tests/field-lookup.test.ts` | Ước lượng: L
   Xong khi: test QH-US2 phần API (tạo trường 201/400, đổi kiểu 409, lưu bản ghi 400/200 với mục ẩn/xóa, `inRecords`, `ff.`, thống kê, xuất tên, impact "N bản ghi chức năng"); test cũ của chức năng động xanh.
-- [ ] QH-B03 — Nhập Excel cho trường `lookup`
+  Ghi chú thực hiện: `ValidatorContext.lookups` (nạp mọi mục thuộc loại mà trường lookup trỏ tới, gồm ẩn/xóa); `buildRecordSearchText` thêm tham số `lookups` (mặc định rỗng); `countRecordsUsingLookupItem` ở `functions/shared.ts` (impact luôn thêm "N bản ghi chức năng"); `jsonExtract` nay nhận khóa có chữ hoa (`lookupType`). Không cần sửa `dialect.ts` ngoài đó.
+- [x] QH-B03 — Nhập Excel cho trường `lookup`
   Phụ thuộc: QH-B02 | Agent: coder | File: `backend/src/modules/import/{template,columns,columns-function,function-importer}.ts`, `backend/tests/import-lookup.test.ts` | Ước lượng: M
   Xong khi: biểu mẫu QTCT có cột `chuc_vu` (" *") và `chuc_danh`, sheet "Danh mục" có Chức vụ (gồm `KHONG`) và CDNN đang hoạt động; mã không phân biệt hoa/thường nhận; tên/mã ẩn/xóa/sai loại/trống khi bắt buộc → lỗi dòng; phát hiện trùng hoạt động với giá trị lookup; test nhập cũ xanh.
-- [ ] QH-B04 — Cấp bậc chức vụ & mục hệ thống "Không"
+  Ghi chú thực hiện: `buildFunctionColumns(definition, lookupChoices)` + `loadLookupChoices` (mục hoạt động, chưa xóa); cột kind `lookup` có `lookupType` (chỉ vào băm khi có, nên băm biểu mẫu cũ không đổi); trùng hoạt động dùng id nên không cần sửa `duplicates.ts`.
+- [x] QH-B04 — Cấp bậc chức vụ & mục hệ thống "Không"
   Phụ thuộc: QH-B01 | Agent: coder | File: `backend/src/lib/code-list.ts`, `backend/src/modules/lookups/{routes,specs,entity}.ts`, `backend/src/modules/departments/entity.ts`, `backend/tests/lookups-rank.test.ts` | Ước lượng: S
   Xong khi: test QH-US1 (gồm `KHONG`: cấp → 400, ẩn → 409, xóa → 409, đổi tên 200; `isSystem` trong GET); impact chức vụ/khoa có số mục quy hoạch.
-- [ ] QH-B05 — Chuyển đổi Quá trình công tác + lệnh dry-run + trạng thái
+  Ghi chú thực hiện: thêm `guardDelete` vào `SoftDeleteEntity` (chạy ở bước 1 và khi xóa) nên cần sửa thêm `lib/soft-delete.ts`, `modules/delete-requests/routes.ts`; `updateLookupSchema` + `guard` trong `updateItem`; `rankLevel`/`isSystem` chỉ có ở mục danh mục chung; audit có `rankLevel` cho POSITION.
+- [x] QH-B05 — Chuyển đổi Quá trình công tác + lệnh dry-run + trạng thái
   Phụ thuộc: QH-B02, QH-B04 | Agent: coder | File: `backend/src/conversions/qtct-chuc-vu.ts`, `backend/src/server.ts`, `backend/src/cli.ts`, `backend/src/modules/planning/routes.ts` (`GET /planning/conversions`), `backend/tests/qtct-conversion.test.ts` | Ước lượng: L
   Xong khi: test QH-US3 phần chuyển đổi (4 dòng mẫu, bản ghi đã xóa mềm cũng chuyển, key trùng → hậu tố, `NOT_NEEDED`/`SKIPPED`/`FAILED` + ROLLBACK, chạy lại không đổi gì, `search_text`/chỉ mục đúng, nguồn EXPERIENCE được đặt, audit); dry-run không ghi; 30.000 dòng ≤ 15 s.
-- [ ] QH-B06 — Thư viện tệp
+  Ghi chú thực hiện: `loadRecordContext(tx, functionId, existing?)` nhận thêm dữ liệu bản ghi để nạp tên tệp khi dựng `search_text` (sửa `records/service.ts`); thêm `app.ts` mount `/planning`; `cli convert-qtct` chỉ chấp nhận `--dry-run`; trường mới audit `UPDATE` entity `field` (before rỗng) theo 4.1; lỗi → `FAILED` và lần khởi động sau thử lại (không chặn bởi bước 1); nếu thiếu mục `KHONG` (DB rỗng chưa seed) dòng trống thành "chờ"; thứ tự trường: chuc_vu, chuc_vu_ghi_cu, chuc_danh; `rebuildFieldIndex` chỉ dựng lại chỉ mục của `chuc_vu` (trường duy nhất đổi kiểu).
+- [x] QH-B06 — Thư viện tệp
   Phụ thuộc: QH-B01 | Agent: coder | File: `backend/src/lib/files.ts`, `backend/src/modules/library/{routes,service,entity}.ts`, `backend/src/app.ts`, `backend/tests/library.test.ts` | Ước lượng: M
   Xong khi: test QH-US4 đầy đủ (trùng SHA-256, path traversal trong tên, chữ ký, cỡ, 404/401, xóa 409/xóa mềm/khôi phục, không bị job dọn, có trong sao lưu).
-- [ ] QH-B07 — Nguồn tiêu chí (gồm kinh nghiệm) & chặn xóa nguồn
+  Ghi chú thực hiện: `lib/files.ts` thêm `StorageKind` (`LIBRARY` → `uploads/library`, quy tắc như tệp đính kèm, `FileRecord.kind` mở rộng); thêm `modules/library/{routes,service,entity}.ts`, đăng ký entity `libraryFile` trong `delete-requests/entities.ts` (xóa 2 bước dùng khung chung `DELETE /api/library/:id`, thùng rác/khôi phục sẵn có; khôi phục khi đã có tệp cùng SHA-256 → 409); PATCH `{displayName|null, version}` (409 `VERSION_CONFLICT`); tải xuống dùng tên hiển thị + đuôi gốc; tải lên trùng thấy cả tệp đã xóa mềm thì tạo mới.
+- [x] QH-B07 — Nguồn tiêu chí (gồm kinh nghiệm) & chặn xóa nguồn
   Phụ thuộc: QH-B02 | Agent: coder | File: `backend/src/modules/planning/{criteria,routes}.ts`, `backend/src/modules/functions/entity.ts`, `backend/tests/criteria-sources.test.ts` | Ước lượng: M
   Xong khi: test QH-US5 phần nguồn (`position` phải `lookup` POSITION; các lỗi 400; xóa nguồn 409; USER 403; audit).
-- [ ] QH-B08 — Danh sách dòng chờ & gán hàng loạt
+  Ghi chú: `ranks` = `[{catalogItemId, rankValue}]` (thay toàn bộ); `GET /planning/criteria-sources[/:criterion]` trả `null` cho nguồn chưa đặt; chặn xóa ở `onDelete` của `function`/`field` (kể cả trường trong `fieldMap`).
+- [x] QH-B08 — Danh sách dòng chờ & gán hàng loạt
   Phụ thuộc: QH-B05 | Agent: coder | File: `backend/src/modules/planning/{pending,routes}.ts`, `backend/tests/work-history-pending.test.ts` | Ước lượng: M
   Xong khi: test QH-US3 phần chuẩn hóa (`view=text|row`, 409 lệch `expectedCount`, 400 chức vụ ẩn, 403, 503 khi cổng đóng, `version` + 1, audit từng bản ghi, chuỗi biến khỏi danh sách).
-- [ ] QH-B09 — Tiêu chuẩn chức vụ
+  Ghi chú: `view=text` trả `{text, sample[≤3 biến thể], rowCount, employeeCount}` (lọc `q` theo chuỗi, không lọc khoa/phòng để `expectedCount` luôn khớp với `bulk-assign`); `view=row` bắt buộc `text` (rỗng = nhóm không có ghi cũ), lọc `departmentId`, `q` (mã/họ tên). Chưa chuyển đổi `DONE` → 409; lệch số dòng → 409 `PENDING_COUNT_MISMATCH`.
+- [x] QH-B09 — Tiêu chuẩn chức vụ
   Phụ thuộc: QH-B04, QH-B07 | Agent: coder | File: `backend/src/modules/position-standards/{routes,service,schemas}.ts`, `backend/src/app.ts`, `backend/tests/position-standards.test.ts` | Ước lượng: S
   Xong khi: test QH-US5 phần tiêu chuẩn; GET danh sách mọi chức vụ có cấp kèm cờ đã khai báo.
-- [ ] QH-B10 — Quy hoạch: CRUD, tối đa 3, danh sách
+  Ghi chú: DTO `{positionId, code, name, rankLevel, isActive, configured, minProItemId, minPoliticalItemId, certMode, certItemIds, requireLowerExperience, minLowerYears, note, version, updatedAt}`; chưa khai báo → mặc định, `version` 0. PUT: `SPECIFIC` đúng 1 chứng chỉ, `ANY` ≥ 1, `NONE` không có; mọi mục phải đã xếp bậc ở nguồn tương ứng; `version` tùy chọn (lệch → 409 `VERSION_CONFLICT`); chức vụ không cấp/`KHONG` → 409 `POSITION_NO_RANK` (cả GET một chức vụ).
+- [x] QH-B10 — Quy hoạch: CRUD, tối đa 3, danh sách
   Phụ thuộc: QH-B04, QH-B06 | Agent: coder | File: `backend/src/modules/planning/{entries-routes,entries-service,entity,schemas}.ts`, `backend/src/app.ts`, `backend/tests/planning-entries.test.ts` | Ước lượng: M
   Xong khi: test QH-US6 đầy đủ (gồm "Không" → 400, đồng thời, khôi phục 409); `GET /planning-entries` lọc + phân trang + `staffCode`.
-- [ ] QH-B11 — Thuật toán & API rà soát
+  Ghi chú: slot trống nhỏ nhất; PATCH một phần (bắt buộc `version`; chỉ kiểm tra lại chức vụ/khoa/tệp khi đổi; không đổi gì thì không tăng version); `unitId` lọc theo đơn vị của khoa/phòng quy hoạch; `activeOnly` = nhân sự `WORKING` và `term_end_year` >= năm hiện tại; khôi phục giữ slot cũ nếu trống, không thì lấy slot trống nhỏ nhất; thêm sửa `delete-requests/entities.ts` để đăng ký entity.
+- [x] QH-B11 — Thuật toán & API rà soát
   Phụ thuộc: QH-B05, QH-B09, QH-B10 | Agent: coder | File: `backend/src/modules/appointment/{review,loader,routes}.ts`, `backend/src/app.ts`, `backend/tests/appointment-review.test.ts` | Ước lượng: L
   Xong khi: test hàm thuần mọi nhánh 4.3 (r' bỏ qua "Không"/chức vụ không cấp, dòng chờ → NO_DATA không phải FAIL, PASS kèm cảnh báo, gộp chồng lấn, loại Nghỉ việc, sai ngày, `curHeld`); test API bộ A–N; 400/404/409/401.
-- [ ] QH-B12 — Xuất Excel rà soát
+  Ghi chú: `getStandard` (QH-B09) dùng lại để trả 404/409 `POSITION_NO_RANK` và DTO tiêu chuẩn; nguồn hỏng chỉ biến tiêu chí tương ứng thành `NO_DATA` (không 500); `warnings.pendingRows/invalidRows` = tổng dòng QTCT chờ/sai ngày của mọi ứng viên đã xét; số năm hiển thị làm tròn 1 chữ số thập phân; mục `entries` của người nhóm 1 chỉ gồm mục (P, D).
+- [x] QH-B12 — Xuất Excel rà soát
   Phụ thuộc: QH-B11 | Agent: coder | File: `backend/src/modules/appointment/{export,routes}.ts`, `backend/tests/appointment-export.test.ts` | Ước lượng: S
   Xong khi: tên tệp, 2 sheet, cột theo QH-US7, chống công thức, rỗng chỉ tiêu đề.
-- [ ] QH-B13 — Dữ liệu mẫu & đo hiệu năng
+- [x] QH-B13 — Dữ liệu mẫu & đo hiệu năng
   Phụ thuộc: QH-B08, QH-B12 | Agent: coder | File: `backend/src/db/seed/{demo,large,sample-data}.ts`, `backend/tests/perf/planning-review.ts` | Ước lượng: S
   Xong khi: `seed:demo` có quy hoạch, tiêu chuẩn, QTCT có chức vụ/chức danh; `seed:large` ~6.000 mục, ~30.000 dòng QTCT; rà soát p95 ≤ 500 ms, xuất ≤ 3 s; `npm test -w backend` xanh.
+  Ghi chú thực hiện: thêm `backend/src/db/seed/planning-sample.ts` (`seedPlanningSample`, idempotent theo nhân sự đã có mục quy hoạch) thay vì sửa `sample-data.ts` để không đổi số liệu seed cũ/test hiện có; `demo.ts`/`large.ts` thêm `seedDemoPlanning`/`seedLargePlanning`, `runSeed` gọi sau seed nhân sự. Bước này thêm tiêu chuẩn cho chức vụ có cấp (còn thiếu), bậc chứng chỉ quản lý, nguồn kinh nghiệm EXPERIENCE (chỉ khi chưa có), mỗi nhân sự mẫu: dòng QTCT (demo 4, large 10) có chức vụ/chức danh, trình độ/LLCT/chứng chỉ, 2 mục quy hoạch (10% đã hết nhiệm kỳ). Script đo: `npm run perf:planning -w backend` (`tests/perf/planning-review.ts`, thêm script vào `backend/package.json`); thêm 1 test trong `tests/seed.test.ts`.
+  Số liệu đo (máy phát triển, SQLite, 3.000 nhân sự, 6.000 mục quy hoạch, 33.020 dòng QTCT): rà soát 80 cặp (chức vụ có cấp × khoa/phòng), tuần tự: p95 88 ms (p50 68, max 98; cặp đông nhất 1.088 ứng viên, 70 ms) so với ngưỡng 500 ms — ĐẠT; xuất Excel cặp đông nhất 175 ms (44 KB) so với 3 s — ĐẠT; chuyển đổi 30.000 dòng 851 ms so với 15 s — ĐẠT. Tham khảo (không có ngưỡng): 10 kết nối song song cùng cặp đông nhất p50 463 ms, p97,5 2.277 ms, 15,8 req/s (tiến trình Node đơn luồng, truy vấn nặng CPU xếp hàng).
 
 ### 6.2 [UI-DESIGN] (ui-ux-designer → mục mới trong `docs/UI-SPEC.md`)
 - [ ] QH-U01 — Kiểu trường "Danh mục hệ thống" & Danh mục chức vụ

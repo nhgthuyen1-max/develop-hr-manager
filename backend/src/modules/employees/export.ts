@@ -90,6 +90,15 @@ async function loadCatalogNames(fields: DbRow[]): Promise<Map<number, string>> {
   return names;
 }
 
+async function loadLookupNames(fields: DbRow[]): Promise<Map<number, string>> {
+  const types = [...new Set(fields.filter((f) => f.type === 'lookup').map((f) => f.options.lookupType as string))];
+  const names = new Map<number, string>();
+  if (types.length === 0) return names;
+  const { rows } = await sql<DbRow>`SELECT id, name FROM lookup_items WHERE type IN (${sql.join(types)})`.execute(getDb());
+  for (const r of rows) names.set(r.id, r.name);
+  return names;
+}
+
 async function loadFileNames(ids: number[]): Promise<Map<number, string>> {
   const names = new Map<number, string>();
   for (let i = 0; i < ids.length; i += 500) {
@@ -100,7 +109,7 @@ async function loadFileNames(ids: number[]): Promise<Map<number, string>> {
   return names;
 }
 
-type NameLookup = { items: Map<number, string>; files: Map<number, string> };
+type NameLookup = { items: Map<number, string>; lookups: Map<number, string>; files: Map<number, string> };
 
 function functionCell(field: DbRow, value: unknown, lookup: NameLookup): CellValue {
   if (value === null || value === undefined) return null;
@@ -108,6 +117,7 @@ function functionCell(field: DbRow, value: unknown, lookup: NameLookup): CellVal
     case 'date': return typeof value === 'string' ? formatDateVN(value) : null;
     case 'checkbox': return typeof value === 'boolean' ? (value ? 'Có' : 'Không') : null;
     case 'catalog': return typeof value === 'number' ? (lookup.items.get(value) ?? null) : null;
+    case 'lookup': return typeof value === 'number' ? (lookup.lookups.get(value) ?? null) : null;
     case 'file': return typeof value === 'number' ? (lookup.files.get(value) ?? null) : null;
     case 'number': return typeof value === 'number' ? value : null;
     default: return typeof value === 'string' ? value : null;
@@ -133,7 +143,7 @@ async function addFunctionSheet(
   const parsed = records.map((r) => JSON.parse(r.data) as Record<string, unknown>);
   const fileIds = new Set<number>();
   for (const data of parsed) for (const f of sheet.fields) if (f.type === 'file' && typeof data[f.key] === 'number') fileIds.add(data[f.key] as number);
-  const lookup: NameLookup = { items: await loadCatalogNames(sheet.fields), files: await loadFileNames([...fileIds]) };
+  const lookup: NameLookup = { items: await loadCatalogNames(sheet.fields), lookups: await loadLookupNames(sheet.fields), files: await loadFileNames([...fileIds]) };
   const headers = ['Mã CBVC', 'Họ tên', ...sheet.fields.map((f) => f.label)];
   const rows = records.map((record, i) => {
     const employee = employees.get(record.employee_id)!.row;

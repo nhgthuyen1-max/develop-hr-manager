@@ -21,6 +21,8 @@ export interface SoftDeleteEntity {
   confirmText: (row: DbRow) => string;
   /** Mô tả tác động ở bước 1. */
   impact: (tx: Tx, row: DbRow) => Promise<string>;
+  /** Kiểm tra đồng bộ ở bước 1 và khi xóa; ném lỗi 409 nếu đối tượng không được xóa (vd mục hệ thống). */
+  guardDelete?: (row: DbRow) => void;
   /** Chạy trong transaction xóa (kiểm tra ràng buộc → ném lỗi 409, hoặc xóa lan). */
   onDelete?: (tx: Tx, row: DbRow, actorId: number) => Promise<void>;
   /** Chạy trong transaction khôi phục; ném lỗi 409 nếu không khôi phục được. */
@@ -69,6 +71,7 @@ const nowIso = (): string => new Date().toISOString();
 
 /** Xóa mềm trong transaction của người gọi: onDelete → đặt deleted_at/by → audit DELETE. */
 export async function softDeleteRow(tx: Tx, def: SoftDeleteEntity, row: DbRow, actorId: number): Promise<void> {
+  def.guardDelete?.(row);
   await def.onDelete?.(tx, row, actorId);
   await sql`UPDATE ${sql.table(def.table)} SET deleted_at = ${nowIso()}, deleted_by = ${actorId}
             WHERE id = ${row.id}`.execute(tx);

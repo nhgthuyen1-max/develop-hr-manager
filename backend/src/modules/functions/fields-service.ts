@@ -164,6 +164,9 @@ async function planUpdate(tx: Tx, row: DbRow, input: z.infer<typeof updateFieldS
     if (!typeChanged && hasData && options.catalogId !== current.catalogId) {
       throw conflict('Trường đã có dữ liệu, không đổi danh mục được. Hãy tạo trường mới', { 'options.catalogId': 'Hãy tạo trường mới' }, FIELD_TYPE_LOCKED);
     }
+    if (!typeChanged && hasData && options.lookupType !== current.lookupType) {
+      throw conflict('Trường đã có dữ liệu, không đổi loại danh mục được. Hãy tạo trường mới', { 'options.lookupType': 'Hãy tạo trường mới' }, FIELD_TYPE_LOCKED);
+    }
   }
   const filterable = input.filterable ?? row.filterable === 1;
   if (filterable && (input.filterable !== undefined || typeChanged)) {

@@ -30,7 +30,15 @@ export interface CodeListItem {
   isActive: boolean;
   /** Đã xóa mềm — chỉ xuất hiện khi yêu cầu includeDeleted. */
   deleted: boolean;
+  /** Cấp bậc 1–20 (chỉ mục danh mục POSITION; null = chưa xếp bậc). */
+  rankLevel?: number | null;
+  /** Mục hệ thống (vd POSITION/KHONG): không xóa, không ẩn, không gán cấp. */
+  isSystem?: boolean;
 }
+
+export const SYSTEM_POSITION_CODE = 'KHONG';
+export const isSystemLookupRow = (row: DbRow): boolean =>
+  row.type === 'POSITION' && String(row.code).toUpperCase() === SYSTEM_POSITION_CODE;
 
 export const codeSchema = z
   .string({ error: 'Mã là bắt buộc' })
@@ -48,6 +56,12 @@ const sortOrderSchema = z
   .min(0, 'Thứ tự phải ≥ 0')
   .max(1_000_000, 'Thứ tự quá lớn');
 const isActiveSchema = z.boolean({ error: 'isActive phải là true/false' });
+export const rankLevelSchema = z
+  .number({ error: 'Cấp bậc phải là số nguyên từ 1 đến 20' })
+  .int('Cấp bậc phải là số nguyên từ 1 đến 20')
+  .min(1, 'Cấp bậc phải từ 1 đến 20')
+  .max(20, 'Cấp bậc phải từ 1 đến 20')
+  .nullable();
 
 export const createItemSchema = z.object({
   code: codeSchema,
@@ -56,13 +70,19 @@ export const createItemSchema = z.object({
   isActive: isActiveSchema.optional(),
 });
 
+const updateFields = { name: nameSchema.optional(), sortOrder: sortOrderSchema.optional(), isActive: isActiveSchema.optional() };
+const updateError = { error: 'Chỉ được sửa tên, thứ tự, trạng thái (không đổi mã)' };
+const needsOneField = (v: object): boolean => Object.keys(v).length > 0;
+
 /** Mã không đổi sau khi tạo (A6: mã là khóa nhập liệu ổn định) nên strictObject từ chối `code`. */
 export const updateItemSchema = z
-  .strictObject(
-    { name: nameSchema.optional(), sortOrder: sortOrderSchema.optional(), isActive: isActiveSchema.optional() },
-    { error: 'Chỉ được sửa tên, thứ tự, trạng thái (không đổi mã)' },
-  )
-  .refine((v) => Object.keys(v).length > 0, 'Cần ít nhất một trường để cập nhật');
+  .strictObject(updateFields, updateError)
+  .refine(needsOneField, 'Cần ít nhất một trường để cập nhật');
+
+/** Như `updateItemSchema` nhưng thêm `rankLevel` (route danh mục chung kiểm tra loại POSITION). */
+export const updateLookupSchema = z
+  .strictObject({ ...updateFields, rankLevel: rankLevelSchema.optional() }, updateError)
+  .refine(needsOneField, 'Cần ít nhất một trường để cập nhật');
 
 export const listFilterSchema = {
   active: z.enum(['true', 'false']).optional(),
@@ -70,16 +90,23 @@ export const listFilterSchema = {
 };
 
 export type CreateItemInput = z.infer<typeof createItemSchema>;
-export type UpdateItemInput = z.infer<typeof updateItemSchema>;
+export type UpdateItemInput = z.infer<typeof updateItemSchema> & { rankLevel?: number | null };
 
-export const toItem = (row: DbRow): CodeListItem => ({
-  id: row.id,
-  code: row.code,
-  name: row.name,
-  sortOrder: row.sort_order,
-  isActive: row.is_active === 1,
-  deleted: row.deleted_at !== null && row.deleted_at !== undefined,
-});
+export const toItem = (row: DbRow): CodeListItem => {
+  const item: CodeListItem = {
+    id: row.id,
+    code: row.code,
+    name: row.name,
+    sortOrder: row.sort_order,
+    isActive: row.is_active === 1,
+    deleted: row.deleted_at !== null && row.deleted_at !== undefined,
+  };
+  if (row.rank_level !== undefined) {
+    item.rankLevel = row.rank_level;
+    item.isSystem = isSystemLookupRow(row);
+  }
+  return item;
+};
 
 const nowIso = (): string => new Date().toISOString();
 
@@ -90,7 +117,8 @@ function scopeCondition(scope: ScopeValues): RawBuilder<unknown> {
 
 /** Dữ liệu ghi nhật ký của một dòng (kèm các cột phạm vi như `type`, `unitId`). */
 export function auditViewOf(row: DbRow, extra: AuditData = {}): AuditData {
-  return { code: row.code, name: row.name, sortOrder: row.sort_order, isActive: row.is_active === 1, ...extra };
+  const rank = row.type === 'POSITION' ? { rankLevel: row.rank_level ?? null } : {};
+  return { code: row.code, name: row.name, sortOrder: row.sort_order, isActive: row.is_active === 1, ...rank, ...extra };
 }
 
 export interface ListOptions {
@@ -172,7 +200,7 @@ export async function updateItem(
   actorId: number,
   id: number,
   input: UpdateItemInput,
-  options: { scope?: ScopeValues; auditExtra?: AuditData } = {},
+  options: { scope?: ScopeValues; auditExtra?: AuditData; guard?: (before: DbRow) => void } = {},
 ): Promise<CodeListItem> {
   return getDb()
     .transaction()
@@ -182,10 +210,12 @@ export async function updateItem(
         WHERE id = ${id} AND deleted_at IS NULL AND ${scopeCondition(options.scope ?? {})}`.execute(tx);
       if (rows.length === 0) throw notFound('Không tìm thấy hoặc đã bị xóa');
       const before = rows[0];
-      const changes: Record<string, string | number> = { updated_at: nowIso(), updated_by: actorId };
+      options.guard?.(before);
+      const changes: Record<string, string | number | null> = { updated_at: nowIso(), updated_by: actorId };
       if (input.name !== undefined) changes.name = input.name;
       if (input.sortOrder !== undefined) changes.sort_order = input.sortOrder;
       if (input.isActive !== undefined) changes.is_active = input.isActive ? 1 : 0;
+      if (input.rankLevel !== undefined) changes.rank_level = input.rankLevel as number;
       const after = await untyped(tx)
         .updateTable(spec.table)
         .set(changes)
@@ -208,5 +238,12 @@ export async function updateItem(
 export async function countEmployeesUsing(tx: Tx, column: string, id: number): Promise<number> {
   const { rows } = await sql<{ n: number }>`
     SELECT COUNT(*) AS n FROM employees WHERE ${sql.ref(column)} = ${id} AND deleted_at IS NULL`.execute(tx);
+  return rows[0].n;
+}
+
+/** Số mục quy hoạch (chưa xóa) có `column` = id — dùng cho mô tả tác động khi xóa chức vụ/khoa, phòng. */
+export async function countPlanningEntries(tx: Tx, column: 'position_id' | 'department_id', id: number): Promise<number> {
+  const { rows } = await sql<{ n: number }>`
+    SELECT COUNT(*) AS n FROM planning_entries WHERE ${sql.ref(column)} = ${id} AND deleted_at IS NULL`.execute(tx);
   return rows[0].n;
 }

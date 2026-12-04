@@ -20,7 +20,7 @@ export function createDialect(sqlite: Database.Database): SqliteDialect {
 
 /** Lấy giá trị một khóa của cột JSON text, ví dụ jsonExtract('data', 'ngay'). */
 export function jsonExtract(column: string, key: string): RawBuilder<unknown> {
-  if (!/^[a-z0-9_]+$/.test(key)) throw new Error(`Khóa JSON không hợp lệ: ${key}`);
+  if (!/^[A-Za-z0-9_]+$/.test(key)) throw new Error(`Khóa JSON không hợp lệ: ${key}`);
   return sql`json_extract(${sql.ref(column)}, ${'$.' + key})`;
 }
 

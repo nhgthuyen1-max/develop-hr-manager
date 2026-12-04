@@ -95,6 +95,8 @@ export interface LookupItemsTable extends AuditColumns {
   name: string;
   sort_order: Flag;
   is_active: Flag;
+  /** Cấp bậc 1–20 (1 thấp nhất), chỉ dùng cho loại POSITION; NULL = không có cấp. */
+  rank_level: number | null;
 }
 
 export interface FilesTable {
@@ -169,7 +171,7 @@ export interface StaffCodeHistoryTable {
   changed_at: Timestamp;
 }
 
-export type FieldType = 'text' | 'number' | 'date' | 'catalog' | 'checkbox' | 'file';
+export type FieldType = 'text' | 'number' | 'date' | 'catalog' | 'checkbox' | 'file' | 'lookup';
 
 export interface FunctionsTable extends AuditColumns {
   id: Generated<number>;
@@ -205,7 +207,7 @@ export interface FunctionFieldsTable extends AuditColumns {
   sort_order: Flag;
   filterable: Flag;
   show_in_list: Flag;
-  /** JSON text: multiline, maxLength, integer, min, max, catalogId. */
+  /** JSON text: multiline, maxLength, integer, min, max, catalogId, lookupType (kiểu lookup). */
   options: ColumnType<string, string | undefined, string>;
 }
 
@@ -273,6 +275,81 @@ export interface ImportJobsTable {
   finished_at: string | null;
 }
 
+export type ConversionStatus = 'DONE' | 'SKIPPED' | 'NOT_NEEDED' | 'FAILED';
+
+export interface DataConversionsTable {
+  name: string;
+  status: ConversionStatus;
+  /** JSON text: số dòng, legacyFieldKey, lý do. */
+  details: string;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+
+export interface LibraryFilesTable extends AuditColumns {
+  id: Generated<number>;
+  uuid: string;
+  original_name: string;
+  display_name: string | null;
+  mime: string;
+  size: number;
+  sha256: string;
+  search_text: string;
+  version: ColumnType<number, number | undefined, number>;
+}
+
+export type CriterionCode = 'PRO' | 'POLITICAL' | 'MGMT_CERT' | 'EXPERIENCE';
+
+export interface CriteriaSourcesTable {
+  criterion: CriterionCode;
+  function_id: number;
+  field_id: number | null;
+  /** JSON text, chỉ EXPERIENCE: fromFieldId, toFieldId, positionFieldId, typeFieldId?, excludedTypeItemIds. */
+  field_map: string | null;
+  updated_at: Timestamp;
+  updated_by: number | null;
+}
+
+export interface CriteriaItemRanksTable {
+  criterion: CriterionCode;
+  catalog_item_id: number;
+  rank_value: number;
+}
+
+export type CertMode = 'NONE' | 'ANY' | 'SPECIFIC';
+
+export interface PositionStandardsTable {
+  position_id: number;
+  min_pro_item_id: number | null;
+  min_political_item_id: number | null;
+  cert_mode: ColumnType<CertMode, CertMode | undefined, CertMode>;
+  require_lower_experience: Flag;
+  min_lower_years: ColumnType<number, number | undefined, number>;
+  note: string | null;
+  version: ColumnType<number, number | undefined, number>;
+  updated_at: Timestamp;
+  updated_by: number | null;
+}
+
+export interface PositionStandardCertsTable {
+  position_id: number;
+  catalog_item_id: number;
+}
+
+export interface PlanningEntriesTable extends AuditColumns {
+  id: Generated<number>;
+  employee_id: number;
+  /** Vị trí 1–3 trong tối đa 3 mục quy hoạch của một người. */
+  slot: number;
+  position_id: number;
+  department_id: number;
+  term_start_year: number;
+  term_end_year: number;
+  decision_no: string | null;
+  library_file_id: number | null;
+  version: ColumnType<number, number | undefined, number>;
+}
+
 export interface Database {
   users: UsersTable;
   sessions: SessionsTable;
@@ -291,4 +368,11 @@ export interface Database {
   function_records: FunctionRecordsTable;
   record_filter_values: RecordFilterValuesTable;
   import_jobs: ImportJobsTable;
+  data_conversions: DataConversionsTable;
+  library_files: LibraryFilesTable;
+  criteria_sources: CriteriaSourcesTable;
+  criteria_item_ranks: CriteriaItemRanksTable;
+  position_standards: PositionStandardsTable;
+  position_standard_certs: PositionStandardCertsTable;
+  planning_entries: PlanningEntriesTable;
 }

@@ -2,7 +2,7 @@ import { sql } from 'kysely';
 import { normalize } from '../../lib/normalize';
 import type { Tx } from '../../lib/soft-delete';
 import { untyped } from '../../lib/untyped-db';
-import type { AttachedFileInfo, CatalogItemInfo, FieldDef, RecordData } from './dynamic-validator';
+import type { AttachedFileInfo, CatalogItemInfo, FieldDef, LookupItemInfo, RecordData } from './dynamic-validator';
 
 export interface FilterRow {
   field_id: number;
@@ -13,12 +13,13 @@ export interface FilterRow {
 
 const INSERT_CHUNK = 500;
 
-/** Văn bản tìm kiếm không dấu: giá trị text + tên mục danh mục + tên tệp của các trường chưa xóa. */
+/** Văn bản tìm kiếm không dấu: giá trị text + tên mục danh mục (riêng và chung) + tên tệp của các trường chưa xóa. */
 export function buildRecordSearchText(
   fields: readonly FieldDef[],
   data: RecordData,
   items: ReadonlyMap<number, CatalogItemInfo>,
   files: ReadonlyMap<number, AttachedFileInfo>,
+  lookups: ReadonlyMap<number, LookupItemInfo> = new Map(),
 ): string {
   const parts: string[] = [];
   for (const f of fields) {
@@ -26,6 +27,7 @@ export function buildRecordSearchText(
     const value = data[f.key];
     if (f.type === 'text' && typeof value === 'string') parts.push(value);
     else if (f.type === 'catalog' && typeof value === 'number') parts.push(items.get(value)?.name ?? '');
+    else if (f.type === 'lookup' && typeof value === 'number') parts.push(lookups.get(value)?.name ?? '');
     else if (f.type === 'file' && typeof value === 'number') parts.push(files.get(value)?.originalName ?? '');
   }
   return normalize(parts.join(' '));
@@ -35,7 +37,7 @@ export function buildRecordSearchText(
 export function toFilterRow(field: Pick<FieldDef, 'id' | 'type'>, value: unknown): FilterRow | null {
   const row = { field_id: field.id, v_text: null as string | null, v_num: null as number | null, v_date: null as string | null };
   if (field.type === 'text' && typeof value === 'string' && value !== '') row.v_text = normalize(value);
-  else if ((field.type === 'number' || field.type === 'catalog') && typeof value === 'number') row.v_num = value;
+  else if ((field.type === 'number' || field.type === 'catalog' || field.type === 'lookup') && typeof value === 'number') row.v_num = value;
   else if (field.type === 'date' && typeof value === 'string') row.v_date = value;
   else if (field.type === 'checkbox' && typeof value === 'boolean') row.v_num = value ? 1 : 0;
   else return null;

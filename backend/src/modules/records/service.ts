@@ -10,6 +10,7 @@ import {
   AttachedFileInfo,
   CatalogItemInfo,
   FieldDef,
+  LookupItemInfo,
   RecordData,
   ValidatorContext,
 } from './dynamic-validator';
@@ -66,6 +67,17 @@ async function loadItems(tx: Tx, fields: FieldDef[]): Promise<Map<number, Catalo
   return items;
 }
 
+/** Mục danh mục chung thuộc các loại mà trường `lookup` chưa xóa trỏ tới (gồm mục ẩn/xóa để giữ giá trị cũ). */
+async function loadLookups(tx: Tx, fields: FieldDef[]): Promise<Map<number, LookupItemInfo>> {
+  const lookups = new Map<number, LookupItemInfo>();
+  const types = [...new Set(fields.filter((f) => f.type === 'lookup' && !f.deleted).map((f) => f.options.lookupType as string))];
+  if (types.length === 0) return lookups;
+  const { rows } = await sql<DbRow>`
+    SELECT id, type, name, is_active, deleted_at FROM lookup_items WHERE type IN (${sql.join(types)})`.execute(tx);
+  for (const r of rows) lookups.set(r.id, { type: r.type, name: r.name, usable: r.is_active === 1 && r.deleted_at === null });
+  return lookups;
+}
+
 function fileIdsOf(fields: FieldDef[], ...sources: RecordData[]): number[] {
   const ids = new Set<number>();
   for (const f of fields) {
@@ -89,12 +101,18 @@ async function loadFiles(tx: Tx, ids: number[]): Promise<Map<number, AttachedFil
 async function buildContext(tx: Tx, functionId: number, recordId: number | null, input: unknown, existing: RecordData): Promise<ValidatorContext> {
   const fields = await loadFieldDefs(tx, functionId);
   const inputData = typeof input === 'object' && input !== null && !Array.isArray(input) ? (input as RecordData) : {};
-  return { fields, items: await loadItems(tx, fields), files: await loadFiles(tx, fileIdsOf(fields, inputData, existing)), recordId, };
+  return { fields, items: await loadItems(tx, fields), lookups: await loadLookups(tx, fields), files: await loadFiles(tx, fileIdsOf(fields, inputData, existing)), recordId, };
 }
 
-/** Nạp ngữ cảnh kiểm tra của một chức năng để dùng lại cho nhiều bản ghi (nhập Excel). */
-export async function loadRecordContext(tx: Tx, functionId: number): Promise<ValidatorContext> {
-  return buildContext(tx, functionId, null, {}, {});
+/**
+ * Nạp ngữ cảnh kiểm tra của một chức năng để dùng lại cho nhiều bản ghi (nhập Excel, chuyển đổi dữ liệu).
+ * `existing` là dữ liệu các bản ghi sẽ dựng lại `search_text`, để nạp sẵn tên tệp đính kèm của chúng.
+ */
+export async function loadRecordContext(tx: Tx, functionId: number, existing: readonly RecordData[] = []): Promise<ValidatorContext> {
+  const fields = await loadFieldDefs(tx, functionId);
+  const fileIds = new Set<number>();
+  for (const data of existing) for (const id of fileIdsOf(fields, data)) fileIds.add(id);
+  return { fields, items: await loadItems(tx, fields), lookups: await loadLookups(tx, fields), files: await loadFiles(tx, [...fileIds]), recordId: null };
 }
 
 // ---------- ghi ----------
@@ -114,7 +132,7 @@ async function reindex(tx: Tx, ctx: ValidatorContext, row: DbRow, data: RecordDa
 }
 
 const searchTextOf = (ctx: ValidatorContext, data: RecordData): string =>
-  buildRecordSearchText(ctx.fields, data, ctx.items, ctx.files);
+  buildRecordSearchText(ctx.fields, data, ctx.items, ctx.files, ctx.lookups);
 
 export interface CreateRecordOptions {
   /** Phiên nhập Excel sinh ra bản ghi (ghi vào nhật ký). */

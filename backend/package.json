@@ -13,7 +13,8 @@
     "seed": "tsx src/cli.ts seed",
     "seed:demo": "tsx src/cli.ts seed demo",
     "seed:large": "tsx src/cli.ts seed large",
-    "perf": "tsx tests/perf/load.ts"
+    "perf": "tsx tests/perf/load.ts",
+    "perf:planning": "tsx tests/perf/planning-review.ts"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

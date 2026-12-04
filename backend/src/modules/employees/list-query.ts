@@ -114,7 +114,7 @@ function fieldCondition(input: FieldFilterInput): SqlCondition {
     const text = normalize(input.plain);
     if (!text) fail('Giá trị lọc không được rỗng');
     parts.push(sql<boolean>`v.v_text LIKE ${`%${escapeLike(text)}%`} ESCAPE '\\'`);
-  } else if (input.type === 'catalog' && input.plain !== undefined) {
+  } else if ((input.type === 'catalog' || input.type === 'lookup') && input.plain !== undefined) {
     if (!/^\d+$/.test(input.plain)) fail('Mục danh mục không hợp lệ');
     parts.push(sql<boolean>`v.v_num = ${Number(input.plain)}`);
   } else if (input.type === 'checkbox' && input.plain !== undefined) {

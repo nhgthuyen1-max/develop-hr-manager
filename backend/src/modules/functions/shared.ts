@@ -50,5 +50,16 @@ export async function countRecordsUsingItem(tx: Tx, functionId: number, key: str
   return rows[0].n;
 }
 
+/** Số bản ghi chức năng (qua mọi trường `lookup` chưa xóa cùng loại) đang dùng mục danh mục chung `itemId`. */
+export async function countRecordsUsingLookupItem(tx: Tx, lookupType: string, itemId: number): Promise<number> {
+  const { rows: fields } = await sql<{ function_id: number; key: string }>`
+    SELECT ff.function_id, ff.key FROM function_fields ff
+    JOIN functions f ON f.id = ff.function_id AND f.deleted_at IS NULL
+    WHERE ff.deleted_at IS NULL AND ff.type = 'lookup' AND ${jsonExtract('ff.options', 'lookupType')} = ${lookupType}`.execute(tx);
+  let total = 0;
+  for (const field of fields) total += await countRecordsUsingItem(tx, field.function_id, field.key, itemId);
+  return total;
+}
+
 /** 1250 → "1.250" (không phụ thuộc ICU của Node). */
 export const formatCount = (n: number): string => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');

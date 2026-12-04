@@ -1,4 +1,5 @@
 import { createApp } from './app';
+import { runQtctConversion } from './conversions/qtct-chuc-vu';
 import { ConfigError, loadConfigFromProcess } from './config';
 import { closeDb, openDb } from './db/connection';
 import { migrateWithBackup } from './db/migrate-safely';
@@ -26,6 +27,9 @@ async function main(): Promise<void> {
   openDb(config.dbPath);
   const applied = await migrateWithBackup(config, logger);
   if (applied.length > 0) logger.info({ applied }, 'Đã chạy migration');
+
+  // Chuyển đổi dữ liệu một lần (sau khi đã sao lưu + migrate); lỗi chỉ ghi log/trạng thái FAILED, dịch vụ vẫn chạy.
+  await runQtctConversion(logger);
 
   // Trước khi lắng nghe HTTP: dựng lại cổng ghi và xử lý phiên nhập bị dừng đột ngột (PLAN 5.9.4).
   initWriteGate(config);

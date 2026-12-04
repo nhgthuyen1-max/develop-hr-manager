@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 
-export type ColumnKind = 'text' | 'number' | 'date' | 'catalog' | 'checkbox' | 'gender';
+export type ColumnKind = 'text' | 'number' | 'date' | 'catalog' | 'checkbox' | 'gender' | 'lookup';
 
 /** Mục để chọn/ghi ở sheet "Danh mục" (đang hoạt động, chưa xóa). */
 export interface Choice {
@@ -27,6 +27,8 @@ export interface ImportColumn {
   catalogId?: number;
   /** Tên danh mục hiển thị ở sheet "Danh mục". */
   catalogName?: string;
+  /** Loại danh mục chung của trường kiểu `lookup` (đưa vào băm để phát hiện đổi loại). */
+  lookupType?: string;
   choices?: Choice[];
 }
 
@@ -40,6 +42,7 @@ export function definitionHash(columns: readonly ImportColumn[]): string {
   const shape = columns.map((c) => [
     c.key, c.label, c.kind, c.required, c.maxLength ?? null, c.multiline ?? false, c.integer ?? false,
     c.min ?? null, c.max ?? null, c.catalogId ?? null,
+    ...(c.lookupType === undefined ? [] : [c.lookupType]),
   ]);
   return createHash('sha256').update(JSON.stringify(shape)).digest('hex');
 }

@@ -1,7 +1,9 @@
 import { registerFunctionEntities } from '../functions/entity';
 import { registerEmployeeEntity } from '../employees/entity';
 import { registerDepartmentEntity } from '../departments/entity';
+import { registerLibraryEntity } from '../library/entity';
 import { registerLookupEntity } from '../lookups/entity';
+import { registerPlanningEntryEntity } from '../planning/entity';
 import { registerRecordEntity } from '../records/entity';
 import { registerUnitEntity } from '../units/entity';
 
@@ -12,8 +14,10 @@ import { registerUnitEntity } from '../units/entity';
 export function registerBuiltInEntities(): void {
   registerUnitEntity();
   registerDepartmentEntity();
+  registerLibraryEntity();
   registerLookupEntity();
   registerEmployeeEntity();
   registerFunctionEntities();
   registerRecordEntity();
+  registerPlanningEntryEntity();
 }
