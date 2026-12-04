@@ -118,10 +118,12 @@ interface FunctionPlan {
   fields: FieldDef[];
   items: Map<number, CatalogItemInfo>;
   itemIdsByCatalog: Map<number, number[]>;
+  /** Mã mục danh mục chung dùng được theo loại, cho trường kiểu `lookup`. */
+  lookupIds: Map<string, number[]>;
 }
 
 /** Chức năng dùng được cho dữ liệu mẫu: đang bật và không có trường tệp bắt buộc. */
-async function loadFunctionPlans(): Promise<FunctionPlan[]> {
+async function loadFunctionPlans(lookupIds: Map<string, number[]>): Promise<FunctionPlan[]> {
   const plans: FunctionPlan[] = [];
   for (const definition of await listDefinitions({ includeInactive: false })) {
     if (definition.fields.some((f) => f.type === 'file' && f.required)) continue;
@@ -135,7 +137,7 @@ async function loadFunctionPlans(): Promise<FunctionPlan[]> {
     const fields: FieldDef[] = definition.fields.map((f) => ({
       id: f.id, key: f.key, label: f.label, type: f.type, required: f.required, filterable: f.filterable, options: f.options, deleted: false,
     }));
-    plans.push({ definition, fields, items, itemIdsByCatalog });
+    plans.push({ definition, fields, items, itemIdsByCatalog, lookupIds });
   }
   return plans;
 }
@@ -155,6 +157,10 @@ function fieldValue(rng: Rng, field: FieldDef, plan: FunctionPlan): unknown {
     case 'checkbox': return rng.chance(0.3);
     case 'catalog': {
       const ids = plan.itemIdsByCatalog.get(field.options.catalogId as number) ?? [];
+      return ids.length > 0 ? rng.pick(ids) : undefined;
+    }
+    case 'lookup': {
+      const ids = plan.lookupIds.get(field.options.lookupType ?? "") ?? [];
       return ids.length > 0 ? rng.pick(ids) : undefined;
     }
     default: return undefined; // trường tệp không sinh dữ liệu mẫu
@@ -181,7 +187,7 @@ const employeeColumns = ['staff_code', 'search_text', ...EMPLOYEE_FIELDS.map((f)
  */
 export async function seedSampleEmployees(options: SampleOptions): Promise<SampleResult> {
   const org = await ensureOrganization();
-  const plans = await loadFunctionPlans();
+  const plans = await loadFunctionPlans(org.lookups);
   const sqlite = getSqlite();
   const existing = new Set((sqlite.prepare('SELECT staff_code FROM employees').all() as { staff_code: string }[]).map((r) => r.staff_code));
   const usedIds = new Set((sqlite.prepare('SELECT id_number FROM employees WHERE id_number IS NOT NULL').all() as { id_number: string }[]).map((r) => r.id_number));

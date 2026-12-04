@@ -3,6 +3,7 @@ import { migration001Core } from './001_core';
 import { migration002Functions } from './002_functions';
 import { migration003Import } from './003_import';
 import { migration004ListPerformance } from './004_list_performance';
+import { migration005Planning } from './005_planning';
 
 /** Tên migration tăng dần theo thứ tự chữ cái; thêm migration mới vào cuối. */
 const migrations: Record<string, Migration> = {
@@ -10,6 +11,7 @@ const migrations: Record<string, Migration> = {
   '002_functions': migration002Functions,
   '003_import': migration003Import,
   '004_list_performance': migration004ListPerformance,
+  '005_planning': migration005Planning,
 };
 
 const provider: MigrationProvider = {

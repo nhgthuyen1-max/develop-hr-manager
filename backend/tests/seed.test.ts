@@ -5,7 +5,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getDb, getSqlite } from '../src/db/connection';
 import { ADMIN_USERNAME, generatePassword, seedBase } from '../src/db/seed/base';
-import { DEFAULT_FUNCTIONS } from '../src/db/seed/functions';
+import { DEFAULT_FUNCTIONS, PLANNING_FUNCTIONS } from '../src/db/seed/functions';
 import { seedDemo } from '../src/db/seed/demo';
 import { seedLarge } from '../src/db/seed/large';
 import { normalizeStaffCode } from '../src/lib/staff-code';
@@ -60,11 +60,11 @@ describe('B18 seed cơ bản', () => {
     expect(new Set(codes.map((c) => `${c.type}|${c.code}`)).size).toBe(codes.length);
   });
 
-  it('9 chức năng mặc định đúng 5.5: trường, bắt buộc, lọc, danh mục riêng mã in hoa không dấu', async () => {
-    expect(count('functions')).toBe(9);
+  it('9 chức năng mặc định đúng 5.5 (+2 chức năng Quy hoạch): trường, bắt buộc, lọc, danh mục riêng mã in hoa không dấu', async () => {
+    expect(count('functions')).toBe(11);
     const definitions = await listDefinitions({ includeInactive: true });
     expect(definitions.map((d) => d.name)).toEqual([
-      'Trình độ chuyên môn', 'Quá trình công tác', 'Khen thưởng', 'Kỷ luật', 'Tài sản', 'Thu nhập', 'Gia đình', 'Đảng/Đoàn', 'Tập tin đính kèm',
+      'Trình độ chuyên môn', 'Quá trình công tác', 'Khen thưởng', 'Kỷ luật', 'Tài sản', 'Thu nhập', 'Gia đình', 'Đảng/Đoàn', 'Tập tin đính kèm', 'Lý luận chính trị', 'Chứng chỉ bồi dưỡng',
     ]);
     const byCode = new Map(definitions.map((d) => [d.code, d]));
     const degree = byCode.get('trinh_do_chuyen_mon')!;
@@ -77,7 +77,9 @@ describe('B18 seed cơ bản', () => {
     const degreeCodes = degree.catalogs.find((c) => c.name === 'Loại bằng')!.items.map((i) => i.code);
     expect(degreeCodes).toEqual(['TS', 'CKII', 'THS', 'CKI', 'DAIHOC', 'CAODANG', 'TRUNGCAP', 'CHUNGCHI']);
     for (const definition of definitions) {
-      for (const catalog of definition.catalogs) expect(catalog.items.every((i) => /^[A-Z0-9]+$/.test(i.code))).toBe(true);
+      // 2 chức năng Quy hoạch dùng mã theo kế hoạch (SO_CAP, QLNN_CV…), không bị ràng buộc "chỉ chữ và số".
+      const pattern = PLANNING_FUNCTIONS.some((f) => f.code === definition.code) ? /^[A-Z0-9_]+$/ : /^[A-Z0-9]+$/;
+      for (const catalog of definition.catalogs) expect(catalog.items.every((i) => pattern.test(i.code))).toBe(true);
       for (const field of definition.fields.filter((f) => f.type === 'catalog')) {
         expect(definition.catalogs.some((c) => c.id === field.options.catalogId), `${definition.code}.${field.key}`).toBe(true);
       }

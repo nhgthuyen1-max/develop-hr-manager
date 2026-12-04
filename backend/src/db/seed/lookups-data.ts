@@ -24,9 +24,14 @@ const PROVINCES = [
   'Kiên Giang', 'Cần Thơ', 'Hậu Giang', 'Sóc Trăng', 'Bạc Liêu', 'Cà Mau',
 ];
 
+/** Cấp bậc mặc định của chức vụ seed (PLAN-QUY-HOACH Đ4; 1 = thấp nhất), theo mã mục POSITION. */
+export const DEFAULT_POSITION_RANKS: Record<string, number> = {
+  DIEUDUONGTRUONG: 1, KYTHUATVIENTRUONG: 1, PHOTRUONGKHOA: 2, PHOTRUONGPHONG: 2, TRUONGKHOA: 3, TRUONGPHONG: 3, PHOGIAMDOC: 4, GIAMDOC: 5,
+};
+
 /** Danh mục chung mặc định (PLAN A4) theo từng loại; ADMIN sửa/thêm được sau đó. */
 export const LOOKUP_SEED: Record<LookupType, string[]> = {
-  POSITION: ['Giám đốc', 'Phó giám đốc', 'Trưởng khoa', 'Phó trưởng khoa', 'Trưởng phòng', 'Phó trưởng phòng', 'Điều dưỡng trưởng', 'Kỹ thuật viên trưởng', 'Nhân viên'],
+  POSITION: ['Giám đốc', 'Phó giám đốc', 'Trưởng khoa', 'Phó trưởng khoa', 'Trưởng phòng', 'Phó trưởng phòng', 'Điều dưỡng trưởng', 'Kỹ thuật viên trưởng', 'Nhân viên', 'Không'],
   PROFESSIONAL_TITLE: [
     'Bác sĩ cao cấp', 'Bác sĩ chính', 'Bác sĩ', 'Dược sĩ cao cấp', 'Dược sĩ chính', 'Dược sĩ', 'Điều dưỡng hạng II', 'Điều dưỡng hạng III',
     'Điều dưỡng hạng IV', 'Kỹ thuật y hạng II', 'Kỹ thuật y hạng III', 'Kỹ thuật y hạng IV', 'Chuyên viên', 'Kế toán viên', 'Kỹ sư',

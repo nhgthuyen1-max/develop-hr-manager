@@ -101,6 +101,12 @@ function checkFile(field: FieldDef, raw: unknown, ctx: ValidatorContext, unchang
   return { value: raw };
 }
 
+/** Tạm (QH-B01): chỉ nhận mã số nguyên dương; QH-B02 thay bằng kiểm tra đầy đủ theo danh mục chung. */
+function checkLookup(field: FieldDef, raw: unknown): Outcome {
+  if (typeof raw !== 'number' || !Number.isInteger(raw) || raw <= 0) return { error: `${field.label} phải là mã mục danh mục` };
+  return { value: raw };
+}
+
 function checkValue(field: FieldDef, raw: unknown, ctx: ValidatorContext, existing: RecordData): Outcome {
   const unchanged = hasOwn(existing, field.key) && sameValue(existing[field.key], raw);
   switch (field.type) {
@@ -110,6 +116,7 @@ function checkValue(field: FieldDef, raw: unknown, ctx: ValidatorContext, existi
     case 'checkbox': return checkCheckbox(field, raw);
     case 'catalog': return checkCatalog(field, raw, ctx, unchanged);
     case 'file': return checkFile(field, raw, ctx, unchanged);
+    case 'lookup': return checkLookup(field, raw);
   }
 }
 

@@ -2,7 +2,9 @@ import { randomInt } from 'node:crypto';
 import { getDb } from '../connection';
 import { LOOKUP_TYPES } from '../../modules/lookups/types';
 import { hashPassword } from '../../modules/auth/password';
-import { DEFAULT_FUNCTIONS, FunctionSpec, itemOf } from './functions';
+import { DEFAULT_FUNCTIONS, FunctionSpec } from './functions';
+import { insertFunctionSpec } from './function-insert';
+import { applyPlanningDefaults } from './planning-defaults';
 import { codeOf, LOOKUP_SEED } from './lookups-data';
 
 export const ADMIN_USERNAME = 'admin';
@@ -50,7 +52,7 @@ export async function seedLookups(): Promise<number> {
       let code = codeOf(name);
       for (let n = 2; used.has(code); n += 1) code = `${codeOf(name)}${n}`;
       used.add(code);
-      if (!existing.has(`${type}|${code.toLowerCase()}`)) rows.push({ type, code, name, sort_order: index + 1 });
+      if (!existing.has(`${type}|${code.toLowerCase()}`)) rows.push({ type, code, name, sort_order: type === 'POSITION' && code === 'KHONG' ? 0 : index + 1 });
     });
   }
   for (let start = 0; start < rows.length; start += INSERT_CHUNK) {
@@ -60,34 +62,7 @@ export async function seedLookups(): Promise<number> {
 }
 
 async function createFunction(spec: FunctionSpec, sortOrder: number): Promise<void> {
-  await getDb().transaction().execute(async (tx) => {
-    const fn = await tx.insertInto('functions')
-      .values({ code: spec.code, name: spec.name, description: spec.description, sort_order: sortOrder })
-      .returning('id').executeTakeFirstOrThrow();
-    const catalogIds = new Map<string, number>();
-    for (const catalog of spec.catalogs) {
-      const row = await tx.insertInto('function_catalogs').values({ function_id: fn.id, name: catalog.name }).returning('id').executeTakeFirstOrThrow();
-      catalogIds.set(catalog.name, row.id);
-      await tx.insertInto('function_catalog_items')
-        .values(catalog.items.map((item, index) => ({ catalog_id: row.id, sort_order: index + 1, ...itemOf(item) })))
-        .execute();
-    }
-    for (const [index, field] of spec.fields.entries()) {
-      await tx.insertInto('function_fields')
-        .values({
-          function_id: fn.id,
-          key: field.key,
-          label: field.label,
-          type: field.type,
-          required: field.required ? 1 : 0,
-          sort_order: index + 1,
-          filterable: field.filterable ? 1 : 0,
-          show_in_list: index < 4 ? 1 : 0,
-          options: JSON.stringify({ ...field.options, ...(field.catalog ? { catalogId: catalogIds.get(field.catalog) } : {}) }),
-        })
-        .execute();
-    }
-  });
+  await getDb().transaction().execute((tx) => insertFunctionSpec(tx, spec, sortOrder));
 }
 
 /** Thêm chức năng mặc định còn thiếu (theo mã hoặc tên, kể cả đã xóa); chức năng đã có giữ nguyên mọi chỉnh sửa của ADMIN. */
@@ -112,10 +87,11 @@ export interface BaseSeedResult {
   functionsAdded: number;
 }
 
-/** `seed`: admin, danh mục chung, 9 chức năng mặc định — chạy lại không trùng, không ghi đè chỉnh sửa. */
+/** `seed`: admin, danh mục chung, 9 chức năng mặc định + mặc định Quy hoạch (2 chức năng, cấp bậc, nguồn tiêu chí) — chạy lại không trùng, không ghi đè chỉnh sửa. */
 export async function seedBase(): Promise<BaseSeedResult> {
   const adminPassword = await seedAdmin();
   const lookupsAdded = await seedLookups();
   const functionsAdded = await seedFunctions();
+  await getDb().transaction().execute((tx) => applyPlanningDefaults(tx));
   return { adminPassword, lookupsAdded, functionsAdded };
 }

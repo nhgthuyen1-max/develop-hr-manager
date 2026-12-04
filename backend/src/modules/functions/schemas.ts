@@ -85,7 +85,7 @@ const numberOptions = z.object({
 });
 const catalogOptions = z.object({ catalogId: id('Danh mục') });
 
-export type FieldOptions = { multiline?: boolean; maxLength?: number; integer?: boolean; min?: number; max?: number; catalogId?: number };
+export type FieldOptions = { multiline?: boolean; maxLength?: number; integer?: boolean; min?: number; max?: number; catalogId?: number; lookupType?: string };
 
 /** Kiểm tra + chuẩn hóa `options` theo kiểu; trả lỗi dạng { 'options.x': message } nếu sai. */
 export function parseFieldOptions(type: string, raw: Record<string, unknown>): { options: FieldOptions } | { errors: Record<string, string> } {

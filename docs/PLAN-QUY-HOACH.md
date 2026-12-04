@@ -241,9 +241,10 @@ Chạy khi khởi động, **sau** `migrateSafely` (đã tự sao lưu DB vì c�
 Quy ước như PLAN.md mục 6 (1 phiên/task; backend kèm test, `npm test -w backend` xanh mới `[x]`; UI chỉ ghi `docs/UI-SPEC.md`, song song backend; frontend chờ task UI). Ước lượng: S ≤ 2 giờ, M ≈ nửa ngày, L ≈ 1 ngày.
 
 ### 6.1 [BACKEND]
-- [ ] QH-B01 — Migration `005_planning`, kiểu Kysely, seed mặc định
+- [x] QH-B01 — Migration `005_planning`, kiểu Kysely, seed mặc định
   Phụ thuộc: — | Agent: coder | File: `backend/src/db/migrations/{005_planning,index}.ts`, `backend/src/db/schema.ts`, `backend/src/db/seed/{functions,lookups-data}.ts`, `backend/tests/planning-migration.test.ts` | Ước lượng: L
   Xong khi: bảng/index/CHECK mục 2; `function_fields` nhận `type='lookup'`, dữ liệu/index/FK sau dựng lại còn nguyên (đếm dòng, `PRAGMA foreign_key_check` rỗng); slot 4 / trùng slot → lỗi DB; mục `KHONG` có đúng 1 (cả khi DB đã có `KHONG` đã xóa mềm); chạy 2 lần không lỗi; DB cũ có 2 chức năng mới, cấp bậc, nguồn PRO/POLITICAL/MGMT_CERT; cài mới: QTCT có `chuc_vu` lookup bắt buộc + `chuc_danh`.
+  Ghi chú thực hiện: migration chỉ seed mặc định khi DB đã có dữ liệu; cài mới do `seedBase` gọi cùng `applyPlanningDefaults` (`seed/planning-defaults.ts`). 2 chức năng LLCT/Chứng chỉ ở `PLANNING_FUNCTIONS` (không thêm vào `DEFAULT_FUNCTIONS`); `seed.test.ts` cập nhật 9→11 chức năng, `backup-migrate.test.ts` thêm `005_planning`. Thêm tối thiểu ngoài danh sách file: `records/dynamic-validator.ts` (case `lookup` tạm, QH-B02 thay), `functions/schemas.ts` (`lookupType?` trong `FieldOptions`), `seed/sample-data.ts` (sinh giá trị lookup cho demo), `seed/{base,function-insert}.ts`.
 - [ ] QH-B02 — Kiểu trường `lookup`: định nghĩa, validate, bản ghi, tìm, lọc, thống kê, xuất, impact
   Phụ thuộc: QH-B01 | Agent: coder | File: `backend/src/modules/functions/{schemas,fields-service}.ts`, `backend/src/modules/records/{dynamic-validator,service,indexer}.ts`, `backend/src/modules/employees/{list-query,export}.ts`, `backend/src/modules/stats/service.ts`, `backend/src/modules/lookups/entity.ts`, `backend/src/db/dialect.ts`, `backend/tests/field-lookup.test.ts` | Ước lượng: L
   Xong khi: test QH-US2 phần API (tạo trường 201/400, đổi kiểu 409, lưu bản ghi 400/200 với mục ẩn/xóa, `inRecords`, `ff.`, thống kê, xuất tên, impact "N bản ghi chức năng"); test cũ của chức năng động xanh.
