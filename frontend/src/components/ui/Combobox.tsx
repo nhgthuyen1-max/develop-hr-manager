@@ -15,6 +15,8 @@ export interface ComboboxOption {
   isActive?: boolean;
   /** `true` → hiện "(đã xóa)" khi đang được chọn. */
   deleted?: boolean;
+  /** Phụ đề nhỏ sau tên (vd "Cấp 3"). */
+  description?: string;
 }
 
 export interface ComboboxProps {
@@ -171,6 +173,7 @@ export function Combobox({ id, label, options, value, onChange, clearable = true
                 >
                   {option.code && <span className="mr-2 font-mono text-xs text-ink-600">{option.code}</span>}
                   {option.label}
+                  {option.description && <span className="ml-2 text-xs text-ink-600">{option.description}</span>}
                 </li>
               ))
             )}

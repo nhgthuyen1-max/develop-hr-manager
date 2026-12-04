@@ -52,6 +52,7 @@ function fieldSchema(field: FunctionField): z.ZodType {
         if (typeof raw !== 'string' || !isValidDateIso(raw)) fail(`${label} phải là ngày hợp lệ dạng dd/MM/yyyy`);
         break;
       case 'catalog':
+      case 'lookup':
         if (typeof raw !== 'number' || !Number.isInteger(raw)) fail(`${label} phải là mã mục danh mục`);
         break;
       case 'file':
@@ -76,6 +77,7 @@ export function toFormValues(fields: FunctionField[], data: Record<string, unkno
         values[field.key] = stored === true;
         break;
       case 'catalog':
+      case 'lookup':
       case 'file':
         values[field.key] = typeof stored === 'number' ? stored : null;
         break;

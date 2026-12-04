@@ -13,7 +13,7 @@ import { Input } from '../../components/ui/Input';
 import { Pagination } from '../../components/ui/Pagination';
 import { Select } from '../../components/ui/Select';
 import { Table, type TableColumn } from '../../components/ui/Table';
-import { describeFieldFilters, FF_PREFIX, FunctionFilter, type FieldFilterParams } from '../../features/dynamic/FunctionFilter';
+import { describeFieldFilters, FF_PREFIX, FunctionFilter, useLookupNames, type FieldFilterParams } from '../../features/dynamic/FunctionFilter';
 import { cn } from '../../utils/cn';
 import { isoToDisplay } from '../../utils/date';
 import { formatNumber } from '../../utils/format';
@@ -172,7 +172,8 @@ export function EmployeeListPage() {
   const positions = useLookupItems('POSITION');
   const titles = useLookupItems('PROFESSIONAL_TITLE');
 
-  const chips = describeFieldFilters(params, functions.data ?? []);
+  const lookupNames = useLookupNames(functions.data ?? []);
+  const chips = describeFieldFilters(params, functions.data ?? [], lookupNames);
   const status = params.status ?? 'WORKING';
   const filtering =
     chips.length > 0 || FIXED_FILTER_KEYS.some((key) => (key === 'status' ? status !== 'WORKING' : params[key] !== undefined && params[key] !== ''));

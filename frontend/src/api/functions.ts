@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { apiFetch } from './client';
 
-export type FieldType = 'text' | 'number' | 'date' | 'catalog' | 'checkbox' | 'file';
+export type FieldType = 'text' | 'number' | 'date' | 'catalog' | 'lookup' | 'checkbox' | 'file';
 
 export interface FieldOptions {
   multiline?: boolean;
@@ -10,6 +10,8 @@ export interface FieldOptions {
   min?: number;
   max?: number;
   catalogId?: number;
+  /** Kiểu `lookup`: loại danh mục hệ thống (`POSITION`, `PROFESSIONAL_TITLE`…). */
+  lookupType?: string;
 }
 
 export interface FunctionField {

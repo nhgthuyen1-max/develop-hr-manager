@@ -312,7 +312,7 @@ Quy ước như PLAN.md mục 6 (1 phiên/task; backend kèm test, `npm test -w 
 - [x] QH-F01 — API client, kiểu, route, nhóm menu
   Phụ thuộc: QH-U04, QH-B01 | Agent: coder | File: `frontend/src/api/{library,planning,positionStandards,appointment}.ts`, `frontend/src/router.tsx`, `frontend/src/components/layout/Sidebar.tsx` | Ước lượng: S
   Xong khi: route `/planning`, `/planning/pending`, `/appointment/review`, `/library`, `/admin/position-standards` (guard ADMIN) mở được trang khung; test sidebar theo vai trò.
-- [ ] QH-F02 — Trường `lookup` trong bộ dựng động & thiết kế chức năng
+- [x] QH-F02 — Trường `lookup` trong bộ dựng động & thiết kế chức năng
   Phụ thuộc: QH-U01, QH-B02 | Agent: coder | File: `frontend/src/features/dynamic/{FieldInput,FieldDisplay,buildZod,FunctionFilter,RecordFormModal}.tsx`, `frontend/src/api/functions.ts`, `frontend/src/pages/admin/functions/{FieldModal,PreviewTab}.tsx`, `frontend/src/pages/stats/StatsPage.tsx`, test kèm | Ước lượng: M
   Xong khi: tạo trường lookup trên giao diện; tab QTCT chọn chức vụ (bắt buộc) và chức danh bằng Combobox, mục ẩn hiện "(đã ẩn)"; lọc + thống kê theo trường lookup; test động cũ xanh.
 - [ ] QH-F03 — Cấp bậc & mục "Không" trong Danh mục; trạng thái chuyển đổi

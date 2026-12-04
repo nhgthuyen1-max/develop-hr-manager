@@ -7,6 +7,7 @@ import { Input } from '../../components/ui/Input';
 import { NumberInput } from '../../components/ui/NumberInput';
 import { TextArea } from '../../components/ui/TextArea';
 import { textLimit, type FieldValue } from './buildZod';
+import { LookupInput } from './LookupField';
 
 export interface FieldInputProps {
   field: FunctionField;
@@ -33,7 +34,7 @@ const rangeHint = (field: FunctionField): string | undefined => {
 /** Tìm danh mục của một trường `catalog` trong định nghĩa chức năng. */
 export const catalogFor = findCatalog;
 
-/** Ô nhập cho một trường động; 6 kiểu theo UI-SPEC 8.5. */
+/** Ô nhập cho một trường động; 7 kiểu theo UI-SPEC 8.5. */
 export function FieldInput({ field, catalog, value, onChange, onDateValidity, onBlur, error, id, disabled }: FieldInputProps) {
   const common = { id, label: field.label, required: field.required, error };
   switch (field.type) {
@@ -73,6 +74,8 @@ export function FieldInput({ field, catalog, value, onChange, onDateValidity, on
           onChange={(next) => onChange(next === null ? null : Number(next))}
         />
       );
+    case 'lookup':
+      return <LookupInput field={field} id={id} error={error} disabled={disabled} value={typeof value === 'number' ? value : null} onChange={onChange} />;
     case 'checkbox':
       return <Checkbox id={id} label={field.label} required={field.required} checked={value === true} disabled={disabled} error={error} onChange={onChange} />;
     case 'file':
