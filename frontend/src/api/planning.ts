@@ -129,6 +129,18 @@ export function fetchPendingRows(params: PendingRowParams): Promise<PendingPage<
   return apiFetch(`/planning/work-history/pending?${query.toString()}`);
 }
 
+export const usePendingGroups = (params: PendingTextParams, enabled = true) =>
+  useQuery({ queryKey: [...PENDING_QUERY_KEY, 'text', params], queryFn: () => fetchPendingGroups(params), placeholderData: (previous) => previous, retry: false, enabled });
+
+export const usePendingRows = (params: PendingRowParams | null) =>
+  useQuery({
+    queryKey: [...PENDING_QUERY_KEY, 'row', params],
+    queryFn: () => fetchPendingRows(params as PendingRowParams),
+    enabled: params !== null,
+    placeholderData: (previous) => previous,
+    retry: false,
+  });
+
 export interface BulkAssignInput {
   text: string;
   positionId: number;

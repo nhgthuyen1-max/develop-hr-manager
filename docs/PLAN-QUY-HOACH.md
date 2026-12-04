@@ -333,7 +333,7 @@ Quy ước như PLAN.md mục 6 (1 phiên/task; backend kèm test, `npm test -w 
 - [ ] QH-F08 — Trang Rà soát
   Phụ thuộc: QH-U04, QH-B12, QH-F01 | Agent: coder | File: `frontend/src/pages/appointment/{ReviewPage,ReviewTable,CriteriaCell}.tsx`, test kèm | Ước lượng: M
   Xong khi: 2 tab đúng mock A–N; tham số URL; banner dòng chờ có link `/planning/pending`; xuất Excel; cảnh báo chưa có tiêu chuẩn; rỗng/lỗi có thử lại; Mã CBVC mở hồ sơ.
-- [ ] QH-F09 — Trang "Chuẩn hóa chức vụ cũ"
+- [x] QH-F09 — Trang "Chuẩn hóa chức vụ cũ"
   Phụ thuộc: QH-U04, QH-B08, QH-F01 | Agent: coder | File: `frontend/src/pages/planning/PendingWorkHistoryPage.tsx`, test kèm | Ước lượng: S
   Xong khi: 2 chế độ xem, tìm, phân trang; ADMIN gán hàng loạt (xác nhận nêu số dòng; 409 → tải lại + thông báo); USER chỉ xem; khi 0 dòng hiện "Đã chuẩn hóa xong" + gợi ý ADMIN xóa trường "Chức vụ (ghi cũ)".
 - [ ] QH-F10 — Hướng dẫn ADMIN, E2E, kiểm thử cuối
