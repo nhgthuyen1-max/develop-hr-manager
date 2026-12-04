@@ -481,3 +481,55 @@ Ghi chú không tính lỗi: (1) DB đã chuyển đổi bằng bản cũ vẫn 
 Không có bug nào chạm giới hạn 3 lần kiểm, nên KHÔNG có `docs/BLOCKED-*.md`.
 
 **PASS** (không còn Critical/High; CS-L1..L3 mức Low, không chặn).
+
+
+---
+
+# Đợt 2b (commit 7d34d82) — kiểm lần 1/3
+
+Phạm vi: nguồn chứng chỉ lấy từ chức năng "Chứng chỉ quản lý" (`cert-source.ts`, `GET /api/position-standards/cert-source`, migration 007), bỏ thẻ/nguồn MGMT_CERT, trang `/admin/criteria-sources` (PRO/POLITICAL/Kinh nghiệm), sidebar (Thư viện tệp ở phân hệ 3), phân quyền, form chứng chỉ khi chưa có chức năng / danh mục rỗng. Đối chiếu `docs/PLAN-QUY-HOACH.md` mục 10 và `docs/UI-SPEC.md` mục 17.
+
+## 2b-R1. Kết quả chạy thật (Node 22.23)
+| Lệnh | Kết quả |
+|------|---------|
+| `npm run typecheck` | Sạch (backend + frontend) |
+| `npm run lint` | Sạch |
+| `npm test -w backend` | 46 tệp, 704 test xanh (gồm tệp QA mới) |
+| `npm test -w frontend` | 36 tệp, 423 test xanh |
+| `npm run test:e2e` (chạy sau thay đổi cuối, build lại) | 17/17 xanh |
+| Test QA mới `backend/tests/qa-cert-source-2b.test.ts` | 3/3 xanh: chưa đăng nhập 401; GET/PUT `criteria-sources/MGMT_CERT` 404; tên không dấu/hoa thường ("CHUNG CHI quan LY") khớp; mục xóa mềm không hiện; xóa mềm chức năng → `{null,null,[]}`, khôi phục → có lại; tên gần giống ("Chứng chỉ quản lý 2") không nhận nhầm |
+
+## 2b-R2. Migration 007 thử trên DB cũ thật
+Dựng DB bằng mã commit 364f7c3 (`seed demo`: 8 tiêu chuẩn, 8 dòng chứng chỉ, nguồn MGMT_CERT trỏ chức năng id 11 `chung_chi_boi_duong` tên "Chứng chỉ bồi dưỡng", 5 dòng xếp bậc MGMT_CERT), rồi `cli migrate` bằng mã HEAD:
+- Tự sao lưu "premigrate"; chạy `007_cert_from_function`; chạy lại báo "đã ở phiên bản mới nhất".
+- Chức năng 11 đổi tên thành "Chứng chỉ quản lý" (giữ mã); `criteria_sources` còn PRO/POLITICAL/EXPERIENCE; `criteria_item_ranks` còn POLITICAL 4, PRO 7 (MGMT_CERT bị xóa); `position_standards` 8 và `position_standard_certs` 8 giữ nguyên.
+- `foreign_key_check` rỗng, `integrity_check = ok`. `seed demo` chạy lại sau migrate không tạo trùng chức năng.
+- `getCertSource()` trên DB đã migrate trả 5 mục (QLNN..., Khác); `getStandard` vẫn trả đúng nhóm ANY [71,73,74] / ALL [72].
+Kết luận: ĐẠT. Các nhánh khác (nguồn trỏ chức năng khác, đã có tên trùng, tên đã xóa mềm) do `planning-migration.test.ts` phủ (xanh).
+
+## 2b-R3. Đối chiếu trọng tâm
+| Hạng mục | Kết quả |
+|----------|---------|
+| Nguồn chứng chỉ từ chức năng | `findCertSource` chọn chức năng chưa xóa theo `normalize(name)`; ưu tiên trường catalog có nhãn chứa "chứng chỉ", sau đó trường đầu theo `sort_order,id`. Dùng nhất quán ở form (`getCertSource`), kiểm tra khi lưu (`assertCertItems`) và rà soát (`resolveSources`). Chưa có chức năng → PUT 400 theo `certAnyItemIds`/`certAllItemIds`. ĐẠT |
+| `GET /cert-source` | Đứng trước `/:positionId` nên không bị bắt nhầm; mọi vai trò đọc được, chưa đăng nhập 401. ĐẠT |
+| Bỏ MGMT_CERT | `CriterionCode` chỉ còn PRO/POLITICAL/EXPERIENCE; `GET/PUT criteria-sources/MGMT_CERT` 404; hết `SOURCE_IN_USE`; seed không tạo nguồn MGMT_CERT. ĐẠT |
+| Trang `/admin/criteria-sources` | h1 "Nguồn dữ liệu tiêu chí", 3 thẻ, mô tả nói chứng chỉ lấy từ chức năng cùng tên; trang Tiêu chuẩn chức vụ không còn tab; link cũ `?tab=sources` không còn trong mã. ĐẠT |
+| Sidebar / phân quyền | Phân hệ 3 (ADMIN): Chức năng, Danh mục, Nguồn dữ liệu tiêu chí, Thư viện tệp, Tài khoản, Nhật ký, Thùng rác, Hệ thống; USER không thấy Thư viện tệp nhưng `/library` vẫn mở được (theo Đ2b-Q2); `/admin/criteria-sources` nằm trong `RequireAdmin` (USER → /403, có test). ĐẠT |
+| Form chứng chỉ | Chưa có chức năng → banner + link "Tạo ở Chức năng" (`/admin/functions`); danh mục rỗng → câu đúng spec 17.1 + link "Mở chức năng" (`/admin/functions/<id>`); ô khóa. Có test frontend. ĐẠT |
+| Hồi quy | Toàn bộ test xanh, không `it.fails`/skip mới |
+
+## 2b-R4. Danh sách phát hiện
+Không có Critical/High/Medium. "Lần kiểm" = số lần đã kiểm bug đó (tối đa 3).
+
+| ID | Mức | Vị trí | Vấn đề | Cách tái hiện | Gợi ý sửa | Lần kiểm |
+|----|-----|--------|--------|---------------|-----------|----------|
+| 2B-L1 | Low | `backend/src/db/migrations/007_cert_from_function.ts:17-24` (`renameSeedCertFunction`) | Chú thích/ADMIN-GUIDE nói chỉ đổi tên khi chức năng seed "chưa đổi tên", nhưng mã chỉ kiểm `code = chung_chi_boi_duong`, không kiểm tên hiện tại; nếu ADMIN đã tự đổi tên (ví dụ "Chứng chỉ ABC") mà nguồn MGMT_CERT còn trỏ tới đó thì migration vẫn ghi đè tên | DB cũ: đổi tên chức năng mã `chung_chi_boi_duong` thành tên khác rồi `cli migrate` | Thêm điều kiện `normalize(name) === normalize('Chứng chỉ bồi dưỡng')` hoặc sửa chú thích/tài liệu cho khớp hành vi (đổi tên có chủ đích vì nguồn trỏ đúng chức năng đó) | 1/3 |
+| 2B-L2 | Low | `backend/src/modules/planning/cert-source.ts:21-30` | `findCertSource` không kiểm tra danh mục (`function_catalogs.deleted_at`) của trường nguồn; nếu danh mục bị xóa mềm mà trường vẫn còn (hiện bị chặn bởi luồng xóa nên chỉ xảy ra khi dữ liệu lệch), vẫn trả `catalogId` và danh sách mục có thể gồm mục của danh mục đã xóa | Khó tái hiện qua API (xóa danh mục đang được trường dùng bị chặn); chỉ xảy ra khi sửa trực tiếp DB | Join `function_catalogs` chưa xóa, hoặc bỏ qua trường có danh mục đã xóa | 1/3 |
+| 2B-L3 | Low | `frontend/src/api/positionStandards.ts` (`CERT_SOURCE_QUERY_KEY`) cùng `App.tsx:13` (`staleTime: 60_000`) | Khóa query cert-source không bị invalidate khi ADMIN thêm/sửa mục danh mục của chức năng "Chứng chỉ quản lý"; mở lại trang Tiêu chuẩn chức vụ trong vòng 60 giây có thể chưa thấy mục mới/đổi tên (hết sau 60 giây hoặc khi tải lại trang). Chỉ lệch ngắn hạn, không mất dữ liệu | Mở Tiêu chuẩn chức vụ, sang Chức năng thêm mục chứng chỉ, quay lại ngay | Invalidate `CERT_SOURCE_QUERY_KEY` ở các mutation danh mục/chức năng, hoặc đặt `staleTime: 0` cho query này | 1/3 |
+
+Ghi chú không tính lỗi: (1) CS-L1..L3 của đợt 2 vẫn như cũ (Low); (2) chưa kiểm hiển thị thật ở trình duyệt/responsive của trang `/admin/criteria-sources` (jsdom không đo; e2e chỉ Chromium); (3) xóa/ẩn chức năng "Chứng chỉ quản lý" không còn bị chặn (Đ2b-Q4, theo thiết kế): các tiêu chuẩn đã chọn giữ dữ liệu, rà soát trả NO_DATA đúng như PLAN; (4) bản cài cũ dùng chức năng không phải bản seed làm nguồn cần ADMIN tự đổi tên (Đ2b-Q3, đã ghi ADMIN-GUIDE).
+
+## 2b-R5. Kết luận đợt 2b
+Không bug nào chạm giới hạn 3 lần kiểm, nên KHÔNG có `docs/BLOCKED-*.md`.
+
+**PASS** (không còn Critical/High/Medium; 2B-L1..L3 mức Low, không chặn).
