@@ -285,7 +285,7 @@ Quy ước như PLAN.md mục 6 (1 phiên/task; backend kèm test, `npm test -w 
   Phụ thuộc: QH-B05, QH-B09, QH-B10 | Agent: coder | File: `backend/src/modules/appointment/{review,loader,routes}.ts`, `backend/src/app.ts`, `backend/tests/appointment-review.test.ts` | Ước lượng: L
   Xong khi: test hàm thuần mọi nhánh 4.3 (r' bỏ qua "Không"/chức vụ không cấp, dòng chờ → NO_DATA không phải FAIL, PASS kèm cảnh báo, gộp chồng lấn, loại Nghỉ việc, sai ngày, `curHeld`); test API bộ A–N; 400/404/409/401.
   Ghi chú: `getStandard` (QH-B09) dùng lại để trả 404/409 `POSITION_NO_RANK` và DTO tiêu chuẩn; nguồn hỏng chỉ biến tiêu chí tương ứng thành `NO_DATA` (không 500); `warnings.pendingRows/invalidRows` = tổng dòng QTCT chờ/sai ngày của mọi ứng viên đã xét; số năm hiển thị làm tròn 1 chữ số thập phân; mục `entries` của người nhóm 1 chỉ gồm mục (P, D).
-- [ ] QH-B12 — Xuất Excel rà soát
+- [x] QH-B12 — Xuất Excel rà soát
   Phụ thuộc: QH-B11 | Agent: coder | File: `backend/src/modules/appointment/{export,routes}.ts`, `backend/tests/appointment-export.test.ts` | Ước lượng: S
   Xong khi: tên tệp, 2 sheet, cột theo QH-US7, chống công thức, rỗng chỉ tiêu đề.
 - [ ] QH-B13 — Dữ liệu mẫu & đo hiệu năng

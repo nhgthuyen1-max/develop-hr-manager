@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { asyncHandler } from '../../lib/async-handler';
 import { requireAuth } from '../../middleware/auth';
 import { validateQuery } from '../../middleware/validate';
+import { XLSX_MIME } from '../../lib/excel';
+import { buildReviewExport } from './export';
 import { reviewPlanning } from './loader';
 
 const idQuery = (label: string) =>
@@ -24,6 +26,13 @@ export function createAppointmentRouter(): Router {
 
   router.get('/review', validateQuery(reviewQuerySchema), asyncHandler(async (req, res) => {
     res.json(await reviewPlanning(req.query as unknown as ReviewQuery));
+  }));
+
+  router.get('/review/export', validateQuery(reviewQuerySchema), asyncHandler(async (req, res) => {
+    const { buffer, fileName } = await buildReviewExport(req.query as unknown as ReviewQuery);
+    res.attachment(fileName);
+    res.set({ 'Content-Type': XLSX_MIME, 'Cache-Control': 'no-store' });
+    res.send(buffer);
   }));
 
   return router;
