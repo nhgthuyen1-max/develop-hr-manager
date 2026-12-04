@@ -14,7 +14,8 @@ const id = (label: string) => z.number({ error: `${label} là bắt buộc` }).i
 export const catalogSourceSchema = z.object({
   functionId: id('functionId'),
   fieldId: id('fieldId'),
-  ranks: z.array(z.object({ catalogItemId: id('catalogItemId'), rankValue: z.number({ error: 'rankValue là bắt buộc' }).int('Bậc phải là số nguyên').min(1, `Bậc từ 1 đến ${MAX_RANK}`).max(MAX_RANK, `Bậc từ 1 đến ${MAX_RANK}`) }), { error: 'ranks phải là danh sách' }),
+  /** Bắt buộc với PRO/POLITICAL; MGMT_CERT không xếp bậc nên bỏ qua nếu có gửi. */
+  ranks: z.array(z.object({ catalogItemId: id('catalogItemId'), rankValue: z.number({ error: 'rankValue là bắt buộc' }).int('Bậc phải là số nguyên').min(1, `Bậc từ 1 đến ${MAX_RANK}`).max(MAX_RANK, `Bậc từ 1 đến ${MAX_RANK}`) }), { error: 'ranks phải là danh sách' }).optional(),
 });
 
 export const experienceSourceSchema = z.object({
@@ -101,18 +102,42 @@ async function saveSource(tx: Tx, actorId: number, criterion: CriterionCode, val
   return before;
 }
 
+/** Số chức vụ có tiêu chuẩn chọn chứng chỉ không thuộc danh mục `catalogId`. */
+async function positionsUsingOtherCatalog(tx: Tx, catalogId: number): Promise<number> {
+  const rows = await tx.selectFrom('position_standard_certs as c').innerJoin('function_catalog_items as i', 'i.id', 'c.catalog_item_id')
+    .select('c.position_id').where('i.catalog_id', '!=', catalogId).distinct().execute();
+  return rows.length;
+}
+
+/** Đổi nguồn chứng chỉ khi tiêu chuẩn đang chọn chứng chỉ của danh mục khác → 409 `SOURCE_IN_USE`. */
+async function assertCertSourceNotInUse(tx: Tx, newCatalogId: number): Promise<void> {
+  const affected = await positionsUsingOtherCatalog(tx, newCatalogId);
+  if (affected > 0) {
+    throw conflict(`Không đổi được nguồn: ${affected} chức vụ đang chọn chứng chỉ của danh mục hiện tại, hãy bỏ chứng chỉ trong tiêu chuẩn trước`,
+      { criterion: 'MGMT_CERT', positions: affected }, 'SOURCE_IN_USE');
+  }
+}
+
+async function replaceRanks(tx: Tx, criterion: CriterionCode, ranks: { catalogItemId: number; rankValue: number }[]): Promise<void> {
+  await tx.deleteFrom('criteria_item_ranks').where('criterion', '=', criterion).execute();
+  if (ranks.length > 0) {
+    await tx.insertInto('criteria_item_ranks').values(ranks.map((r) => ({ criterion, catalog_item_id: r.catalogItemId, rank_value: r.rankValue }))).execute();
+  }
+}
+
 export async function setCatalogSource(actorId: number, criterion: CriterionCode, input: z.infer<typeof catalogSourceSchema>): Promise<CriterionSourceDto> {
+  const ranked = criterion !== 'MGMT_CERT';
+  if (ranked && input.ranks === undefined) throw badRequest('ranks phải là danh sách', { ranks: 'ranks phải là danh sách' });
   return getDb().transaction().execute(async (tx) => {
     await liveFunction(tx, input.functionId);
     const options = await checkedField(tx, input.functionId, input.fieldId, 'fieldId', 'catalog', 'trường danh mục riêng (catalog)');
-    const itemIds = input.ranks.map((r) => r.catalogItemId);
+    const ranks = ranked ? input.ranks ?? [] : [];
+    const itemIds = ranks.map((r) => r.catalogItemId);
     if (new Set(itemIds).size !== itemIds.length) throw badRequest('Một mục chỉ được xếp bậc một lần', { ranks: 'Mục bị trùng trong danh sách bậc' });
     await assertItemsInCatalog(tx, options.catalogId as number, itemIds, 'ranks');
+    if (!ranked) await assertCertSourceNotInUse(tx, options.catalogId as number);
     const before = await saveSource(tx, actorId, criterion, { functionId: input.functionId, fieldId: input.fieldId, fieldMap: null });
-    await tx.deleteFrom('criteria_item_ranks').where('criterion', '=', criterion).execute();
-    if (input.ranks.length > 0) {
-      await tx.insertInto('criteria_item_ranks').values(input.ranks.map((r) => ({ criterion, catalog_item_id: r.catalogItemId, rank_value: r.rankValue }))).execute();
-    }
+    if (ranked) await replaceRanks(tx, criterion, ranks);
     const after = await loadSource(tx, criterion);
     await audit(tx, { userId: actorId, action: before.functionId === null ? 'CREATE' : 'UPDATE', entity: 'criteriaSource', entityId: null, before: before.functionId === null ? null : auditView(before), after: auditView(after) });
     return after;
