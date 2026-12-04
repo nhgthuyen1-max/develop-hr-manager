@@ -315,7 +315,7 @@ Quy ước như PLAN.md mục 6 (1 phiên/task; backend kèm test, `npm test -w 
 - [x] QH-F02 — Trường `lookup` trong bộ dựng động & thiết kế chức năng
   Phụ thuộc: QH-U01, QH-B02 | Agent: coder | File: `frontend/src/features/dynamic/{FieldInput,FieldDisplay,buildZod,FunctionFilter,RecordFormModal}.tsx`, `frontend/src/api/functions.ts`, `frontend/src/pages/admin/functions/{FieldModal,PreviewTab}.tsx`, `frontend/src/pages/stats/StatsPage.tsx`, test kèm | Ước lượng: M
   Xong khi: tạo trường lookup trên giao diện; tab QTCT chọn chức vụ (bắt buộc) và chức danh bằng Combobox, mục ẩn hiện "(đã ẩn)"; lọc + thống kê theo trường lookup; test động cũ xanh.
-- [ ] QH-F03 — Cấp bậc & mục "Không" trong Danh mục; trạng thái chuyển đổi
+- [x] QH-F03 — Cấp bậc & mục "Không" trong Danh mục; trạng thái chuyển đổi
   Phụ thuộc: QH-U01, QH-B04, QH-B05 | Agent: coder | File: `frontend/src/pages/admin/lookups/{LookupsPage,ItemModal}.tsx`, `frontend/src/api/lookupAdmin.ts`, `frontend/src/pages/admin/system/SystemPage.tsx`, test kèm | Ước lượng: S
   Xong khi: cột/ô Cấp bậc chỉ ở Chức vụ; `KHONG` khóa xóa/ẩn/cấp; `/admin/system` hiện `DONE/SKIPPED/FAILED` + số dòng chờ.
 - [ ] QH-F04 — Thư viện & LibraryPicker
