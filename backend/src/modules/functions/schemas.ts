@@ -1,9 +1,10 @@
 import { z } from 'zod';
+import { LOOKUP_TYPES } from '../lookups/types';
 import { FUNCTION_CODE_PATTERN, FIELD_KEY_PATTERN } from './slug';
 
-export const FIELD_TYPES = ['text', 'number', 'date', 'catalog', 'checkbox', 'file'] as const;
+export const FIELD_TYPES = ['text', 'number', 'date', 'catalog', 'checkbox', 'file', 'lookup'] as const;
 /** Kiểu trường được phép "cho phép lọc" (US-11): không có `file`. */
-export const FILTERABLE_TYPES: ReadonlySet<string> = new Set(['text', 'number', 'date', 'catalog', 'checkbox']);
+export const FILTERABLE_TYPES: ReadonlySet<string> = new Set(['text', 'number', 'date', 'catalog', 'checkbox', 'lookup']);
 export const MAX_FIELDS_PER_FUNCTION = 40;
 export const MAX_FILTERABLE_FIELDS = 8;
 export const TEXT_MAX_SINGLE_LINE = 500;
@@ -84,18 +85,29 @@ const numberOptions = z.object({
   max: z.number({ error: 'max phải là số' }).finite('max phải là số').optional(),
 });
 const catalogOptions = z.object({ catalogId: id('Danh mục') });
+const LOOKUP_TYPE_MESSAGE = 'Trường danh mục hệ thống phải chọn một loại danh mục hợp lệ';
+const lookupOptions = z.strictObject(
+  { lookupType: z.enum(LOOKUP_TYPES.map((t) => t.type) as [string, ...string[]], { error: LOOKUP_TYPE_MESSAGE }) },
+  { error: 'Trường danh mục hệ thống chỉ nhận lookupType' },
+);
 
 export type FieldOptions = { multiline?: boolean; maxLength?: number; integer?: boolean; min?: number; max?: number; catalogId?: number; lookupType?: string };
 
+function optionIssueMessage(type: string, issue: z.core.$ZodIssue): string {
+  if (type === 'catalog' && issue.path[0] === 'catalogId') return 'Trường danh mục phải chọn danh mục của chức năng';
+  if (type === 'lookup' && issue.path.length === 0) return `options không được có ${(issue as { keys?: string[] }).keys?.join(', ') ?? 'khóa lạ'}; chỉ nhận lookupType`;
+  return issue.message;
+}
+
 /** Kiểm tra + chuẩn hóa `options` theo kiểu; trả lỗi dạng { 'options.x': message } nếu sai. */
 export function parseFieldOptions(type: string, raw: Record<string, unknown>): { options: FieldOptions } | { errors: Record<string, string> } {
-  const schema = type === 'text' ? textOptions : type === 'number' ? numberOptions : type === 'catalog' ? catalogOptions : z.object({});
+  const schema = type === 'text' ? textOptions : type === 'number' ? numberOptions : type === 'catalog' ? catalogOptions : type === 'lookup' ? lookupOptions : z.object({});
   const result = schema.safeParse(raw);
   if (!result.success) {
     const errors: Record<string, string> = {};
     for (const issue of result.error.issues) {
       const key = `options${issue.path.length ? `.${issue.path.join('.')}` : ''}`;
-      if (!(key in errors)) errors[key] = type === 'catalog' && issue.path[0] === 'catalogId' ? 'Trường danh mục phải chọn danh mục của chức năng' : issue.message;
+      if (!(key in errors)) errors[key] = optionIssueMessage(type, issue);
     }
     return { errors };
   }
