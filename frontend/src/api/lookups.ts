@@ -10,6 +10,10 @@ export interface CodeItem {
   sortOrder: number;
   isActive: boolean;
   deleted: boolean;
+  /** Cấp bậc 1–20 (chỉ danh mục Chức vụ; `null` = chưa có cấp). */
+  rankLevel?: number | null;
+  /** Mục hệ thống (vd Chức vụ "Không"): không xóa/ẩn/gán cấp. */
+  isSystem?: boolean;
 }
 
 export interface Department extends CodeItem {

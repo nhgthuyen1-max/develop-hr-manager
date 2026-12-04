@@ -19,6 +19,11 @@ import { TrashPage } from './pages/admin/trash/TrashPage';
 import { UsersPage } from './pages/admin/users/UsersPage';
 import { ImportHistoryPage } from './pages/import/ImportHistory';
 import { ImportPage } from './pages/import/ImportPage';
+import { ReviewPage } from './pages/appointment/ReviewPage';
+import { LibraryPage } from './pages/library/LibraryPage';
+import { PendingWorkHistoryPage } from './pages/planning/PendingWorkHistoryPage';
+import { PlanningListPage } from './pages/planning/PlanningListPage';
+import { PositionStandardsPage } from './pages/admin/position-standards/PositionStandardsPage';
 
 /** Cây route theo UI-SPEC 4.1. */
 const appRoutes: RouteObject[] = [
@@ -39,12 +44,17 @@ const appRoutes: RouteObject[] = [
           { path: '/import', element: <ImportPage /> },
           { path: '/import/history', element: <ImportHistoryPage /> },
           { path: '/stats', element: <StatsPage /> },
+          { path: '/planning', element: <PlanningListPage /> },
+          { path: '/planning/pending', element: <PendingWorkHistoryPage /> },
+          { path: '/appointment/review', element: <ReviewPage /> },
+          { path: '/library', element: <LibraryPage /> },
           {
             element: <RequireAdmin />,
             children: [
               { path: '/admin/functions', element: <FunctionListPage /> },
               { path: '/admin/functions/:id', element: <FunctionDetailPage /> },
               { path: '/admin/lookups', element: <LookupsPage /> },
+              { path: '/admin/position-standards', element: <PositionStandardsPage /> },
               { path: '/admin/users', element: <UsersPage /> },
               { path: '/admin/audit', element: <AuditPage /> },
               { path: '/admin/trash', element: <TrashPage /> },

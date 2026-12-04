@@ -309,7 +309,7 @@ Quy ước như PLAN.md mục 6 (1 phiên/task; backend kèm test, `npm test -w 
   Xong khi: sidebar "QUY HOẠCH – BỔ NHIỆM" (Quy hoạch, Rà soát tiêu chuẩn, Thư viện tệp, "Chuẩn hóa chức vụ cũ" có số dòng chờ, ẩn khi 0) + chỗ chừa nhánh 2; `/appointment/review`: chọn chức vụ (hiện cấp) + khoa/phòng, 2 ô tùy chọn, "Rà soát", "Xuất Excel", banner "N dòng Quá trình công tác chưa chọn chức vụ"; tab 1 hai nhóm có số lượng; tab 2 cột từng tiêu chí (biểu tượng + chữ, không chỉ màu) + lý do; cảnh báo chưa khai báo tiêu chuẩn; `/planning/pending`: chế độ "Theo ghi cũ" (chuỗi, số dòng, số người, ADMIN "Gán chức vụ…" có hộp xác nhận nêu số dòng) và "Theo dòng" (link mở tab Quá trình công tác trên hồ sơ).
 
 ### 6.3 [FRONTEND]
-- [ ] QH-F01 — API client, kiểu, route, nhóm menu
+- [x] QH-F01 — API client, kiểu, route, nhóm menu
   Phụ thuộc: QH-U04, QH-B01 | Agent: coder | File: `frontend/src/api/{library,planning,positionStandards,appointment}.ts`, `frontend/src/router.tsx`, `frontend/src/components/layout/Sidebar.tsx` | Ước lượng: S
   Xong khi: route `/planning`, `/planning/pending`, `/appointment/review`, `/library`, `/admin/position-standards` (guard ADMIN) mở được trang khung; test sidebar theo vai trò.
 - [ ] QH-F02 — Trường `lookup` trong bộ dựng động & thiết kế chức năng
