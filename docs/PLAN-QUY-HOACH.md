@@ -265,9 +265,10 @@ Quy ước như PLAN.md mục 6 (1 phiên/task; backend kèm test, `npm test -w 
   Phụ thuộc: QH-B01 | Agent: coder | File: `backend/src/lib/files.ts`, `backend/src/modules/library/{routes,service,entity}.ts`, `backend/src/app.ts`, `backend/tests/library.test.ts` | Ước lượng: M
   Xong khi: test QH-US4 đầy đủ (trùng SHA-256, path traversal trong tên, chữ ký, cỡ, 404/401, xóa 409/xóa mềm/khôi phục, không bị job dọn, có trong sao lưu).
   Ghi chú thực hiện: `lib/files.ts` thêm `StorageKind` (`LIBRARY` → `uploads/library`, quy tắc như tệp đính kèm, `FileRecord.kind` mở rộng); thêm `modules/library/{routes,service,entity}.ts`, đăng ký entity `libraryFile` trong `delete-requests/entities.ts` (xóa 2 bước dùng khung chung `DELETE /api/library/:id`, thùng rác/khôi phục sẵn có; khôi phục khi đã có tệp cùng SHA-256 → 409); PATCH `{displayName|null, version}` (409 `VERSION_CONFLICT`); tải xuống dùng tên hiển thị + đuôi gốc; tải lên trùng thấy cả tệp đã xóa mềm thì tạo mới.
-- [ ] QH-B07 — Nguồn tiêu chí (gồm kinh nghiệm) & chặn xóa nguồn
+- [x] QH-B07 — Nguồn tiêu chí (gồm kinh nghiệm) & chặn xóa nguồn
   Phụ thuộc: QH-B02 | Agent: coder | File: `backend/src/modules/planning/{criteria,routes}.ts`, `backend/src/modules/functions/entity.ts`, `backend/tests/criteria-sources.test.ts` | Ước lượng: M
   Xong khi: test QH-US5 phần nguồn (`position` phải `lookup` POSITION; các lỗi 400; xóa nguồn 409; USER 403; audit).
+  Ghi chú: `ranks` = `[{catalogItemId, rankValue}]` (thay toàn bộ); `GET /planning/criteria-sources[/:criterion]` trả `null` cho nguồn chưa đặt; chặn xóa ở `onDelete` của `function`/`field` (kể cả trường trong `fieldMap`).
 - [ ] QH-B08 — Danh sách dòng chờ & gán hàng loạt
   Phụ thuộc: QH-B05 | Agent: coder | File: `backend/src/modules/planning/{pending,routes}.ts`, `backend/tests/work-history-pending.test.ts` | Ước lượng: M
   Xong khi: test QH-US3 phần chuẩn hóa (`view=text|row`, 409 lệch `expectedCount`, 400 chức vụ ẩn, 403, 503 khi cổng đóng, `version` + 1, audit từng bản ghi, chuỗi biến khỏi danh sách).
