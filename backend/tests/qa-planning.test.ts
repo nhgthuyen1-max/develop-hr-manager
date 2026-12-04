@@ -16,7 +16,7 @@ const POSITIONS = new Map<number, PositionInfo>([
   [POS_DEPUTY, { name: 'Phó trưởng khoa', rankLevel: 2 }],
   [POS_HEAD, { name: 'Trưởng khoa', rankLevel: 3 }],
 ]);
-const STANDARD: StandardRule = { minProItemId: null, minPoliticalItemId: null, certMode: 'NONE', certItemIds: [], requireLowerExperience: true, minLowerYears: 2 };
+const STANDARD: StandardRule = { minProItemId: null, minPoliticalItemId: null, certAnyItemIds: [], certAllItemIds: [], requireLowerExperience: true, minLowerYears: 2 };
 const rules = (standard: Partial<StandardRule> = {}): ReviewRules => ({
   rankLevel: 3, today: '2026-06-01', standard: { ...STANDARD, ...standard },
   pro: { usable: true, ranks: new Map() }, political: { usable: true, ranks: new Map() }, cert: { usable: true, ranks: new Map() },
@@ -109,7 +109,7 @@ describe('QA: API quy hoạch / thư viện / tiêu chuẩn', () => {
 
   it('USER bị 403 ở mọi thao tác ADMIN (rà soát tiêu chuẩn, nguồn, gán hàng loạt, chuyển đổi, đổi tên tệp, cấp bậc)', async () => {
     const file = await user.agent.post('/api/library').attach('file', pdf('qa-403'), 'a.pdf');
-    const std = { minProItemId: null, minPoliticalItemId: null, certMode: 'NONE', certItemIds: [], requireLowerExperience: false, minLowerYears: 0 };
+    const std = { minProItemId: null, minPoliticalItemId: null, certAnyItemIds: [], certAllItemIds: [], requireLowerExperience: false, minLowerYears: 0 };
     const results = await Promise.all([
       user.agent.put(`/api/position-standards/${positionId}`).send(std),
       user.agent.put('/api/planning/criteria-sources/PRO').send({ functionId: 1, fieldId: 1, ranks: [] }),

@@ -1,5 +1,3 @@
-import type { CertMode } from '../../db/schema';
-
 /** Hàm thuần của rà soát tiêu chuẩn quy hoạch (PLAN-QUY-HOACH 4.3, bước 5–6): không đụng DB. */
 
 export type CriterionStatus = 'PASS' | 'FAIL' | 'NO_DATA' | 'NOT_REQUIRED';
@@ -17,8 +15,10 @@ export interface CriterionResult {
 export interface StandardRule {
   minProItemId: number | null;
   minPoliticalItemId: number | null;
-  certMode: CertMode;
-  certItemIds: number[];
+  /** Nhóm 1: có ít nhất 1 mục (rỗng = tắt). */
+  certAnyItemIds: number[];
+  /** Nhóm 2: có đủ mọi mục (rỗng = tắt). */
+  certAllItemIds: number[];
   requireLowerExperience: boolean;
   minLowerYears: number;
 }
@@ -134,17 +134,21 @@ function evaluateLevel(key: 'PRO' | 'POLITICAL', label: string, minItemId: numbe
   return result(key, label, 'FAIL', `${label}: ${nameOf(names, best.id)}, yêu cầu tối thiểu ${nameOf(names, minItemId)}`);
 }
 
+/** Đạt khi (nhóm 1 tắt hoặc có ≥ 1 mục) VÀ (nhóm 2 tắt hoặc có đủ mọi mục); lý do của các nhóm trượt được ghép lại. */
 function evaluateCert(standard: StandardRule, source: CatalogSourceState, held: number[], names: ReadonlyMap<number, string>): CriterionResult {
   const label = CRITERION_LABELS.MGMT_CERT;
-  if (standard.certMode === 'NONE') return result('MGMT_CERT', label, 'NOT_REQUIRED');
+  const { certAnyItemIds: any, certAllItemIds: all } = standard;
+  if (any.length === 0 && all.length === 0) return result('MGMT_CERT', label, 'NOT_REQUIRED');
   if (!source.usable) return result('MGMT_CERT', label, 'NO_DATA', SOURCE_MISSING);
   if (held.length === 0) return result('MGMT_CERT', label, 'NO_DATA', `Chưa có dữ liệu ${label}`);
-  const wanted = standard.certItemIds;
-  const ok = standard.certMode === 'ANY' ? wanted.some((id) => held.includes(id)) : wanted.every((id) => held.includes(id));
-  if (ok) return result('MGMT_CERT', label, 'PASS');
-  const missing = wanted.map((id) => nameOf(names, id)).join(standard.certMode === 'ANY' ? ' hoặc ' : ', ');
-  const having = [...new Set(held)].map((id) => nameOf(names, id)).join(', ');
-  return result('MGMT_CERT', label, 'FAIL', `Thiếu chứng chỉ: ${missing}; đang có: ${having}`);
+  const list = (ids: number[]): string => ids.map((id) => nameOf(names, id)).join(', ');
+  const failures: string[] = [];
+  if (any.length > 0 && !any.some((id) => held.includes(id))) failures.push(`1 trong các chứng chỉ: ${list(any)}`);
+  const missingAll = all.filter((id) => !held.includes(id));
+  if (missingAll.length > 0) failures.push(`chứng chỉ bắt buộc: ${list(missingAll)}`);
+  if (failures.length === 0) return result('MGMT_CERT', label, 'PASS');
+  const reasons = failures.map((f, i) => `${i === 0 ? 'Thiếu' : 'thiếu'} ${f}`).join('; ');
+  return result('MGMT_CERT', label, 'FAIL', `${reasons}; đang có: ${list([...new Set(held)])}`);
 }
 
 interface ExperienceScan {

@@ -13,6 +13,8 @@ const PRO_HIGH = 12;
 const POL_MIN = 21;
 const CERT_A = 31;
 const CERT_B = 32;
+const CERT_C = 33;
+const CERT_D = 34;
 const NOT_PRO = 100;
 const POS_NONE = 1;
 const POS_NO_RANK = 2;
@@ -27,7 +29,7 @@ const POSITIONS = new Map<number, PositionInfo>([
   [POS_HEAD, { name: 'Trưởng khoa', rankLevel: 3 }],
 ]);
 const catalog = (pairs: [number, number][]) => ({ usable: true, ranks: new Map(pairs) });
-const STANDARD: StandardRule = { minProItemId: PRO_MIN, minPoliticalItemId: POL_MIN, certMode: 'ANY', certItemIds: [CERT_A, CERT_B], requireLowerExperience: true, minLowerYears: 2 };
+const STANDARD: StandardRule = { minProItemId: PRO_MIN, minPoliticalItemId: POL_MIN, certAnyItemIds: [CERT_A, CERT_B], certAllItemIds: [], requireLowerExperience: true, minLowerYears: 2 };
 const rules = (over: Partial<ReviewRules> = {}, standard: Partial<StandardRule> = {}): ReviewRules => ({
   rankLevel: 3,
   today: '2026-06-01',
@@ -36,7 +38,7 @@ const rules = (over: Partial<ReviewRules> = {}, standard: Partial<StandardRule> 
   political: catalog([[POL_MIN, 2]]),
   cert: catalog([[CERT_A, 1], [CERT_B, 1]]),
   experience: { usable: true, excludedTypeItemIds: new Set([900]) },
-  itemNames: new Map([[PRO_MIN, 'Đại học'], [PRO_HIGH, 'Thạc sĩ'], [10, 'Cao đẳng'], [POL_MIN, 'Trung cấp'], [CERT_A, 'QLNN'], [CERT_B, 'Quản lý bệnh viện']]),
+  itemNames: new Map([[PRO_MIN, 'Đại học'], [PRO_HIGH, 'Thạc sĩ'], [10, 'Cao đẳng'], [POL_MIN, 'Trung cấp'], [CERT_A, 'QLNN'], [CERT_B, 'Quản lý bệnh viện'], [CERT_C, 'C'], [CERT_D, 'D']]),
   positions: POSITIONS,
   ...over,
 });
@@ -95,19 +97,45 @@ describe('review.ts: chứng chỉ', () => {
   const cert = (certItemIds: number[], standard: Partial<StandardRule>, r: ReviewRules = rules({}, standard)) =>
     evaluateCandidate(facts([row(POS_DEPUTY, '2020-01-01', null)], { certItemIds }), r).criteria.find((c) => c.key === 'MGMT_CERT')!;
 
-  it('NONE → NOT_REQUIRED', () => {
-    expect(cert([], { certMode: 'NONE', certItemIds: [] }).status).toBe('NOT_REQUIRED');
+  const names = new Map([[CERT_A, 'A'], [CERT_B, 'B'], [CERT_C, 'C'], [CERT_D, 'D']]);
+  const both = { certAnyItemIds: [CERT_A, CERT_B], certAllItemIds: [CERT_C, CERT_D] };
+  const bothRules = () => rules({ itemNames: names }, both);
+
+  it('cả 2 nhóm tắt → NOT_REQUIRED', () => {
+    expect(cert([], { certAnyItemIds: [], certAllItemIds: [] }).status).toBe('NOT_REQUIRED');
   });
-  it('ANY: có 1 trong danh sách → PASS; có chứng chỉ khác → FAIL kèm đang có; không có gì → NO_DATA', () => {
+  it('chỉ nhóm 1: có 1 trong danh sách → PASS; chứng chỉ khác → FAIL kèm đang có; không có gì → NO_DATA', () => {
     expect(cert([CERT_B], {}).status).toBe('PASS');
-    const other = rules({ itemNames: new Map([[CERT_A, 'QLNN'], [CERT_B, 'Quản lý bệnh viện'], [33, 'Khác']]) });
-    expect(cert([33], {}, other)).toMatchObject({ status: 'FAIL', reason: 'Thiếu chứng chỉ: QLNN hoặc Quản lý bệnh viện; đang có: Khác' });
+    const other = rules({ itemNames: new Map([[CERT_A, 'QLNN'], [CERT_B, 'Quản lý bệnh viện'], [CERT_C, 'Khác']]) });
+    expect(cert([CERT_C], {}, other)).toMatchObject({ status: 'FAIL', reason: 'Thiếu 1 trong các chứng chỉ: QLNN, Quản lý bệnh viện; đang có: Khác' });
     expect(cert([], {}).status).toBe('NO_DATA');
   });
-  it('SPECIFIC: phải có đúng chứng chỉ', () => {
-    const std = { certMode: 'SPECIFIC' as const, certItemIds: [CERT_A] };
-    expect(cert([CERT_A], std).status).toBe('PASS');
-    expect(cert([CERT_B], std)).toMatchObject({ status: 'FAIL', reason: 'Thiếu chứng chỉ: QLNN; đang có: Quản lý bệnh viện' });
+  it('chỉ nhóm 2: phải có đủ mọi chứng chỉ', () => {
+    const std = { certAnyItemIds: [], certAllItemIds: [CERT_A, CERT_B] };
+    expect(cert([CERT_A, CERT_B], std).status).toBe('PASS');
+    expect(cert([CERT_B], std)).toMatchObject({ status: 'FAIL', reason: 'Thiếu chứng chỉ bắt buộc: QLNN; đang có: Quản lý bệnh viện' });
+  });
+  it('2 nhóm: PASS khi đủ cả hai', () => {
+    expect(cert([CERT_A, CERT_C, CERT_D], both, bothRules()).status).toBe('PASS');
+    expect(cert([CERT_B, CERT_D, CERT_C, 99], both, bothRules()).status).toBe('PASS');
+  });
+  it('2 nhóm: FAIL nhóm 1', () => {
+    expect(cert([CERT_C, CERT_D], both, bothRules())).toMatchObject({ status: 'FAIL', reason: 'Thiếu 1 trong các chứng chỉ: A, B; đang có: C, D' });
+  });
+  it('2 nhóm: FAIL nhóm 2 chỉ nêu mục còn thiếu', () => {
+    expect(cert([CERT_A, CERT_C], both, bothRules())).toMatchObject({ status: 'FAIL', reason: 'Thiếu chứng chỉ bắt buộc: D; đang có: A, C' });
+  });
+  it('2 nhóm: FAIL cả hai thì ghép lý do', () => {
+    expect(cert([CERT_C], both, bothRules())).toMatchObject({
+      status: 'FAIL', reason: 'Thiếu 1 trong các chứng chỉ: A, B; thiếu chứng chỉ bắt buộc: D; đang có: C',
+    });
+  });
+  it('2 nhóm: không có bản ghi nào → NO_DATA', () => {
+    expect(cert([], both, bothRules())).toMatchObject({ status: 'NO_DATA', reason: 'Chưa có dữ liệu Chứng chỉ quản lý' });
+  });
+  it('tên chứng chỉ lấy từ danh mục, không cần có bậc', () => {
+    const unranked = rules({ itemNames: names, cert: { usable: true, ranks: new Map() } }, both);
+    expect(cert([CERT_C], both, unranked).reason).toContain('A, B');
   });
   it('nguồn hỏng → NO_DATA', () => {
     expect(cert([CERT_A], {}, rules({ cert: { usable: false, ranks: new Map() } })).status).toBe('NO_DATA');
@@ -306,7 +334,7 @@ beforeAll(async () => {
     fieldMap: { fromFieldId: from.id, toFieldId: to.id, positionFieldId: position_.id, typeFieldId: type.field.id, excludedTypeItemIds: [item.NGHIVIEC] },
   });
   await put(`/api/position-standards/${pos.TRUONG}`, {
-    minProItemId: item.DH, minPoliticalItemId: item.TC, certMode: 'ANY', certItemIds: [item.C1], requireLowerExperience: true, minLowerYears: 2,
+    minProItemId: item.DH, minPoliticalItemId: item.TC, certAnyItemIds: [item.C1], certAllItemIds: [], requireLowerExperience: true, minLowerYears: 2,
   });
   w = {
     unitId, deptD: await dept('D'), deptE: await dept('E'), typeId, hrFn, qtctFn, pos, item,

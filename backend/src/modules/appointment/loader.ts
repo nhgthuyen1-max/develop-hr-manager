@@ -144,11 +144,19 @@ async function resolveSources(tx: Tx): Promise<ResolvedSources> {
 }
 
 async function loadItemNames(tx: Tx, standard: PositionStandardDto, rules: ResolvedSources['rules']): Promise<Map<number, string>> {
-  const ids = new Set<number>([...(standard.minProItemId ? [standard.minProItemId] : []), ...(standard.minPoliticalItemId ? [standard.minPoliticalItemId] : []), ...standard.certItemIds]);
+  const ids = new Set<number>([...(standard.minProItemId ? [standard.minProItemId] : []), ...(standard.minPoliticalItemId ? [standard.minPoliticalItemId] : []), ...standard.certAnyItemIds, ...standard.certAllItemIds]);
   for (const source of [rules.pro, rules.political, rules.cert]) for (const id of source.ranks.keys()) ids.add(id);
   if (ids.size === 0) return new Map();
   const rows = await tx.selectFrom('function_catalog_items').select(['id', 'name']).where('id', 'in', [...ids]).execute();
   return new Map(rows.map((r) => [r.id, r.name]));
+}
+
+/** Chứng chỉ không còn cần xếp bậc nên tên của mục nhân sự đang có phải được nạp riêng. */
+async function addMissingNames(tx: Tx, names: Map<number, string>, itemIds: number[]): Promise<void> {
+  const missing = [...new Set(itemIds)].filter((id) => !names.has(id));
+  if (missing.length === 0) return;
+  const rows = await tx.selectFrom('function_catalog_items').select(['id', 'name']).where('id', 'in', missing).execute();
+  for (const row of rows) names.set(row.id, row.name);
 }
 
 async function loadCandidateRows(tx: Tx, opts: ReviewOptions, rankLevel: number, year: number): Promise<CandidateRow[]> {
@@ -225,7 +233,7 @@ function experienceRows(sources: ResolvedSources, records: RecordsByFunction, em
 }
 
 const toStandardRule = (s: PositionStandardDto): StandardRule => ({
-  minProItemId: s.minProItemId, minPoliticalItemId: s.minPoliticalItemId, certMode: s.certMode, certItemIds: s.certItemIds,
+  minProItemId: s.minProItemId, minPoliticalItemId: s.minPoliticalItemId, certAnyItemIds: s.certAnyItemIds, certAllItemIds: s.certAllItemIds,
   requireLowerExperience: s.requireLowerExperience, minLowerYears: s.minLowerYears,
 });
 
@@ -248,9 +256,10 @@ export async function reviewPlanning(opts: ReviewOptions): Promise<ReviewResult>
     if (!department) throw notFound('Không tìm thấy khoa/phòng');
     const positions = await loadPositions(tx);
     const sources = await resolveSources(tx);
+    const itemNames = await loadItemNames(tx, standard, sources.rules);
     const rules: ReviewRules = {
       rankLevel: standard.rankLevel, today, standard: standard.configured ? toStandardRule(standard) : null, ...sources.rules,
-      itemNames: await loadItemNames(tx, standard, sources.rules), positions,
+      itemNames, positions,
     };
     const candidates = groupCandidates(await loadCandidateRows(tx, opts, standard.rankLevel, year), opts);
     const functionIds = [...new Set([...Object.values(sources.catalogKeys).map((k) => k.functionId), ...(sources.experience ? [sources.experience.functionId] : [])])];
@@ -261,13 +270,15 @@ export async function reviewPlanning(opts: ReviewOptions): Promise<ReviewResult>
       department, standard, standardConfigured: standard.configured,
       qualified: { sameDepartment: [], equivalentElsewhere: [] }, notQualified: [], warnings: { pendingRows: 0, invalidRows: 0 },
     };
-    for (const c of candidates) {
-      const id = c.row.employee_id;
-      const facts: CandidateFacts = {
-        proItemIds: catalogValues(sources, records, 'PRO', id), politicalItemIds: catalogValues(sources, records, 'POLITICAL', id),
-        certItemIds: catalogValues(sources, records, 'MGMT_CERT', id), currentPositionId: c.row.current_position_id,
-        experienceRows: experienceRows(sources, records, id),
-      };
+    const factsOf = (employeeId: number, currentPositionId: number | null): CandidateFacts => ({
+      proItemIds: catalogValues(sources, records, 'PRO', employeeId), politicalItemIds: catalogValues(sources, records, 'POLITICAL', employeeId),
+      certItemIds: catalogValues(sources, records, 'MGMT_CERT', employeeId), currentPositionId,
+      experienceRows: experienceRows(sources, records, employeeId),
+    });
+    const candidateFacts = candidates.map((c) => factsOf(c.row.employee_id, c.row.current_position_id));
+    await addMissingNames(tx, itemNames, candidateFacts.flatMap((f) => f.certItemIds));
+    for (const [index, c] of candidates.entries()) {
+      const facts = candidateFacts[index];
       const verdict = evaluateCandidate(facts, rules);
       result.warnings.pendingRows += verdict.pendingRows;
       result.warnings.invalidRows += verdict.invalidRows;
