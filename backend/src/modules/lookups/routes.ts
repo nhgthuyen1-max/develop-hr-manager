@@ -2,9 +2,9 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { getDb } from '../../db/connection';
 import { asyncHandler } from '../../lib/async-handler';
-import { createItem, createItemSchema, listFilterSchema, listItems, updateItem, updateItemSchema } from '../../lib/code-list';
-import { notFound } from '../../lib/errors';
-import { loadRow, requireEntity } from '../../lib/soft-delete';
+import { createItem, createItemSchema, listFilterSchema, isSystemLookupRow, listItems, updateItem, updateLookupSchema } from '../../lib/code-list';
+import { badRequest, conflict, notFound } from '../../lib/errors';
+import { DbRow, loadRow, requireEntity } from '../../lib/soft-delete';
 import { currentUser, requireAuth } from '../../middleware/auth';
 import { requireAdmin } from '../../middleware/rbac';
 import { validateBody, validateParams, validateQuery } from '../../middleware/validate';
@@ -23,6 +23,20 @@ const itemParamSchema = z.object({
 function requireType(value: string): LookupType {
   if (!isLookupType(value)) throw notFound('Loại danh mục không tồn tại', { type: value });
   return value;
+}
+
+/** Chặn đổi cấp bậc sai loại và thao tác bị cấm trên mục hệ thống (POSITION/KHONG). */
+function guardUpdate(type: LookupType, input: z.infer<typeof updateLookupSchema>): (before: DbRow) => void {
+  if (input.rankLevel !== undefined && type !== 'POSITION') {
+    throw badRequest('Chỉ chức vụ mới có cấp bậc', { rankLevel: 'Chỉ chức vụ mới có cấp bậc' });
+  }
+  return (before) => {
+    if (!isSystemLookupRow(before)) return;
+    if (typeof input.rankLevel === 'number') {
+      throw badRequest('Mục "Không" không có cấp bậc', { rankLevel: 'Mục "Không" không có cấp bậc' });
+    }
+    if (input.isActive === false) throw conflict('Mục hệ thống, không ẩn được');
+  };
 }
 
 /** Danh mục dùng chung phân loại theo `type`: đọc cho mọi người dùng đăng nhập, ghi và xóa chỉ ADMIN. */
@@ -72,12 +86,13 @@ export function createLookupsRouter(): Router {
     requireAuth(),
     requireAdmin,
     validateParams(itemParamSchema),
-    validateBody(updateItemSchema),
+    validateBody(updateLookupSchema),
     asyncHandler(async (req, res) => {
       const type = requireType(req.params.type);
       const item = await updateItem(LOOKUP_SPEC, currentUser(req).id, Number(req.params.id), req.body, {
         scope: { type },
         auditExtra: { type },
+        guard: guardUpdate(type, req.body),
       });
       res.json(item);
     }),
