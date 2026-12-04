@@ -167,3 +167,21 @@ Backend đã có sẵn (`backend/src/app.ts`): `express.static(frontend/dist)` +
 - Biểu mẫu nhập được tải bằng UI rồi điền bằng ExcelJS (`e2e/support/xlsx.ts`), nhận cột theo mã kỹ thuật ở hàng 2.
 - Trang Hệ thống đọc `?kind=` từ URL (liên kết "Xem bản sao lưu" của trang nhập), giá trị lạ bị bỏ qua; đổi bộ lọc ghi lại vào URL.
 - Backend vẫn chưa có ESLint (`npm run lint` chỉ chạy frontend, nay gồm cả `e2e/`).
+
+## Quy hoạch – Bổ nhiệm (QH-F01 → QH-F10)
+
+Các điểm mở M1–M14 (UI-SPEC 15.18) lấy mặc định khuyến nghị của spec; riêng M10: gán hàng loạt vẫn cho chọn "Không", kèm giải thích.
+
+Lệch/giả định so với spec và backend:
+- Backend không có `GET /library/:id`: dùng `findLibraryItem` (tìm trong danh sách) để tra tên tệp trùng/đổi tên.
+- Tạo chức vụ không nhận `rankLevel`: modal POST tạo rồi PATCH cấp bậc.
+- Tệp thư viện bị mất trên đĩa: `FileStatusLink` hiện "Tệp không còn trên máy chủ" (trạng thái `missing`).
+- Mã lỗi/khóa `details` dùng đúng backend: `PENDING_COUNT_MISMATCH` (`details.actualCount`), `POSITION_NO_RANK`, `PLANNING_LIMIT`, `PLANNING_DUPLICATE`, khóa lỗi `fieldMap.*`, `ranks`, `certItemIds`; 409 `details.criterion` của xóa chức năng/trường đang là nguồn → liên kết "Mở Nguồn tiêu chí" ở hộp xóa 1.
+- Deep link: `?tab=planning`, `?tab=<mã chức năng>&recordId=` (mở sửa bản ghi, hoặc toast nếu đã bị xóa); URL các trang mới lưu bộ lọc (`/planning`, `/planning/pending`, `/appointment/review`, `/admin/position-standards?tab=&positionId=`).
+- `/planning`: "Chỉ còn hiệu lực" bật mặc định; tắt → `activeOnly=0` trên URL, gửi `activeOnly=false`.
+- Chuẩn hóa chức vụ cũ: danh sách chọn "Ghi cũ" ở chế độ Theo dòng lấy tối đa 100 nhóm đầu (backend giới hạn pageSize 100); chuỗi chọn từ URL luôn được giữ.
+- Rà soát: ô tiêu chí ở tab "Chưa đạt" không có `aria-label` ghép trên `<td>` (Table dùng chung không hỗ trợ); icon + chữ ẩn + lý do nằm trong ô nên đọc được theo tiêu đề cột. Chưa làm: thẻ (card) cho < 640px và rút gọn cột "Quy hoạch" 1024–1279.
+- Trang tiêu chuẩn: chưa làm Combobox "Chức vụ" thay danh sách ở < 1280px và nút Lưu dính đáy < 640px.
+- Danh sách bản ghi QTCT mặc định không hiện cột Chức vụ (seed đặt `showInList=false`); hiện trong form sửa.
+- E2E `frontend/e2e/planning.spec.ts` (6 kịch bản) chạy sau `npm run build`: `npx playwright test e2e/planning.spec.ts -w frontend` hoặc `npm run test:e2e`.
+

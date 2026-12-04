@@ -336,7 +336,7 @@ Quy ước như PLAN.md mục 6 (1 phiên/task; backend kèm test, `npm test -w 
 - [x] QH-F09 — Trang "Chuẩn hóa chức vụ cũ"
   Phụ thuộc: QH-U04, QH-B08, QH-F01 | Agent: coder | File: `frontend/src/pages/planning/PendingWorkHistoryPage.tsx`, test kèm | Ước lượng: S
   Xong khi: 2 chế độ xem, tìm, phân trang; ADMIN gán hàng loạt (xác nhận nêu số dòng; 409 → tải lại + thông báo); USER chỉ xem; khi 0 dòng hiện "Đã chuẩn hóa xong" + gợi ý ADMIN xóa trường "Chức vụ (ghi cũ)".
-- [ ] QH-F10 — Hướng dẫn ADMIN, E2E, kiểm thử cuối
+- [x] QH-F10 — Hướng dẫn ADMIN, E2E, kiểm thử cuối
   Phụ thuộc: QH-F02, QH-F03, QH-F06, QH-F07, QH-F08, QH-F09, QH-B03, QH-B13 | Agent: coder | File: `docs/ADMIN-GUIDE.md`, `frontend/e2e/planning.spec.ts` | Ước lượng: S
   Xong khi: ADMIN-GUIDE có: kiểu trường "Danh mục hệ thống", mục "Không", chuyển đổi QTCT (dry-run trước nâng cấp, đọc trạng thái, chuẩn hóa, xóa trường ghi cũ), nhập Excel QTCT bằng mã chức vụ/chức danh, cấp bậc, tiêu chuẩn, nguồn, thư viện, quy hoạch, rà soát; E2E: ADMIN đặt cấp + tiêu chuẩn → USER thêm QTCT (chọn chức vụ) + quy hoạch kèm tệp → rà soát đúng tab; `npm test` 2 workspace + ESLint sạch.
 

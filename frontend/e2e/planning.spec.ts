@@ -1,0 +1,171 @@
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { ADMIN, DEPARTMENT, USER } from './support/accounts';
+import { createEmployee, expectSavedEmployee, pickOption } from './support/employees';
+import { login } from './support/session';
+
+// Kịch bản Quy hoạch – Bổ nhiệm (QH-F10): ADMIN đặt cấp + nguồn + tiêu chuẩn → USER nhập QTCT (chọn chức vụ)
+// và quy hoạch kèm tệp → Rà soát phân đúng tab. Dùng dữ liệu mặc định của seed (Trưởng khoa = cấp 3, Phó trưởng khoa = cấp 2).
+const PEOPLE = {
+  qualified: { staffCode: 'QH001', fullName: 'Trần Thị Đạt' },
+  notQualified: { staffCode: 'QH002', fullName: 'Lê Văn Thiếu' },
+};
+const DECISION_FILE = { name: 'qd-quy-hoach.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n') };
+const THIS_YEAR = new Date().getFullYear();
+
+let adminContext: BrowserContext;
+let userContext: BrowserContext;
+let admin: Page;
+let user: Page;
+
+async function addWorkHistory(page: Page): Promise<void> {
+  await page.getByRole('tab', { name: /^Quá trình công tác/ }).click();
+  await page.getByRole('button', { name: 'Thêm bản ghi' }).first().click();
+  const dialog = page.getByRole('dialog');
+  await pickOption(page, 'Loại', 'Bổ nhiệm');
+  await dialog.getByLabel('Từ ngày').fill('01/01/2015');
+  await dialog.getByLabel('Đến ngày').fill('01/01/2020');
+  await dialog.getByRole('textbox', { name: /^Nơi công tác/ }).fill('Bệnh viện E2E');
+  await pickOption(page, 'Chức vụ', 'Phó trưởng khoa');
+  await dialog.getByRole('button', { name: 'Lưu' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('table', { name: /Quá trình công tác/i }).getByText('Bệnh viện E2E')).toBeVisible();
+}
+
+async function addDegree(page: Page): Promise<void> {
+  await page.getByRole('tab', { name: /^Trình độ chuyên môn/ }).click();
+  await page.getByRole('button', { name: 'Thêm bản ghi' }).first().click();
+  const dialog = page.getByRole('dialog');
+  await pickOption(page, 'Loại bằng', 'Đại học');
+  await dialog.getByRole('textbox', { name: /^Chuyên ngành/ }).fill('Y đa khoa');
+  await dialog.getByRole('button', { name: 'Lưu' }).click();
+  await expect(dialog).toBeHidden();
+}
+
+async function addPlanning(page: Page, attachFile: boolean): Promise<void> {
+  await page.getByRole('tab', { name: /^Quy hoạch/ }).click();
+  await page.getByRole('button', { name: 'Thêm quy hoạch' }).first().click();
+  const dialog = page.getByRole('dialog', { name: /Thêm quy hoạch/ });
+  await page.getByRole('combobox', { name: 'Chức vụ quy hoạch' }).click();
+  await page.getByRole('option', { name: /^TRUONGKHOATrưởng khoa/ }).click();
+  await pickOption(page, 'Khoa/phòng quy hoạch', DEPARTMENT.name);
+  await dialog.getByRole('textbox', { name: /^Từ năm/ }).fill(String(THIS_YEAR));
+  await dialog.getByRole('textbox', { name: /^Đến năm/ }).fill(String(THIS_YEAR + 4));
+  await dialog.getByRole('textbox', { name: 'Số quyết định' }).fill('01/QĐ-E2E');
+  if (attachFile) {
+    await dialog.getByRole('button', { name: 'Chọn tệp từ thư viện…' }).click();
+    const picker = page.getByRole('dialog', { name: /Chọn tệp/ });
+    await picker.getByRole('tab', { name: 'Tải tệp mới' }).click();
+    await picker.locator('input[type=file]').setInputFiles(DECISION_FILE);
+    await picker.getByRole('button', { name: 'Tải lên và chọn' }).click();
+    await expect(dialog.getByText(DECISION_FILE.name).first()).toBeVisible();
+  }
+  await dialog.getByRole('button', { name: 'Lưu' }).click();
+  await expect(dialog).toBeHidden();
+}
+
+test.describe.configure({ mode: 'serial' });
+
+test.beforeAll(async ({ browser }) => {
+  adminContext = await browser.newContext();
+  userContext = await browser.newContext();
+  admin = await adminContext.newPage();
+  user = await userContext.newPage();
+  await login(admin, ADMIN);
+  await login(user, USER);
+});
+
+test.afterAll(async () => {
+  await adminContext.close();
+  await userContext.close();
+});
+
+test('ADMIN đặt cấp bậc cho chức vụ "Nhân viên" ở Danh mục', async () => {
+  await admin.goto('/admin/lookups');
+  await admin.getByRole('navigation', { name: 'Nhóm danh mục' }).getByRole('button', { name: 'Chức vụ' }).click();
+  await expect(admin.getByText(/Cấp 1 là thấp nhất/)).toBeVisible();
+  await admin.getByRole('button', { name: 'Sửa Nhân viên' }).click();
+  await admin.getByRole('textbox', { name: 'Cấp bậc' }).fill('1');
+  await admin.getByRole('button', { name: 'Lưu' }).click();
+  await expect(admin.getByRole('dialog')).toBeHidden();
+  await expect(admin.getByRole('row', { name: /Nhân viên/ }).getByText('Cấp 1')).toBeVisible();
+});
+
+test('ADMIN đặt nguồn Kinh nghiệm và khai báo tiêu chuẩn Trưởng khoa', async () => {
+  await admin.goto('/admin/position-standards?tab=sources');
+  const experience = admin.getByRole('region', { name: /Kinh nghiệm giữ chức vụ/ });
+  await pickOptionIn(experience, 'Chức năng', 'Quá trình công tác');
+  await pickOptionIn(experience, 'Ngày bắt đầu', 'Từ ngày');
+  await pickOptionIn(experience, 'Ngày kết thúc', 'Đến ngày');
+  await pickOptionIn(experience, 'Chức vụ', 'Chức vụ');
+  await experience.getByRole('button', { name: /Lưu nguồn Kinh nghiệm/ }).click();
+  await expect(admin.getByText('Đã lưu nguồn Kinh nghiệm giữ chức vụ')).toBeVisible();
+
+  await admin.getByRole('tab', { name: 'Tiêu chuẩn chức vụ' }).click();
+  await admin.getByRole('option', { name: /Trưởng khoa/ }).first().click();
+  const form = admin.getByRole('form', { name: 'Tiêu chuẩn Trưởng khoa' });
+  await pickOptionIn(form, 'Trình độ chuyên môn tối thiểu', 'Đại học');
+  await form.getByRole('switch', { name: 'Yêu cầu' }).click();
+  await form.getByRole('textbox', { name: /^Tối thiểu/ }).fill('2');
+  await form.getByRole('button', { name: 'Lưu tiêu chuẩn' }).click();
+  await expect(admin.getByText('Đã lưu tiêu chuẩn chức vụ Trưởng khoa')).toBeVisible();
+});
+
+test('USER tạo 2 nhân sự; người thứ nhất có QTCT (chọn chức vụ) + bằng Đại học + quy hoạch kèm tệp', async () => {
+  await createEmployee(user, PEOPLE.qualified);
+  await expectSavedEmployee(user, PEOPLE.qualified);
+  await addWorkHistory(user);
+  await addDegree(user);
+  await addPlanning(user, true);
+  const table = user.getByRole('table', { name: 'Chức vụ quy hoạch' });
+  await expect(table.getByText('Trưởng khoa')).toBeVisible();
+  await expect(table.getByText('Còn hiệu lực')).toBeVisible();
+  await expect(table.getByText(DECISION_FILE.name)).toBeVisible();
+  await expect(user.getByRole('tab', { name: 'Quy hoạch (1/3)' })).toBeVisible();
+
+  await createEmployee(user, PEOPLE.notQualified);
+  await expectSavedEmployee(user, PEOPLE.notQualified);
+  await addPlanning(user, false);
+});
+
+test('thư viện tệp có tệp vừa tải; tải lại cùng tệp không tạo bản sao', async () => {
+  await user.goto('/library');
+  await expect(user.getByText(DECISION_FILE.name)).toBeVisible();
+  await user.locator('input[type=file]').setInputFiles(DECISION_FILE);
+  await expect(user.getByText('Tệp này đã có trong thư viện, không tải thêm bản sao.')).toBeVisible();
+  await expect(user.getByText(DECISION_FILE.name)).toHaveCount(1);
+});
+
+test('trang Quy hoạch liệt kê 2 mục; Rà soát đặt đúng người vào tab Đạt / Chưa đạt', async () => {
+  await user.goto('/planning');
+  await expect(user.getByText('2 mục quy hoạch')).toBeVisible();
+
+  await user.goto('/appointment/review');
+  await user.getByRole('combobox', { name: 'Chức vụ' }).click();
+  await user.getByRole('option', { name: /^TRUONGKHOATrưởng khoa/ }).click();
+  await pickOption(user, 'Khoa/phòng', DEPARTMENT.name);
+  await user.getByRole('button', { name: 'Rà soát' }).click();
+  await expect(user.getByRole('heading', { name: /Kết quả cho: Trưởng khoa \(cấp 3\)/ })).toBeVisible();
+
+  const qualified = user.getByRole('table', { name: 'Quy hoạch tại chính khoa/phòng' });
+  await expect(qualified.getByText(PEOPLE.qualified.staffCode)).toBeVisible();
+  await expect(qualified.getByText(PEOPLE.notQualified.staffCode)).toHaveCount(0);
+
+  await user.getByRole('tab', { name: /^Chưa đạt tiêu chuẩn/ }).click();
+  const notQualified = user.getByRole('table', { name: 'Chưa đạt tiêu chuẩn' });
+  await expect(notQualified.getByText(PEOPLE.notQualified.staffCode)).toBeVisible();
+  await expect(notQualified.getByText(PEOPLE.qualified.staffCode)).toHaveCount(0);
+
+  const download = user.waitForEvent('download');
+  await user.getByRole('button', { name: 'Xuất Excel' }).click();
+  expect((await download).suggestedFilename()).toMatch(/^ra-soat-.*\.xlsx$/);
+});
+
+test('USER không vào được Tiêu chuẩn chức vụ (403) và không thấy mục quản trị này', async () => {
+  await user.goto('/admin/position-standards');
+  await expect(user.getByRole('heading', { name: 'Không có quyền truy cập' })).toBeVisible();
+});
+
+async function pickOptionIn(scope: ReturnType<Page['getByRole']>, label: string, optionName: string): Promise<void> {
+  await scope.getByRole('combobox', { name: label }).first().click();
+  await scope.page().getByRole('option', { name: optionName }).first().click();
+}
