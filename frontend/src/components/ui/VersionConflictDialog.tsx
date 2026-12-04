@@ -2,8 +2,8 @@ import { Button } from './Button';
 import { Modal } from './Modal';
 
 interface VersionConflictDialogProps {
-  /** "hồ sơ" hoặc "bản ghi" — dùng trong tiêu đề và nút. */
-  subject: 'hồ sơ' | 'bản ghi';
+  /** Đối tượng bị sửa (chữ thường) — dùng trong tiêu đề và nút: "hồ sơ", "bản ghi", "tệp", "mục quy hoạch", "tiêu chuẩn". */
+  subject: 'hồ sơ' | 'bản ghi' | 'tệp' | 'mục quy hoạch' | 'tiêu chuẩn';
   onReload: () => void;
   onKeep: () => void;
   busy?: boolean;
@@ -13,7 +13,7 @@ interface VersionConflictDialogProps {
 export function VersionConflictDialog({ subject, onReload, onKeep, busy }: VersionConflictDialogProps) {
   return (
     <Modal
-      title={`${subject === 'hồ sơ' ? 'Hồ sơ' : 'Bản ghi'} đã được người khác cập nhật`}
+      title={`${subject.charAt(0).toUpperCase()}${subject.slice(1)} đã được người khác cập nhật`}
       size="sm"
       role="alertdialog"
       onClose={onKeep}

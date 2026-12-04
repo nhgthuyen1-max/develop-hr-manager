@@ -31,6 +31,11 @@ export const ENTITY_LABEL: Record<string, string> = {
   user: 'Tài khoản',
   import: 'Phiên nhập',
   backup: 'Sao lưu',
+  libraryFile: 'Tệp thư viện',
+  planningEntry: 'Mục quy hoạch',
+  criteriaSource: 'Nguồn tiêu chí',
+  positionStandard: 'Tiêu chuẩn chức vụ',
+  dataConversion: 'Chuyển đổi dữ liệu',
 };
 
 /** Khóa JSON của nhật ký → nhãn tiếng Việt hay gặp (khóa khác hiện nguyên). */

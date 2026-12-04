@@ -66,3 +66,20 @@ export async function downloadLibraryFile(id: number, fallbackName = 'tep-thu-vi
   const { blob, fileName } = await downloadBlob(`/library/${id}/download`);
   saveBlob(blob, fileName ?? fallbackName);
 }
+
+const FIND_PAGE_SIZE = 100;
+const FIND_MAX_PAGES = 20;
+
+/**
+ * Tìm một mục theo id bằng cách duyệt các trang (backend chưa có `GET /library/:id`; `POST /library` trùng tệp chỉ trả `id`).
+ * Dừng sau `FIND_MAX_PAGES` trang; không thấy → `null`.
+ */
+export async function findLibraryItem(id: number): Promise<LibraryItem | null> {
+  for (let page = 1; page <= FIND_MAX_PAGES; page += 1) {
+    const result = await fetchLibrary({ page, pageSize: FIND_PAGE_SIZE });
+    const found = result.data.find((item) => item.id === id);
+    if (found) return found;
+    if (page * FIND_PAGE_SIZE >= result.total) return null;
+  }
+  return null;
+}

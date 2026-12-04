@@ -10,7 +10,9 @@ export type DeleteEntity =
   | 'catalogItem'
   | 'lookup'
   | 'unit'
-  | 'department';
+  | 'department'
+  | 'libraryFile'
+  | 'planningEntry';
 
 export interface DeleteRequestResult {
   token: string;
@@ -34,6 +36,8 @@ const ROUTE_PREFIX: Record<Exclude<DeleteEntity, 'lookup'>, string> = {
   catalogItem: '/catalog-items',
   unit: '/units',
   department: '/departments',
+  libraryFile: '/library',
+  planningEntry: '/planning-entries',
 };
 
 /** Đường dẫn DELETE của bước 2 theo entity (khớp backend `routePath`). */
