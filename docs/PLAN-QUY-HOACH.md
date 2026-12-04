@@ -327,7 +327,7 @@ Quy ước như PLAN.md mục 6 (1 phiên/task; backend kèm test, `npm test -w 
 - [x] QH-F06 — Trang `/planning`
   Phụ thuộc: QH-F05 | Agent: coder | File: `frontend/src/pages/planning/PlanningListPage.tsx`, test kèm | Ước lượng: S
   Xong khi: lọc đơn vị/khoa/chức vụ/còn hiệu lực, phân trang, thêm theo Mã CBVC (dùng lại modal), bộ lọc trên URL; rỗng/lỗi theo mẫu.
-- [ ] QH-F07 — Tiêu chuẩn chức vụ & Nguồn tiêu chí
+- [x] QH-F07 — Tiêu chuẩn chức vụ & Nguồn tiêu chí
   Phụ thuộc: QH-U02, QH-B07, QH-B09, QH-F01 | Agent: coder | File: `frontend/src/pages/admin/position-standards/{PositionStandardsPage,StandardForm,CriteriaSourcesTab,ExperienceSourceForm}.tsx`, test kèm | Ước lượng: M
   Xong khi: khai báo 4 tiêu chí; radio chứng chỉ đúng kiểu chọn; mục chưa xếp bậc không chọn được; nguồn kinh nghiệm chỉ cho chọn trường đúng kiểu (date / lookup POSITION / catalog); USER → `/403`.
 - [ ] QH-F08 — Trang Rà soát
