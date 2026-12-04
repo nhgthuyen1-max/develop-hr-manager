@@ -161,7 +161,7 @@ describe('guard', () => {
     expect(await screen.findByRole('heading', { name: 'Tài khoản' })).toBeInTheDocument();
     const nav = screen.getByRole('navigation', { name: 'Menu chính' });
     expect(within(nav).getByText('QUẢN TRỊ PHẦN MỀM')).toBeInTheDocument();
-    expect(within(nav).getAllByRole('link')).toHaveLength(13);
+    expect(within(nav).getAllByRole('link')).toHaveLength(14);
     expect(await screen.findByText('Phiên bản 0.1.0')).toBeInTheDocument();
   });
 

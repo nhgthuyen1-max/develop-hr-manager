@@ -51,11 +51,11 @@ afterAll(async () => {
 });
 
 describe('QH-US5 nguồn tiêu chí: đọc', () => {
-  it('mọi vai trò đọc được 4 nguồn; nguồn chưa đặt trả null', async () => {
+  it('mọi vai trò đọc được 3 nguồn (không còn MGMT_CERT); nguồn chưa đặt trả null', async () => {
     const res = await user.agent.get('/api/planning/criteria-sources');
     expect(res.status).toBe(200);
     const byCode = Object.fromEntries(res.body.data.map((c: { criterion: string }) => [c.criterion, c]));
-    expect(Object.keys(byCode).sort()).toEqual(['EXPERIENCE', 'MGMT_CERT', 'POLITICAL', 'PRO']);
+    expect(Object.keys(byCode).sort()).toEqual(['EXPERIENCE', 'POLITICAL', 'PRO']);
     expect(byCode.EXPERIENCE).toMatchObject({ functionId: null, fieldId: null, ranks: [] });
     expect(byCode.EXPERIENCE.fieldMap).toBeNull();
     expect((await user.agent.get('/api/planning/criteria-sources/PRO')).status).toBe(200);
@@ -63,7 +63,7 @@ describe('QH-US5 nguồn tiêu chí: đọc', () => {
   });
 });
 
-describe('QH-US5 nguồn danh mục (PRO/POLITICAL/MGMT_CERT)', () => {
+describe('QH-US5 nguồn danh mục (PRO/POLITICAL)', () => {
   const body = (over: Record<string, unknown> = {}) => ({
     functionId: s.fnId, fieldId: s.catField, ranks: [{ catalogItemId: s.items[0], rankValue: 1 }, { catalogItemId: s.items[1], rankValue: 2 }], ...over,
   });
@@ -138,61 +138,17 @@ describe('QH-US5 nguồn kinh nghiệm', () => {
   });
 });
 
-describe('CS-B03 nguồn MGMT_CERT không cần xếp bậc', () => {
-  const certBody = (over: Record<string, unknown> = {}) => ({ functionId: s.fnId, fieldId: s.catField, ...over });
-  let positionId: number;
-  let otherField: number;
-
-  beforeAll(async () => {
-    positionId = (await getDb().insertInto('lookup_items').values({ type: 'POSITION', code: 'B03_POS', name: 'CV B03', rank_level: 2 }).returning('id').executeTakeFirstOrThrow()).id;
-    const otherCatalog = (await post(`/api/functions/${s.otherFnId}/catalogs`, { name: 'Chứng chỉ khác' })).id;
-    await post(`/api/catalogs/${otherCatalog}/items`, { code: 'OC', name: 'OC' });
-    otherField = (await field(s.otherFnId, 'Chứng chỉ khác', 'catalog', { catalogId: otherCatalog })).id;
-  });
-
-  const saveStandard = (certAllItemIds: number[]) =>
-    admin.agent.put(`/api/position-standards/${positionId}`).send({
-      minProItemId: null, minPoliticalItemId: null, certAnyItemIds: [], certAllItemIds, requireLowerExperience: false, minLowerYears: 0,
-    });
-
-  it('PUT không có ranks → 200, không tạo bậc; có gửi ranks thì bỏ qua', async () => {
-    const res = await put(admin.agent, 'MGMT_CERT', certBody());
-    expect(res.status, res.text).toBe(200);
-    expect(res.body).toMatchObject({ criterion: 'MGMT_CERT', functionId: s.fnId, fieldId: s.catField, ranks: [] });
-    const ignored = await put(admin.agent, 'MGMT_CERT', certBody({ ranks: [{ catalogItemId: s.items[0], rankValue: 3 }] }));
-    expect(ignored.status, ignored.text).toBe(200);
-    expect(ignored.body.ranks).toEqual([]);
-    expect((await user.agent.get('/api/planning/criteria-sources/MGMT_CERT')).body.ranks).toEqual([]);
-  });
-
-  it('PRO/POLITICAL vẫn bắt buộc ranks', async () => {
-    expect((await put(admin.agent, 'PRO', certBody())).status).toBe(400);
-    expect((await put(admin.agent, 'POLITICAL', certBody())).status).toBe(400);
-  });
-
-  it('đổi sang trường của danh mục khác khi tiêu chuẩn đang chọn chứng chỉ → 409 SOURCE_IN_USE, không đổi gì', async () => {
-    expect((await saveStandard([s.items[1]])).status).toBe(200);
-    const res = await put(admin.agent, 'MGMT_CERT', { functionId: s.otherFnId, fieldId: otherField });
-    expect(res.status).toBe(409);
-    expect(res.body.error.code).toBe('SOURCE_IN_USE');
-    expect(res.body.error.message).toContain('1 chức vụ');
-    expect(res.body.error.details).toMatchObject({ positions: 1 });
-    expect((await user.agent.get('/api/planning/criteria-sources/MGMT_CERT')).body).toMatchObject({ functionId: s.fnId, fieldId: s.catField });
-    expect((await put(admin.agent, 'MGMT_CERT', certBody())).status).toBe(200);
-  });
-
-  it('bỏ chứng chỉ khỏi tiêu chuẩn thì đổi nguồn được', async () => {
-    expect((await saveStandard([])).status).toBe(200);
-    const res = await put(admin.agent, 'MGMT_CERT', { functionId: s.otherFnId, fieldId: otherField });
-    expect(res.status, res.text).toBe(200);
-    expect(res.body).toMatchObject({ functionId: s.otherFnId, fieldId: otherField });
-    expect((await put(admin.agent, 'MGMT_CERT', certBody())).status).toBe(200);
+describe('Đợt 2b: chứng chỉ quản lý không còn nguồn cấu hình', () => {
+  it('MGMT_CERT không đọc/ghi được qua API (404); PRO/POLITICAL vẫn bắt buộc ranks', async () => {
+    expect((await user.agent.get('/api/planning/criteria-sources/MGMT_CERT')).status).toBe(404);
+    expect((await put(admin.agent, 'MGMT_CERT', { functionId: s.fnId, fieldId: s.catField })).status).toBe(404);
+    expect((await put(admin.agent, 'PRO', { functionId: s.fnId, fieldId: s.catField })).status).toBe(400);
+    expect((await put(admin.agent, 'POLITICAL', { functionId: s.fnId, fieldId: s.catField })).status).toBe(400);
   });
 });
 
 describe('QH-US5 chặn xóa nguồn', () => {
   it('xóa trường là nguồn PRO / trường trong fieldMap → 409; trường không dùng xóa được', async () => {
-    expect((await put(admin.agent, 'MGMT_CERT', { functionId: s.fnId, fieldId: s.catField })).status).toBe(200);
     const blockedCat = await remove('field', s.catField);
     expect(blockedCat.status).toBe(409);
     expect(blockedCat.body.error.message).toContain('nguồn tiêu chí');

@@ -1589,7 +1589,7 @@ Chứng chỉ quản lý                                   (fieldset + legend; 2
 
 - **Hai checkbox** bật cùng lúc được. Tick → hiện đúng **3 Combobox** của nhóm (ô 1 bắt buộc, ô 2–3 tùy chọn, clearable). Bỏ tick → ẩn ô và **xóa lựa chọn** của nhóm (nếu nhóm đã có chọn thì không hỏi lại; có `UnsavedChangesGuard` bao form). Không còn radio, không còn danh sách checkbox chứng chỉ, không còn `certMode`.
 - **Không trùng:** mục đã chọn ở một ô bị loại khỏi danh sách của 5 ô còn lại (cả trong nhóm và giữa 2 nhóm). Bỏ chọn thì mục trở lại danh sách.
-- **Danh sách mục:** mọi mục chưa xóa của danh mục nguồn MGMT_CERT, sắp theo tên, **không cần bậc và không hiện "bậc N"**. Mục đã ẩn chỉ hiện nếu đang có sẵn trong tiêu chuẩn này, kèm "(đã ẩn)".
+- **Danh sách mục:** mọi mục chưa xóa của danh mục nguồn MGMT_CERT, sắp theo tên, **không cần bậc và không hiện "bậc N"**. Mục đã ẩn chỉ hiện nếu đang có sẵn trong tiêu chuẩn này, kèm "(đã ẩn)". ⚠ **[LỖI THỜI — Đợt 2b, mục 17]**
 - Chú thích dưới legend: "Đạt khi thỏa cả hai nhóm đã bật: có ít nhất 1 chứng chỉ ở nhóm 'Có 1 trong…' và có đủ mọi chứng chỉ ở nhóm 'Phải có đủ…'."
 
 **Trạng thái của nhóm (mỗi nhóm độc lập)**
@@ -1598,7 +1598,7 @@ Chứng chỉ quản lý                                   (fieldset + legend; 2
 |-----------|----------|
 | Bình thường | Như wireframe |
 | Tải nguồn | Combobox skeleton + `aria-busy` |
-| **Rỗng — chưa đặt nguồn** | Vẫn tick được; 3 ô `disabled`; banner vàng trong nhóm: "Chưa chọn nguồn Chứng chỉ quản lý." + link **[Cấu hình nguồn]** → `?tab=sources` |
+| **Rỗng — chưa đặt nguồn** | Vẫn tick được; 3 ô `disabled`; banner vàng trong nhóm: "Chưa chọn nguồn Chứng chỉ quản lý." + link **[Cấu hình nguồn]** → `?tab=sources` | ⚠ **[LỖI THỜI — Đợt 2b, mục 17]**
 | **Rỗng — danh mục không có mục** | Như trên, banner: "Danh mục chứng chỉ chưa có mục nào." + link **[Mở chức năng]** (thiết kế chức năng chứa trường nguồn). Không bao giờ hiện nhóm trống không lời |
 | **Lỗi chưa chọn** (tick mà ô 1 trống, bấm Lưu) | Viền `danger` ô 1 + dòng chữ dưới nhóm có icon: "Chọn ít nhất 1 chứng chỉ"; **không gửi request**; focus về ô 1 |
 | **Trùng** (400 `certAnyItemIds`/`certAllItemIds`) | Dưới nhóm: "Mỗi chứng chỉ chỉ chọn một lần, và không chọn ở cả hai nhóm". Bình thường không xảy ra vì UI đã loại mục trùng; chỉ hiện khi dữ liệu đổi giữa chừng |
@@ -1612,12 +1612,12 @@ Chứng chỉ quản lý                                   (fieldset + legend; 2
 - Responsive: ≥ 640 ba ô xếp dọc rộng 100% panel (không xếp ngang để tên dài không bị cắt); < 640 giống nhưng nút Lưu dính đáy (như 15.8a).
 - Ánh xạ lỗi 15.8a dòng `certItemIds` được thay bằng 2 dòng `certAnyItemIds`/`certAllItemIds` với câu chữ ở bảng trên. Body PUT: `{minProItemId, minPoliticalItemId, certAnyItemIds, certAllItemIds, requireLowerExperience, minLowerYears, note, version}`.
 
-### 16.3 Thẻ nguồn "Chứng chỉ quản lý" (thay 15.8b, đóng M6)
+### 16.3 Thẻ nguồn "Chứng chỉ quản lý" (thay 15.8b, đóng M6) ⚠ **[LỖI THỜI — Đợt 2b, mục 10]**
 - Thẻ MGMT_CERT chỉ còn: Combobox **Chức năng**, Combobox **Trường** (trường danh mục), nút [Lưu nguồn Chứng chỉ quản lý]. **Bỏ** bảng bậc và cột/checkbox "Dùng cho tiêu chuẩn"; thay bằng dòng xem trước chỉ đọc: "Danh mục có N mục — tất cả dùng được làm yêu cầu chứng chỉ." (N = số mục chưa xóa).
 - Không gửi `ranks`. Hộp xác nhận "Đổi nguồn…" của 15.8b giữ, chỉ cho thẻ PRO/POLITICAL.
 - **409 `SOURCE_IN_USE`** (đổi trường khi tiêu chuẩn đang chọn chứng chỉ của danh mục cũ): khối lỗi đỏ trên thẻ, giữ nguyên giá trị đang chọn cũ: "Chưa đổi được: <K> chức vụ đang dùng chứng chỉ của nguồn hiện tại. Hãy bỏ chứng chỉ khỏi các tiêu chuẩn đó trước." + link **[Mở Tiêu chuẩn chức vụ]**. K lấy từ `message` backend (hiển thị nguyên văn nếu có).
 
-### 16.4 Sidebar 3 phân hệ (thay 4.2 và 15.3)
+### 16.4 Sidebar 3 phân hệ (thay 4.2 và 15.3) ⚠ **[LỖI THỜI — Đợt 2b, mục 10]**
 
 ```
 QUẢN LÝ THÔNG TIN NHÂN SỰ            ← tiêu đề phân hệ (không phải liên kết)
@@ -1701,3 +1701,15 @@ Ghi chú cuối trang: "Mục trong Thùng rác được giữ lại để khôi
 | 409 chặn | `message` backend + "Không có gì bị xóa." |
 | Menu | Tiêu đề: "QUẢN LÝ THÔNG TIN NHÂN SỰ", "QUY HOẠCH – TIÊU CHUẨN CHỨC VỤ", "QUẢN TRỊ PHẦN MỀM"; mục: "Danh sách nhân sự", "Nhập nhân sự từ Excel", "Thêm chức vụ quy hoạch", "Tiêu chuẩn chức vụ", "Rà soát tiêu chuẩn" |
 | Lý do rà soát (từ backend, hiển thị nguyên văn) | "Thiếu 1 trong các chứng chỉ: A, B; đang có: C, D" · "Thiếu chứng chỉ bắt buộc: D; đang có: A, C" |
+
+---
+
+## 17. Đợt 2b (2026-12-04) — bỏ nguồn Chứng chỉ quản lý, Thư viện tệp xuống Quản trị
+
+> Nguồn: `docs/PLAN-QUY-HOACH.md` mục 10. **Mục này THAY THẾ** 16.3 (thẻ nguồn MGMT_CERT), 16.4 (vị trí "Thư viện tệp"), các dòng "Rỗng — chưa đặt nguồn" / "Danh sách mục" ở 16.2, và mọi chỗ nhắc tab "Nguồn tiêu chí" / link `?tab=sources`.
+
+- **17.1 Form chứng chỉ (sửa 16.2).** Danh sách mục = mục chưa xóa của chức năng **"Chứng chỉ quản lý"** (không còn cấu hình nguồn). Trạng thái rỗng thay đổi: (a) chưa có chức năng → banner vàng trong nhóm `Chưa có chức năng "Chứng chỉ quản lý".` + link **[Tạo ở Chức năng]** → `/admin/functions`; (b) danh mục rỗng → `Danh mục chứng chỉ của chức năng "Chứng chỉ quản lý" chưa có mục nào.` + link **[Mở chức năng]** → `/admin/functions/<id>`. Các ô vẫn tick được nhưng bị khóa.
+- **17.2 Thẻ MGMT_CERT bị bỏ (thay 16.3).** Không còn thẻ, không còn lỗi `SOURCE_IN_USE`.
+- **17.3 Trang "Nguồn dữ liệu tiêu chí"** (`/admin/criteria-sources`, chỉ ADMIN, thay tab "Nguồn tiêu chí"): tiêu đề trang h1 "Nguồn dữ liệu tiêu chí"; 3 thẻ (Trình độ chuyên môn, Lý luận chính trị, Kinh nghiệm giữ chức vụ) giữ nguyên nội dung 15.8b; dòng mô tả nói rõ chứng chỉ quản lý lấy từ chức năng cùng tên. Trang "Tiêu chuẩn chức vụ" không còn tab; link "Nguồn tiêu chí" trong banner thiếu nguồn và hộp xóa 409 đổi thành "Nguồn dữ liệu tiêu chí"/"Mở Nguồn dữ liệu tiêu chí".
+- **17.4 Sidebar (sửa 16.4).** Phân hệ 2 còn: Thêm chức vụ quy hoạch, Tiêu chuẩn chức vụ (ADMIN), Rà soát tiêu chuẩn, Chuẩn hóa chức vụ cũ (khi có dòng chờ). Phân hệ 3 (ADMIN): Chức năng, Danh mục, **Nguồn dữ liệu tiêu chí** (icon `Database`), **Thư viện tệp**, Tài khoản, Nhật ký, Thùng rác, Hệ thống. USER không thấy Thư viện tệp trong menu (route `/library` không đổi).
+

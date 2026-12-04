@@ -299,7 +299,8 @@ export interface LibraryFilesTable extends AuditColumns {
   version: ColumnType<number, number | undefined, number>;
 }
 
-export type CriterionCode = 'PRO' | 'POLITICAL' | 'MGMT_CERT' | 'EXPERIENCE';
+/** Nguồn tiêu chí cấu hình được. Chứng chỉ quản lý lấy từ chức năng cùng tên (không còn nguồn riêng, 007). */
+export type CriterionCode = 'PRO' | 'POLITICAL' | 'EXPERIENCE';
 
 export interface CriteriaSourcesTable {
   criterion: CriterionCode;

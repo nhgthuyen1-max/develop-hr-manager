@@ -10,6 +10,7 @@ import { migration002Functions } from '../src/db/migrations/002_functions';
 import { migration003Import } from '../src/db/migrations/003_import';
 import { migration004ListPerformance } from '../src/db/migrations/004_list_performance';
 import { migration005Planning } from '../src/db/migrations/005_planning';
+import { migration006CertGroupsPurge } from '../src/db/migrations/006_cert_groups_purge';
 import { seedBase } from '../src/db/seed/base';
 
 let tmpDir: string;
@@ -66,7 +67,7 @@ describe('QH-B01 migration 005_planning', () => {
     await insertLegacyData();
     const legacyFields = "function_id = (SELECT id FROM functions WHERE code = 'qua_trinh_cong_tac')";
     const before = { fields: count('function_fields', legacyFields), rfv: count('record_filter_values') };
-    expect(await migrateToLatest(getDb())).toEqual(['005_planning', '006_cert_groups_purge']);
+    expect(await migrateToLatest(getDb())).toEqual(['005_planning', '006_cert_groups_purge', '007_cert_from_function']);
     expect(await migrateToLatest(getDb())).toEqual([]);
 
     expect({ fields: count('function_fields', legacyFields), rfv: count('record_filter_values') }).toEqual(before);
@@ -80,7 +81,7 @@ describe('QH-B01 migration 005_planning', () => {
     expect(() => getSqlite().prepare("INSERT INTO function_fields (function_id, key, label, type) VALUES (?, 'bad', 'Bad', 'xxx')").run(fn)).toThrow(/CHECK/);
   });
 
-  it('DB cũ: mục KHONG đúng 1 (khôi phục bản đã xóa mềm), cấp bậc, 2 chức năng mới, nguồn PRO/POLITICAL/MGMT_CERT', async () => {
+  it('DB cũ: mục KHONG đúng 1 (khôi phục bản đã xóa mềm), cấp bậc, 2 chức năng mới, nguồn PRO/POLITICAL (không còn MGMT_CERT)', async () => {
     await migrateTo004();
     await insertLegacyData();
     await migrateToLatest(getDb());
@@ -94,8 +95,8 @@ describe('QH-B01 migration 005_planning', () => {
     const codes = (await getDb().selectFrom('functions').select('code').execute()).map((f) => f.code);
     expect(codes).toEqual(expect.arrayContaining(['ly_luan_chinh_tri', 'chung_chi_boi_duong']));
     const sources = await getDb().selectFrom('criteria_sources').select('criterion').execute();
-    // DB cũ này không có chức năng "Trình độ chuyên môn" → chỉ 2 nguồn còn lại được đặt.
-    expect(sources.map((s) => s.criterion).sort()).toEqual(['MGMT_CERT', 'POLITICAL']);
+    // DB cũ này không có chức năng "Trình độ chuyên môn" → chỉ nguồn LLCT được đặt; chứng chỉ không có nguồn riêng.
+    expect(sources.map((s) => s.criterion).sort()).toEqual(['POLITICAL']);
     const political = await getDb().selectFrom('criteria_item_ranks as r').innerJoin('function_catalog_items as i', 'i.id', 'r.catalog_item_id')
       .select(['i.code', 'r.rank_value']).where('r.criterion', '=', 'POLITICAL').orderBy('r.rank_value').execute();
     expect(political.map((p) => `${p.code}:${p.rank_value}`).sort()).toEqual(['CAO_CAP:3', 'CU_NHAN:3', 'SO_CAP:1', 'TRUNG_CAP:2']);
@@ -106,7 +107,7 @@ describe('QH-B01 migration 005_planning', () => {
     const first = await seedBase();
     expect(first.functionsAdded).toBe(9);
     const sources = (await getDb().selectFrom('criteria_sources').select('criterion').execute()).map((s) => s.criterion).sort();
-    expect(sources).toEqual(['MGMT_CERT', 'POLITICAL', 'PRO']);
+    expect(sources).toEqual(['POLITICAL', 'PRO']);
     const pro = await getDb().selectFrom('criteria_item_ranks as r').innerJoin('function_catalog_items as i', 'i.id', 'r.catalog_item_id')
       .select(['i.code', 'r.rank_value']).where('r.criterion', '=', 'PRO').execute();
     expect(Object.fromEntries(pro.map((p) => [p.code, p.rank_value]))).toEqual({ TRUNGCAP: 1, CAODANG: 2, DAIHOC: 3, CKI: 4, THS: 4, CKII: 5, TS: 5 });
@@ -199,6 +200,20 @@ async function migrateTo005(): Promise<void> {
   expect((await migrator.migrateToLatest()).error).toBeUndefined();
 }
 
+/** Chạy thêm đúng migration 006 trên DB đang ở 005 (007 chưa chạy, để kiểm riêng từng bước). */
+async function migrateOnly006(): Promise<void> {
+  const migrator = new Migrator({
+    db: getDb() as never,
+    provider: {
+      getMigrations: async () => ({
+        '001_core': migration001Core, '002_functions': migration002Functions, '003_import': migration003Import,
+        '004_list_performance': migration004ListPerformance, '005_planning': migration005Planning, '006_cert_groups_purge': migration006CertGroupsPurge,
+      }),
+    },
+  });
+  expect((await migrator.migrateToLatest()).error).toBeUndefined();
+}
+
 interface Legacy { positions: number[]; certItems: number[]; certFn: number; certField: number }
 
 /** Tiêu chuẩn cũ: ANY[x,y], SPECIFIC[z], NONE, ANY 4 mục (version 7). */
@@ -231,7 +246,7 @@ describe('CS-B01 migration 006_cert_groups_purge', () => {
     await migrateTo005();
     const legacy = await insertLegacyStandards();
     const { positions: [p1, p2, p3, p4], certItems: [x, y, z, w] } = legacy;
-    expect(await migrateToLatest(getDb())).toEqual(['006_cert_groups_purge']);
+    expect(await migrateToLatest(getDb())).toEqual(['006_cert_groups_purge', '007_cert_from_function']);
     expect(await migrateToLatest(getDb())).toEqual([]);
 
     expect(certsOf(p1, 'ANY')).toEqual([x, y]);
@@ -289,8 +304,9 @@ describe('CS-B01 migration 006_cert_groups_purge', () => {
       await migrateTo005();
       const legacy = await insertLegacyStandards(withCerts);
       const pro = addProFunction(catalogNames);
+      getSqlite().prepare("INSERT INTO criteria_sources (criterion, function_id, field_id) VALUES ('MGMT_CERT', ?, ?)").run(legacy.certFn, legacy.certField);
       const original = certSource();
-      await migrateToLatest(getDb());
+      await migrateOnly006();
       return { legacy, pro, original };
     }
 
@@ -304,7 +320,7 @@ describe('CS-B01 migration 006_cert_groups_purge', () => {
       expect(certSource()).toEqual(original);
     });
 
-    it('có 2 trường cùng dùng danh mục "Chứng chỉ" hoặc không có chức năng → giữ nguyên', async () => {
+    it('có 2 trường cùng dùng danh mục "Chứng chỉ" → giữ nguyên', async () => {
       const original = (await setup(['Chung chi', 'Chứng chỉ'], false)).original;
       expect(certSource()).toEqual(original);
     });
@@ -313,5 +329,63 @@ describe('CS-B01 migration 006_cert_groups_purge', () => {
       const { original } = await setup(['Chứng chỉ'], true);
       expect(certSource()).toEqual(original);
     });
+  });
+});
+
+// ---------------------------------------------------------------- 007_cert_from_function
+
+describe('Đợt 2b migration 007_cert_from_function', () => {
+  const functionName = (code: string) => (getSqlite().prepare('SELECT name FROM functions WHERE code = ?').get(code) as { name: string }).name;
+  const sourceCount = () => count('criteria_sources', "criterion = 'MGMT_CERT'");
+
+  /** DB đang ở 006 với nguồn MGMT_CERT kiểu cũ: trỏ chức năng seed (tên cũ), có bậc, có tiêu chuẩn dùng chứng chỉ. */
+  async function legacyCertSource() {
+    await migrateTo005();
+    const legacy = await insertLegacyStandards();
+    const sqlite = getSqlite();
+    sqlite.prepare("UPDATE functions SET name = 'Chứng chỉ bồi dưỡng' WHERE id = ?").run(legacy.certFn);
+    sqlite.prepare("INSERT INTO criteria_sources (criterion, function_id, field_id) VALUES ('MGMT_CERT', ?, ?)").run(legacy.certFn, legacy.certField);
+    sqlite.prepare("INSERT INTO criteria_item_ranks (criterion, catalog_item_id, rank_value) VALUES ('MGMT_CERT', ?, 1)").run(legacy.certItems[0]);
+    await migrateOnly006();
+    return legacy;
+  }
+
+  it('nguồn cũ trỏ chức năng seed: đổi tên thành "Chứng chỉ quản lý", xóa nguồn và bậc, giữ tiêu chuẩn; chạy lại không đổi', async () => {
+    const legacy = await legacyCertSource();
+    const standards = getSqlite().prepare('SELECT * FROM position_standard_certs ORDER BY position_id, cert_group, catalog_item_id').all();
+    expect(await migrateToLatest(getDb())).toEqual(['007_cert_from_function']);
+    expect(functionName('chung_chi_boi_duong')).toBe('Chứng chỉ quản lý');
+    expect(sourceCount()).toBe(0);
+    expect(count('criteria_item_ranks', "criterion = 'MGMT_CERT'")).toBe(0);
+    expect(getSqlite().prepare('SELECT * FROM position_standard_certs ORDER BY position_id, cert_group, catalog_item_id').all()).toEqual(standards);
+    expect(count('function_catalog_items', `id IN (${legacy.certItems.join(',')})`)).toBe(4);
+    expect(getSqlite().prepare('PRAGMA foreign_key_check').all()).toEqual([]);
+    expect(await migrateToLatest(getDb())).toEqual([]);
+  });
+
+  it('đã có chức năng khác tên "chứng chỉ QUẢN LÝ" → không đổi tên, vẫn xóa nguồn', async () => {
+    await legacyCertSource();
+    getSqlite().prepare("INSERT INTO functions (code, name) VALUES ('cc_khac', 'chứng chỉ QUẢN LÝ')").run();
+    await migrateToLatest(getDb());
+    expect(functionName('chung_chi_boi_duong')).toBe('Chứng chỉ bồi dưỡng');
+    expect(sourceCount()).toBe(0);
+  });
+
+  it('nguồn cũ trỏ chức năng không phải bản seed (vd Trình độ chuyên môn) → không đổi tên chức năng nào', async () => {
+    const legacy = await legacyCertSource();
+    const sqlite = getSqlite();
+    const fnId = Number(sqlite.prepare("INSERT INTO functions (code, name) VALUES ('trinh_do_chuyen_mon', 'Trình độ chuyên môn')").run().lastInsertRowid);
+    sqlite.prepare("UPDATE criteria_sources SET function_id = ?, field_id = ? WHERE criterion = 'MGMT_CERT'").run(fnId, legacy.certField);
+    await migrateToLatest(getDb());
+    expect(functionName('trinh_do_chuyen_mon')).toBe('Trình độ chuyên môn');
+    expect(functionName('chung_chi_boi_duong')).toBe('Chứng chỉ bồi dưỡng');
+    expect(sourceCount()).toBe(0);
+  });
+
+  it('cài mới: chức năng seed tên "Chứng chỉ quản lý", không có nguồn MGMT_CERT', async () => {
+    await migrateToLatest(getDb());
+    await seedBase();
+    expect(functionName('chung_chi_boi_duong')).toBe('Chứng chỉ quản lý');
+    expect(sourceCount()).toBe(0);
   });
 });

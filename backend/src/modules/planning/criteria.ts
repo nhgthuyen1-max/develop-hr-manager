@@ -5,7 +5,7 @@ import { audit, AuditData } from '../../lib/audit';
 import { badRequest, conflict, notFound } from '../../lib/errors';
 import type { Tx } from '../../lib/soft-delete';
 
-export const CATALOG_CRITERIA = ['PRO', 'POLITICAL', 'MGMT_CERT'] as const;
+export const CATALOG_CRITERIA = ['PRO', 'POLITICAL'] as const;
 export const CRITERION_CODES: readonly CriterionCode[] = [...CATALOG_CRITERIA, 'EXPERIENCE'];
 const MAX_RANK = 20;
 
@@ -14,8 +14,7 @@ const id = (label: string) => z.number({ error: `${label} là bắt buộc` }).i
 export const catalogSourceSchema = z.object({
   functionId: id('functionId'),
   fieldId: id('fieldId'),
-  /** Bắt buộc với PRO/POLITICAL; MGMT_CERT không xếp bậc nên bỏ qua nếu có gửi. */
-  ranks: z.array(z.object({ catalogItemId: id('catalogItemId'), rankValue: z.number({ error: 'rankValue là bắt buộc' }).int('Bậc phải là số nguyên').min(1, `Bậc từ 1 đến ${MAX_RANK}`).max(MAX_RANK, `Bậc từ 1 đến ${MAX_RANK}`) }), { error: 'ranks phải là danh sách' }).optional(),
+  ranks: z.array(z.object({ catalogItemId: id('catalogItemId'), rankValue: z.number({ error: 'rankValue là bắt buộc' }).int('Bậc phải là số nguyên').min(1, `Bậc từ 1 đến ${MAX_RANK}`).max(MAX_RANK, `Bậc từ 1 đến ${MAX_RANK}`) }), { error: 'ranks phải là danh sách' }),
 });
 
 export const experienceSourceSchema = z.object({
@@ -102,22 +101,6 @@ async function saveSource(tx: Tx, actorId: number, criterion: CriterionCode, val
   return before;
 }
 
-/** Số chức vụ có tiêu chuẩn chọn chứng chỉ không thuộc danh mục `catalogId`. */
-async function positionsUsingOtherCatalog(tx: Tx, catalogId: number): Promise<number> {
-  const rows = await tx.selectFrom('position_standard_certs as c').innerJoin('function_catalog_items as i', 'i.id', 'c.catalog_item_id')
-    .select('c.position_id').where('i.catalog_id', '!=', catalogId).distinct().execute();
-  return rows.length;
-}
-
-/** Đổi nguồn chứng chỉ khi tiêu chuẩn đang chọn chứng chỉ của danh mục khác → 409 `SOURCE_IN_USE`. */
-async function assertCertSourceNotInUse(tx: Tx, newCatalogId: number): Promise<void> {
-  const affected = await positionsUsingOtherCatalog(tx, newCatalogId);
-  if (affected > 0) {
-    throw conflict(`Không đổi được nguồn: ${affected} chức vụ đang chọn chứng chỉ của danh mục hiện tại, hãy bỏ chứng chỉ trong tiêu chuẩn trước`,
-      { criterion: 'MGMT_CERT', positions: affected }, 'SOURCE_IN_USE');
-  }
-}
-
 async function replaceRanks(tx: Tx, criterion: CriterionCode, ranks: { catalogItemId: number; rankValue: number }[]): Promise<void> {
   await tx.deleteFrom('criteria_item_ranks').where('criterion', '=', criterion).execute();
   if (ranks.length > 0) {
@@ -126,18 +109,15 @@ async function replaceRanks(tx: Tx, criterion: CriterionCode, ranks: { catalogIt
 }
 
 export async function setCatalogSource(actorId: number, criterion: CriterionCode, input: z.infer<typeof catalogSourceSchema>): Promise<CriterionSourceDto> {
-  const ranked = criterion !== 'MGMT_CERT';
-  if (ranked && input.ranks === undefined) throw badRequest('ranks phải là danh sách', { ranks: 'ranks phải là danh sách' });
   return getDb().transaction().execute(async (tx) => {
     await liveFunction(tx, input.functionId);
     const options = await checkedField(tx, input.functionId, input.fieldId, 'fieldId', 'catalog', 'trường danh mục riêng (catalog)');
-    const ranks = ranked ? input.ranks ?? [] : [];
+    const ranks = input.ranks;
     const itemIds = ranks.map((r) => r.catalogItemId);
     if (new Set(itemIds).size !== itemIds.length) throw badRequest('Một mục chỉ được xếp bậc một lần', { ranks: 'Mục bị trùng trong danh sách bậc' });
     await assertItemsInCatalog(tx, options.catalogId as number, itemIds, 'ranks');
-    if (!ranked) await assertCertSourceNotInUse(tx, options.catalogId as number);
     const before = await saveSource(tx, actorId, criterion, { functionId: input.functionId, fieldId: input.fieldId, fieldMap: null });
-    if (ranked) await replaceRanks(tx, criterion, ranks);
+    await replaceRanks(tx, criterion, ranks);
     const after = await loadSource(tx, criterion);
     await audit(tx, { userId: actorId, action: before.functionId === null ? 'CREATE' : 'UPDATE', entity: 'criteriaSource', entityId: null, before: before.functionId === null ? null : auditView(before), after: auditView(after) });
     return after;
@@ -184,7 +164,7 @@ function mappedFieldIds(fieldMap: string | null): number[] {
   return [map.fromFieldId, map.toFieldId, map.positionFieldId, ...(map.typeFieldId ? [map.typeFieldId] : [])];
 }
 
-const CRITERION_LABELS: Record<CriterionCode, string> = { PRO: 'Trình độ chuyên môn', POLITICAL: 'Lý luận chính trị', MGMT_CERT: 'Chứng chỉ quản lý', EXPERIENCE: 'Kinh nghiệm' };
+const CRITERION_LABELS: Record<CriterionCode, string> = { PRO: 'Trình độ chuyên môn', POLITICAL: 'Lý luận chính trị', EXPERIENCE: 'Kinh nghiệm' };
 
 export function parseCriterion(raw: string): CriterionCode {
   if (!(CRITERION_CODES as readonly string[]).includes(raw)) throw notFound('Không có tiêu chí này');

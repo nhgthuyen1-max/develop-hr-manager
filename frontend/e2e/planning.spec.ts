@@ -92,7 +92,11 @@ test('ADMIN đặt cấp bậc cho chức vụ "Nhân viên" ở Danh mục', as
 });
 
 test('ADMIN đặt nguồn Kinh nghiệm và khai báo tiêu chuẩn Trưởng khoa', async () => {
-  await admin.goto('/admin/position-standards?tab=sources');
+  await admin.goto('/admin/criteria-sources');
+  const menu = admin.getByRole('navigation', { name: 'Menu chính' });
+  await expect(menu.getByRole('link', { name: 'Nguồn dữ liệu tiêu chí' })).toHaveAttribute('aria-current', 'page');
+  await expect(menu.getByRole('link', { name: 'Thư viện tệp' })).toBeVisible();
+  await expect(admin.getByRole('region', { name: /Chứng chỉ quản lý/ })).toHaveCount(0);
   const experience = admin.getByRole('region', { name: /Kinh nghiệm giữ chức vụ/ });
   await pickOptionIn(experience, 'Chức năng', 'Quá trình công tác');
   await pickOptionIn(experience, 'Ngày bắt đầu', 'Từ ngày');
@@ -101,7 +105,7 @@ test('ADMIN đặt nguồn Kinh nghiệm và khai báo tiêu chuẩn Trưởng k
   await experience.getByRole('button', { name: /Lưu nguồn Kinh nghiệm/ }).click();
   await expect(admin.getByText('Đã lưu nguồn Kinh nghiệm giữ chức vụ')).toBeVisible();
 
-  await admin.getByRole('tab', { name: 'Tiêu chuẩn chức vụ' }).click();
+  await admin.goto('/admin/position-standards');
   await admin.getByRole('option', { name: /Trưởng khoa/ }).first().click();
   const form = admin.getByRole('form', { name: 'Tiêu chuẩn Trưởng khoa' });
   await pickOptionIn(form, 'Trình độ chuyên môn tối thiểu', 'Đại học');

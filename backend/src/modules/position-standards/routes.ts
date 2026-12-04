@@ -4,7 +4,7 @@ import { currentUser, requireAuth } from '../../middleware/auth';
 import { requireAdmin } from '../../middleware/rbac';
 import { validateBody, validateParams } from '../../middleware/validate';
 import { positionIdParamsSchema, standardInputSchema, type StandardInput } from './schemas';
-import { getStandard, listStandards, saveStandard } from './service';
+import { getCertSource, getStandard, listStandards, saveStandard } from './service';
 
 const positionId = (params: unknown): number => (params as { positionId: number }).positionId;
 
@@ -15,6 +15,10 @@ export function createPositionStandardsRouter(): Router {
 
   router.get('/', asyncHandler(async (_req, res) => {
     res.json({ data: await listStandards() });
+  }));
+
+  router.get('/cert-source', asyncHandler(async (_req, res) => {
+    res.json(await getCertSource());
   }));
 
   router.get('/:positionId', validateParams(positionIdParamsSchema), asyncHandler(async (req, res) => {

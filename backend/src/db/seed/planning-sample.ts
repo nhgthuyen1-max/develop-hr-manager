@@ -26,7 +26,6 @@ const EXCLUDED_TYPE_NAME = 'Nghỉ việc';
 const PRO_CODE = 'trinh_do_chuyen_mon';
 const POLITICAL_CODE = 'ly_luan_chinh_tri';
 const CERT_CODE = 'chung_chi_boi_duong';
-const CERT_RANKS: Record<string, number> = { QLNN_CV: 1, QLNN_CVC: 2, QL_BENHVIEN: 1, BDLD_PHONG: 1, KHAC: 1 };
 
 interface Position { id: number; code: string; rank: number | null }
 
@@ -95,18 +94,9 @@ function standardForRank(rank: number): Standard {
   };
 }
 
-/** Đặt bậc cho chứng chỉ quản lý và nguồn kinh nghiệm nếu chưa có (không ghi đè chỉnh sửa của ADMIN). */
+/** Đặt nguồn kinh nghiệm nếu chưa có (không ghi đè chỉnh sửa của ADMIN). */
 function ensureCriteriaSources(targets: Map<string, Target>): void {
   const sqlite = getSqlite();
-  const cert = targets.get(CERT_CODE) as Target;
-  const hasRanks = sqlite.prepare("SELECT 1 FROM criteria_item_ranks WHERE criterion = 'MGMT_CERT' LIMIT 1").get();
-  if (!hasRanks) {
-    const insert = sqlite.prepare("INSERT INTO criteria_item_ranks (criterion, catalog_item_id, rank_value) VALUES ('MGMT_CERT', ?, ?)");
-    for (const [code, rank] of Object.entries(CERT_RANKS)) {
-      const id = cert.itemByCode.get(code);
-      if (id !== undefined) insert.run(id, rank);
-    }
-  }
   if (sqlite.prepare("SELECT 1 FROM criteria_sources WHERE criterion = 'EXPERIENCE'").get()) return;
   const history = targets.get(WORK_HISTORY_CODE) as Target;
   const fieldId = (key: string): number => (history.fields.find((f) => f.key === key) as FieldDef).id;

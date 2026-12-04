@@ -378,7 +378,7 @@ QH-US1: B01, B04, U01, F03 · QH-US2: B01, B02, B03, U01, F02 · QH-US3: B05, B0
 > Theo yêu cầu của Thuyen ngày 2026-12-04. Đây là chỉnh sửa vừa: các mục 0–8 giữ nguyên, riêng **Đ8, Đ12, 4.3 "Chứng chỉ", DTO ở QH-B09** được mục này thay thế. Task đánh số `CS-B..` (backend), `CS-U..` (UI-SPEC), `CS-F..` (frontend). Quy ước như mục 6 (backend kèm test; `npm test` xanh mới đánh `[x]`). Trạng thái: **chờ Thuyen duyệt**.
 
 ### 9.1 Câu hỏi mở (đã có phương án mặc định để không chặn việc; Thuyen xác nhận hoặc sửa)
-- **CS-Q1 Danh mục "Chứng chỉ" của "Trình độ chuyên môn".** Trong bản cài chuẩn, chức năng "Trình độ chuyên môn" **không có danh mục "Chứng chỉ"**: chỉ có mục `CHUNGCHI` nằm trong danh mục "Loại bằng" (`seed/functions.ts:42`). Nguồn "Chứng chỉ quản lý" (MGMT_CERT) mặc định đang trỏ tới "Chứng chỉ bồi dưỡng › Loại chứng chỉ" (`seed/planning-defaults.ts:13`). **Mặc định:** các ô chọn liệt kê **mọi mục chưa xóa thuộc danh mục của trường nguồn MGMT_CERT** (ADMIN chọn ở tab "Nguồn tiêu chí"). Migration chỉ tự trỏ nguồn sang "Trình độ chuyên môn" khi chức năng này có **đúng 1** trường danh mục dùng danh mục tên "Chứng chỉ" (so khớp không dấu, không phân biệt hoa thường) **và** chưa có tiêu chuẩn nào chọn chứng chỉ; các trường hợp khác giữ nguyên nguồn. Hệ thống không tự tạo trường hay danh mục mới. → Cần Thuyen cho biết: DB thật đã có danh mục và trường "Chứng chỉ" trong "Trình độ chuyên môn" chưa? Nếu chưa có, có muốn hệ thống tạo sẵn không?
+- **CS-Q1 Danh mục "Chứng chỉ" của "Trình độ chuyên môn".** Trong bản cài chuẩn, chức năng "Trình độ chuyên môn" **không có danh mục "Chứng chỉ"**: chỉ có mục `CHUNGCHI` nằm trong danh mục "Loại bằng" (`seed/functions.ts:42`). Nguồn "Chứng chỉ quản lý" (MGMT_CERT) mặc định đang trỏ tới "Chứng chỉ bồi dưỡng › Loại chứng chỉ" (`seed/planning-defaults.ts:13`). **Mặc định:** các ô chọn liệt kê **mọi mục chưa xóa thuộc danh mục của trường nguồn MGMT_CERT** (ADMIN chọn ở tab "Nguồn tiêu chí"). Migration chỉ tự trỏ nguồn sang "Trình độ chuyên môn" khi chức năng này có **đúng 1** trường danh mục dùng danh mục tên "Chứng chỉ" (so khớp không dấu, không phân biệt hoa thường) **và** chưa có tiêu chuẩn nào chọn chứng chỉ; các trường hợp khác giữ nguyên nguồn. Hệ thống không tự tạo trường hay danh mục mới. → Cần Thuyen cho biết: DB thật đã có danh mục và trường "Chứng chỉ" trong "Trình độ chuyên môn" chưa? Nếu chưa có, có muốn hệ thống tạo sẵn không? ⚠ **[LỖI THỜI — Đợt 2b, mục 10]**
 - **CS-Q2** Một chứng chỉ có nằm được ở **cả 2 nhóm** không? Mặc định là **không** (trả 400), vì nhóm "Phải có" đã bao hàm điều kiện đó.
 - **CS-Q3** Danh sách menu mới không nhắc "Thư viện tệp" và "Chuẩn hóa chức vụ cũ". Mặc định đặt 2 mục này ở **cuối phân hệ 2**; "Chuẩn hóa chức vụ cũ" vẫn chỉ hiện khi còn dòng chờ.
 - **CS-Q4** "Tiêu chuẩn chức vụ" chuyển sang phân hệ 2 nhưng vẫn **chỉ ADMIN** thấy và mở được, như hiện nay (route `/admin/position-standards` giữ nguyên).
@@ -407,8 +407,8 @@ QH-US1: B01, B04, U01, F03 · QH-US2: B01, B02, B03, U01, F02 · QH-US3: B05, B0
 **CS-US2 Menu 3 phân hệ.** Là người dùng, tôi muốn menu nhóm theo phân hệ để tìm chức năng nhanh hơn.
 - Sidebar có đúng 3 tiêu đề, theo thứ tự:
   1. "QUẢN LÝ THÔNG TIN NHÂN SỰ": Danh sách nhân sự (`/employees`), Nhập nhân sự từ Excel (`/import`), Thống kê (`/stats`).
-  2. "QUY HOẠCH – TIÊU CHUẨN CHỨC VỤ": Thêm chức vụ quy hoạch (`/planning`), Tiêu chuẩn chức vụ (`/admin/position-standards`, chỉ ADMIN), Rà soát tiêu chuẩn (`/appointment/review`), Thư viện tệp (`/library`), Chuẩn hóa chức vụ cũ (`/planning/pending`, chỉ khi có dòng chờ, kèm chip số).
-  3. "QUẢN TRỊ PHẦN MỀM" (chỉ ADMIN): Chức năng, Danh mục, Tài khoản, Nhật ký, Thùng rác, Hệ thống (sao lưu).
+  2. "QUY HOẠCH – TIÊU CHUẨN CHỨC VỤ": Thêm chức vụ quy hoạch (`/planning`), Tiêu chuẩn chức vụ (`/admin/position-standards`, chỉ ADMIN), Rà soát tiêu chuẩn (`/appointment/review`), Thư viện tệp (`/library`), Chuẩn hóa chức vụ cũ (`/planning/pending`, chỉ khi có dòng chờ, kèm chip số). ⚠ **[LỖI THỜI — Đợt 2b, mục 10]**
+  3. "QUẢN TRỊ PHẦN MỀM" (chỉ ADMIN): Chức năng, Danh mục, Tài khoản, Nhật ký, Thùng rác, Hệ thống (sao lưu). ⚠ **[LỖI THỜI — Đợt 2b, mục 10]**
 - USER thấy phân hệ 1 và phân hệ 2 (không có "Tiêu chuẩn chức vụ"), không thấy phân hệ 3. USER mở thẳng `/admin/*` → `/403` như hiện nay. Route không đổi. Mục đang mở được tô sáng đúng (`/planning` không sáng khi ở `/planning/pending`).
 - Trang `/planning` có dòng mô tả "Mỗi nhân sự tối đa 3 chức vụ quy hoạch". Giới hạn 3 đã có ở backend (QH-US6) và không đổi.
 
@@ -429,7 +429,7 @@ QH-US1: B01, B04, U01, F03 · QH-US2: B01, B02, B03, U01, F02 · QH-US3: B05, B0
 | `position_standard_certs` | Dựng lại, thêm `cert_group TEXT NOT NULL CHECK (cert_group IN ('ANY','ALL'))`, PK (`position_id`,`cert_group`,`catalog_item_id`). Chép dữ liệu: `cert_mode='ANY'` → `ANY`, `'SPECIFIC'` → `ALL`; dòng thuộc `NONE` (nếu có) bỏ qua. |
 | `position_standards` | Dựng lại, bỏ cột `cert_mode` (nhóm bật ⇔ có ≥ 1 dòng trong nhóm); giữ `version`, `updated_*`. |
 | `audit_logs` | Dựng lại để CHECK `action` có thêm `'PURGE'` (giữ `id`, 3 index, cột `import_job_id`). |
-| `criteria_sources` (MGMT_CERT) | Trỏ lại theo CS-Q1, chỉ khi đủ điều kiện. Các dòng `criteria_item_ranks` của MGMT_CERT giữ nguyên nhưng không còn được đọc. |
+| `criteria_sources` (MGMT_CERT) | Trỏ lại theo CS-Q1, chỉ khi đủ điều kiện. Các dòng `criteria_item_ranks` của MGMT_CERT giữ nguyên nhưng không còn được đọc. | ⚠ **[LỖI THỜI — Đợt 2b, mục 10]**
 
 **API thay đổi**
 
@@ -437,7 +437,7 @@ QH-US1: B01, B04, U01, F03 · QH-US2: B01, B02, B03, U01, F02 · QH-US3: B05, B0
 |----------|----------|
 | `GET /api/position-standards`, `GET/PUT /api/position-standards/:positionId` | Bỏ `certMode`, `certItemIds`. Thêm `certAnyItemIds: number[]` và `certAllItemIds: number[]` (rỗng = nhóm tắt; mỗi nhóm ≤ 3, không trùng). |
 | `GET /api/appointment/review`, `/review/export` | `standard` theo DTO mới; lý do chứng chỉ theo CS-US1. |
-| `PUT /api/planning/criteria-sources/MGMT_CERT` | Không bắt buộc `ranks` (bỏ qua nếu gửi). Đổi `fieldId` khi tiêu chuẩn đang chọn chứng chỉ thuộc danh mục cũ → 409 `SOURCE_IN_USE` kèm số chức vụ bị ảnh hưởng. |
+| `PUT /api/planning/criteria-sources/MGMT_CERT` | Không bắt buộc `ranks` (bỏ qua nếu gửi). Đổi `fieldId` khi tiêu chuẩn đang chọn chứng chỉ thuộc danh mục cũ → 409 `SOURCE_IN_USE` kèm số chức vụ bị ảnh hưởng. | ⚠ **[LỖI THỜI — Đợt 2b, mục 10]**
 | `POST /api/trash/:entity/:id/purge-request`, `DELETE /api/trash/:entity/:id` | Mới; ADMIN; token có phạm vi `purge:<entity>`; `confirmText` giống `def.confirmText(row)` của xóa mềm. |
 | `GET /api/audit?action=PURGE` | Nhận giá trị mới. |
 
@@ -453,7 +453,7 @@ QH-US1: B01, B04, U01, F03 · QH-US2: B01, B02, B03, U01, F02 · QH-US3: B05, B0
 - [x] CS-B02 — Rà soát và xuất Excel theo 2 nhóm
   Phụ thuộc: CS-B01 | Agent: coder | File: `backend/src/modules/appointment/{review,loader,export}.ts`, `backend/tests/{appointment-review,appointment-export,qa-planning}.test.ts` | Ước lượng: S
   Xong khi: hàm thuần đúng toàn bộ bảng ví dụ CS-US1 (PASS, FAIL nhóm 1, FAIL nhóm 2, FAIL cả hai có ghép lý do, NO_DATA, NOT_REQUIRED, chỉ bật 1 nhóm); tên chứng chỉ lấy từ danh mục, không cần bậc; test cũ được cập nhật và xanh; `npm run perf:planning -w backend` có p95 ≤ 500 ms.
-- [x] CS-B03 — Nguồn MGMT_CERT không cần xếp bậc + chặn đổi nguồn đang dùng
+- [x] CS-B03 — Nguồn MGMT_CERT không cần xếp bậc + chặn đổi nguồn đang dùng ⚠ **[LỖI THỜI — Đợt 2b, mục 10]**
   Phụ thuộc: CS-B01 | Agent: coder | File: `backend/src/modules/planning/criteria.ts`, `backend/tests/criteria-sources.test.ts` | Ước lượng: S
   Xong khi: PUT MGMT_CERT không có `ranks` → 200; đổi `fieldId` khi tiêu chuẩn đang dùng chứng chỉ của danh mục cũ → 409 `SOURCE_IN_USE` (nêu số chức vụ), không đổi gì; PRO/POLITICAL hoạt động như cũ.
 - [x] CS-B04 — Xóa vĩnh viễn từ Thùng rác
@@ -465,7 +465,7 @@ QH-US1: B01, B04, U01, F03 · QH-US2: B01, B02, B03, U01, F02 · QH-US3: B05, B0
 - [x] CS-F01 — API client + form tiêu chuẩn 2 nhóm (gồm sửa lỗi 9.2)
   Phụ thuộc: CS-B01, CS-U01 | Agent: coder | File: `frontend/src/api/positionStandards.ts`, `frontend/src/pages/admin/position-standards/{StandardForm.tsx,sourceItems.ts,position-standards.test.tsx}` | Ước lượng: M
   Xong khi: có test hồi quy lỗi 9.2 (nguồn chưa xếp bậc mục nào, tick nhóm thì 3 ô vẫn hiện và chọn được); mục đã chọn biến khỏi các ô khác; bỏ tick thì xóa lựa chọn; tick mà không chọn → lỗi và không gọi API; lỗi 400 từ backend hiện dưới đúng nhóm; danh mục rỗng/chưa có nguồn → thông báo kèm link; dữ liệu cũ 4 chứng chỉ hiện đủ kèm lỗi "Tối đa 3"; payload gửi đúng 2 mảng; "Hủy thay đổi" khôi phục cả 2 nhóm.
-- [x] CS-F02 — Thẻ nguồn MGMT_CERT + hiển thị tiêu chuẩn ở Rà soát
+- [x] CS-F02 — Thẻ nguồn MGMT_CERT + hiển thị tiêu chuẩn ở Rà soát ⚠ **[LỖI THỜI — Đợt 2b, mục 10]**
   Phụ thuộc: CS-B02, CS-B03, CS-F01 | Agent: coder | File: `frontend/src/pages/admin/position-standards/CriteriaSourcesTab.tsx`, `frontend/src/pages/appointment/ReviewPage.tsx`, `frontend/src/api/appointment.ts`, test kèm | Ước lượng: S
   Xong khi: thẻ "Chứng chỉ quản lý" không còn cột "Dùng cho tiêu chuẩn" và hiện danh sách mục ở chế độ chỉ xem; lỗi 409 `SOURCE_IN_USE` hiện trong thẻ; vùng "Tiêu chuẩn áp dụng" hiện "1 trong: A, B; phải có: C" / "Không yêu cầu"; test rà soát cũ được cập nhật và xanh.
 - [x] CS-F03 — Sidebar 3 phân hệ
@@ -488,3 +488,25 @@ QH-US1: B01, B04, U01, F03 · QH-US2: B01, B02, B03, U01, F02 · QH-US3: B05, B0
 | Xóa vĩnh viễn nhầm | Mất dữ liệu | 2 bước + gõ lại mã + cảnh báo đỏ + audit `PURGE`; chỉ ADMIN; còn tham chiếu thì chặn; khôi phục được từ bản sao lưu. |
 | Đổi nguồn chứng chỉ khi đã có tiêu chuẩn | Tiêu chuẩn trỏ sai danh mục | 409 `SOURCE_IN_USE`; migration chỉ tự trỏ khi chưa có tiêu chuẩn nào dùng chứng chỉ (CS-Q1). |
 | Tiêu chuẩn cũ `ANY` có hơn 3 chứng chỉ | Không lưu lại được nếu không sửa | Giữ đủ dữ liệu, form báo rõ lỗi "Tối đa 3"; rà soát vẫn dùng đủ. |
+
+---
+
+## 10. Đợt 2b — Bỏ nguồn "Chứng chỉ quản lý", đưa Thư viện tệp xuống Quản trị (2026-12-04)
+
+> Theo yêu cầu của Thuyen: "bỏ phần Nguồn tiêu chí đi vì chứng chỉ quản lý sẽ lấy trong chức năng 'Chứng chỉ quản lý'; thư viện tệp đưa xuống phần 'Quản trị'". Mục này **thay thế** các chỗ đánh dấu ⚠ ở mục 9 (CS-Q1, sidebar CS-US2, migration 006 trỏ nguồn, API `criteria-sources/MGMT_CERT`, CS-B03, CS-F02). Mọi chỗ khác của mục 9 giữ nguyên.
+
+### 10.1 Thay đổi
+- **Chứng chỉ quản lý không còn nguồn cấu hình.** Danh sách chứng chỉ (form Tiêu chuẩn chức vụ, kiểm tra khi lưu, rà soát, xuất Excel) lấy từ **chức năng có tên "Chứng chỉ quản lý"** (so khớp không dấu, không phân biệt hoa/thường, chức năng chưa xóa). Mã nguồn: `backend/src/modules/planning/cert-source.ts` (`findCertSource`).
+  - **Trường nguồn:** trường kiểu Danh mục riêng (catalog) chưa xóa của chức năng đó, có tên chứa "chứng chỉ"; nếu không có thì trường catalog đầu tiên (theo `sort_order`, `id`). Mục chứng chỉ = mọi mục chưa xóa của danh mục của trường đó; không cần xếp bậc.
+  - **Chưa có chức năng:** form báo `Chưa có chức năng "Chứng chỉ quản lý"` kèm link **Tạo ở Chức năng** (`/admin/functions`); PUT chọn chứng chỉ trả 400 theo trường `certAnyItemIds`/`certAllItemIds`; rà soát tiêu chí chứng chỉ trả `NO_DATA` khi tiêu chuẩn có yêu cầu chứng chỉ.
+  - **Mới:** `GET /api/position-standards/cert-source` (mọi vai trò) → `{functionId, fieldId, items[]}`. **Bỏ:** `GET/PUT /api/planning/criteria-sources/MGMT_CERT` (nay 404) và lỗi 409 `SOURCE_IN_USE`. Bản seed đổi tên chức năng `chung_chi_boi_duong` thành "Chứng chỉ quản lý" (giữ mã).
+- **Migration `007_cert_from_function`** (không dựng lại bảng): nếu nguồn MGMT_CERT cũ trỏ tới chức năng seed `chung_chi_boi_duong` và chưa có chức năng nào (kể cả đã xóa mềm) tên "Chứng chỉ quản lý" thì **đổi tên** chức năng đó; sau đó xóa dòng `criteria_sources` và `criteria_item_ranks` của MGMT_CERT. Tiêu chuẩn chức vụ, mục danh mục và bản ghi giữ nguyên. Nếu nguồn cũ trỏ chức năng khác (ví dụ migration 006 đã trỏ sang "Trình độ chuyên môn") thì không đổi tên; cần ADMIN tạo/đổi tên chức năng "Chứng chỉ quản lý" và tiêu chuẩn đã chọn chứng chỉ từ danh mục khác sẽ không khớp dữ liệu.
+- **Nguồn PRO/POLITICAL/EXPERIENCE vẫn cần** (PRO/POLITICAL phải xếp bậc; EXPERIENCE cần ánh xạ 5 trường) nên **không bỏ được hẳn**. Giữ lại thành trang riêng `/admin/criteria-sources` "Nguồn dữ liệu tiêu chí" (3 thẻ: Trình độ chuyên môn, Lý luận chính trị, Kinh nghiệm giữ chức vụ) trong phân hệ **Quản trị phần mềm**; trang Tiêu chuẩn chức vụ không còn tab. **Cần hỏi Thuyen** xác nhận cách này (xem 10.2).
+- **Sidebar:** "Thư viện tệp" chuyển sang phân hệ 3 (nay: Chức năng, Danh mục, Nguồn dữ liệu tiêu chí, Thư viện tệp, Tài khoản, Nhật ký, Thùng rác, Hệ thống). Route `/library` giữ nguyên và vẫn mở được cho USER.
+
+### 10.2 Câu hỏi mở cho Thuyen
+- **Đ2b-Q1** Giữ trang "Nguồn dữ liệu tiêu chí" cho PRO/POLITICAL/Kinh nghiệm (mặc định) hay muốn bỏ hẳn? Bỏ hẳn sẽ mất xếp bậc trình độ và nguồn kinh nghiệm, tức mất khả năng rà soát các tiêu chí đó.
+- **Đ2b-Q2** Do Thư viện tệp nằm ở phân hệ chỉ ADMIN thấy, **USER không còn thấy mục này trong menu** (vẫn dùng được khi chọn tệp quyết định quy hoạch, và vẫn vào được bằng đường dẫn `/library`). Có muốn chặn hẳn USER vào `/library` không?
+- **Đ2b-Q3** Bản cài cũ đã dùng chức năng khác (không phải bản seed) làm nguồn chứng chỉ: cần ADMIN đổi tên/tạo chức năng "Chứng chỉ quản lý" (không tự đổi tên chức năng do người dùng tạo).
+- **Đ2b-Q4** Xóa/ẩn chức năng "Chứng chỉ quản lý" không còn bị chặn (trước đây chặn vì là nguồn); xóa mềm làm danh sách chứng chỉ trống, các tiêu chuẩn đã chọn giữ nguyên dữ liệu.
+

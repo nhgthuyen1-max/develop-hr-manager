@@ -99,7 +99,7 @@ describe('ConfirmDeleteDialog', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
-  it('409 do đang là nguồn tiêu chí: hiện liên kết "Mở Nguồn tiêu chí" và ẩn "Tiếp tục"', async () => {
+  it('409 do đang là nguồn tiêu chí: hiện liên kết "Mở Nguồn dữ liệu tiêu chí" và ẩn "Tiếp tục"', async () => {
     mockApi({ 'POST /delete-requests': errorResponse(409, 'CONFLICT', 'Đang là nguồn tiêu chí "Trình độ chuyên môn", hãy đổi nguồn trước khi xóa', { criterion: 'PRO' }) });
     render(
       <MemoryRouter>
@@ -108,7 +108,7 @@ describe('ConfirmDeleteDialog', () => {
         </ToastProvider>
       </MemoryRouter>,
     );
-    expect(await screen.findByRole('link', { name: 'Mở Nguồn tiêu chí' })).toHaveAttribute('href', '/admin/position-standards?tab=sources');
+    expect(await screen.findByRole('link', { name: 'Mở Nguồn dữ liệu tiêu chí' })).toHaveAttribute('href', '/admin/criteria-sources');
     expect(screen.queryByRole('button', { name: 'Tiếp tục' })).not.toBeInTheDocument();
   });
 

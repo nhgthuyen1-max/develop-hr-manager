@@ -20,14 +20,16 @@ const putStandard = (agent: typeof admin.agent, positionId: number, over: Record
     requireLowerExperience: true, minLowerYears: 2.5, note: 'Ghi chú', ...over,
   });
 
-/** Tạo chức năng có 1 trường catalog với `count` mục và đặt làm nguồn `criterion`; chỉ xếp bậc `count - 1` mục đầu. */
+/** Tạo chức năng có 1 trường catalog với `count` mục và đặt làm nguồn `criterion`; chỉ xếp bậc `count - 1` mục đầu. Chứng chỉ không có nguồn riêng: chỉ tạo chức năng "Chứng chỉ quản lý". */
 async function setupSource(criterion: string, count: number): Promise<{ items: number[]; unranked: number }> {
-  const fnId = (await post('/api/functions', { name: `Nguồn ${criterion}` })).id;
+  const isCert = criterion === 'MGMT_CERT';
+  const fnId = (await post('/api/functions', { name: isCert ? 'Chứng chỉ quản lý' : `Nguồn ${criterion}` })).id;
   const catId = (await post(`/api/functions/${fnId}/catalogs`, { name: criterion })).id;
   const items: number[] = [];
   for (let i = 0; i < count; i += 1) items.push((await post(`/api/catalogs/${catId}/items`, { code: `${criterion}${i}`, name: `${criterion} ${i}` })).id);
   const fieldId = (await post(`/api/functions/${fnId}/fields`, { label: criterion, type: 'catalog', options: { catalogId: catId } })).id;
   const ranked = items.slice(0, count - 1);
+  if (isCert) return { items: ranked, unranked: items[count - 1] };
   const res = await admin.agent.put(`/api/planning/criteria-sources/${criterion}`).send({ functionId: fnId, fieldId, ranks: ranked.map((catalogItemId, i) => ({ catalogItemId, rankValue: i + 1 })) });
   expect(res.status, res.text).toBe(200);
   return { items: ranked, unranked: items[count - 1] };

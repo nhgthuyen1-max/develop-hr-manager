@@ -3,6 +3,7 @@ import { getDb } from '../../db/connection';
 import { audit, type AuditData } from '../../lib/audit';
 import { badRequest, conflict, notFound } from '../../lib/errors';
 import type { Tx } from '../../lib/soft-delete';
+import { CERT_FUNCTION_NAME, findCertSource } from '../planning/cert-source';
 import type { StandardInput } from './schemas';
 
 export interface PositionStandardDto {
@@ -109,18 +110,16 @@ function assertCertGroups(input: StandardInput): { any: number[]; all: number[] 
 }
 
 /**
- * Chứng chỉ không cần xếp bậc: chỉ cần thuộc danh mục của trường nguồn MGMT_CERT và chưa xóa.
+ * Chứng chỉ không cần xếp bậc: chỉ cần thuộc danh mục của chức năng "Chứng chỉ quản lý" (xem `findCertSource`) và chưa xóa.
  * Mục đang ẩn chỉ được giữ nếu tiêu chuẩn đã có sẵn mục đó.
  */
 async function assertCertItems(tx: Tx, key: string, itemIds: number[], alreadyChosen: ReadonlySet<number>): Promise<void> {
   if (itemIds.length === 0) return;
   const fail = (message: string) => badRequest(message, { [key]: message });
-  const source = await tx.selectFrom('criteria_sources as s').leftJoin('function_fields as f', 'f.id', 's.field_id')
-    .select(['f.options as options', 'f.deleted_at as fieldDeletedAt']).where('s.criterion', '=', 'MGMT_CERT').executeTakeFirst();
-  if (!source || source.options === null || source.fieldDeletedAt !== null) throw fail('Chưa đặt nguồn tiêu chí "Chứng chỉ quản lý"');
-  const catalogId = (JSON.parse(source.options) as { catalogId?: number }).catalogId;
+  const source = await findCertSource(tx);
+  if (!source) throw fail(`Chưa có chức năng "${CERT_FUNCTION_NAME}"`);
   const rows = await tx.selectFrom('function_catalog_items').select(['id', 'is_active'])
-    .where('catalog_id', '=', catalogId ?? -1).where('deleted_at', 'is', null).where('id', 'in', itemIds).execute();
+    .where('catalog_id', '=', source.catalogId).where('deleted_at', 'is', null).where('id', 'in', itemIds).execute();
   if (rows.length !== itemIds.length) throw fail('Chứng chỉ phải thuộc danh mục nguồn và chưa bị xóa');
   if (rows.some((r) => r.is_active !== 1 && !alreadyChosen.has(r.id))) throw fail('Chứng chỉ đang ẩn, không thể chọn thêm');
 }
@@ -159,5 +158,26 @@ export async function saveStandard(actorId: number, positionId: number, input: S
     const after = await loadOne(tx, positionId);
     await audit(tx, { userId: actorId, action: before.configured ? 'UPDATE' : 'CREATE', entity: 'positionStandard', entityId: positionId, before: before.configured ? auditView(before) : null, after: auditView(after) });
     return after;
+  });
+}
+
+export interface CertSourceDto {
+  /** `null` = chưa có chức năng "Chứng chỉ quản lý" (hoặc chức năng không có trường danh mục). */
+  functionId: number | null;
+  fieldId: number | null;
+  /** Mọi mục chưa xóa của danh mục nguồn (kể cả đang ẩn), sắp theo tên. */
+  items: { id: number; code: string; name: string; isActive: boolean }[];
+}
+
+/** Danh sách chứng chỉ để chọn trong tiêu chuẩn: lấy từ chức năng "Chứng chỉ quản lý" (xem `findCertSource`). */
+export async function getCertSource(): Promise<CertSourceDto> {
+  return getDb().transaction().execute(async (tx) => {
+    const source = await findCertSource(tx);
+    if (!source) return { functionId: null, fieldId: null, items: [] };
+    const rows = await tx.selectFrom('function_catalog_items').select(['id', 'code', 'name', 'is_active'])
+      .where('catalog_id', '=', source.catalogId).where('deleted_at', 'is', null).execute();
+    const items = rows.map((r) => ({ id: r.id, code: r.code, name: r.name, isActive: r.is_active === 1 }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+    return { functionId: source.functionId, fieldId: source.fieldId, items };
   });
 }

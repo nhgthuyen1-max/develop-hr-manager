@@ -129,8 +129,8 @@ export function ConfirmDeleteDialog({ target, title, onClose, onDeleted }: Confi
           <div className="space-y-2">
             {error && <p role="alert" className="text-danger-700">{error.message}</p>}
             {error?.criterion && (
-              <Link className="text-primary-700 hover:underline" to="/admin/position-standards?tab=sources" onClick={onClose}>
-                Mở Nguồn tiêu chí
+              <Link className="text-primary-700 hover:underline" to="/admin/criteria-sources" onClick={onClose}>
+                Mở Nguồn dữ liệu tiêu chí
               </Link>
             )}
             {request && !error && (

@@ -13,7 +13,7 @@ export interface RankedItem {
 export const catalogFieldsOf = (definition: FunctionDefinition | undefined): FunctionField[] =>
   (definition?.fields ?? []).filter((field) => field.type === 'catalog');
 
-/** Các mục đã xếp bậc của một nguồn (PRO, POLITICAL, MGMT_CERT), tên lấy từ danh mục của trường nguồn; sắp theo bậc tăng. */
+/** Các mục đã xếp bậc của một nguồn (PRO, POLITICAL), tên lấy từ danh mục của trường nguồn; sắp theo bậc tăng. */
 export function rankedItemsOf(source: CriterionSource | undefined, functions: FunctionDefinition[] | undefined): RankedItem[] {
   if (!source || source.functionId === null || source.fieldId === null) return [];
   const definition = functions?.find((fn) => fn.id === source.functionId);
@@ -33,23 +33,10 @@ export interface CertItem {
   isActive: boolean;
 }
 
-/** Mọi mục chưa xóa của danh mục nguồn (không cần xếp bậc), sắp theo tên; rỗng khi chưa đặt nguồn. */
-export function allItemsOf(source: CriterionSource | undefined, functions: FunctionDefinition[] | undefined): CertItem[] {
-  if (!source || source.functionId === null || source.fieldId === null) return [];
-  const definition = functions?.find((fn) => fn.id === source.functionId);
-  const field = definition?.fields.find((candidate) => candidate.id === source.fieldId);
-  const catalog = definition?.catalogs.find((candidate) => candidate.id === field?.options.catalogId);
-  return (catalog?.items ?? [])
-    .filter((item) => !item.deleted)
-    .map((item) => ({ id: item.id, name: item.name, code: item.code, isActive: item.isActive }))
-    .sort((a, b) => a.name.localeCompare(b.name, 'vi'));
-}
-
 export const CRITERION_TITLES = {
   PRO: 'Trình độ chuyên môn',
   POLITICAL: 'Lý luận chính trị',
-  MGMT_CERT: 'Chứng chỉ quản lý',
   EXPERIENCE: 'Kinh nghiệm giữ chức vụ',
 } as const;
 
-export const NO_SOURCE_MESSAGE = 'Chưa chọn nguồn dữ liệu — cấu hình ở tab Nguồn tiêu chí.';
+export const NO_SOURCE_MESSAGE = 'Chưa chọn nguồn dữ liệu — cấu hình ở Quản trị › Nguồn dữ liệu tiêu chí.';

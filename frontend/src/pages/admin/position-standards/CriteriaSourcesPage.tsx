@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { GATE_SAVE_MESSAGE, isGateError } from '../../../api/client';
 import { useFunctions, type FunctionDefinition } from '../../../api/functions';
 import { CRITERIA_SOURCES_QUERY_KEY, saveCatalogSource, useCriteriaSources, type CriterionSource } from '../../../api/planning';
+import { PageHeader } from '../../../components/layout/PageHeader';
 import { Button } from '../../../components/ui/Button';
 import { Combobox } from '../../../components/ui/Combobox';
 import { ErrorState, Skeleton } from '../../../components/ui/EmptyState';
@@ -20,11 +20,10 @@ const RANK_MIN = 1;
 const RANK_MAX = 20;
 const CHANGE_WARNING = 'Đổi nguồn có thể làm các tiêu chuẩn đang dùng mục cũ không còn hiệu lực. Tiếp tục?';
 
-/** Thẻ cho một nguồn dạng danh mục: chọn chức năng, trường; PRO/POLITICAL xếp bậc các mục, MGMT_CERT chỉ xem danh sách (UI-SPEC 16.3). */
-function CatalogSourceCard({ criterion, source, functions }: { criterion: 'PRO' | 'POLITICAL' | 'MGMT_CERT'; source: CriterionSource; functions: FunctionDefinition[] }) {
+/** Thẻ cho một nguồn dạng danh mục (PRO/POLITICAL): chọn chức năng, trường và xếp bậc các mục. */
+function CatalogSourceCard({ criterion, source, functions }: { criterion: 'PRO' | 'POLITICAL'; source: CriterionSource; functions: FunctionDefinition[] }) {
   const toast = useToast();
   const queryClient = useQueryClient();
-  const isCert = criterion === 'MGMT_CERT';
   const title = CRITERION_TITLES[criterion];
   const headingId = `source-${criterion}`;
   const [functionId, setFunctionId] = useState<number | null>(source.functionId);
@@ -51,13 +50,11 @@ function CatalogSourceCard({ criterion, source, functions }: { criterion: 'PRO' 
     const rows: Record<number, string> = {};
     if (functionId === null) problems.functionId = 'Chọn chức năng';
     if (fieldId === null) problems.fieldId = 'Chọn trường';
-    if (!isCert) {
-      for (const item of items) {
-        const text = (ranks[item.id] ?? '').trim();
-        if (text === '') continue;
-        const value = Number(text);
-        if (!Number.isInteger(value) || value < RANK_MIN || value > RANK_MAX) rows[item.id] = `Bậc từ ${RANK_MIN} đến ${RANK_MAX}`;
-      }
+    for (const item of items) {
+      const text = (ranks[item.id] ?? '').trim();
+      if (text === '') continue;
+      const value = Number(text);
+      if (!Number.isInteger(value) || value < RANK_MIN || value > RANK_MAX) rows[item.id] = `Bậc từ ${RANK_MIN} đến ${RANK_MAX}`;
     }
     setLocal(problems);
     setRowErrors(rows);
@@ -73,8 +70,7 @@ function CatalogSourceCard({ criterion, source, functions }: { criterion: 'PRO' 
     setBusy(true);
     setError(null);
     try {
-      const target = { functionId: functionId as number, fieldId: fieldId as number };
-      await saveCatalogSource(criterion, isCert ? target : { ...target, ranks: buildRanks() });
+      await saveCatalogSource(criterion, { functionId: functionId as number, fieldId: fieldId as number, ranks: buildRanks() });
       await queryClient.invalidateQueries({ queryKey: CRITERIA_SOURCES_QUERY_KEY });
       void queryClient.invalidateQueries({ queryKey: ['position-standards'] });
       toast.success(`Đã lưu nguồn ${title}`);
@@ -89,12 +85,11 @@ function CatalogSourceCard({ criterion, source, functions }: { criterion: 'PRO' 
   const save = () => {
     if (!validate()) return;
     const changed = functionId !== source.functionId || fieldId !== source.fieldId;
-    if (configured && changed && !isCert) setConfirming(true);
+    if (configured && changed) setConfirming(true);
     else void doSave();
   };
 
-  const inUse = error?.status === 409 && error.code === 'SOURCE_IN_USE';
-  const general = error && !inUse && Object.keys(error.fields).every((key) => !['functionId', 'fieldId', 'ranks'].includes(key)) ? error.message : null;
+  const general = error && Object.keys(error.fields).every((key) => !['functionId', 'fieldId', 'ranks'].includes(key)) ? error.message : null;
 
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-3 rounded-md border border-line bg-surface p-4">
@@ -105,12 +100,6 @@ function CatalogSourceCard({ criterion, source, functions }: { criterion: 'PRO' 
         {source.updatedAt && <span className="text-sm text-ink-600">Cập nhật {formatDateTimeVN(source.updatedAt)}</span>}
       </div>
       {broken && <p role="status" className="rounded border border-warn-500 bg-warn-50 p-3 text-warn-800">Nguồn dữ liệu đang không dùng được — hãy chọn lại chức năng và trường.</p>}
-      {inUse && (
-        <p role="alert" className="rounded border border-danger-700 bg-danger-50 p-3 text-danger-700">
-          {error.message}{' '}
-          <Link className="underline" to="/admin/position-standards">Mở Tiêu chuẩn chức vụ</Link>
-        </p>
-      )}
       {general && <p role="alert" className="rounded border border-danger-700 bg-danger-50 p-3 text-danger-700">{general}</p>}
       <div className="grid gap-3 md:grid-cols-2">
         <Combobox
@@ -133,7 +122,7 @@ function CatalogSourceCard({ criterion, source, functions }: { criterion: 'PRO' 
           options={fieldOptions}
           value={fieldId}
           disabled={functionId === null}
-          hint={isCert ? 'Chỉ trường kiểu Danh mục riêng.' : 'Chỉ trường kiểu Danh mục riêng. Đổi trường sẽ xóa các bậc đang nhập.'}
+          hint="Chỉ trường kiểu Danh mục riêng. Đổi trường sẽ xóa các bậc đang nhập."
           error={fieldError('fieldId')}
           onChange={(next) => {
             setFieldId(next === null ? null : Number(next));
@@ -141,9 +130,7 @@ function CatalogSourceCard({ criterion, source, functions }: { criterion: 'PRO' 
           }}
         />
       </div>
-      {catalog && isCert ? (
-        <p className="text-sm text-ink-600">Danh mục có {items.length} mục — tất cả dùng được làm yêu cầu chứng chỉ.</p>
-      ) : catalog ? (
+      {catalog ? (
         <div className="overflow-x-auto">
           <p className="mb-1 text-sm text-ink-600">
             Xếp bậc các mục (bậc cao hơn = trình độ cao hơn; cho phép bằng nhau). Để trống = không xếp bậc, mục đó không dùng được làm tiêu chuẩn.
@@ -217,31 +204,38 @@ function CatalogSourceCard({ criterion, source, functions }: { criterion: 'PRO' 
   );
 }
 
-/** Tab "Nguồn tiêu chí" (UI-SPEC 15.8b): 4 thẻ, mỗi thẻ một nút Lưu riêng. */
-export function CriteriaSourcesTab() {
+/**
+ * `/admin/criteria-sources` (Quản trị phần mềm, chỉ ADMIN): nguồn dữ liệu tiêu chí cần bậc hoặc ánh xạ trường — 3 thẻ, mỗi thẻ một nút Lưu riêng.
+ * Chứng chỉ quản lý không có thẻ: lấy từ chức năng cùng tên.
+ */
+export function CriteriaSourcesPage() {
   const sources = useCriteriaSources();
   const functions = useFunctions();
 
-  if (sources.isError || functions.isError) {
-    return <ErrorState title="Không tải được nguồn tiêu chí" error={sources.error ?? functions.error} onRetry={() => { void sources.refetch(); void functions.refetch(); }} />;
-  }
-  if (!sources.data || !functions.data) {
-    return (
-      <div role="status" aria-label="Đang tải" className="flex flex-col gap-3">
-        {Array.from({ length: 4 }, (_, index) => <Skeleton key={index} className="h-32 w-full" />)}
-      </div>
-    );
-  }
   const find = (criterion: CriterionSource['criterion']): CriterionSource =>
-    sources.data.find((source) => source.criterion === criterion) ?? { criterion, functionId: null, fieldId: null, ranks: [], fieldMap: null, updatedAt: null };
+    sources.data?.find((source) => source.criterion === criterion) ?? { criterion, functionId: null, fieldId: null, ranks: [], fieldMap: null, updatedAt: null };
 
   return (
-    <div className="mx-auto flex max-w-[960px] flex-col gap-4">
-      <p className="text-ink-600">Chọn nơi lấy dữ liệu để rà soát tiêu chuẩn. Thay đổi ở đây ảnh hưởng mọi chức vụ.</p>
-      {(['PRO', 'POLITICAL', 'MGMT_CERT'] as const).map((criterion) => (
-        <CatalogSourceCard key={`${criterion}-${find(criterion).updatedAt}`} criterion={criterion} source={find(criterion)} functions={functions.data} />
-      ))}
-      <ExperienceSourceForm key={`EXPERIENCE-${find('EXPERIENCE').updatedAt}`} source={find('EXPERIENCE')} functions={functions.data} />
-    </div>
+    <>
+      <PageHeader title="Nguồn dữ liệu tiêu chí" />
+      {sources.isError || functions.isError ? (
+        <ErrorState title="Không tải được nguồn tiêu chí" error={sources.error ?? functions.error} onRetry={() => { void sources.refetch(); void functions.refetch(); }} />
+      ) : !sources.data || !functions.data ? (
+        <div role="status" aria-label="Đang tải" className="flex flex-col gap-3">
+          {Array.from({ length: 3 }, (_, index) => <Skeleton key={index} className="h-32 w-full" />)}
+        </div>
+      ) : (
+        <div className="mx-auto flex max-w-[960px] flex-col gap-4">
+          <p className="text-ink-600">
+            Chọn nơi lấy dữ liệu để rà soát tiêu chuẩn. Thay đổi ở đây ảnh hưởng mọi chức vụ. Chứng chỉ quản lý không cần cấu hình: hệ thống lấy từ chức năng
+            &quot;Chứng chỉ quản lý&quot;.
+          </p>
+          {(['PRO', 'POLITICAL'] as const).map((criterion) => (
+            <CatalogSourceCard key={`${criterion}-${find(criterion).updatedAt}`} criterion={criterion} source={find(criterion)} functions={functions.data} />
+          ))}
+          <ExperienceSourceForm key={`EXPERIENCE-${find('EXPERIENCE').updatedAt}`} source={find('EXPERIENCE')} functions={functions.data} />
+        </div>
+      )}
+    </>
   );
 }

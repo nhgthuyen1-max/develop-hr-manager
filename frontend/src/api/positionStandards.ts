@@ -44,3 +44,15 @@ export const usePositionStandards = () => useQuery({ queryKey: POSITION_STANDARD
 
 export const savePositionStandard = (positionId: number, input: PositionStandardInput): Promise<PositionStandard> =>
   apiFetch<PositionStandard>(`/position-standards/${positionId}`, { method: 'PUT', body: input });
+
+/** Nguồn chứng chỉ: chức năng "Chứng chỉ quản lý" (backend `CertSourceDto`); `functionId = null` = chưa có chức năng. */
+export interface CertSource {
+  functionId: number | null;
+  fieldId: number | null;
+  items: Array<{ id: number; code: string; name: string; isActive: boolean }>;
+}
+
+export const CERT_SOURCE_QUERY_KEY = [...POSITION_STANDARDS_QUERY_KEY, 'cert-source'] as const;
+
+export const useCertSource = () =>
+  useQuery({ queryKey: CERT_SOURCE_QUERY_KEY, queryFn: () => apiFetch<CertSource>('/position-standards/cert-source') });

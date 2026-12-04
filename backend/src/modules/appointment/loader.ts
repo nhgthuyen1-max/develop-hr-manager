@@ -1,12 +1,12 @@
 import { sql } from 'kysely';
 import { getDb } from '../../db/connection';
-import type { CriterionCode } from '../../db/schema';
 import { notFound } from '../../lib/errors';
 import { todayVN } from '../../lib/age';
 import { normalize } from '../../lib/normalize';
 import type { Tx } from '../../lib/soft-delete';
 import type { RecordData } from '../records/dynamic-validator';
 import { getStandard, type PositionStandardDto } from '../position-standards/service';
+import { findCertSource } from '../planning/cert-source';
 import type { ExperienceFieldMap } from '../planning/criteria';
 import {
   evaluateCandidate, type CandidateFacts, type CandidateVerdict, type CatalogSourceState, type CriterionResult,
@@ -14,6 +14,9 @@ import {
 } from './review';
 
 const BATCH_SIZE = 500;
+
+/** Tiêu chí lấy giá trị từ danh mục riêng của bản ghi chức năng. */
+type CatalogCriterion = 'PRO' | 'POLITICAL' | 'MGMT_CERT';
 
 export interface ReviewOptions {
   positionId: number;
@@ -74,7 +77,7 @@ interface FieldRef { id: number; key: string; function_id: number; type: string;
 /** Nguồn tiêu chí đã giải quyết: trường (khóa JSON) cần đọc trong từng chức năng. */
 interface ResolvedSources {
   rules: Pick<ReviewRules, 'pro' | 'political' | 'cert' | 'experience'>;
-  catalogKeys: Partial<Record<CriterionCode, { functionId: number; key: string }>>;
+  catalogKeys: Partial<Record<CatalogCriterion, { functionId: number; key: string }>>;
   experience: { functionId: number; map: ExperienceFieldMap; keys: { from: string; to: string; position: string; type: string | null } } | null;
 }
 
@@ -105,7 +108,7 @@ const isLiveField = (f: FieldRef | undefined, functionId: number, type: string, 
   return lookupType === undefined || (JSON.parse(f.options || '{}') as { lookupType?: string }).lookupType === lookupType;
 };
 
-/** Giải quyết 4 nguồn tiêu chí; nguồn chưa đặt hoặc hỏng → `usable=false` (tiêu chí tương ứng thành NO_DATA, không làm hỏng cả rà soát). */
+/** Giải quyết 4 nguồn tiêu chí (chứng chỉ lấy từ chức năng "Chứng chỉ quản lý", xem `findCertSource`); nguồn chưa đặt hoặc hỏng → `usable=false` (tiêu chí tương ứng thành NO_DATA, không làm hỏng cả rà soát). */
 async function resolveSources(tx: Tx): Promise<ResolvedSources> {
   const sources = await tx.selectFrom('criteria_sources').selectAll().execute();
   const ranks = await tx.selectFrom('criteria_item_ranks').selectAll().execute();
@@ -119,7 +122,7 @@ async function resolveSources(tx: Tx): Promise<ResolvedSources> {
 
   const rules: ResolvedSources['rules'] = { pro: unusable(), political: unusable(), cert: unusable(), experience: { usable: false, excludedTypeItemIds: new Set() } };
   const out: ResolvedSources = { rules, catalogKeys: {}, experience: null };
-  const slot = { PRO: 'pro', POLITICAL: 'political', MGMT_CERT: 'cert' } as const;
+  const slot = { PRO: 'pro', POLITICAL: 'political' } as const;
 
   sources.forEach((s, i) => {
     if (!liveFunctions.has(s.function_id)) return;
@@ -140,6 +143,11 @@ async function resolveSources(tx: Tx): Promise<ResolvedSources> {
     rules[slot[s.criterion]] = { usable: true, ranks: new Map(ranks.filter((r) => r.criterion === s.criterion).map((r) => [r.catalog_item_id, r.rank_value])) };
     out.catalogKeys[s.criterion] = { functionId: s.function_id, key: field.key };
   });
+  const cert = await findCertSource(tx);
+  if (cert) {
+    rules.cert = { usable: true, ranks: new Map() };
+    out.catalogKeys.MGMT_CERT = { functionId: cert.functionId, key: cert.fieldKey };
+  }
   return out;
 }
 
@@ -214,7 +222,7 @@ async function loadSourceRecords(tx: Tx, employeeIds: number[], functionIds: num
   return byFunction;
 }
 
-function catalogValues(sources: ResolvedSources, records: RecordsByFunction, criterion: CriterionCode, employeeId: number): number[] {
+function catalogValues(sources: ResolvedSources, records: RecordsByFunction, criterion: CatalogCriterion, employeeId: number): number[] {
   const ref = sources.catalogKeys[criterion];
   if (!ref) return [];
   const list = records.get(ref.functionId)?.get(employeeId) ?? [];

@@ -23,6 +23,7 @@ import { ReviewPage } from './pages/appointment/ReviewPage';
 import { LibraryPage } from './pages/library/LibraryPage';
 import { PendingWorkHistoryPage } from './pages/planning/PendingWorkHistoryPage';
 import { PlanningListPage } from './pages/planning/PlanningListPage';
+import { CriteriaSourcesPage } from './pages/admin/position-standards/CriteriaSourcesPage';
 import { PositionStandardsPage } from './pages/admin/position-standards/PositionStandardsPage';
 
 /** Cây route theo UI-SPEC 4.1. */
@@ -55,6 +56,7 @@ const appRoutes: RouteObject[] = [
               { path: '/admin/functions/:id', element: <FunctionDetailPage /> },
               { path: '/admin/lookups', element: <LookupsPage /> },
               { path: '/admin/position-standards', element: <PositionStandardsPage /> },
+              { path: '/admin/criteria-sources', element: <CriteriaSourcesPage /> },
               { path: '/admin/users', element: <UsersPage /> },
               { path: '/admin/audit', element: <AuditPage /> },
               { path: '/admin/trash', element: <TrashPage /> },

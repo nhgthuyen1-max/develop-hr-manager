@@ -10,7 +10,6 @@ const NO_POSITION_CODE = 'KHONG';
 const DEFAULT_SOURCES: { criterion: CriterionCode; functionCode: string; fieldKey: string; ranks: Record<string, number> }[] = [
   { criterion: 'PRO', functionCode: 'trinh_do_chuyen_mon', fieldKey: 'loai_bang', ranks: { TRUNGCAP: 1, CAODANG: 2, DAIHOC: 3, CKI: 4, THS: 4, CKII: 5, TS: 5 } },
   { criterion: 'POLITICAL', functionCode: 'ly_luan_chinh_tri', fieldKey: 'trinh_do', ranks: { SO_CAP: 1, TRUNG_CAP: 2, CAO_CAP: 3, CU_NHAN: 3 } },
-  { criterion: 'MGMT_CERT', functionCode: 'chung_chi_boi_duong', fieldKey: 'loai_chung_chi', ranks: {} },
 ];
 
 /** Mục "Không" (G4): có đúng 1, hiện, không có cấp; khôi phục nếu đã xóa mềm. */
@@ -71,8 +70,8 @@ async function addCriteriaSources(db: Kysely<Database>): Promise<void> {
 }
 
 /**
- * Mặc định của Quy hoạch (idempotent): mục "Không", cấp bậc chức vụ seed, 2 chức năng LLCT/Chứng chỉ,
- * nguồn tiêu chí PRO/POLITICAL/MGMT_CERT. Gọi trong `005_planning` (DB cũ) và seed cơ bản (cài mới).
+ * Mặc định của Quy hoạch (idempotent): mục "Không", cấp bậc chức vụ seed, 2 chức năng LLCT/Chứng chỉ quản lý,
+ * nguồn tiêu chí PRO/POLITICAL (chứng chỉ lấy theo tên chức năng, không có nguồn riêng). Gọi trong `005_planning` (DB cũ) và seed cơ bản (cài mới).
  */
 export async function applyPlanningDefaults(db: Kysely<Database>): Promise<void> {
   await ensureNoPosition(db);

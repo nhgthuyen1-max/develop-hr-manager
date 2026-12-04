@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { GATE_SAVE_MESSAGE, isGateError } from '../../../api/client';
 import type { FunctionDefinition } from '../../../api/functions';
 import type { CriterionSource } from '../../../api/planning';
-import { POSITION_STANDARDS_QUERY_KEY, savePositionStandard, type PositionStandard, type PositionStandardInput } from '../../../api/positionStandards';
+import { POSITION_STANDARDS_QUERY_KEY, savePositionStandard, type CertSource, type PositionStandard, type PositionStandardInput } from '../../../api/positionStandards';
 import { Button } from '../../../components/ui/Button';
 import { Combobox, type ComboboxOption } from '../../../components/ui/Combobox';
 import { NumberInput, parseNumber } from '../../../components/ui/NumberInput';
@@ -15,7 +15,7 @@ import { useToast } from '../../../components/ui/Toast';
 import { VersionConflictDialog } from '../../../components/ui/VersionConflictDialog';
 import { toSubmitError, type SubmitError } from '../formErrors';
 import { CertGroups, certGroupIds, certGroupProblem, toCertGroup, type CertGroupKey, type CertGroupState } from './CertGroups';
-import { NO_SOURCE_MESSAGE, allItemsOf, rankedItemsOf, type RankedItem } from './sourceItems';
+import { NO_SOURCE_MESSAGE, rankedItemsOf, type RankedItem } from './sourceItems';
 
 const NOTE_MAX = 500;
 const YEARS_MAX = 40;
@@ -67,12 +67,14 @@ interface Props {
   positions: RankedPosition[];
   sources: CriterionSource[];
   functions: FunctionDefinition[];
+  /** Chứng chỉ lấy từ chức năng "Chứng chỉ quản lý" (không qua nguồn tiêu chí). */
+  certSource: CertSource;
   onDirtyChange: (dirty: boolean) => void;
   onReloadRequested: () => Promise<void>;
 }
 
 /** Panel khai báo 4 tiêu chí của một chức vụ (UI-SPEC 15.8a). Đặt `key` theo chức vụ + phiên bản để nạp lại. */
-export function StandardForm({ standard, positions, sources, functions, onDirtyChange, onReloadRequested }: Props) {
+export function StandardForm({ standard, positions, sources, functions, certSource, onDirtyChange, onReloadRequested }: Props) {
   const toast = useToast();
   const queryClient = useQueryClient();
   const initial = useRef(toForm(standard));
@@ -87,8 +89,7 @@ export function StandardForm({ standard, positions, sources, functions, onDirtyC
   const sourceOf = (criterion: CriterionSource['criterion']) => sources.find((source) => source.criterion === criterion);
   const pro = rankedItemsOf(sourceOf('PRO'), functions);
   const political = rankedItemsOf(sourceOf('POLITICAL'), functions);
-  const certSource = sourceOf('MGMT_CERT');
-  const certs = allItemsOf(certSource, functions);
+  const certs = certSource.items;
   const hasSource = (criterion: CriterionSource['criterion']) => sourceOf(criterion)?.functionId != null;
 
   const set = (patch: Partial<FormState>) => {
@@ -166,7 +167,7 @@ export function StandardForm({ standard, positions, sources, functions, onDirtyC
   const sourceLink = (key: string) => {
     const message = fieldError(key);
     return message && message.startsWith('Chưa đặt nguồn') ? (
-      <Link className="text-sm text-primary-700 hover:underline" to="/admin/position-standards?tab=sources">Cấu hình nguồn</Link>
+      <Link className="text-sm text-primary-700 hover:underline" to="/admin/criteria-sources">Cấu hình nguồn</Link>
     ) : null;
   };
 
@@ -220,7 +221,7 @@ export function StandardForm({ standard, positions, sources, functions, onDirtyC
         any={form.certAny}
         all={form.certAll}
         items={certs}
-        sourceFunctionId={certSource?.functionId ?? null}
+        sourceFunctionId={certSource.functionId}
         errors={{ certAnyItemIds: fieldError('certAnyItemIds'), certAllItemIds: fieldError('certAllItemIds') }}
         onAnyChange={(certAny) => set({ certAny })}
         onAllChange={(certAll) => set({ certAll })}

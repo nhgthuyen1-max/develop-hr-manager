@@ -154,16 +154,17 @@ describe('QA: axe trên trang mới (không vi phạm)', () => {
     expect(await axe(container, axeOptions)).toHaveNoViolations();
   });
 
-  it('/admin/position-standards (2 tab)', async () => {
+  it('/admin/position-standards và /admin/criteria-sources', async () => {
     const std: PositionStandard = { ...standard, configured: false, version: 0, requireLowerExperience: false, minLowerYears: 0 };
     mockApi(base({
       'GET /position-standards': jsonResponse(200, { data: [std] }),
-      'GET /planning/criteria-sources': jsonResponse(200, { data: ['PRO', 'POLITICAL', 'MGMT_CERT', 'EXPERIENCE'].map((criterion) => ({ criterion, functionId: null, fieldId: null, ranks: [], fieldMap: null, updatedAt: null })) }),
+      'GET /position-standards/cert-source': jsonResponse(200, { functionId: null, fieldId: null, items: [] }),
+      'GET /planning/criteria-sources': jsonResponse(200, { data: ['PRO', 'POLITICAL', 'EXPERIENCE'].map((criterion) => ({ criterion, functionId: null, fieldId: null, ranks: [], fieldMap: null, updatedAt: null })) }),
     }));
     const { container, router } = renderApp('/admin/position-standards');
     await screen.findByRole('form', { name: 'Tiêu chuẩn Trưởng khoa' });
     expect(await axe(container, axeOptions)).toHaveNoViolations();
-    await router.navigate('/admin/position-standards?tab=sources');
+    await router.navigate('/admin/criteria-sources');
     await screen.findByRole('heading', { name: /Kinh nghiệm giữ chức vụ/ });
     expect(await axe(container, axeOptions)).toHaveNoViolations();
   });

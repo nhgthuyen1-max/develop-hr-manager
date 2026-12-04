@@ -28,7 +28,7 @@ const backupFiles = () => (fs.existsSync(config.backupsDir) ? fs.readdirSync(con
 describe('B19 tự sao lưu trước migration', () => {
   it('DB mới: migrate hết, không sao lưu', async () => {
     const applied = await migrateWithBackup(config);
-    expect(applied).toEqual(['001_core', '002_functions', '003_import', '004_list_performance', '005_planning', '006_cert_groups_purge']);
+    expect(applied).toEqual(['001_core', '002_functions', '003_import', '004_list_performance', '005_planning', '006_cert_groups_purge', '007_cert_from_function']);
     expect(backupFiles()).toEqual([]);
   });
 
@@ -47,7 +47,7 @@ describe('B19 tự sao lưu trước migration', () => {
     await getDb().insertInto('units').values({ code: 'DV', name: 'Đơn vị cũ' }).execute();
 
     const applied = await migrateWithBackup(config);
-    expect(applied).toEqual(['003_import', '004_list_performance', '005_planning', '006_cert_groups_purge']);
+    expect(applied).toEqual(['003_import', '004_list_performance', '005_planning', '006_cert_groups_purge', '007_cert_from_function']);
     const files = backupFiles();
     expect(files).toHaveLength(1);
     expect(files[0]).toMatch(/-manual-premigrate\.db$/);

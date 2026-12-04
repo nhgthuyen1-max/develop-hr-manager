@@ -4,10 +4,10 @@ Tài liệu này dành cho người giữ vai trò **ADMIN** của hệ thống 
 
 Menu bên trái chia thành 3 phân hệ:
 1. **QUẢN LÝ THÔNG TIN NHÂN SỰ**: Danh sách nhân sự, Nhập nhân sự từ Excel, Thống kê.
-2. **QUY HOẠCH – TIÊU CHUẨN CHỨC VỤ**: Thêm chức vụ quy hoạch, Tiêu chuẩn chức vụ (chỉ ADMIN), Rà soát tiêu chuẩn, Thư viện tệp, Chuẩn hóa chức vụ cũ (chỉ hiện khi còn dòng chờ).
-3. **QUẢN TRỊ PHẦN MỀM** (chỉ ADMIN thấy): Chức năng, Danh mục, Tài khoản, Nhật ký, Thùng rác, Hệ thống.
+2. **QUY HOẠCH – TIÊU CHUẨN CHỨC VỤ**: Thêm chức vụ quy hoạch, Tiêu chuẩn chức vụ (chỉ ADMIN), Rà soát tiêu chuẩn, Chuẩn hóa chức vụ cũ (chỉ hiện khi còn dòng chờ).
+3. **QUẢN TRỊ PHẦN MỀM** (chỉ ADMIN thấy): Chức năng, Danh mục, Nguồn dữ liệu tiêu chí, Thư viện tệp, Tài khoản, Nhật ký, Thùng rác, Hệ thống.
 
-Người dùng thường (USER) thấy phân hệ 1 và 2 (không có Tiêu chuẩn chức vụ).
+Người dùng thường (USER) thấy phân hệ 1 và 2 (không có Tiêu chuẩn chức vụ). Mục Thư viện tệp nằm ở phân hệ 3 nên USER không thấy trong menu; USER vẫn chọn tệp từ thư viện khi nhập quyết định quy hoạch.
 
 | Thao tác | ADMIN | USER |
 |----------|:-----:|:----:|
@@ -323,7 +323,7 @@ Nếu việc nhập gặp sự cố giữa chừng, hãy xem bảng trạng thá
 - Trước khi đổi/xóa trường hoặc danh mục: xem phần tác động ở hộp xóa, tải lại biểu mẫu Excel mới sau khi đổi.
 - Trước khi nhập tệp lớn: báo mọi người, chọn ngoài giờ cao điểm, và chắc chắn bản sao lưu gần nhất ở mục **Hệ thống** hợp lệ.
 - Sau mỗi lần nhập: rà phần **Lịch sử nhập** và **Nhật ký** (hành động Nhập Excel / Hoàn tác nhập Excel).
-- Sau khi thay đổi cấp bậc, nguồn hoặc tiêu chuẩn: chạy lại **Rà soát** một chức vụ mẫu để kiểm tra kết quả (mục 13).
+- Sau khi thay đổi cấp bậc, nguồn dữ liệu tiêu chí hoặc tiêu chuẩn: chạy lại **Rà soát** một chức vụ mẫu để kiểm tra kết quả (mục 13).
 
 ## 13. Quy hoạch – Bổ nhiệm (bản 1.1)
 
@@ -345,20 +345,21 @@ Nếu việc nhập gặp sự cố giữa chừng, hãy xem bảng trạng thá
 5. Cột **Chức vụ** và **Chức danh** của bảng Quá trình công tác mặc định **hiện ở bảng** (cài mới và DB chuyển đổi bằng bản này). Với DB đã chuyển đổi bằng bản cũ, cột này đang ẩn: vào **Chức năng › Quá trình công tác › Trường**, sửa trường **Chức vụ** (và **Chức danh**) rồi bật **Hiện ở bảng**; nếu không, dòng chờ không hiện nhãn "Chưa chọn chức vụ" kèm "Ghi cũ" và người xem hồ sơ không thấy chức vụ từng giai đoạn.
 6. Khi hiện **"Đã chuẩn hóa xong"**, bạn có thể xóa trường **Chức vụ (ghi cũ)** ở Chức năng › Quá trình công tác (xóa 2 bước, khôi phục được từ Thùng rác).
 
-### 13.4 Nguồn tiêu chí và Tiêu chuẩn chức vụ
-Vào **Tiêu chuẩn chức vụ** (chỉ ADMIN).
-1. Tab **Nguồn tiêu chí** (làm trước, một lần): với *Trình độ chuyên môn* và *Lý luận chính trị* chọn chức năng + trường kiểu Danh mục rồi **xếp bậc** các mục (bậc cao hơn = trình độ cao hơn; cho phép bằng nhau; để trống = mục không dùng được làm tiêu chuẩn). Với *Chứng chỉ quản lý* chỉ chọn chức năng + trường danh mục chứa chứng chỉ, **không cần xếp bậc**: mọi mục chưa xóa của danh mục đều dùng được làm yêu cầu. Đổi trường nguồn này bị từ chối (409) khi còn tiêu chuẩn đang chọn chứng chỉ của nguồn cũ; hãy bỏ chứng chỉ khỏi các tiêu chuẩn đó trước. Với *Kinh nghiệm giữ chức vụ* chọn chức năng Quá trình công tác và các trường Từ ngày, Đến ngày, Chức vụ, (tùy chọn) Loại và các loại bị loại. Đổi nguồn đã cấu hình sẽ hỏi xác nhận. Không xóa được chức năng/trường đang là nguồn.
-2. Tab **Tiêu chuẩn chức vụ**: chọn chức vụ ở danh sách, khai báo 4 tiêu chí (trình độ tối thiểu, lý luận chính trị tối thiểu, chứng chỉ (2 nhóm, xem bên dưới), kinh nghiệm ở cấp liền kề thấp hơn) rồi **Lưu tiêu chuẩn**. Chức vụ chưa khai báo thì mọi tiêu chí là "Không yêu cầu".
+### 13.4 Nguồn dữ liệu tiêu chí và Tiêu chuẩn chức vụ
+1. **Nguồn dữ liệu tiêu chí** (phân hệ Quản trị phần mềm; làm trước, một lần): với *Trình độ chuyên môn* và *Lý luận chính trị* chọn chức năng + trường kiểu Danh mục rồi **xếp bậc** các mục (bậc cao hơn = trình độ cao hơn; cho phép bằng nhau; để trống = mục không dùng được làm tiêu chuẩn). Với *Kinh nghiệm giữ chức vụ* chọn chức năng Quá trình công tác và các trường Từ ngày, Đến ngày, Chức vụ, (tùy chọn) Loại và các loại bị loại. Đổi nguồn đã cấu hình sẽ hỏi xác nhận. Không xóa được chức năng/trường đang là nguồn. **Chứng chỉ quản lý không cần cấu hình nguồn**: xem bên dưới.
+2. **Tiêu chuẩn chức vụ** (phân hệ Quy hoạch – Tiêu chuẩn chức vụ, chỉ ADMIN): chọn chức vụ ở danh sách, khai báo 4 tiêu chí (trình độ tối thiểu, lý luận chính trị tối thiểu, chứng chỉ (2 nhóm, xem bên dưới), kinh nghiệm ở cấp liền kề thấp hơn) rồi **Lưu tiêu chuẩn**. Chức vụ chưa khai báo thì mọi tiêu chí là "Không yêu cầu".
+
+**Chứng chỉ quản lý lấy từ chức năng cùng tên:** danh sách chứng chỉ ở form tiêu chuẩn và dữ liệu rà soát đều lấy từ chức năng có tên **Chứng chỉ quản lý** (không phân biệt hoa/thường và dấu). Chức năng này cần có một trường kiểu Danh mục riêng; nếu có nhiều trường như vậy, hệ thống dùng trường có tên chứa "chứng chỉ", nếu không có thì trường danh mục đứng đầu. Các mục chưa xóa của danh mục đó là danh sách chứng chỉ để chọn; không cần xếp bậc. Bản cài mới đã có sẵn chức năng này. Bản cài cũ: chức năng "Chứng chỉ bồi dưỡng" của bản chuẩn được tự đổi tên thành "Chứng chỉ quản lý" khi nâng cấp (dữ liệu và tiêu chuẩn đã khai báo giữ nguyên); nếu bạn đã dùng chức năng khác làm nguồn, hãy tạo chức năng "Chứng chỉ quản lý" hoặc đổi tên chức năng đang dùng.
 
 **Chứng chỉ quản lý có 2 nhóm độc lập, bật cùng lúc được:**
 - Tick **Có 1 trong các chứng chỉ sau**: chọn 1–3 chứng chỉ; người được rà soát cần có ít nhất 1.
 - Tick **Phải có đủ các chứng chỉ sau**: chọn 1–3 chứng chỉ; người được rà soát cần có đủ mọi chứng chỉ.
 - Một chứng chỉ chỉ chọn một lần, không chọn ở cả hai nhóm. Không tick nhóm nào = không yêu cầu chứng chỉ. Đạt khi thỏa **cả hai** nhóm đã bật.
-- Nếu các ô chọn bị khóa kèm thông báo, nghĩa là chưa chọn nguồn Chứng chỉ quản lý hoặc danh mục chứng chỉ chưa có mục nào; bấm liên kết trong thông báo để xử lý.
+- Nếu các ô chọn bị khóa kèm thông báo, nghĩa là chưa có chức năng "Chứng chỉ quản lý" (bấm **Tạo ở Chức năng**) hoặc danh mục chứng chỉ của chức năng đó chưa có mục nào (bấm **Mở chức năng**).
 - Tiêu chuẩn cũ được chuyển tự động: "1 trong các chứng chỉ" thành nhóm 1, "Phải có chứng chỉ" thành nhóm 2. Tiêu chuẩn cũ có hơn 3 chứng chỉ được giữ đủ nhưng form báo "Tối đa 3 chứng chỉ" cho đến khi bạn bớt còn 3.
 
 ### 13.5 Thư viện tệp
-**Thư viện tệp** lưu mỗi tệp một lần (trùng nội dung thì dùng lại bản có sẵn). Mọi người chọn tệp từ thư viện cho quyết định quy hoạch. ADMIN đổi tên hiển thị và xóa (2 bước); tệp đang được mục quy hoạch dùng thì không xóa được.
+**Thư viện tệp** (phân hệ Quản trị phần mềm) lưu mỗi tệp một lần (trùng nội dung thì dùng lại bản có sẵn). Mọi người chọn tệp từ thư viện cho quyết định quy hoạch. ADMIN đổi tên hiển thị và xóa (2 bước); tệp đang được mục quy hoạch dùng thì không xóa được.
 
 ### 13.6 Quy hoạch và Rà soát
 - **Quy hoạch**: mỗi người tối đa **3** chức vụ quy hoạch (không trùng chức vụ + khoa/phòng), nhiệm kỳ tối đa 10 năm. Thêm/sửa ở tab **Quy hoạch** của hồ sơ hoặc ở trang **Thêm chức vụ quy hoạch** (thêm theo Mã CBVC). Chỉ ADMIN xóa mục quy hoạch (ở tab hồ sơ). Nhân sự đã nghỉ việc không thêm/sửa được.

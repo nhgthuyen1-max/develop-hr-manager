@@ -307,7 +307,8 @@ beforeAll(async () => {
     TRPHONG: await position('TRPHONG', 'Trưởng phòng', 3),
     CAP4: await position('CAP4', 'Phó giám đốc', 4),
   };
-  const hrFn = (await post('/api/functions', { name: 'Hồ sơ nguồn' })).id;
+  // Tên chức năng này là nguồn chứng chỉ; trường "Chứng chỉ" được chọn nhờ tên chứa "chứng chỉ" (không phải trường đầu tiên).
+  const hrFn = (await post('/api/functions', { name: 'chứng chỉ QUẢN LÝ' })).id;
   const qtctFn = (await post('/api/functions', { name: 'Công tác nguồn' })).id;
   const item: Record<string, number> = {};
   const catalogField = async (fnId: number, label: string, items: string[]) => {
@@ -328,7 +329,6 @@ beforeAll(async () => {
     put(`/api/planning/criteria-sources/${criterion}`, { functionId: fnId, fieldId: field.id, ranks: ranks.map(([c, r]) => ({ catalogItemId: item[c], rankValue: r })) });
   await rankSource('PRO', hrFn, pro.field, [['CD', 1], ['DH', 2]]);
   await rankSource('POLITICAL', hrFn, pol.field, [['SC', 1], ['TC', 2]]);
-  await rankSource('MGMT_CERT', hrFn, cert.field, [['C1', 1], ['C2', 1]]);
   await put('/api/planning/criteria-sources/EXPERIENCE', {
     functionId: qtctFn,
     fieldMap: { fromFieldId: from.id, toFieldId: to.id, positionFieldId: position_.id, typeFieldId: type.field.id, excludedTypeItemIds: [item.NGHIVIEC] },

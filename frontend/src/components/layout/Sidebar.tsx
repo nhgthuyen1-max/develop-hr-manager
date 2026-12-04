@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { NavLink } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { BookOpen, ChartColumn, ClipboardCheck, FileSpreadsheet, FolderOpen, History, LayoutList, ListChecks, Scale, Server, Trash2, UserCog, Users, Wrench, type LucideIcon } from 'lucide-react';
+import { BookOpen, ChartColumn, ClipboardCheck, Database, FileSpreadsheet, FolderOpen, History, LayoutList, ListChecks, Scale, Server, Trash2, UserCog, Users, Wrench, type LucideIcon } from 'lucide-react';
 import { fetchHealth } from '../../api/health';
 import { usePendingBadge } from '../../api/planning';
 import { useIsAdmin } from '../../auth/AuthProvider';
@@ -25,7 +25,6 @@ const PLANNING_ADD_ITEM: NavItem = { to: '/planning', label: 'Thêm chức vụ 
 const STANDARDS_ITEM: NavItem = { to: '/admin/position-standards', label: 'Tiêu chuẩn chức vụ', icon: Scale };
 const PLANNING_TAIL_ITEMS: NavItem[] = [
   { to: '/appointment/review', label: 'Rà soát tiêu chuẩn', icon: ClipboardCheck },
-  { to: '/library', label: 'Thư viện tệp', icon: FolderOpen },
 ];
 
 const PENDING_ITEM: NavItem = { to: '/planning/pending', label: 'Chuẩn hóa chức vụ cũ', icon: Wrench };
@@ -33,6 +32,8 @@ const PENDING_ITEM: NavItem = { to: '/planning/pending', label: 'Chuẩn hóa ch
 const ADMIN_ITEMS: NavItem[] = [
   { to: '/admin/functions', label: 'Chức năng', icon: LayoutList },
   { to: '/admin/lookups', label: 'Danh mục', icon: BookOpen },
+  { to: '/admin/criteria-sources', label: 'Nguồn dữ liệu tiêu chí', icon: Database },
+  { to: '/library', label: 'Thư viện tệp', icon: FolderOpen },
   { to: '/admin/users', label: 'Tài khoản', icon: UserCog },
   { to: '/admin/audit', label: 'Nhật ký', icon: History },
   { to: '/admin/trash', label: 'Thùng rác', icon: Trash2 },

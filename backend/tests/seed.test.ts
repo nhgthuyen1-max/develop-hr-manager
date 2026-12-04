@@ -64,7 +64,7 @@ describe('B18 seed cơ bản', () => {
     expect(count('functions')).toBe(11);
     const definitions = await listDefinitions({ includeInactive: true });
     expect(definitions.map((d) => d.name)).toEqual([
-      'Trình độ chuyên môn', 'Quá trình công tác', 'Khen thưởng', 'Kỷ luật', 'Tài sản', 'Thu nhập', 'Gia đình', 'Đảng/Đoàn', 'Tập tin đính kèm', 'Lý luận chính trị', 'Chứng chỉ bồi dưỡng',
+      'Trình độ chuyên môn', 'Quá trình công tác', 'Khen thưởng', 'Kỷ luật', 'Tài sản', 'Thu nhập', 'Gia đình', 'Đảng/Đoàn', 'Tập tin đính kèm', 'Lý luận chính trị', 'Chứng chỉ quản lý',
     ]);
     const byCode = new Map(definitions.map((d) => [d.code, d]));
     const degree = byCode.get('trinh_do_chuyen_mon')!;

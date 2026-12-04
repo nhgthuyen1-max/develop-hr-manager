@@ -92,7 +92,7 @@ interface Props {
   any: CertGroupState;
   all: CertGroupState;
   items: CertItem[];
-  /** Id chức năng chứa trường nguồn; `null` = chưa đặt nguồn. */
+  /** Id chức năng "Chứng chỉ quản lý"; `null` = chưa có chức năng này. */
   sourceFunctionId: number | null;
   errors: Partial<Record<CertGroupKey, string>>;
   onAnyChange: (next: CertGroupState) => void;
@@ -104,9 +104,9 @@ export function CertGroups({ any, all, items, sourceFunctionId, errors, onAnyCha
   const locked = items.length === 0;
   const emptyNotice =
     sourceFunctionId === null ? (
-      <>Chưa chọn nguồn Chứng chỉ quản lý. <Link className="underline" to="/admin/position-standards?tab=sources">Cấu hình nguồn</Link></>
+      <>Chưa có chức năng &quot;Chứng chỉ quản lý&quot;. <Link className="underline" to="/admin/functions">Tạo ở Chức năng</Link></>
     ) : (
-      <>Danh mục chứng chỉ chưa có mục nào. <Link className="underline" to={`/admin/functions/${sourceFunctionId}`}>Mở chức năng</Link></>
+      <>Danh mục chứng chỉ của chức năng &quot;Chứng chỉ quản lý&quot; chưa có mục nào. <Link className="underline" to={`/admin/functions/${sourceFunctionId}`}>Mở chức năng</Link></>
     );
   return (
     <fieldset className="flex flex-col gap-2">

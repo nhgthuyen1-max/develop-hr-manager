@@ -181,7 +181,8 @@ export const useConversions = () => useQuery({ queryKey: ['planning-conversions'
 
 /* ---------- Nguồn tiêu chí ---------- */
 
-export type CriterionCode = 'PRO' | 'POLITICAL' | 'MGMT_CERT' | 'EXPERIENCE';
+/** Chứng chỉ quản lý không có nguồn riêng: lấy từ chức năng "Chứng chỉ quản lý" (`useCertSource`). */
+export type CriterionCode = 'PRO' | 'POLITICAL' | 'EXPERIENCE';
 
 export interface ExperienceFieldMap {
   fromFieldId: number;
