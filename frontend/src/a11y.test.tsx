@@ -25,6 +25,7 @@ describe('trợ năng cơ bản (axe)', () => {
     mockApi({
       ...layoutHandlers(),
       'GET /system/status': jsonResponse(200, { writeGate: 'OPEN' }),
+      'GET /planning/conversions': jsonResponse(200, { data: [] }),
       'GET /system/backups': jsonResponse(200, { data: [{ name: 'hr-20260305.db', kind: 'DAILY', sizeBytes: 2048, createdAt: '2026-03-05T01:00:00.000Z', importJobId: null }] }),
     });
     const { container } = renderApp('/admin/system');

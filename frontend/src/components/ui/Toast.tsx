@@ -18,7 +18,7 @@ interface ToastItem {
 
 interface ToastApi {
   success: (message: string) => void;
-  info: (message: string) => void;
+  info: (message: string, action?: ToastAction) => void;
   error: (message: string, action?: ToastAction) => void;
 }
 
@@ -88,7 +88,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const api = useMemo<ToastApi>(
     () => ({
       success: (message) => push('success', message),
-      info: (message) => push('info', message),
+      info: (message, action) => push('info', message, action),
       error: (message, action) => push('error', message, action),
     }),
     [push],

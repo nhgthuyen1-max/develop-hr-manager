@@ -5,7 +5,8 @@ import { ArrowLeft, Ellipsis } from 'lucide-react';
 import { isApiError } from '../../api/client';
 import { employeeQueryKey, fetchEmployee, type EmployeeDetail, type Ref } from '../../api/employees';
 import { useFunctions } from '../../api/functions';
-import { useLoadedRecordCounts } from '../../api/records';
+import { PLANNING_MAX_ENTRIES, useLoadedPlanningCount } from '../../api/planning';
+import { useLoadedRecordLists } from '../../api/records';
 import { useIsAdmin } from '../../auth/AuthProvider';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { Button } from '../../components/ui/Button';
@@ -13,7 +14,10 @@ import { ConfirmDeleteDialog } from '../../components/ui/ConfirmDeleteDialog';
 import { ErrorState, Skeleton } from '../../components/ui/EmptyState';
 import { PhotoUpload } from '../../components/ui/PhotoUpload';
 import { panelId, tabId, Tabs, type TabItem } from '../../components/ui/Tabs';
+import { countPendingPosition } from '../../features/dynamic/pendingPosition';
 import { RecordTab } from '../../features/dynamic/RecordTab';
+import { useDeepLinkTab } from './deepLink';
+import { PlanningTab } from './planning/PlanningTab';
 import { cn } from '../../utils/cn';
 import { isoToDisplay } from '../../utils/date';
 import { ResourceNotFound } from '../errors/ErrorPages';
@@ -24,6 +28,8 @@ import { linkButtonClass } from './List';
 const TAB_PREFIX = 'employee-view';
 const INFO_TAB = 'info';
 const HISTORY_TAB = 'history';
+const PLANNING_TAB = 'planning';
+const STATIC_TABS = [INFO_TAB, PLANNING_TAB, HISTORY_TAB] as const;
 const NOT_FOUND_DESCRIPTION = 'Không tìm thấy hồ sơ (có thể đã bị xóa).';
 
 const Dash = () => (
@@ -129,7 +135,8 @@ function EmployeeView({ employee }: { employee: EmployeeDetail }) {
   const isAdmin = useIsAdmin();
   const functions = useFunctions();
   const definitions = functions.data ?? [];
-  const counts = useLoadedRecordCounts(employee.id, definitions.map((definition) => definition.id));
+  const lists = useLoadedRecordLists(employee.id, definitions.map((definition) => definition.id));
+  const planningCount = useLoadedPlanningCount(employee.id);
   const [tab, setTab] = useState(INFO_TAB);
   const [visited, setVisited] = useState<Set<string>>(() => new Set([INFO_TAB]));
   const [menuOpen, setMenuOpen] = useState(false);
@@ -140,12 +147,16 @@ function EmployeeView({ employee }: { employee: EmployeeDetail }) {
     setVisited((current) => new Set(current).add(key));
   };
 
+  const deepRecord = useDeepLinkTab({ staticTabs: STATIC_TABS, definitions, ready: functions.isSuccess, enabled: true, onTab: changeTab });
+
   const items: TabItem[] = [
     { key: INFO_TAB, label: 'Thông tin chung' },
     ...definitions.map((definition) => {
-      const count = counts.get(definition.id);
-      return { key: `fn-${definition.id}`, label: count === undefined ? definition.name : `${definition.name} (${count})` };
+      const records = lists.get(definition.id);
+      const warn = records && countPendingPosition(definition, records) > 0 ? ' ⚠' : '';
+      return { key: `fn-${definition.id}`, label: records === undefined ? definition.name : `${definition.name} (${records.length})${warn}` };
     }),
+    { key: PLANNING_TAB, label: planningCount === undefined ? 'Quy hoạch' : `Quy hoạch (${planningCount}/${PLANNING_MAX_ENTRIES})` },
     ...(isAdmin ? [{ key: HISTORY_TAB, label: 'Lịch sử thay đổi' }] : []),
   ];
   const label = `${employee.staffCode} — ${employee.fullName}`;
@@ -208,10 +219,15 @@ function EmployeeView({ employee }: { employee: EmployeeDetail }) {
               const key = `fn-${definition.id}`;
               return (
                 <div key={key} role="tabpanel" id={panelId(TAB_PREFIX, key)} aria-labelledby={tabId(TAB_PREFIX, key)} hidden={tab !== key} className="pt-4">
-                  <RecordTab employeeId={employee.id} definition={definition} readOnly />
+                  <RecordTab employeeId={employee.id} definition={definition} readOnly openRecordId={deepRecord?.functionId === definition.id ? deepRecord.recordId : undefined} />
                 </div>
               );
             })}
+          {visited.has(PLANNING_TAB) && (
+            <div role="tabpanel" id={panelId(TAB_PREFIX, PLANNING_TAB)} aria-labelledby={tabId(TAB_PREFIX, PLANNING_TAB)} hidden={tab !== PLANNING_TAB} className="pt-4">
+              <PlanningTab employee={employee} readOnly />
+            </div>
+          )}
           {isAdmin && visited.has(HISTORY_TAB) && (
             <div role="tabpanel" id={panelId(TAB_PREFIX, HISTORY_TAB)} aria-labelledby={tabId(TAB_PREFIX, HISTORY_TAB)} hidden={tab !== HISTORY_TAB} className="pt-4">
               <EmployeeHistory employeeId={employee.id} />

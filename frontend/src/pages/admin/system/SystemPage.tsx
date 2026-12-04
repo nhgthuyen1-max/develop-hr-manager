@@ -7,6 +7,7 @@ import { downloadBlob, saveBlob } from '../../../api/download';
 import { errorMessage } from '../../../api/errors';
 import { fetchHealth } from '../../../api/health';
 import { backupDownloadPath, createBackup, fetchBackups, useSystemStatus, type BackupInfo, type BackupKind, type SystemStatus } from '../../../api/system';
+import { ConversionsCard } from './ConversionsCard';
 import { PageHeader } from '../../../components/layout/PageHeader';
 import { Button } from '../../../components/ui/Button';
 import { CopyButton } from '../../../components/ui/CopyButton';
@@ -120,6 +121,7 @@ export function SystemPage() {
     <div>
       <PageHeader title="Hệ thống" />
       <GateCard status={status.data} />
+      <ConversionsCard />
       <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
         <h2 className="text-lg font-semibold">Sao lưu</h2>
         <div className="flex flex-wrap items-end gap-3">

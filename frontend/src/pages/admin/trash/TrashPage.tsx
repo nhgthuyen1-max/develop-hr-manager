@@ -23,6 +23,8 @@ export const TRASH_ENTITY_LABEL: Record<string, string> = {
   lookup: 'Danh mục chung',
   unit: 'Đơn vị',
   department: 'Khoa/phòng',
+  libraryFile: 'Tệp thư viện',
+  planningEntry: 'Mục quy hoạch',
 };
 const FILTER_OPTIONS = [{ value: '', label: 'Tất cả' }, ...Object.entries(TRASH_ENTITY_LABEL).map(([value, label]) => ({ value, label }))];
 

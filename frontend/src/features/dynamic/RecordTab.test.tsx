@@ -38,7 +38,7 @@ describe('tab bản ghi chức năng trên form hồ sơ', () => {
     const user = userEvent.setup();
     renderApp('/employees/1/edit');
     await screen.findByRole('tab', { name: 'Ghi chú khác' });
-    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Thông tin 1', 'Thông tin 2', 'Khen thưởng', 'Ghi chú khác']);
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Thông tin 1', 'Thông tin 2', 'Khen thưởng', 'Ghi chú khác', 'Quy hoạch']);
     expect(calls.some((c) => c.path === '/employees/1/records')).toBe(false);
 
     const table = await openTab(user);

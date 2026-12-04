@@ -10,6 +10,10 @@ export interface CodeItem {
   sortOrder: number;
   isActive: boolean;
   deleted: boolean;
+  /** Cấp bậc 1–20 (chỉ danh mục Chức vụ; `null` = chưa có cấp). */
+  rankLevel?: number | null;
+  /** Mục hệ thống (vd Chức vụ "Không"): không xóa/ẩn/gán cấp. */
+  isSystem?: boolean;
 }
 
 export interface Department extends CodeItem {
@@ -42,7 +46,11 @@ export const fetchUnits = async (): Promise<CodeItem[]> => (await apiFetch<{ dat
 export const fetchDepartments = async (unitId: number): Promise<Department[]> =>
   (await apiFetch<{ data: Department[] }>('/departments', { query: { ...WITH_HIDDEN, unitId } })).data;
 
-export const fetchLookupItems = async (type: LookupType): Promise<CodeItem[]> =>
+/** Mọi khoa/phòng của mọi đơn vị (kèm `unitId`); mục ẩn/xóa vẫn có để giá trị cũ hiện "(đã ẩn)". */
+export const fetchAllDepartments = async (): Promise<Department[]> =>
+  (await apiFetch<{ data: Department[] }>('/departments', { query: WITH_HIDDEN })).data;
+
+export const fetchLookupItems = async (type: LookupType | string): Promise<CodeItem[]> =>
   (await apiFetch<{ data: CodeItem[] }>(`/lookups/${type}`, { query: WITH_HIDDEN })).data;
 
 export const toOptions = (items: CodeItem[] | undefined): ComboboxOption[] =>
@@ -53,4 +61,6 @@ export const useUnits = () => useQuery({ queryKey: ['units'], queryFn: fetchUnit
 export const useDepartments = (unitId: number | null) =>
   useQuery({ queryKey: ['departments', unitId], queryFn: () => fetchDepartments(unitId as number), enabled: unitId !== null });
 
-export const useLookupItems = (type: LookupType) => useQuery({ queryKey: ['lookups', type], queryFn: () => fetchLookupItems(type) });
+export const useLookupItems = (type: LookupType | string) => useQuery({ queryKey: ['lookups', type], queryFn: () => fetchLookupItems(type) });
+
+export const useAllDepartments = () => useQuery({ queryKey: ['departments', 'all'], queryFn: fetchAllDepartments });

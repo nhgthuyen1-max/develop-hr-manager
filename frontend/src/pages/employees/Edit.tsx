@@ -8,7 +8,8 @@ import { GATE_SAVE_MESSAGE, isApiError, isGateError } from '../../api/client';
 import { createEmployee, employeeQueryKey, fetchEmployee, updateEmployee, type EmployeeDetail } from '../../api/employees';
 import { errorMessage } from '../../api/errors';
 import { useFunctions } from '../../api/functions';
-import { useLoadedRecordCounts } from '../../api/records';
+import { PLANNING_MAX_ENTRIES, useLoadedPlanningCount } from '../../api/planning';
+import { useLoadedRecordLists } from '../../api/records';
 import { useIsAdmin } from '../../auth/AuthProvider';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { Button } from '../../components/ui/Button';
@@ -19,10 +20,13 @@ import { panelId, tabId, Tabs, type TabItem } from '../../components/ui/Tabs';
 import { useToast } from '../../components/ui/Toast';
 import { useUnsavedChangesGuard } from '../../components/ui/UnsavedChangesGuard';
 import { VersionConflictDialog } from '../../components/ui/VersionConflictDialog';
+import { countPendingPosition } from '../../features/dynamic/pendingPosition';
 import { RecordTab } from '../../features/dynamic/RecordTab';
 import { ResourceNotFound } from '../errors/ErrorPages';
 import { ChangeStaffCodeDialog } from './ChangeStaffCodeDialog';
+import { useDeepLinkTab } from './deepLink';
 import { EmployeeField, fieldDomId, gridClass } from './EmployeeFields';
+import { PlanningTab } from './planning/PlanningTab';
 import {
   ALL_FIELDS,
   buildEmployeeSchema,
@@ -41,6 +45,9 @@ const TAB_PREFIX = 'employee-form';
 const KNOWN_KEYS: ReadonlySet<string> = new Set(['staffCode', ...ALL_FIELDS.map((spec) => spec.key)]);
 const FIELD_ORDER = ['staffCode', ...ALL_FIELDS.map((spec) => spec.key)];
 const FUNCTION_TAB_HINT = 'Lưu hồ sơ trước khi thêm dữ liệu này.';
+const PLANNING_TAB = 'planning';
+const PLANNING_TAB_HINT = 'Lưu hồ sơ trước khi thêm quy hoạch.';
+const STATIC_TABS = ['info1', 'info2', PLANNING_TAB] as const;
 
 /** `/employees/new` và `/employees/:id/edit`. */
 export function EmployeeEditPage() {
@@ -198,12 +205,14 @@ function EmployeeForm({ mode, initial }: { mode: Mode; initial?: EmployeeDetail 
   };
 
   const definitions = functions.data ?? [];
-  const counts = useLoadedRecordCounts(employee?.id ?? 0, employee ? definitions.map((definition) => definition.id) : []);
+  const lists = useLoadedRecordLists(employee?.id ?? 0, employee ? definitions.map((definition) => definition.id) : []);
+  const planningCount = useLoadedPlanningCount(employee?.id ?? 0);
   const functionTabs: TabItem[] = definitions.map((definition) => {
-    const count = counts.get(definition.id);
+    const records = lists.get(definition.id);
+    const warn = records && countPendingPosition(definition, records) > 0 ? ' ⚠' : '';
     return {
       key: `fn-${definition.id}`,
-      label: count === undefined ? definition.name : `${definition.name} (${count})`,
+      label: records === undefined ? definition.name : `${definition.name} (${records.length})${warn}`,
       disabled: mode === 'create',
       title: mode === 'create' ? FUNCTION_TAB_HINT : undefined,
     };
@@ -211,12 +220,19 @@ function EmployeeForm({ mode, initial }: { mode: Mode; initial?: EmployeeDetail 
   const tabItems: TabItem[] = [
     ...INFO_TABS.map((info) => ({ key: info.key, label: info.label, hasError: errorKeys.some((key) => tabOfField(key) === info.key) })),
     ...functionTabs,
+    {
+      key: PLANNING_TAB,
+      label: planningCount === undefined ? 'Quy hoạch' : `Quy hoạch (${planningCount}/${PLANNING_MAX_ENTRIES})`,
+      disabled: mode === 'create',
+      title: mode === 'create' ? PLANNING_TAB_HINT : undefined,
+    },
   ];
   const onInfoTab = tab === 'info1' || tab === 'info2';
   const changeTab = (key: string) => {
     setTab(key);
     setVisited((current) => new Set(current).add(key));
   };
+  const deepRecord = useDeepLinkTab({ staticTabs: STATIC_TABS, definitions, ready: functions.isSuccess, enabled: mode === 'edit' && employee !== undefined, onTab: changeTab });
 
   const title = mode === 'create' ? 'Thêm nhân sự mới' : `${employee?.staffCode ?? ''} — ${employee?.fullName ?? ''}`;
   const staffCodeError = errors.staffCode?.message as string | undefined;
@@ -335,10 +351,15 @@ function EmployeeForm({ mode, initial }: { mode: Mode; initial?: EmployeeDetail 
                 const key = `fn-${definition.id}`;
                 return (
                   <div key={key} role="tabpanel" id={panelId(TAB_PREFIX, key)} aria-labelledby={tabId(TAB_PREFIX, key)} hidden={tab !== key} className="pt-4">
-                    <RecordTab employeeId={employee.id} definition={definition} />
+                    <RecordTab employeeId={employee.id} definition={definition} openRecordId={deepRecord?.functionId === definition.id ? deepRecord.recordId : undefined} />
                   </div>
                 );
               })}
+          {employee && visited.has(PLANNING_TAB) && (
+            <div role="tabpanel" id={panelId(TAB_PREFIX, PLANNING_TAB)} aria-labelledby={tabId(TAB_PREFIX, PLANNING_TAB)} hidden={tab !== PLANNING_TAB} className="pt-4">
+              <PlanningTab employee={employee} />
+            </div>
+          )}
           {!onInfoTab && employee && (
             <div className="mt-4 flex justify-end gap-2 border-t border-line py-3">
               <Button onClick={() => navigate(`/employees/${employee.id}`)}>Xem hồ sơ</Button>

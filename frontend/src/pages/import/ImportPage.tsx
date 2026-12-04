@@ -182,6 +182,11 @@ export function ImportPage() {
             Tải biểu mẫu
           </Button>
           <p className="mt-1 text-sm text-ink-600">Hàng 1 là tên cột, hàng 2 là mã kỹ thuật — đừng sửa 2 hàng này; dữ liệu bắt đầu từ hàng 3.</p>
+          {target === 'function' && chosenFunction?.fields.some((field) => field.type === 'lookup') && (
+            <p className="mt-1 text-sm text-ink-600">
+              Cột kiểu Danh mục hệ thống (vd Chức vụ, Chức danh): nhập <strong>MÃ</strong> (không phân biệt hoa/thường), xem sheet &quot;Danh mục&quot;.
+            </p>
+          )}
           {templateError && <div className="mt-2"><ErrorBlock error={templateError} /></div>}
         </div>
       </section>

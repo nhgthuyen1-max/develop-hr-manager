@@ -309,34 +309,34 @@ Quy ước như PLAN.md mục 6 (1 phiên/task; backend kèm test, `npm test -w 
   Xong khi: sidebar "QUY HOẠCH – BỔ NHIỆM" (Quy hoạch, Rà soát tiêu chuẩn, Thư viện tệp, "Chuẩn hóa chức vụ cũ" có số dòng chờ, ẩn khi 0) + chỗ chừa nhánh 2; `/appointment/review`: chọn chức vụ (hiện cấp) + khoa/phòng, 2 ô tùy chọn, "Rà soát", "Xuất Excel", banner "N dòng Quá trình công tác chưa chọn chức vụ"; tab 1 hai nhóm có số lượng; tab 2 cột từng tiêu chí (biểu tượng + chữ, không chỉ màu) + lý do; cảnh báo chưa khai báo tiêu chuẩn; `/planning/pending`: chế độ "Theo ghi cũ" (chuỗi, số dòng, số người, ADMIN "Gán chức vụ…" có hộp xác nhận nêu số dòng) và "Theo dòng" (link mở tab Quá trình công tác trên hồ sơ).
 
 ### 6.3 [FRONTEND]
-- [ ] QH-F01 — API client, kiểu, route, nhóm menu
+- [x] QH-F01 — API client, kiểu, route, nhóm menu
   Phụ thuộc: QH-U04, QH-B01 | Agent: coder | File: `frontend/src/api/{library,planning,positionStandards,appointment}.ts`, `frontend/src/router.tsx`, `frontend/src/components/layout/Sidebar.tsx` | Ước lượng: S
   Xong khi: route `/planning`, `/planning/pending`, `/appointment/review`, `/library`, `/admin/position-standards` (guard ADMIN) mở được trang khung; test sidebar theo vai trò.
-- [ ] QH-F02 — Trường `lookup` trong bộ dựng động & thiết kế chức năng
+- [x] QH-F02 — Trường `lookup` trong bộ dựng động & thiết kế chức năng
   Phụ thuộc: QH-U01, QH-B02 | Agent: coder | File: `frontend/src/features/dynamic/{FieldInput,FieldDisplay,buildZod,FunctionFilter,RecordFormModal}.tsx`, `frontend/src/api/functions.ts`, `frontend/src/pages/admin/functions/{FieldModal,PreviewTab}.tsx`, `frontend/src/pages/stats/StatsPage.tsx`, test kèm | Ước lượng: M
   Xong khi: tạo trường lookup trên giao diện; tab QTCT chọn chức vụ (bắt buộc) và chức danh bằng Combobox, mục ẩn hiện "(đã ẩn)"; lọc + thống kê theo trường lookup; test động cũ xanh.
-- [ ] QH-F03 — Cấp bậc & mục "Không" trong Danh mục; trạng thái chuyển đổi
+- [x] QH-F03 — Cấp bậc & mục "Không" trong Danh mục; trạng thái chuyển đổi
   Phụ thuộc: QH-U01, QH-B04, QH-B05 | Agent: coder | File: `frontend/src/pages/admin/lookups/{LookupsPage,ItemModal}.tsx`, `frontend/src/api/lookupAdmin.ts`, `frontend/src/pages/admin/system/SystemPage.tsx`, test kèm | Ước lượng: S
   Xong khi: cột/ô Cấp bậc chỉ ở Chức vụ; `KHONG` khóa xóa/ẩn/cấp; `/admin/system` hiện `DONE/SKIPPED/FAILED` + số dòng chờ.
-- [ ] QH-F04 — Thư viện & LibraryPicker
+- [x] QH-F04 — Thư viện & LibraryPicker
   Phụ thuộc: QH-U03, QH-B06, QH-F01 | Agent: coder | File: `frontend/src/components/ui/LibraryPicker.tsx`, `frontend/src/pages/library/LibraryPage.tsx`, test kèm | Ước lượng: M
   Xong khi: tìm không dấu, chọn tệp có sẵn trả `libraryFileId`; tải tệp mới → chọn luôn; trùng → thông báo + chọn tệp cũ; kiểm tra loại/cỡ phía client; ADMIN đổi tên/xóa 2 bước.
-- [ ] QH-F05 — Tab "Quy hoạch" trên hồ sơ
+- [x] QH-F05 — Tab "Quy hoạch" trên hồ sơ
   Phụ thuộc: QH-U03, QH-B10, QH-F04 | Agent: coder | File: `frontend/src/pages/employees/{Edit,View}.tsx`, mới `frontend/src/pages/employees/planning/{PlanningTab,PlanningEntryModal}.tsx`, test kèm | Ước lượng: M
   Xong khi: thêm/sửa mục, khóa khi 3/3, combobox chức vụ chỉ chức vụ có cấp, lỗi 400/409 đúng chỗ, `VersionConflictDialog`, trang xem chỉ đọc, mở tệp library qua link tải.
-- [ ] QH-F06 — Trang `/planning`
+- [x] QH-F06 — Trang `/planning`
   Phụ thuộc: QH-F05 | Agent: coder | File: `frontend/src/pages/planning/PlanningListPage.tsx`, test kèm | Ước lượng: S
   Xong khi: lọc đơn vị/khoa/chức vụ/còn hiệu lực, phân trang, thêm theo Mã CBVC (dùng lại modal), bộ lọc trên URL; rỗng/lỗi theo mẫu.
-- [ ] QH-F07 — Tiêu chuẩn chức vụ & Nguồn tiêu chí
+- [x] QH-F07 — Tiêu chuẩn chức vụ & Nguồn tiêu chí
   Phụ thuộc: QH-U02, QH-B07, QH-B09, QH-F01 | Agent: coder | File: `frontend/src/pages/admin/position-standards/{PositionStandardsPage,StandardForm,CriteriaSourcesTab,ExperienceSourceForm}.tsx`, test kèm | Ước lượng: M
   Xong khi: khai báo 4 tiêu chí; radio chứng chỉ đúng kiểu chọn; mục chưa xếp bậc không chọn được; nguồn kinh nghiệm chỉ cho chọn trường đúng kiểu (date / lookup POSITION / catalog); USER → `/403`.
-- [ ] QH-F08 — Trang Rà soát
+- [x] QH-F08 — Trang Rà soát
   Phụ thuộc: QH-U04, QH-B12, QH-F01 | Agent: coder | File: `frontend/src/pages/appointment/{ReviewPage,ReviewTable,CriteriaCell}.tsx`, test kèm | Ước lượng: M
   Xong khi: 2 tab đúng mock A–N; tham số URL; banner dòng chờ có link `/planning/pending`; xuất Excel; cảnh báo chưa có tiêu chuẩn; rỗng/lỗi có thử lại; Mã CBVC mở hồ sơ.
-- [ ] QH-F09 — Trang "Chuẩn hóa chức vụ cũ"
+- [x] QH-F09 — Trang "Chuẩn hóa chức vụ cũ"
   Phụ thuộc: QH-U04, QH-B08, QH-F01 | Agent: coder | File: `frontend/src/pages/planning/PendingWorkHistoryPage.tsx`, test kèm | Ước lượng: S
   Xong khi: 2 chế độ xem, tìm, phân trang; ADMIN gán hàng loạt (xác nhận nêu số dòng; 409 → tải lại + thông báo); USER chỉ xem; khi 0 dòng hiện "Đã chuẩn hóa xong" + gợi ý ADMIN xóa trường "Chức vụ (ghi cũ)".
-- [ ] QH-F10 — Hướng dẫn ADMIN, E2E, kiểm thử cuối
+- [x] QH-F10 — Hướng dẫn ADMIN, E2E, kiểm thử cuối
   Phụ thuộc: QH-F02, QH-F03, QH-F06, QH-F07, QH-F08, QH-F09, QH-B03, QH-B13 | Agent: coder | File: `docs/ADMIN-GUIDE.md`, `frontend/e2e/planning.spec.ts` | Ước lượng: S
   Xong khi: ADMIN-GUIDE có: kiểu trường "Danh mục hệ thống", mục "Không", chuyển đổi QTCT (dry-run trước nâng cấp, đọc trạng thái, chuẩn hóa, xóa trường ghi cũ), nhập Excel QTCT bằng mã chức vụ/chức danh, cấp bậc, tiêu chuẩn, nguồn, thư viện, quy hoạch, rà soát; E2E: ADMIN đặt cấp + tiêu chuẩn → USER thêm QTCT (chọn chức vụ) + quy hoạch kèm tệp → rà soát đúng tab; `npm test` 2 workspace + ESLint sạch.
 

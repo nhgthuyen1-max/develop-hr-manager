@@ -3,12 +3,21 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ArrowDown, ArrowUp, GripVertical, Plus } from 'lucide-react';
 import { MAX_FIELDS, MAX_FILTERABLE, reorderFields } from '../../../api/functionAdmin';
 import { FUNCTIONS_QUERY_KEY, type FunctionDefinition, type FunctionField } from '../../../api/functions';
+import { useLookupTypes } from '../../../api/lookupAdmin';
 import { errorMessage } from '../../../api/errors';
 import { Button } from '../../../components/ui/Button';
 import { ConfirmDeleteDialog } from '../../../components/ui/ConfirmDeleteDialog';
 import { EmptyState } from '../../../components/ui/EmptyState';
 import { useToast } from '../../../components/ui/Toast';
 import { FIELD_TYPE_LABEL, FieldModal, type FieldSaved } from './FieldModal';
+
+/** "Danh mục hệ thống · Chức vụ" cho trường `lookup`; các kiểu khác chỉ tên kiểu. */
+function fieldTypeText(field: FunctionField, types: Array<{ type: string; label: string }> | undefined): string {
+  if (field.type !== 'lookup') return FIELD_TYPE_LABEL[field.type];
+  const lookupType = field.options.lookupType;
+  const label = types?.find((info) => info.type === lookupType)?.label ?? lookupType;
+  return label ? `${FIELD_TYPE_LABEL.lookup} · ${label}` : FIELD_TYPE_LABEL.lookup;
+}
 
 const yesNo = (value: boolean) => (value ? '✓' : '—');
 
@@ -29,6 +38,7 @@ interface Props {
 /** Tab "Trường": bảng, kéo thả (hoặc nút ↑/↓) lưu thứ tự ngay, thêm/sửa/xóa trường. */
 export function FieldsTab({ definition, onGoToCatalogs }: Props) {
   const toast = useToast();
+  const lookupTypes = useLookupTypes();
   const queryClient = useQueryClient();
   const [order, setOrder] = useState<number[] | null>(null);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
@@ -120,7 +130,7 @@ export function FieldsTab({ definition, onGoToCatalogs }: Props) {
                   </td>
                   <td className="px-3">{field.label}</td>
                   <td className="px-3 font-mono text-sm">{field.key}</td>
-                  <td className="px-3">{FIELD_TYPE_LABEL[field.type]}</td>
+                  <td className="px-3">{fieldTypeText(field, lookupTypes.data)}</td>
                   <td className="px-3">{yesNo(field.required)}</td>
                   <td className="px-3">{yesNo(field.filterable)}</td>
                   <td className="px-3">{yesNo(field.showInList)}</td>

@@ -8,11 +8,14 @@ export interface SwitchProps {
   disabled?: boolean;
   /** Ẩn nhãn nhìn thấy (vẫn là tên truy cập được) — dùng trong ô bảng. */
   hideLabel?: boolean;
+  /** Giải thích (tooltip + `aria-describedby`), vd vì sao công tắc bị khóa. */
+  title?: string;
 }
 
 /** Công tắc bật/tắt (role="switch"), điều khiển được bằng Space/Enter. */
-export function Switch({ label, checked, onChange, disabled, hideLabel }: SwitchProps) {
+export function Switch({ label, checked, onChange, disabled, hideLabel, title }: SwitchProps) {
   const labelId = useId();
+  const hintId = useId();
   return (
     <span className="inline-flex items-center gap-2">
       <button
@@ -20,6 +23,8 @@ export function Switch({ label, checked, onChange, disabled, hideLabel }: Switch
         role="switch"
         aria-checked={checked}
         aria-labelledby={labelId}
+        aria-describedby={title ? hintId : undefined}
+        title={title}
         disabled={disabled}
         onClick={() => onChange(!checked)}
         className={cn(
@@ -30,6 +35,7 @@ export function Switch({ label, checked, onChange, disabled, hideLabel }: Switch
         <span aria-hidden="true" className={cn('absolute top-0.5 h-3.5 w-3.5 rounded-full bg-white transition-all', checked ? 'left-[18px]' : 'left-0.5')} />
       </button>
       <span id={labelId} className={hideLabel ? 'sr-only' : undefined}>{label}</span>
+      {title && <span id={hintId} className="sr-only">{title}</span>}
     </span>
   );
 }

@@ -31,11 +31,13 @@ export interface TableProps<Row> {
   onRowClick?: (row: Row) => void;
   /** Số hàng skeleton khi đang tải lần đầu (mặc định 8). */
   skeletonRows?: number;
+  /** Lớp CSS thêm cho từng hàng (vd tô nền hàng vừa thêm). */
+  rowClassName?: (row: Row) => string | undefined;
 }
 
 const DEFAULT_SKELETON_ROWS = 8;
 
-export function Table<Row>({ caption, columns, rows, rowKey, loading, error, onRetry, empty, sort, onSort, onRowClick, skeletonRows = DEFAULT_SKELETON_ROWS }: TableProps<Row>) {
+export function Table<Row>({ caption, columns, rows, rowKey, loading, error, onRetry, empty, sort, onSort, onRowClick, skeletonRows = DEFAULT_SKELETON_ROWS, rowClassName }: TableProps<Row>) {
   if (error !== undefined && error !== null) return <ErrorState title={`Không tải được ${caption.toLowerCase()}`} error={error} onRetry={onRetry} />;
   if (!loading && rows.length === 0 && empty) return <>{empty}</>;
 
@@ -85,7 +87,7 @@ export function Table<Row>({ caption, columns, rows, rowKey, loading, error, onR
             rows.map((row) => (
               <tr
                 key={rowKey(row)}
-                className={cn('h-10 border-t border-line', onRowClick && 'cursor-pointer hover:bg-primary-50')}
+                className={cn('h-10 border-t border-line', onRowClick && 'cursor-pointer hover:bg-primary-50', rowClassName?.(row))}
                 tabIndex={onRowClick ? 0 : undefined}
                 onClick={onRowClick ? () => onRowClick(row) : undefined}
                 onKeyDown={onRowClick ? (event) => event.key === 'Enter' && onRowClick(row) : undefined}

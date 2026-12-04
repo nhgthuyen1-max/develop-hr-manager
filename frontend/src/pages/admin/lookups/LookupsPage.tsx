@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Plus } from 'lucide-react';
+import { Lock, Plus } from 'lucide-react';
 import { useToast } from '../../../components/ui/Toast';
 import { errorMessage } from '../../../api/errors';
 import { groupKey, updateGroupItem, useGroupItems, useInvalidateLookups, useLookupTypes, type LookupGroup } from '../../../api/lookupAdmin';
@@ -8,6 +8,7 @@ import { PageHeader } from '../../../components/layout/PageHeader';
 import { Button } from '../../../components/ui/Button';
 import { Checkbox } from '../../../components/ui/Checkbox';
 import { Combobox } from '../../../components/ui/Combobox';
+import { RankBadge } from '../../../components/ui/RankBadge';
 import { ConfirmDeleteDialog } from '../../../components/ui/ConfirmDeleteDialog';
 import { EmptyState } from '../../../components/ui/EmptyState';
 import { Switch } from '../../../components/ui/Switch';
@@ -43,6 +44,8 @@ export function LookupsPage() {
 
   const rows = (items.data ?? []).filter((item) => showHidden || item.isActive);
   const needsUnit = group.kind === 'department' && unitId === null;
+  const isPosition = group.kind === 'lookup' && group.type === 'POSITION';
+  const unranked = isPosition ? (items.data ?? []).filter((item) => !item.isSystem && typeof item.rankLevel !== 'number').length : 0;
 
   const toggleActive = async (item: CodeItem, isActive: boolean) => {
     try {
@@ -62,19 +65,51 @@ export function LookupsPage() {
         <>
           {row.name}
           {!row.isActive && <span className="ml-2 rounded bg-line px-1.5 text-xs text-ink-600">Đã ẩn</span>}
+          {row.isSystem && (
+            <span className="ml-2 inline-flex items-center gap-1 rounded border border-line px-1.5 text-xs text-ink-600">
+              <Lock className="h-3 w-3" aria-hidden="true" />
+              Mục hệ thống
+            </span>
+          )}
         </>
       ),
     },
+    ...(isPosition
+      ? [
+          {
+            key: 'rank',
+            header: 'Cấp bậc',
+            cell: (row) => <RankBadge rankLevel={row.rankLevel} system={row.isSystem} />,
+          } satisfies TableColumn<CodeItem>,
+        ]
+      : []),
     ...(group.kind === 'department' ? [{ key: 'unit', header: 'Đơn vị', cell: () => unitName(unitId as number) } satisfies TableColumn<CodeItem>] : []),
     { key: 'order', header: 'Thứ tự', align: 'right', cell: (row) => row.sortOrder },
-    { key: 'active', header: 'Hiển thị', cell: (row) => <Switch hideLabel label={`Hiển thị ${row.name}`} checked={row.isActive} onChange={(value) => void toggleActive(row, value)} /> },
+    {
+      key: 'active',
+      header: 'Hiển thị',
+      cell: (row) => (
+        <Switch
+          hideLabel
+          label={`Hiển thị ${row.name}`}
+          checked={row.isActive}
+          disabled={row.isSystem}
+          title={row.isSystem ? 'Mục hệ thống, không ẩn được' : undefined}
+          onChange={(value) => void toggleActive(row, value)}
+        />
+      ),
+    },
     {
       key: 'actions',
       header: 'Thao tác',
       cell: (row) => (
         <span className="flex gap-2">
           <Button size="sm" variant="ghost" aria-label={`Sửa ${row.name}`} onClick={() => setEditing(row)}>Sửa</Button>
-          <Button size="sm" variant="ghost" aria-label={`Xóa ${row.name}`} onClick={() => setDeleting(row)}>Xóa</Button>
+          {row.isSystem ? (
+            <Button size="sm" variant="ghost" disabled title="Mục hệ thống, không xóa được" aria-label={`Xóa ${row.name} — mục hệ thống không xóa được`}>Xóa</Button>
+          ) : (
+            <Button size="sm" variant="ghost" aria-label={`Xóa ${row.name}`} onClick={() => setDeleting(row)}>Xóa</Button>
+          )}
         </span>
       ),
     },
@@ -118,6 +153,11 @@ export function LookupsPage() {
               {addButton}
             </div>
           </div>
+          {isPosition && (
+            <p className="text-sm text-ink-600">
+              Cấp 1 là thấp nhất.{unranked > 0 ? ` ${unranked} chức vụ chưa có cấp bậc.` : ''}
+            </p>
+          )}
           {needsUnit ? (
             <EmptyState title="Chọn đơn vị để xem khoa/phòng" />
           ) : (

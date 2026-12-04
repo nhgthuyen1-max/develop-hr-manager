@@ -1,5 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { deletePath } from '../../api/deleteRequests';
 import { errorResponse, jsonResponse, mockApi } from '../../test/mockApi';
@@ -96,6 +97,19 @@ describe('ConfirmDeleteDialog', () => {
     expect(screen.queryByRole('button', { name: 'Tiếp tục' })).not.toBeInTheDocument();
     await userEvent.setup().click(screen.getByRole('button', { name: 'Đóng' }));
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it('409 do đang là nguồn tiêu chí: hiện liên kết "Mở Nguồn tiêu chí" và ẩn "Tiếp tục"', async () => {
+    mockApi({ 'POST /delete-requests': errorResponse(409, 'CONFLICT', 'Đang là nguồn tiêu chí "Trình độ chuyên môn", hãy đổi nguồn trước khi xóa', { criterion: 'PRO' }) });
+    render(
+      <MemoryRouter>
+        <ToastProvider>
+          <ConfirmDeleteDialog target={{ entity: 'function', id: 3 }} title="chức năng Trình độ" onDeleted={() => undefined} onClose={() => undefined} />
+        </ToastProvider>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByRole('link', { name: 'Mở Nguồn tiêu chí' })).toHaveAttribute('href', '/admin/position-standards?tab=sources');
+    expect(screen.queryByRole('button', { name: 'Tiếp tục' })).not.toBeInTheDocument();
   });
 
   it('503 khi xóa: giữ hộp 2 mở, hiện thông điệp và nút "Thử lại" gửi lại cùng token', async () => {

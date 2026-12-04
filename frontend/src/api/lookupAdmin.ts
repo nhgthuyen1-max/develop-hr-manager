@@ -35,6 +35,8 @@ export interface ItemInput {
   sortOrder?: number;
   isActive?: boolean;
   unitId?: number;
+  /** Chỉ danh mục Chức vụ (PATCH): 1–20 hoặc `null` để bỏ cấp. */
+  rankLevel?: number | null;
 }
 
 const basePath = (group: LookupGroup): string => (group.kind === 'unit' ? '/units' : group.kind === 'department' ? '/departments' : `/lookups/${group.type}`);

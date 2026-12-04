@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { TriangleAlert } from 'lucide-react';
 import { confirmDelete, requestDelete, type DeleteRequestResult, type DeleteTarget } from '../../api/deleteRequests';
 import { errorMessage } from '../../api/errors';
@@ -35,7 +36,7 @@ export function ConfirmDeleteDialog({ target, title, onClose, onDeleted }: Confi
   const [phase, setPhase] = useState<Phase>('loading');
   const [request, setRequest] = useState<DeleteRequestResult | null>(null);
   const [typed, setTyped] = useState('');
-  const [error, setError] = useState<{ message: string; status: number; expired?: boolean } | null>(null);
+  const [error, setError] = useState<{ message: string; status: number; expired?: boolean; criterion?: string } | null>(null);
   const [secondsLeft, setSecondsLeft] = useState(DELETE_TOKEN_TTL_S);
   const confirmInputRef = useRef<HTMLInputElement>(null);
 
@@ -51,7 +52,7 @@ export function ConfirmDeleteDialog({ target, title, onClose, onDeleted }: Confi
         setPhase('step1');
       })
       .catch((cause: unknown) => {
-        setError({ message: errorMessage(cause), status: isApiError(cause) ? cause.status : 0 });
+        setError({ message: errorMessage(cause), status: isApiError(cause) ? cause.status : 0, criterion: isApiError(cause) ? cause.details.criterion : undefined });
         setPhase('step1');
       });
   }, [target]);
@@ -127,6 +128,11 @@ export function ConfirmDeleteDialog({ target, title, onClose, onDeleted }: Confi
           <TriangleAlert className="h-6 w-6 shrink-0 text-warn-500" aria-hidden="true" />
           <div className="space-y-2">
             {error && <p role="alert" className="text-danger-700">{error.message}</p>}
+            {error?.criterion && (
+              <Link className="text-primary-700 hover:underline" to="/admin/position-standards?tab=sources" onClick={onClose}>
+                Mở Nguồn tiêu chí
+              </Link>
+            )}
             {request && !error && (
               <>
                 <p><span className="font-semibold">Tác động:</span> {request.impact}</p>

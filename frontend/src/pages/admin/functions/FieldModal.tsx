@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useLookupTypes } from '../../../api/lookupAdmin';
 import { createField, MAX_FILTERABLE, slugify, updateField, type FieldInput } from '../../../api/functionAdmin';
 import type { FieldOptions, FieldType, FunctionDefinition, FunctionField } from '../../../api/functions';
 import { Button } from '../../../components/ui/Button';
+import { Combobox } from '../../../components/ui/Combobox';
 import { Checkbox } from '../../../components/ui/Checkbox';
 import { Input } from '../../../components/ui/Input';
 import { Modal } from '../../../components/ui/Modal';
@@ -15,11 +17,12 @@ export const FIELD_TYPE_LABEL: Record<FieldType, string> = {
   number: 'Số',
   date: 'Ngày',
   catalog: 'Danh mục',
+  lookup: 'Danh mục hệ thống',
   checkbox: 'Hộp chọn',
   file: 'Tệp đính kèm',
 };
 const TYPE_OPTIONS = (Object.keys(FIELD_TYPE_LABEL) as FieldType[]).map((value) => ({ value, label: FIELD_TYPE_LABEL[value] }));
-const KNOWN = ['label', 'type', 'options.maxLength', 'options.min', 'options.max', 'options.catalogId', 'filterable', 'key'];
+const KNOWN = ['label', 'type', 'options.maxLength', 'options.min', 'options.max', 'options.catalogId', 'options.lookupType', 'lookupType', 'filterable', 'key'];
 
 export interface FieldSaved {
   field: FunctionField;
@@ -39,7 +42,7 @@ interface Props {
 const numberText = (value: number | undefined): string => (value === undefined ? '' : String(value));
 
 /** Gom các ô nhập theo kiểu thành `options` gửi backend (chỉ khóa hợp lệ với kiểu đó). */
-function buildOptions(type: FieldType, form: { multiline: boolean; maxLength: string; integer: boolean; min: string; max: string; catalogId: number | null }): FieldOptions {
+function buildOptions(type: FieldType, form: { multiline: boolean; maxLength: string; integer: boolean; min: string; max: string; catalogId: number | null; lookupType: string | null }): FieldOptions {
   if (type === 'text') {
     const maxLength = parseNumber(form.maxLength);
     return { ...(form.multiline ? { multiline: true } : {}), ...(maxLength !== null ? { maxLength } : {}) };
@@ -50,6 +53,7 @@ function buildOptions(type: FieldType, form: { multiline: boolean; maxLength: st
     return { ...(form.integer ? { integer: true } : {}), ...(min !== null ? { min } : {}), ...(max !== null ? { max } : {}) };
   }
   if (type === 'catalog' && form.catalogId !== null) return { catalogId: form.catalogId };
+  if (type === 'lookup' && form.lookupType) return { lookupType: form.lookupType };
   return {};
 }
 
@@ -66,6 +70,8 @@ export function FieldModal({ definition, field, onClose, onSaved, onGoToCatalogs
   const [min, setMin] = useState(numberText(field?.options.min));
   const [max, setMax] = useState(numberText(field?.options.max));
   const [catalogId, setCatalogId] = useState<number | null>(field?.options.catalogId ?? null);
+  const [lookupType, setLookupType] = useState<string | null>(field?.options.lookupType ?? null);
+  const lookupTypes = useLookupTypes();
   const [error, setError] = useState<SubmitError | null>(null);
   const [labelError, setLabelError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -82,6 +88,7 @@ export function FieldModal({ definition, field, onClose, onSaved, onGoToCatalogs
   const submit = async () => {
     if (!label.trim()) return setLabelError('Nhãn là bắt buộc');
     setLabelError(null);
+    if (type === 'lookup' && !lookupType) return setError({ message: 'Chọn loại danh mục hệ thống', fields: { 'options.lookupType': 'Chọn loại danh mục hệ thống' }, status: 400, code: 'VALIDATION_ERROR' });
     setBusy(true);
     setError(null);
     const input: FieldInput = {
@@ -90,7 +97,7 @@ export function FieldModal({ definition, field, onClose, onSaved, onGoToCatalogs
       required,
       filterable: type === 'file' ? false : filterable,
       showInList,
-      options: buildOptions(type, { multiline, maxLength, integer, min, max, catalogId }),
+      options: buildOptions(type, { multiline, maxLength, integer, min, max, catalogId, lookupType }),
     };
     try {
       if (field) {
@@ -178,6 +185,20 @@ export function FieldModal({ definition, field, onClose, onSaved, onGoToCatalogs
               onChange={(value) => setCatalogId(value === '' ? null : Number(value))}
             />
           ))}
+
+        {type === 'lookup' && (
+          <Combobox
+            label="Loại danh mục hệ thống"
+            required
+            clearable={false}
+            loading={lookupTypes.isLoading}
+            options={(lookupTypes.data ?? []).map((info) => ({ value: info.type, label: info.label }))}
+            value={lookupType}
+            error={error?.fields['options.lookupType'] ?? error?.fields.lookupType}
+            hint="Dùng chung danh mục của hệ thống, không phải danh mục riêng của chức năng."
+            onChange={(next) => setLookupType(next === null ? null : String(next))}
+          />
+        )}
 
         <Checkbox label="Bắt buộc" checked={required} onChange={setRequired} />
         {type !== 'file' && (

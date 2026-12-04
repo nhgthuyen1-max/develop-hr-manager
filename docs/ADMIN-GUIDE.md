@@ -67,6 +67,7 @@ Vào **Chức năng** rồi **Thêm chức năng**: nhập tên, (tùy chọn) m
 | Số | Số tiền, số năm | Số nguyên, nhỏ nhất, lớn nhất |
 | Ngày | Ngày cấp, ngày hết hạn | Nhập và hiển thị `dd/MM/yyyy` |
 | Danh mục | Chọn một mục trong danh sách riêng của chức năng | Chọn danh mục (xem mục 5) |
+| Danh mục hệ thống | Chọn một mục trong danh mục chung của hệ thống (hiện có: Chức vụ, Chức danh…) | Chọn loại danh mục (xem mục 13.1) |
 | Hộp chọn | Có/không | |
 | Tệp đính kèm | Bản scan văn bằng, quyết định | PDF, DOC, DOCX, XLS, XLSX, JPG, PNG, tối đa 10 MB |
 
@@ -311,3 +312,36 @@ Nếu việc nhập gặp sự cố giữa chừng, hãy xem bảng trạng thá
 - Trước khi đổi/xóa trường hoặc danh mục: xem phần tác động ở hộp xóa, tải lại biểu mẫu Excel mới sau khi đổi.
 - Trước khi nhập tệp lớn: báo mọi người, chọn ngoài giờ cao điểm, và chắc chắn bản sao lưu gần nhất ở mục **Hệ thống** hợp lệ.
 - Sau mỗi lần nhập: rà phần **Lịch sử nhập** và **Nhật ký** (hành động Nhập Excel / Hoàn tác nhập Excel).
+- Sau khi thay đổi cấp bậc, nguồn hoặc tiêu chuẩn: chạy lại **Rà soát** một chức vụ mẫu để kiểm tra kết quả (mục 13).
+
+## 13. Quy hoạch – Bổ nhiệm (bản 1.1)
+
+### 13.1 Kiểu trường "Danh mục hệ thống"
+- Khi thêm trường, chọn kiểu **Danh mục hệ thống** rồi chọn loại (ví dụ **Chức vụ**). Giá trị lưu là mục của **Danh mục chung**, nên đổi tên chức vụ ở Danh mục thì mọi bản ghi tự hiện tên mới.
+- Mục đã ẩn/xóa đang được dùng vẫn hiện kèm "(đã ẩn)" / "(đã xóa)" để không mất dữ liệu cũ. Kiểu trường không đổi được sau khi tạo (như mục 4.3).
+- Nhập Excel: ở cột kiểu này **điền MÃ của mục** (ví dụ `TRUONGKHOA`), không điền tên. Xem mã ở Danh mục chung. Mã không có trong danh mục sẽ bị báo lỗi đúng dòng/cột.
+
+### 13.2 Cấp bậc chức vụ và mục "Không"
+- Vào **Danh mục › Chức vụ**: mỗi chức vụ có cột **Cấp bậc** (1–20; **1 là thấp nhất**, ví dụ Điều dưỡng trưởng = 1, Phó trưởng khoa = 2, Trưởng khoa = 3). Chức vụ chưa có cấp bậc **không dùng được** để quy hoạch, đặt tiêu chuẩn hoặc rà soát; trang hiện dòng "N chức vụ chưa có cấp bậc".
+- Gỡ cấp bậc hoặc xóa một chức vụ đang có mục quy hoạch **không bị chặn**: các mục quy hoạch cũ vẫn được giữ, nhưng người đó sẽ **biến mất khỏi Rà soát** của chức vụ ấy (chức vụ không còn cấp bậc/đã xóa không được rà soát). Trước khi gỡ hoặc xóa, hãy kiểm tra ở trang **Quy hoạch** xem còn ai quy hoạch chức vụ đó.
+- Mục **Không** là mục hệ thống: không có cấp bậc, **không ẩn, không xóa** được. Dùng khi một dòng Quá trình công tác không giữ chức vụ nào.
+
+### 13.3 Chuyển đổi dữ liệu Quá trình công tác (một lần khi nâng cấp)
+1. **Trước khi nâng cấp**, chạy báo cáo thử, không ghi gì vào dữ liệu: `node dist/cli.js convert-qtct --dry-run`. Đọc số dòng sẽ khớp được chức vụ và số dòng sẽ phải chuẩn hóa tay.
+2. Nâng cấp bản cài (hệ thống tự sao lưu trước khi chuyển đổi).
+3. Vào **Hệ thống › Chuyển đổi dữ liệu** để đọc trạng thái: *Đã chuyển đổi*, *Bỏ qua*, *Không cần*, *Lỗi*; bấm xem chi tiết để biết số dòng.
+4. Vào **Chuẩn hóa chức vụ cũ** (menu Quy hoạch – Bổ nhiệm; có số chuỗi còn chờ): chế độ **Theo ghi cũ** gom các dòng cùng văn bản gốc; bấm **Gán chức vụ…**, chọn chức vụ, xác nhận "Gán cho N dòng". Thao tác ghi thẳng vào hồ sơ và có Nhật ký. Nếu số dòng đã đổi trong lúc bạn thao tác, hệ thống tải lại danh sách và báo số dòng còn lại — kiểm tra rồi gán lại. Chế độ **Theo dòng** để mở từng dòng sửa tay (mở ở thẻ mới). Người dùng thường chỉ xem và sửa từng dòng, không gán hàng loạt.
+5. Cột **Chức vụ** và **Chức danh** của bảng Quá trình công tác mặc định **hiện ở bảng** (cài mới và DB chuyển đổi bằng bản này). Với DB đã chuyển đổi bằng bản cũ, cột này đang ẩn: vào **Chức năng › Quá trình công tác › Trường**, sửa trường **Chức vụ** (và **Chức danh**) rồi bật **Hiện ở bảng**; nếu không, dòng chờ không hiện nhãn "Chưa chọn chức vụ" kèm "Ghi cũ" và người xem hồ sơ không thấy chức vụ từng giai đoạn.
+6. Khi hiện **"Đã chuẩn hóa xong"**, bạn có thể xóa trường **Chức vụ (ghi cũ)** ở Chức năng › Quá trình công tác (xóa 2 bước, khôi phục được từ Thùng rác).
+
+### 13.4 Nguồn tiêu chí và Tiêu chuẩn chức vụ
+Vào **Tiêu chuẩn chức vụ** (chỉ ADMIN).
+1. Tab **Nguồn tiêu chí** (làm trước, một lần): với *Trình độ chuyên môn*, *Lý luận chính trị*, *Chứng chỉ quản lý* chọn chức năng + trường kiểu Danh mục rồi **xếp bậc** các mục (bậc cao hơn = trình độ cao hơn; cho phép bằng nhau; để trống = mục không dùng được làm tiêu chuẩn). Với *Chứng chỉ quản lý* chỉ tick các chứng chỉ được phép dùng. Với *Kinh nghiệm giữ chức vụ* chọn chức năng Quá trình công tác và các trường Từ ngày, Đến ngày, Chức vụ, (tùy chọn) Loại và các loại bị loại. Đổi nguồn đã cấu hình sẽ hỏi xác nhận. Không xóa được chức năng/trường đang là nguồn.
+2. Tab **Tiêu chuẩn chức vụ**: chọn chức vụ ở danh sách, khai báo 4 tiêu chí (trình độ tối thiểu, lý luận chính trị tối thiểu, chứng chỉ: không yêu cầu / 1 trong các chứng chỉ / phải có chứng chỉ, kinh nghiệm ở cấp liền kề thấp hơn) rồi **Lưu tiêu chuẩn**. Chức vụ chưa khai báo thì mọi tiêu chí là "Không yêu cầu".
+
+### 13.5 Thư viện tệp
+**Thư viện tệp** lưu mỗi tệp một lần (trùng nội dung thì dùng lại bản có sẵn). Mọi người chọn tệp từ thư viện cho quyết định quy hoạch. ADMIN đổi tên hiển thị và xóa (2 bước); tệp đang được mục quy hoạch dùng thì không xóa được.
+
+### 13.6 Quy hoạch và Rà soát
+- **Quy hoạch**: mỗi người tối đa **3** chức vụ quy hoạch (không trùng chức vụ + khoa/phòng), nhiệm kỳ tối đa 10 năm. Thêm/sửa ở tab **Quy hoạch** của hồ sơ hoặc ở trang **Quy hoạch** (thêm theo Mã CBVC). Chỉ ADMIN xóa mục quy hoạch (ở tab hồ sơ). Nhân sự đã nghỉ việc không thêm/sửa được.
+- **Rà soát tiêu chuẩn quy hoạch**: chọn chức vụ + khoa/phòng, bấm **Rà soát**. Tab **Đạt tiêu chuẩn** gồm người quy hoạch tại chính khoa/phòng và người quy hoạch cấp tương đương ở nơi khác; tab **Chưa đạt tiêu chuẩn** nêu lý do từng tiêu chí (Đạt / Không đạt / Thiếu dữ liệu / Không yêu cầu). **Xuất Excel** lưu đúng kết quả đang xem. Cảnh báo "dòng chưa chọn chức vụ" nghĩa là chưa chuẩn hóa xong (13.3).

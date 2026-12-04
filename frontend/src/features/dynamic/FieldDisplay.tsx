@@ -2,6 +2,7 @@ import { Check, Minus } from 'lucide-react';
 import { type Catalog, type FunctionField } from '../../api/functions';
 import { FileDownloadButton } from '../../components/ui/FileDownloadButton';
 import { cn } from '../../utils/cn';
+import { LookupDisplay } from './LookupField';
 import { isoToDisplay } from '../../utils/date';
 import { formatNumber } from '../../utils/format';
 
@@ -63,6 +64,8 @@ export function FieldDisplay({ field, catalog, value, compact }: FieldDisplayPro
         </span>
       );
     }
+    case 'lookup':
+      return <LookupDisplay field={field} value={value} />;
     case 'file':
       return typeof value === 'number' ? <FileDownloadButton fileId={value} /> : <Empty />;
     default:

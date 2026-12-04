@@ -201,10 +201,10 @@ async function convertFields(tx: Tx, functionId: number, field: DbRow): Promise<
   const titleKey = uniqueSlug(TITLE_KEY, taken);
   await insertField(tx, functionId, { key: legacyKey, label: 'Chức vụ (ghi cũ)', type: 'text', sortOrder: field.sort_order + 1, showInList: true, options: {} });
   const positionField = await untyped(tx).updateTable('function_fields')
-    .set({ type: 'lookup', options: JSON.stringify({ lookupType: 'POSITION' }), required: 1 })
+    .set({ type: 'lookup', options: JSON.stringify({ lookupType: 'POSITION' }), required: 1, show_in_list: 1 })
     .where('id', '=', field.id).returningAll().executeTakeFirstOrThrow() as DbRow;
   await audit(tx, { userId: null, action: 'UPDATE', entity: 'field', entityId: field.id, before: fieldAuditView(field), after: fieldAuditView(positionField) });
-  await insertField(tx, functionId, { key: titleKey, label: 'Chức danh', type: 'lookup', sortOrder: field.sort_order + 2, showInList: false, options: { lookupType: 'PROFESSIONAL_TITLE' } });
+  await insertField(tx, functionId, { key: titleKey, label: 'Chức danh', type: 'lookup', sortOrder: field.sort_order + 2, showInList: true, options: { lookupType: 'PROFESSIONAL_TITLE' } });
   return { legacyKey, titleKey, positionField };
 }
 

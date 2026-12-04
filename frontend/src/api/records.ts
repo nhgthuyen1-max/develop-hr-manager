@@ -27,8 +27,8 @@ export const updateRecord = (employeeId: number, recordId: number, data: Record<
 export const useRecords = (employeeId: number, functionId: number) =>
   useQuery({ queryKey: recordsKey(employeeId, functionId), queryFn: () => fetchRecords(employeeId, functionId) });
 
-/** Số bản ghi đã tải của từng chức năng (chỉ đọc cache, không tự gọi API) — hiện cạnh tên tab. */
-export function useLoadedRecordCounts(employeeId: number, functionIds: number[]): Map<number, number> {
+/** Bản ghi đã tải của từng chức năng (chỉ đọc cache, không tự gọi API). */
+export function useLoadedRecordLists(employeeId: number, functionIds: number[]): Map<number, RecordDto[]> {
   const results = useQueries({
     queries: functionIds.map((functionId) => ({
       queryKey: recordsKey(employeeId, functionId),
@@ -36,5 +36,11 @@ export function useLoadedRecordCounts(employeeId: number, functionIds: number[])
       enabled: false,
     })),
   });
-  return new Map(functionIds.flatMap((id, index) => (results[index].data ? [[id, results[index].data.length] as [number, number]] : [])));
+  return new Map(functionIds.flatMap((id, index) => (results[index].data ? [[id, results[index].data as RecordDto[]] as [number, RecordDto[]]] : [])));
+}
+
+/** Số bản ghi đã tải của từng chức năng — hiện cạnh tên tab. */
+export function useLoadedRecordCounts(employeeId: number, functionIds: number[]): Map<number, number> {
+  const lists = useLoadedRecordLists(employeeId, functionIds);
+  return new Map([...lists].map(([id, list]) => [id, list.length]));
 }

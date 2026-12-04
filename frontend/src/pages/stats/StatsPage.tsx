@@ -8,7 +8,7 @@ import { Select } from '../../components/ui/Select';
 import { formatNumber } from '../../utils/format';
 import { StatCard } from './StatCard';
 
-const isFilterableCatalog = (field: FunctionField): boolean => field.type === 'catalog' && field.filterable;
+const isFilterableCatalog = (field: FunctionField): boolean => (field.type === 'catalog' || field.type === 'lookup') && field.filterable;
 
 /** Thẻ "Thống kê theo trường của chức năng": chọn chức năng → trường danh mục cho phép lọc. */
 function FunctionFieldCard({ unitId }: { unitId: number | null }) {

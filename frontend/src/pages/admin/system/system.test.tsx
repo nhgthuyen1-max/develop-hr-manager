@@ -18,6 +18,7 @@ const setup = (extra: Handlers = {}) =>
   mockApi({
     ...layoutHandlers(),
     'GET /system/status': jsonResponse(200, { writeGate: 'OPEN' }),
+    'GET /planning/conversions': jsonResponse(200, { data: [] }),
     'GET /system/backups': jsonResponse(200, { data: backups }),
     ...extra,
   });

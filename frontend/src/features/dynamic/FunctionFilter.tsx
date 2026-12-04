@@ -1,10 +1,13 @@
 import { useMemo, useState } from 'react';
+import { useQueries } from '@tanstack/react-query';
 import { Filter, X } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
 import { Combobox } from '../../components/ui/Combobox';
 import { DateInput } from '../../components/ui/DateInput';
 import { Input } from '../../components/ui/Input';
 import { Select } from '../../components/ui/Select';
+import { lookupOptions } from '../../api/lookupOptions';
+import { fetchLookupItems, useLookupItems } from '../../api/lookups';
 import { catalogOf, type FunctionDefinition, type FunctionField } from '../../api/functions';
 import { isoToDisplay } from '../../utils/date';
 
@@ -24,7 +27,10 @@ export interface FieldFilterChip {
 }
 
 /** Chuyển các khóa `ff.*` trong URL thành chip "Chức năng › Trường: giá trị". */
-export function describeFieldFilters(params: Record<string, string>, definitions: FunctionDefinition[]): FieldFilterChip[] {
+/** Tên mục danh mục hệ thống theo khóa `<lookupType>:<id>` (cho chip lọc của trường `lookup`). */
+export type LookupNames = ReadonlyMap<string, string>;
+
+export function describeFieldFilters(params: Record<string, string>, definitions: FunctionDefinition[], lookupNames?: LookupNames): FieldFilterChip[] {
   const byField = new Map<number, Record<string, string>>();
   for (const [key, value] of Object.entries(params)) {
     const match = FF_KEY.exec(key);
@@ -41,17 +47,19 @@ export function describeFieldFilters(params: Record<string, string>, definitions
       chips.push({ fieldId, label: `Trường #${fieldId}`, keys });
       continue;
     }
-    chips.push({ fieldId, label: `${definition.name} › ${field.label}: ${describeValue(definition, field, values)}`, keys });
+    chips.push({ fieldId, label: `${definition.name} › ${field.label}: ${describeValue(definition, field, values, lookupNames)}`, keys });
   }
   return chips;
 }
 
-function describeValue(definition: FunctionDefinition, field: FunctionField, values: Record<string, string>): string {
+function describeValue(definition: FunctionDefinition, field: FunctionField, values: Record<string, string>, lookupNames?: LookupNames): string {
   switch (field.type) {
     case 'catalog': {
       const item = catalogOf(definition, field)?.items.find((i) => String(i.id) === values.eq);
       return item?.name ?? (values.eq ?? '');
     }
+    case 'lookup':
+      return lookupNames?.get(`${field.options.lookupType}:${values.eq}`) ?? (values.eq ?? '');
     case 'checkbox':
       return values.eq === 'true' || values.eq === '1' ? 'Có' : 'Không';
     case 'date':
@@ -113,7 +121,7 @@ export function FunctionFilter({ definitions, onAdd }: FunctionFilterProps) {
       if (to) params[`${key}.to`] = field.type === 'number' ? to.replace(',', '.') : to;
     } else {
       const text = value.trim();
-      if (!text) return setError(field.type === 'catalog' ? 'Hãy chọn một mục' : 'Hãy nhập giá trị cần lọc');
+      if (!text) return setError(field.type === 'catalog' || field.type === 'lookup' ? 'Hãy chọn một mục' : 'Hãy nhập giá trị cần lọc');
       params[key] = text;
     }
     onAdd(params);
@@ -169,6 +177,9 @@ export function FunctionFilter({ definitions, onAdd }: FunctionFilterProps) {
                 error={error}
               />
             )}
+            {field.type === 'lookup' && (
+              <LookupValueFilter lookupType={field.options.lookupType ?? ''} value={value ? Number(value) : null} onChange={(v) => setValue(v === null ? '' : String(v))} error={error} />
+            )}
             {field.type === 'checkbox' && (
               <Select
                 label="Giá trị"
@@ -201,4 +212,31 @@ export function FunctionFilter({ definitions, onAdd }: FunctionFilterProps) {
       </div>
     </section>
   );
+}
+
+function LookupValueFilter({ lookupType, value, onChange, error }: { lookupType: string; value: number | null; onChange: (value: number | null) => void; error?: string }) {
+  const query = useLookupItems(lookupType);
+  return (
+    <Combobox
+      label="Giá trị"
+      loading={query.isLoading}
+      options={lookupOptions(query.data, lookupType)}
+      value={value}
+      onChange={(next) => onChange(next === null ? null : Number(next))}
+      error={error}
+    />
+  );
+}
+
+/** Tải tên mục của mọi loại danh mục hệ thống mà các trường `lookup` lọc được đang dùng (cho chip). */
+export function useLookupNames(definitions: FunctionDefinition[]): LookupNames {
+  const types = [...new Set(definitions.flatMap((d) => d.fields.filter((f) => f.type === 'lookup' && f.options.lookupType).map((f) => f.options.lookupType as string)))];
+  return useQueries({
+    queries: types.map((type) => ({ queryKey: ['lookups', type], queryFn: () => fetchLookupItems(type) })),
+    combine: (results) => {
+      const names = new Map<string, string>();
+      results.forEach((result, index) => result.data?.forEach((item) => names.set(`${types[index]}:${item.id}`, item.name)));
+      return names;
+    },
+  });
 }
