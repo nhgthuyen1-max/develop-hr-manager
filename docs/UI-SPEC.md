@@ -1,6 +1,6 @@
 # UI-SPEC — Phân hệ "Quản lý thông tin nhân sự"
 
-> Phiên bản: 1.0 — Ngày: 2026-12-03 — Người lập: ui-ux-designer
+> Phiên bản: 1.1 — Ngày: 2026-12-04 (v1.0 ngày 2026-12-03; v1.1 thêm mục 15 Quy hoạch – Bổ nhiệm) — Người lập: ui-ux-designer
 > Đầu vào: `docs/PLAN.md` v3.2 (US-01…US-23, mục 5.6–5.9, task U01–U07, F01–F15), `docs/REVIEW.md` (backend B01–B19, B22 đã PASS vòng 2/3), mã backend thực tế trong `backend/src` (routes, schema Zod, thông điệp lỗi).
 > Đầu ra phục vụ: coder làm F01–F15, **B20** (đóng gói Windows — mục 2 và 13), **B21** (hướng dẫn cài đặt — mục 13).
 > Phạm vi bản đầu: chỉ phân hệ Quản lý thông tin nhân sự. Không có chấm công, lương, hợp đồng, báo cáo mẫu Bộ, in lý lịch.
@@ -953,3 +953,608 @@ Chân sidebar hiện "Phiên bản <version>" lấy từ `GET /api/health` (đ�
 13. **Đổi `staffCode` khi PATCH:** form USER không được gửi `staffCode` nếu không đổi (backend vẫn bỏ qua nếu bằng giá trị cũ); ADMIN đổi qua hộp riêng (`PATCH` chỉ `staffCode` + `version`) để lỗi 409 rõ ràng, không lẫn với lưu các trường khác — cần xác nhận không có yêu cầu gộp chung.
 14. **Không có thiết kế cho** in/ xuất PDF, thông báo realtime (SSE/WebSocket) — ngoài phạm vi; banner dùng thăm dò 5 s như PLAN.
 15. **Mobile (< 640 px) chỉ hỗ trợ cơ bản** vì người dùng là máy tính văn phòng; nếu cần dùng điện thoại thật sự phải có vòng thiết kế riêng.
+
+---
+
+<!-- PHẦN BỔ SUNG v1.1: nối vào CUỐI docs/UI-SPEC.md (sau mục 14). Mục 1–14 giữ nguyên, trừ các chỗ chỉnh nêu ở 15.2. -->
+
+## 15. Bổ sung v1.1 — Cấp bậc, Quy hoạch, Rà soát tiêu chuẩn quy hoạch
+
+> Phiên bản UI-SPEC: **1.1** — Ngày: 2026-12-04 — Người lập: ui-ux-designer
+> Phạm vi: task QH-U01, QH-U02, QH-U03, QH-U04 của `docs/PLAN-QUY-HOACH.md` v1.2 (QH-US1…QH-US7, mục 4.2, 4.3, 8.5).
+> Đầu vào đã đối chiếu: `backend/src/modules/{library,planning,appointment,position-standards,lookups}/*` (routes, schema Zod, thông điệp lỗi, DTO). Tên trường/mã lỗi dưới đây lấy từ mã đã merge.
+> Đầu ra phục vụ: QH-F01…QH-F10.
+> Quy ước giữ nguyên mục 1–6 (token, component, 5 trạng thái, xóa 2 bước, cổng ghi 503, xung đột `version`). Mục này chỉ nêu phần **mới hoặc khác**. Mỗi màn hình có: bố cục, thành phần, trạng thái (tải/rỗng/lỗi/thành công/không quyền), microcopy, bàn phím/không chỉ dựa vào màu, responsive.
+> **Ghi chú tooling:** phần này viết ở file riêng để nối vào UI-SPEC.md bằng `cat docs/UI-SPEC-v1.1-QUY-HOACH.md >> docs/UI-SPEC.md`; các chỉnh sửa vào mục cũ nằm ở 15.2 (coder/điều phối áp dụng và đổi dòng đầu UI-SPEC thành "Phiên bản: 1.1").
+
+### 15.1 Quyết định đã chốt & thuật ngữ
+
+| Chủ đề | Chốt (nguồn) | Hệ quả giao diện |
+|--------|-------------|------------------|
+| Cấp bậc | **Cấp 1 thấp nhất** (ĐDT/KTV trưởng = 1, Phó trưởng khoa/phòng = 2, Trưởng khoa/phòng = 3, Phó giám đốc = 4, Giám đốc = 5); số nguyên 1–20; chức vụ không cấp ("Không", "Nhân viên") không dùng để quy hoạch | Luôn ghi "Cấp N" kèm chú thích "cấp 1 thấp nhất" ở nơi ADMIN nhập; combobox chức vụ quy hoạch/rà soát chỉ liệt kê chức vụ **có cấp** |
+| Chức vụ trong Quá trình công tác | Bắt buộc chọn từ danh mục Chức vụ, có mục **"Không"** (mã `KHONG`, mục hệ thống) | Trường kiểu `lookup`; "Không" ghim đầu danh sách |
+| Chức danh | Trường mới `chuc_danh` từ danh mục Chức danh nghề nghiệp (CDNN) | Combobox, không bắt buộc |
+| Cấp liền kề | r' = cấp lớn nhất nhỏ hơn cấp của chức vụ được rà soát | Hiển thị gợi ý ở form tiêu chuẩn |
+| Thư viện tệp | Tệp tên UUID, client chỉ dùng `id`; trùng SHA-256 → dùng lại tệp cũ | Hộp chọn ưu tiên "Chọn từ thư viện" |
+| Quyền | Quy hoạch: USER+ADMIN thêm/sửa, **ADMIN xóa**; Rà soát/xuất Excel/xem dòng chờ: mọi vai trò; cấp bậc, tiêu chuẩn, nguồn tiêu chí, gán hàng loạt, xóa/đổi tên tệp thư viện: **ADMIN** | Ẩn nút theo vai trò; route ADMIN → `/403` cho USER |
+
+Trạng thái tiêu chí dùng chung (nguồn `appointment/review.ts`): `PASS` "Đạt" · `FAIL` "Không đạt" · `NO_DATA` "Thiếu dữ liệu" · `NOT_REQUIRED` "Không yêu cầu". Kết luận từng người: `QUALIFIED` "Đủ tiêu chuẩn" · `NOT_QUALIFIED` "Chưa đạt" · `INSUFFICIENT_DATA` "Chưa đủ dữ liệu".
+
+### 15.2 Chỉnh sửa vào mục cũ (chỉ những chỗ cần thiết)
+
+| Mục cũ | Chỉnh | Nội dung mới |
+|--------|-------|--------------|
+| Đầu tài liệu | Phiên bản | "Phiên bản: 1.1 — thêm mục 15 (Quy hoạch & Bổ nhiệm)" |
+| 4.1 Cây route | Thêm | Route mới ở 15.3 |
+| 4.2 Sidebar | Thay đoạn "Sidebar: nhóm…" | Sidebar gồm: nhóm 1 "Nhân sự, Nhập từ Excel, Thống kê" (mọi vai trò); **nhóm 2 "QUY HOẠCH – BỔ NHIỆM" (mọi vai trò, 4 mục — 15.3)**; nhóm "QUẢN TRỊ" (ADMIN) nay **7 mục**, thêm "Tiêu chuẩn chức vụ" sau "Danh mục". Hình ASCII 4.2 chèn thêm 4 dòng nhóm 2 giữa "Thống kê" và "QUẢN TRỊ" |
+| 5.6 `confirmText` | Thêm | Tệp thư viện (`libraryFile`) và mục quy hoạch (`planningEntry`): `confirmText` = **số id** do backend trả (người dùng gõ lại số hiển thị trong hộp) |
+| 6 Thành phần | Thêm | Các component ở 15.4 |
+| 7 Danh sách màn hình | Thêm | Bảng ở 15.3 |
+| 8.4/8.6 Tab hồ sơ | Thêm | Tab cố định "Quy hoạch" (15.9), đặt **sau các tab chức năng, trước "Lịch sử thay đổi"**. Hỗ trợ `?tab=planning` / `?tab=<mã chức năng>` / `&recordId=` (15.12) |
+| 8.5 Bảng kiểu trường | Thêm dòng | Kiểu `lookup` (15.5) |
+| 8.8 Modal trường | Sửa | Kiểu có thêm "Danh mục hệ thống" + ô "Loại danh mục hệ thống *" (15.5). Cột "Kiểu" ở bảng trường hiện "Danh mục hệ thống · Chức vụ". Xóa trường/chức năng đang là nguồn tiêu chí → 409 hiện ở hộp 1 (15.8) |
+| 8.9 Danh mục chung | Sửa | Nhóm "Chức vụ": thêm cột/ô Cấp bậc, chip "Mục hệ thống" (15.6) |
+| 8.10 Nhập Excel | Thêm chú thích | "Cột kiểu Danh mục hệ thống (vd Chức vụ, Chức danh) nhập **MÃ**, xem sheet 'Danh mục'" |
+| 8.15 Thùng rác | Thêm | Hai loại mục: "Tệp thư viện", "Mục quy hoạch" trong bộ lọc loại; khôi phục lỗi 409 hiện nguyên văn `message` (xem 15.10, 15.9) |
+| 8.16 `/admin/system` | Thêm thẻ | "Chuyển đổi dữ liệu" (15.7) |
+| 11 Microcopy / 12 Ánh xạ | Thêm | 15.16, 15.17 |
+
+### 15.3 Điều hướng, route, sidebar
+
+**Route mới**
+
+| Route | Màn hình | Vai trò | Mục |
+|-------|----------|---------|-----|
+| `/planning` | Danh sách quy hoạch | mọi | 15.11 |
+| `/planning/pending` | Chuẩn hóa chức vụ cũ | mọi xem; ADMIN gán | 15.14 |
+| `/appointment/review` | Rà soát tiêu chuẩn quy hoạch | mọi | 15.13 |
+| `/library` | Thư viện tệp | mọi xem/tải lên; ADMIN đổi tên/xóa | 15.10 |
+| `/admin/position-standards` | Tiêu chuẩn chức vụ & Nguồn tiêu chí | ADMIN | 15.8 |
+| `/employees/:id?tab=planning` | Tab Quy hoạch trên hồ sơ | mọi | 15.9 |
+| `/appointment/*` (khác) | **Chừa cho nhánh 2 của Bổ nhiệm**, chưa có trang, chưa có menu | | |
+
+Guard: USER vào `/admin/position-standards` → `/403` (dù API đọc cho phép). Các route còn lại mở cho mọi vai trò đã đăng nhập. `document.title`: "Quy hoạch — HR Manager", "Chuẩn hóa chức vụ cũ — HR Manager", "Rà soát tiêu chuẩn quy hoạch — HR Manager", "Thư viện tệp — HR Manager", "Tiêu chuẩn chức vụ — HR Manager".
+
+**Sidebar (thay thế phần liệt kê ở 4.2)**
+
+```
+ Nhân sự
+ Nhập Excel
+ Thống kê
+ ───────────────
+ QUY HOẠCH – BỔ NHIỆM          ← tiêu đề nhóm (không phải liên kết)
+   Quy hoạch                       /planning
+   Rà soát tiêu chuẩn              /appointment/review
+   Thư viện tệp                    /library
+   Chuẩn hóa chức vụ cũ  [12]      /planning/pending   ← ẩn khi 0 hoặc chưa chuyển đổi
+ ───────────────
+ QUẢN TRỊ (ADMIN)
+   Chức năng · Danh mục · Tiêu chuẩn chức vụ · Tài khoản · Nhật ký · Thùng rác · Hệ thống
+```
+
+- Nhóm 2 hiện cho mọi vai trò. Mục đang chọn có `aria-current="page"` (khớp theo tiền tố đường dẫn, riêng `/planning/pending` không làm sáng mục "Quy hoạch").
+- **Huy hiệu số** ở "Chuẩn hóa chức vụ cũ": số = `total` của `GET /api/planning/work-history/pending?view=text&pageSize=1` (**số chuỗi ghi cũ khác nhau**, không phải số dòng; tooltip/`aria-label`: "12 chuỗi ghi cũ còn chờ chuẩn hóa"). Thăm dò khi tải layout, `staleTime` 60 s, làm mới khi gán hàng loạt thành công. Nhận 409 (chưa chuyển đổi/không có trường ghi cũ) hoặc `total = 0` → **không render mục này**. Huy hiệu là chip chữ (không chỉ màu): nền `warn-50`, chữ `warn-800`, viền `#F59E0B`.
+- Sidebar thu gọn (64px): icon + chấm có số; `aria-label` đầy đủ; mở khi hover/focus.
+- **Chỗ chừa nhánh 2:** khi làm, thêm nhóm con "Bổ nhiệm" bao "Rà soát tiêu chuẩn" cùng mục mới. Hiện **không** hiển thị mục rỗng/mờ.
+- Icon gợi ý (lucide-react, `aria-hidden`): Quy hoạch `ListChecks`, Rà soát `ClipboardCheck`, Thư viện `FolderOpen`, Chuẩn hóa `Wrench`, Tiêu chuẩn `Scale`.
+- Responsive: như 9.1 (ngăn kéo < 1024). Khi ngăn kéo mở, nhóm 2 nằm giữa nhóm 1 và QUẢN TRỊ.
+
+### 15.4 Thành phần mới / mở rộng
+
+| Component | Props chính | Hành vi / biến thể |
+|-----------|-------------|--------------------|
+| `RankBadge` | `rankLevel: number\|null`, `system?` | "Cấp 3" (chip xám viền); `null` → "Chưa có cấp" (chip `warn-50`, icon cảnh báo); mục hệ thống không cấp → "Không áp dụng" |
+| `PositionCombobox` | `value`, `onChange`, `mode: 'ranked'\|'all'`, `includeHidden?` | Nguồn `GET /api/lookups/POSITION?active=true`. `ranked` (quy hoạch, rà soát): chỉ chức vụ có `rankLevel`; sắp theo cấp tăng dần rồi tên; mỗi dòng "Trưởng khoa" + phụ đề "Cấp 3". `all` (gán hàng loạt, lookup trong form): mọi chức vụ, "Không" ghim đầu + đường kẻ. Gõ lọc không dấu (mã, tên). Chân danh sách khi `ranked`: "Chỉ hiện chức vụ đã có cấp bậc." |
+| `DepartmentCombobox` | `value`, `onChange`, `unitId?` | `GET /api/departments?active=true[&unitId=]`; dòng "Khoa Nội" + phụ đề tên đơn vị (tra từ `GET /api/units`). Mục đã ẩn/xóa giữ nguyên giá trị cũ "(đã ẩn)"/"(đã xóa)" |
+| `YearRangeInput` | `start`, `end`, `onChange`, `errors` | 2 `NumberInput` nguyên, nhãn "Từ năm *" và "Đến năm *", nối bằng "–"; min 2000, max 2100; kiểm tra client: đến ≥ từ; đến − từ ≤ 10. `inputMode="numeric"`, không spinner |
+| `LibraryPicker` | `value: {id,name}\|null`, `onChange`, `disabled` | Ô hiển thị tệp đã chọn + nút mở hộp chọn (15.10) |
+| `FileStatusLink` | `file: {id,name}` | Liên kết tên tệp có icon theo đuôi → tải `GET /api/library/:id/download` (fetch → blob để bắt 404) |
+| `CriterionCell` | `result: {key,label,status,reason,warnings}` | Icon + chữ + lý do (15.13) |
+| `OverallChip` | `overall` | `QUALIFIED` icon ✓ "Đủ tiêu chuẩn" (xanh); `NOT_QUALIFIED` icon ✗ "Chưa đạt" (đỏ); `INSUFFICIENT_DATA` icon ? "Chưa đủ dữ liệu" (vàng) |
+| `TermChip` | `termEndYear` | `>= năm hiện tại` → "Còn hiệu lực" (xanh, ✓); ngược lại "Hết nhiệm kỳ" (xám, ⏱). Luôn kèm chữ |
+| `StaffPicker` | `onPick(employee)` | Ô nhập Mã CBVC (IN HOA), Enter → `GET /api/employees/by-code/:staffCode`; hiện `StaffLabel` + ghi chú (15.11) |
+| `CountTabs` | `items[{label,count}]` | `Tabs` có số đếm trong nhãn: "Đạt tiêu chuẩn (5)" |
+| `Disclosure` | `title`, `count`, `defaultOpen` | Nhóm gập (`<button aria-expanded>` + vùng nội dung) cho 2 nhóm ở tab "Đạt tiêu chuẩn" |
+
+### 15.5 QH-U01 — Kiểu trường "Danh mục hệ thống" (`lookup`)
+
+**a) Modal trường (sửa 8.8)**
+- Ô "Kiểu *" thêm giá trị **"Danh mục hệ thống"** (sau "Danh mục"). Chọn kiểu này hiện:
+  - Combobox **"Loại danh mục hệ thống *"** (bắt buộc), nguồn `GET /api/lookups/types` (nhãn tiếng Việt: Chức vụ, Chức danh nghề nghiệp, Loại nhân viên, …). Hint: "Dùng chung danh mục của hệ thống, không phải danh mục riêng của chức năng."
+  - **Ẩn** ô "Danh mục" (của kiểu catalog). Không có tùy chọn khác. Vẫn có "Bắt buộc", "Cho phép lọc", "Hiện ở bảng".
+- Sửa trường đã có dữ liệu: "Kiểu" và "Loại danh mục hệ thống" bị vô hiệu + chú thích cũ "Trường đã có dữ liệu — không đổi kiểu được. Hãy tạo trường mới."
+- Lỗi 400 theo trường: `options.lookupType`/`lookupType` thiếu hoặc sai → dưới ô: "Chọn loại danh mục hệ thống"; gửi kèm `catalogId` → không xảy ra do ô bị ẩn. 409 `FIELD_TYPE_LOCKED` → khối lỗi trong modal (như cũ).
+- Bảng ở tab Trường, cột Kiểu: "Danh mục hệ thống · Chức vụ" (tên loại từ `lookupType`).
+
+**b) Quy tắc nhập/hiển thị/lọc (thêm dòng vào bảng 8.5)**
+
+| Kiểu | Input (`FieldInput`) | Hiển thị (`FieldDisplay`) | Kiểm tra client (khớp backend) |
+|------|----------------------|---------------------------|-------------------------------|
+| `lookup` | `Combobox` mục **đang hoạt động** của `GET /api/lookups/<lookupType>?active=true` (cache `staleTime` 5 phút). POSITION dùng `PositionCombobox mode="all"` ("Không" ghim đầu; phụ đề "Cấp N" nếu có). Giá trị hiện tại đã ẩn/xóa vẫn hiện "Tên (đã ẩn)" / "Tên (đã xóa)" (xám nghiêng) và **giữ nguyên được** khi không đổi | Tên mục (+ "(đã ẩn)"/"(đã xóa)"). Tên tra từ `GET /api/lookups/<type>?includeDeleted=true` (cache) để mục đã xóa vẫn có tên | Số nguyên là id tồn tại, đúng loại; chỉ chặn mục đã ẩn/xóa **khi người dùng đổi** giá trị; bắt buộc → "Trường này là bắt buộc" |
+
+- Lỗi 400 map theo `key` (như catalog): "Mục danh mục không hợp lệ hoặc đã bị ẩn".
+- **Lọc** (`FunctionFilter` bước 3): `lookup` → Combobox mục (`ff.<fieldId>=<id>`), chip "Quá trình công tác › Chức vụ: Trưởng khoa ✕". **Thống kê** (`/stats`): hiện như `catalog` (cột theo mục). **Xuất Excel**: cột hiện tên mục.
+- **Tìm trong dữ liệu chức năng** (`inRecords=1`): khớp tên mục — không cần thao tác thêm.
+- **Nhập Excel (8.10 bước ①)**: chú thích dưới nút Tải biểu mẫu: "Cột kiểu Danh mục hệ thống (vd Chức vụ, Chức danh): nhập **MÃ** (không phân biệt hoa/thường), xem sheet "Danh mục"." Lỗi dòng hiển thị nguyên văn backend ("Mã 'Trưởng khoa' không có trong danh mục…" — tên chứ không phải mã → lỗi).
+- **Trạng thái:** tải danh mục lookup lỗi → ô hiện "Không tải được danh sách" + nút "Thử lại" nhỏ, nút Lưu của modal bản ghi vẫn bấm được nhưng backend sẽ trả lỗi; danh mục rỗng → "Danh mục này chưa có mục nào" (ADMIN có liên kết tới `/admin/lookups`); không quyền: không áp dụng (đọc mở cho mọi vai trò).
+
+### 15.6 QH-U01 — Danh mục Chức vụ: cấp bậc & mục hệ thống "Không" (sửa 8.9)
+
+```
+Danh mục chung › Chức vụ                         [+ Thêm]*   [Hiện mục đã ẩn ☐]
+Cấp 1 là thấp nhất. 3 chức vụ chưa có cấp bậc.   (dòng chú thích, ink-600)
+┌ Mã               │ Tên                  │ Cấp bậc      │ Thứ tự │ Hiển thị │ Thao tác ┐
+│ KHONG 🔒         │ Không [Mục hệ thống] │ Không áp dụng│ 0      │ ▣ (khóa) │ Sửa  ⛔   │
+│ DIEUDUONGTRUONG  │ Điều dưỡng trưởng    │ Cấp 1        │ 10     │ ▣        │ Sửa  Xóa │
+│ TRUONGKHOA       │ Trưởng khoa          │ Cấp 3        │ 30     │ ▣        │ Sửa  Xóa │
+│ NHANVIEN         │ Nhân viên            │ ⚠ Chưa có cấp│ 90     │ ▣        │ Sửa  Xóa │
+```
+
+- Cột **"Cấp bậc"** chỉ có ở nhóm Chức vụ (các nhóm khác không đổi). Dùng `RankBadge`. Cột sắp xếp được (`aria-sort`); mặc định theo "Thứ tự". Dòng chú thích đầu bảng đếm chức vụ chưa có cấp (số từ danh sách đã tải).
+- **Mục `KHONG` (`isSystem = true`)**: chip "Mục hệ thống" (icon khóa + chữ). Switch "Hiển thị" bị `disabled` (tooltip + `aria-describedby`: "Mục hệ thống, không ẩn được"). Nút "Xóa" thay bằng nút `disabled` có `aria-label="Xóa — mục hệ thống không xóa được"` và chú thích khi focus/hover "Mục hệ thống, không xóa được". "Sửa" vẫn bấm được nhưng modal chỉ cho đổi **Tên** (và Thứ tự); ô Cấp bậc `disabled` + hint "Mục "Không" không có cấp bậc."
+- **ItemModal nhóm Chức vụ:** thêm ô "Cấp bậc" (`NumberInput` nguyên, 1–20, để trống được). Hint: "Cấp 1 thấp nhất. Ví dụ: Điều dưỡng trưởng = 1, Phó trưởng khoa = 2, Trưởng khoa = 3, Phó giám đốc = 4, Giám đốc = 5. Để trống nếu chức vụ này không dùng để quy hoạch (vd Nhân viên)." Gửi `PATCH /api/lookups/POSITION/:id {rankLevel: n|null, …}`; xóa nội dung ô = bỏ cấp (`null`), hộp xác nhận nhỏ khi mục đã có cấp và đang được quy hoạch dùng không cần — backend tự xử lý, nhưng hiển thị cảnh báo vàng trong modal khi xóa cấp: "Chức vụ không còn cấp bậc sẽ không chọn được khi quy hoạch/rà soát; các mục quy hoạch cũ vẫn giữ."
+- **Lỗi:** 400 `rankLevel` "Cấp bậc từ 1 đến 20" (client chặn trước); 400 'Chỉ chức vụ mới có cấp bậc' (không xảy ra trên giao diện); 400 'Mục "Không" không có cấp bậc'; 409 "Mục hệ thống, không ẩn được" / "Mục hệ thống, không xóa được" → toast/hộp 1 `message`.
+- **Hộp xóa (hộp 1)** của chức vụ/khoa-phòng: `impact` backend nay có thêm "N bản ghi chức năng" và "N mục quy hoạch" → hiển thị nguyên văn, mỗi ý một dòng.
+- **Trạng thái:** như 8.9; thêm *không có quyền*: USER không có route này (`/403`); USER vẫn thấy cấp bậc trong combobox chức vụ.
+- **Responsive:** < 1024 bảng cuộn ngang; cột Cấp bậc đặt ngay sau Tên (không ẩn).
+
+### 15.7 QH-U01 — Trạng thái chuyển đổi dữ liệu ở `/admin/system` (thêm vào 8.16)
+
+Thẻ mới **"Chuyển đổi dữ liệu"** đặt dưới thẻ "Trạng thái ghi", trên "Sao lưu". Nguồn: `GET /api/planning/conversions` → `{data:[{name,status,details,createdAt,updatedAt}]}` (ADMIN).
+
+```
+Chuyển đổi dữ liệu
+┌ Chuyển đổi                                         │ Trạng thái          │ Thời điểm        │ Chi tiết ┐
+│ Quá trình công tác: chọn chức vụ từ danh mục       │ ✓ Đã chuyển đổi     │ 04/12/2026 08:15 │ ▸ Xem    │
+│  (QTCT_CHUC_VU_V1)                                                                                      │
+Còn 12 chuỗi chức vụ cũ chờ chuẩn hóa  →  [Mở "Chuẩn hóa chức vụ cũ"]   (chỉ khi DONE và còn chờ)
+```
+
+| `status` | Chip (icon + chữ, không chỉ màu) | Giải thích dưới dòng |
+|----------|----------------------------------|----------------------|
+| `DONE` | ✓ "Đã chuyển đổi" (xanh) | Thống kê trong `details` (khớp / gán "Không" / còn chờ / tổng dòng) |
+| `NOT_NEEDED` | – "Không cần" (xám) | "Cài mới, trường đã đúng kiểu." |
+| `SKIPPED` | ⚠ "Đã bỏ qua" (vàng) | `details.reason` nguyên văn + "Rà soát sẽ báo 'Chưa cấu hình nguồn kinh nghiệm' cho tới khi ADMIN tạo trường Chức vụ kiểu Danh mục hệ thống và cấu hình nguồn (mục Tiêu chuẩn chức vụ › Nguồn tiêu chí)." |
+| `FAILED` | ✗ "Lỗi" (đỏ, `role="alert"`) | "Chuyển đổi chưa thành công; dữ liệu cũ không bị đổi, hệ thống vẫn chạy bình thường và sẽ thử lại khi khởi động lại dịch vụ. Hãy báo bộ phận IT (xem nhật ký máy chủ)." |
+
+- Số chuỗi chờ lấy từ `pending?view=text&pageSize=1` (`total`). "Xem chi tiết" mở vùng gập liệt kê cặp khóa–giá trị của `details` (nhãn tiếng Việt cho khóa đã biết, khóa lạ hiện nguyên văn).
+- Không có nút chạy lại trên giao diện (chạy khi khởi động / CLI `convert-qtct --dry-run`).
+- **Trạng thái:** tải skeleton 2 hàng; rỗng "Chưa có bản ghi chuyển đổi nào" (hiếm); lỗi theo mẫu + Thử lại; không quyền: USER `/403`; thành công: không áp dụng.
+- **Responsive:** bảng cuộn ngang; < 640 mỗi hàng thành thẻ (tên, chip, thời điểm).
+
+### 15.8 QH-U02 — Tiêu chuẩn chức vụ & Nguồn tiêu chí (ADMIN) — `/admin/position-standards`
+
+Trang có 2 tab: **"Tiêu chuẩn chức vụ"** (mặc định) và **"Nguồn tiêu chí"**. Tab lưu trong URL (`?tab=sources`). Nếu thiếu nguồn nào, tab "Tiêu chuẩn" hiện banner vàng dẫn sang tab "Nguồn tiêu chí".
+
+#### a) Tab "Tiêu chuẩn chức vụ"
+
+```
+Tiêu chuẩn chức vụ                                     [Tiêu chuẩn chức vụ] [Nguồn tiêu chí]
+Chức vụ có cấp bậc, từ cấp thấp đến cao. Chức vụ chưa có cấp bậc không có tiêu chuẩn (đặt cấp ở Danh mục).
+┌ Danh sách ──────────────────────┐ ┌ Trưởng khoa  · Cấp 3  · Đã khai báo ───────────────────────┐
+│ Cấp │ Chức vụ          │ T.thái │ │ Trình độ chuyên môn tối thiểu      [ Đại học            ▾ ✕]│
+│ 1   │ Điều dưỡng trưởng│ ✓ Đã   │ │ Lý luận chính trị tối thiểu        [ Trung cấp          ▾ ✕]│
+│ 2   │ Phó trưởng khoa  │ ✓ Đã   │ │ Chứng chỉ quản lý                                          │
+│▶3   │ Trưởng khoa      │ ✓ Đã   │ │  (•) Không yêu cầu                                         │
+│ 3   │ Trưởng phòng     │ ○ Chưa │ │  ( ) Có 1 trong các chứng chỉ sau  ☐ QLNN CV  ☐ QL BV …   │
+│ 4   │ Phó giám đốc     │ ○ Chưa │ │  ( ) Phải có chứng chỉ         [ QLNN CV chính ▾ ]          │
+└─────────────────────────────────┘ │ Kinh nghiệm giữ chức vụ cấp thấp liền kề                   │
+ [Tìm chức vụ…]  ☐ Chỉ chưa khai báo │  ▣ Yêu cầu   Tối thiểu [ 2 ] năm   (0 = chỉ cần đã từng giữ) │
+                                     │  Cấp liền kề thấp hơn: cấp 2 (Phó trưởng khoa, Phó trưởng phòng) │
+                                     │ Ghi chú [______________________] 0/500                      │
+                                     │                          [Hủy thay đổi]  [Lưu tiêu chuẩn]*  │
+                                     └─────────────────────────────────────────────────────────────┘
+```
+
+- **Danh sách (trái)** `GET /api/position-standards` → `{data:[{positionId,code,name,rankLevel,isActive,configured,…}]}`: cột Cấp (số, `tabular-nums`), Chức vụ (tên + mã nhỏ; chức vụ đã ẩn kèm "(đã ẩn)"), Trạng thái: "✓ Đã khai báo" / "○ Chưa khai báo" (icon + chữ). Dòng chọn có nền `primary-50` + `aria-selected`; ↑/↓ chuyển dòng, Enter chọn. Ô "Tìm chức vụ" (không dấu) + checkbox "Chỉ chưa khai báo". Chọn dòng cập nhật `?positionId=`. Mặc định chọn dòng đầu tiên chưa khai báo.
+- **Panel tiêu chuẩn (phải)**, 4 tiêu chí (nhãn đúng như rà soát):
+  1. **Trình độ chuyên môn tối thiểu** — Combobox, clearable ("Không yêu cầu" khi trống). Chỉ liệt kê mục **đã xếp bậc** ở nguồn PRO, sắp theo bậc tăng; mỗi mục phụ đề "bậc N". Nguồn chưa đặt → ô `disabled` + "Chưa chọn nguồn dữ liệu — cấu hình ở tab Nguồn tiêu chí."
+  2. **Lý luận chính trị tối thiểu** — như trên (nguồn POLITICAL).
+  3. **Chứng chỉ quản lý** — `<fieldset><legend>` với **3 radio**: "Không yêu cầu" (`NONE`) · "Có 1 trong các chứng chỉ sau" (`ANY`, hiện **danh sách checkbox** các chứng chỉ đã chọn dùng ở nguồn MGMT_CERT, ≥ 1) · "Phải có chứng chỉ" (`SPECIFIC`, hiện **Combobox chọn đúng 1**). Đổi chế độ giữ lại lựa chọn hợp lệ (ANY→SPECIFIC giữ mục đầu), `NONE` xóa chọn.
+  4. **Kinh nghiệm giữ chức vụ cấp thấp liền kề** — `Switch` "Yêu cầu" (`requireLowerExperience`) + `NumberInput` "Tối thiểu … năm" (0–40, cho 1 chữ số thập phân, hint "0 = chỉ cần đã từng giữ chức vụ đó"). Dòng gợi ý dưới (tính phía client từ danh sách chức vụ): "Cấp liền kề thấp hơn: cấp 2 (Phó trưởng khoa, Phó trưởng phòng). Giữ chức vụ cấp 2 trở lên đều được tính." Nếu không có cấp thấp hơn (cấp thấp nhất): "Chức vụ này đang ở cấp thấp nhất — tiêu chí kinh nghiệm không áp dụng." và Switch `disabled`.
+  - "Ghi chú" (`TextArea` 2 dòng, ≤ 500, bộ đếm).
+- **Lưu:** `PUT /api/position-standards/:positionId` body `{minProItemId, minPoliticalItemId, certMode, certItemIds, requireLowerExperience, minLowerYears, note, version}` (gửi `version` từ DTO để phát hiện xung đột; chưa khai báo `version = 0`). Nút primary duy nhất của panel: **[Lưu tiêu chuẩn]**; secondary [Hủy thay đổi]. Có `UnsavedChangesGuard` khi đổi chức vụ ở danh sách hoặc rời trang. Thành công: toast "Đã lưu tiêu chuẩn chức vụ Trưởng khoa", danh sách cập nhật chip.
+- **Ánh xạ lỗi:**
+
+| Phản hồi | Hiển thị |
+|----------|----------|
+| 400 `minProItemId` / `minPoliticalItemId` | Dưới ô: "Chỉ chọn mục đã được xếp bậc" |
+| 400 `certItemIds` | Dưới nhóm chứng chỉ: "Chọn ít nhất 1 chứng chỉ" · "Chọn đúng 1 chứng chỉ bắt buộc" · "Không yêu cầu chứng chỉ thì không chọn chứng chỉ" · "Chỉ chọn mục đã được xếp bậc" |
+| 400 "Chưa đặt nguồn tiêu chí …" (khóa tiêu chí tương ứng) | Dưới ô + liên kết "Cấu hình nguồn" → tab Nguồn tiêu chí |
+| 400 `minLowerYears` "Số năm từ 0 đến 40" | Dưới ô số năm |
+| 400 `note` "Ghi chú tối đa 500 ký tự" | Dưới ô ghi chú |
+| 409 `POSITION_NO_RANK` | Khối lỗi trên panel: "Chức vụ chưa có cấp bậc, hãy gán cấp bậc trước khi khai báo tiêu chuẩn." + liên kết "Mở Danh mục › Chức vụ" |
+| 409 `VERSION_CONFLICT` | Hộp xung đột (5.5) đổi chữ: tiêu đề "Tiêu chuẩn đã được người khác cập nhật"; [Tải lại tiêu chuẩn] / [Giữ nội dung đang nhập] |
+| 403 | Toast quyền (5.2) |
+| 503 | Giữ form, toast + Thử lại (5.4) |
+
+- **Trạng thái:** *Đang tải:* skeleton danh sách (8 hàng) + khung panel; *Rỗng (không chức vụ nào có cấp):* EmptyState "Chưa có chức vụ nào có cấp bậc" + "Gán cấp bậc cho chức vụ ở Danh mục để khai báo tiêu chuẩn." + nút primary [Mở Danh mục › Chức vụ]; *Lỗi:* ErrorState + Thử lại (danh sách và panel lỗi độc lập); *Thành công:* toast; *Không quyền:* USER → `/403`.
+- **Bàn phím/A11y:** danh sách là `role="listbox"` hoặc bảng có hàng `tabIndex=0`; radio chứng chỉ điều hướng ↑/↓; mỗi ô có `<label>`; trạng thái "Đã/Chưa khai báo" có chữ; hint nối `aria-describedby`.
+- **Responsive:** ≥ 1280 hai cột (danh sách 360px + panel); 640–1279 danh sách thu thành Combobox "Chức vụ" trên đầu, panel 1 cột; < 640 nút Lưu dính đáy toàn chiều rộng.
+
+#### b) Tab "Nguồn tiêu chí"
+
+Giải thích đầu tab: "Chọn nơi lấy dữ liệu để rà soát tiêu chuẩn. Thay đổi ở đây ảnh hưởng mọi chức vụ." Gồm **4 thẻ** (mỗi thẻ một nút Lưu riêng; mỗi thẻ là một vùng nên có 1 nút primary).
+
+Dữ liệu: `GET /api/planning/criteria-sources` → `{data:[{criterion,functionId,fieldId,ranks[],fieldMap,updatedAt}]}` (nguồn chưa đặt trả `functionId:null`); danh sách chức năng/trường/danh mục từ `GET /api/functions`.
+
+**Thẻ 1–3 (PRO, POLITICAL, MGMT_CERT)** — tiêu đề: "Trình độ chuyên môn", "Lý luận chính trị", "Chứng chỉ quản lý":
+
+```
+┌ Trình độ chuyên môn ───────────────────────────────────────────── Cập nhật 04/12/2026 ┐
+│ Chức năng * [Trình độ chuyên môn ▾]     Trường * [Loại bằng ▾]   (chỉ trường kiểu Danh mục)│
+│ Xếp bậc các mục (bậc cao hơn = trình độ cao hơn; cho phép bằng nhau):                   │
+│  Mục                   │ Bậc (1–20, để trống = không xếp)                               │
+│  Trung cấp  (TRUNGCAP) │ [1]                                                            │
+│  Đại học    (DAIHOC)   │ [3]                                                            │
+│  Thạc sĩ / CKI         │ [4]  [4]                                                       │
+│  Chứng chỉ (CHUNGCHI)  │ [ ]   ← không xếp bậc                                          │
+│                                                            [Lưu nguồn Trình độ chuyên môn]│
+└─────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+- Combobox "Chức năng": chức năng chưa xóa có ít nhất 1 trường `catalog`. Combobox "Trường": chỉ trường **catalog** của chức năng đã chọn (backend 400 nếu sai: "Trường phải là trường danh mục riêng (catalog)"). Đổi chức năng/trường → bảng mục nạp lại từ danh mục của trường (`catalogs[].items`), **xóa mọi bậc đang nhập** (cảnh báo nhỏ "Đổi trường sẽ xóa các bậc đang nhập").
+- Bảng bậc: `NumberInput` nguyên 1–20 mỗi mục; trống = không gửi (mục không được xếp bậc **không dùng được** làm tiêu chuẩn và không tính khi rà soát). Cho phép trùng bậc (vd ThS = CKI = 4). Mục đã ẩn hiện "(đã ẩn)".
+- **Riêng "Chứng chỉ quản lý"**: không cần so bậc; thay cột Bậc bằng checkbox **"Dùng cho tiêu chuẩn"** (gửi `rankValue: 1` cho mục được tick). Chú thích: "Tick các chứng chỉ có thể dùng làm yêu cầu. Chứng chỉ không tick sẽ không chọn được ở Tiêu chuẩn chức vụ." (xem điểm mở M6).
+- Lưu: `PUT /api/planning/criteria-sources/<PRO|POLITICAL|MGMT_CERT> {functionId, fieldId, ranks:[{catalogItemId, rankValue}]}` (thay toàn bộ). Lỗi: 400 `functionId` "Chức năng không tồn tại hoặc đã bị xóa"; 400 `fieldId` "Trường không tồn tại hoặc đã bị xóa" / "Trường không thuộc chức năng đã chọn" / "Trường phải là trường danh mục riêng (catalog)"; 400 `ranks` "Mục bị trùng trong danh sách bậc" / "Mục phải thuộc danh mục của trường đã chọn" / "Bậc từ 1 đến 20" → dưới ô/hàng tương ứng.
+- Cảnh báo khi đổi nguồn đã có tiêu chuẩn tham chiếu mục: hộp xác nhận "Đổi nguồn có thể làm các tiêu chuẩn đang dùng mục cũ không còn hợp lệ. Tiếp tục?" (nút primary [Lưu nguồn], secondary [Hủy]) — chỉ hiện khi nguồn đã có `functionId` và giá trị mới khác.
+
+**Thẻ 4 — Kinh nghiệm (EXPERIENCE)**
+
+```
+┌ Kinh nghiệm giữ chức vụ ──────────────────────────────────────────────────────────────┐
+│ Chức năng * [Quá trình công tác ▾]                                                      │
+│ Ngày bắt đầu * [Từ ngày ▾]   Ngày kết thúc * [Đến ngày ▾]      ← chỉ trường kiểu Ngày    │
+│ Chức vụ *      [Chức vụ ▾]                                      ← chỉ trường Danh mục hệ thống · Chức vụ │
+│ Loại (tùy chọn)[Loại ▾ ✕]                                       ← chỉ trường kiểu Danh mục │
+│ Loại bị loại   [☐ Nghỉ việc  ☐ …] (chọn nhiều; tắt nếu chưa chọn "Loại")                │
+│ ⓘ Dòng có ngày kết thúc trống tính đến hôm nay. Dòng "Không"/chức vụ không cấp không tính. │
+│                                                       [Lưu nguồn Kinh nghiệm]            │
+└─────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+- Mỗi Combobox **lọc theo kiểu**: Ngày bắt đầu/kết thúc → trường `date`; Chức vụ → trường `lookup` có `lookupType = POSITION`; Loại → trường `catalog` (clearable). "Loại bị loại": nhóm checkbox các mục của danh mục trường Loại (chỉ bật khi đã chọn trường Loại). Không có trường hợp kiểu → hiện trong ô "Chưa có trường kiểu … trong chức năng này" + liên kết "Mở thiết kế chức năng".
+- Lưu: `PUT /api/planning/criteria-sources/EXPERIENCE {functionId, fieldMap:{fromFieldId, toFieldId, positionFieldId, typeFieldId?, excludedTypeItemIds[]}}`. Lỗi map: `fieldMap.fromFieldId`/`toFieldId` "Trường phải là trường ngày (date)"; `fieldMap.positionFieldId` "Trường phải là trường danh mục hệ thống Chức vụ (lookup POSITION)"; `fieldMap.typeFieldId` "Trường phải là trường danh mục riêng (catalog)" / "Chọn trường Loại khi có loại bị loại"; `fieldMap.excludedTypeItemIds` "Mục phải thuộc danh mục của trường đã chọn"; "Trường không thuộc chức năng đã chọn".
+- **Nguồn đang hỏng** (chức năng/trường bị xóa hoặc đổi kiểu): thẻ hiện banner vàng "Nguồn dữ liệu đang không dùng được — rà soát sẽ báo 'Chưa cấu hình nguồn kinh nghiệm'. Hãy chọn lại." (phát hiện phía client khi `fieldId`/trường trong `fieldMap` không còn trong `GET /api/functions`).
+
+**Trạng thái tab Nguồn:** *Tải:* 4 thẻ skeleton; *Rỗng (nguồn chưa đặt):* thẻ hiện chip "○ Chưa cấu hình" + form trống (không phải lỗi); mỗi thẻ đã đặt chip "✓ Đã cấu hình"; *Lỗi:* ErrorState từng thẻ + Thử lại; *Thành công:* toast "Đã lưu nguồn Trình độ chuyên môn"; *Không quyền:* USER `/403`; 403 khi gọi → toast.
+
+**Chặn xóa nguồn (liên quan 8.8):** xóa chức năng/trường đang là nguồn → 409 hiển thị ở **hộp 1** của `ConfirmDeleteDialog`: `message` "Đang là nguồn tiêu chí "Trình độ chuyên môn", hãy đổi nguồn trước khi xóa" + liên kết "Mở Nguồn tiêu chí"; ẩn nút "Tiếp tục".
+
+**Bàn phím/A11y (cả trang):** thẻ nguồn là `<section aria-labelledby>`; bảng bậc có `<th scope>`; lỗi theo hàng dùng `aria-describedby`; chip trạng thái có chữ.
+**Responsive:** ≥ 1280 thẻ 1 cột rộng 960px (bảng bậc 2 cột); < 1024 Combobox xếp dọc; < 640 bảng bậc thành danh sách "Tên mục / ô Bậc".
+
+### 15.9 QH-U03 — Tab "Quy hoạch" trên hồ sơ (`/employees/:id/edit` và `/employees/:id`)
+
+```
+[Thông tin 1] [Thông tin 2] [Trình độ CM] [Quá trình CT] … [Quy hoạch (2/3)] [Lịch sử thay đổi]
+┌ Chức vụ hiện tại (chỉ đọc) ────────────────────────────────────────────────────────────┐
+│ Chức vụ: Phó trưởng khoa [Cấp 2]   Khoa/phòng: Khoa Nội   Chức danh NN: Điều dưỡng hạng III │
+│ Sửa các thông tin này ở tab "Thông tin 1".                                                │
+└────────────────────────────────────────────────────────────────────────────────────────┘
+Chức vụ quy hoạch  [2/3 chức vụ]                          [+ Thêm quy hoạch]*  ⓘ
+┌ # │ Chức vụ quy hoạch   │ Khoa/phòng │ Nhiệm kỳ         │ Số QĐ     │ Tệp quyết định │ Thao tác  ┐
+│ 1 │ Trưởng khoa [Cấp 3] │ Khoa Nội   │ 2025 – 2030 ✓ Còn hiệu lực │ 123/QĐ-BV │ 📎 qd-123.pdf │ Sửa  Xóa* │
+│ 2 │ Phó giám đốc [Cấp 4]│ Khoa Ngoại│ 2020 – 2025 ⏱ Hết nhiệm kỳ │ —         │ —              │ Sửa  Xóa* │
+```
+(* "Xóa" chỉ ADMIN.)
+
+- **Khối "Chức vụ hiện tại"**: chỉ đọc, lấy từ hồ sơ (`positionId` → tên + `RankBadge` tra từ `GET /api/lookups/POSITION`; khoa/phòng, chức danh NN). Nền `canvas`, không có điều khiển. Chức vụ không cấp → "Chưa có cấp".
+- **Tiêu đề bảng** có chip đếm "2/3 chức vụ" (chữ, không chỉ màu; `aria-label="Đã có 2 trong tối đa 3 chức vụ quy hoạch"`). Nút **[+ Thêm quy hoạch]** là primary duy nhất của tab (ẩn ở trang xem chỉ đọc).
+  - Khi **3/3**: nút dùng `aria-disabled="true"` (vẫn focus được; Enter không mở) và **dòng giải thích hiện sẵn** cạnh nút: "Đã đủ 3 chức vụ quy hoạch. Sửa một mục để đổi, hoặc nhờ quản trị viên xóa bớt." (USER) / "…Xóa hoặc sửa một mục để thay đổi." (ADMIN). Không dựa vào tooltip.
+  - Nhân sự `LEFT`: nút và nút Sửa bị khóa + khối thông tin "Nhân sự đã nghỉ việc, không thể thêm hoặc sửa quy hoạch." (backend 400).
+- **Cột Nhiệm kỳ**: "2025 – 2030" + `TermChip`. Cột Tệp: `FileStatusLink` hoặc "—". Số QĐ trống "—". Sắp theo `slot`. Bảng ở trang xem chỉ đọc không có cột Thao tác.
+- **Modal "Thêm quy hoạch" / "Sửa quy hoạch"** (Modal `md`):
+
+```
+Thêm quy hoạch — CB001 — Nguyễn Thị Ánh            (Trường có dấu * là bắt buộc.)
+Chức vụ quy hoạch *     [ Trưởng khoa — cấp 3        ▾ ]   ← PositionCombobox ranked
+Khoa/phòng quy hoạch *  [ Khoa Nội · BV A            ▾ ]   ← DepartmentCombobox
+Nhiệm kỳ quy hoạch *    Từ năm [ 2025 ]  –  Đến năm [ 2030 ]      (tối đa 10 năm)
+Số quyết định           [ 123/QĐ-BV              ] 9/50
+Tệp quyết định          [ Chọn tệp từ thư viện… ]   (LibraryPicker)
+                                              [Hủy]   [Lưu]*
+```
+
+  - POST `/api/employees/:id/planning-entries {positionId, departmentId, termStartYear, termEndYear, decisionNo, libraryFileId}` → 201; PATCH `/api/employees/:id/planning-entries/:entryId {…trường đổi, version}` (bắt buộc `version`).
+  - Kiểm tra client: bắt buộc 4 ô đầu; năm nguyên 2000–2100; "Năm kết thúc phải từ năm bắt đầu trở đi"; "Nhiệm kỳ quy hoạch tối đa 10 năm"; Số QĐ ≤ 50. Không điền sẵn năm.
+  - Nếu **không đổi gì** khi Sửa → toast "Không có thay đổi để lưu." (backend không tăng `version`).
+- **Ánh xạ lỗi** (khóa `details`):
+
+| Phản hồi | Hiển thị |
+|----------|----------|
+| 400 `positionId` "Chức vụ chưa có cấp bậc, không dùng để quy hoạch" / "Chức vụ đang bị ẩn" / "Chức vụ không tồn tại" | Dưới ô Chức vụ (hiếm vì combobox đã lọc; có thể do dữ liệu đổi) |
+| 400 `departmentId` "Khoa/phòng đang bị ẩn" / "không tồn tại" | Dưới ô Khoa/phòng |
+| 400 `termStartYear`/`termEndYear` | Dưới `YearRangeInput` |
+| 400 `libraryFileId` "Tệp không có trong thư viện" | Dưới ô Tệp + nút "Chọn tệp khác" |
+| 400 `employeeId` "Nhân sự đã nghỉ việc" | Khối lỗi đầu modal |
+| 409 `PLANNING_LIMIT` "Nhân sự đã đủ 3 chức vụ quy hoạch" | Khối lỗi đầu modal, giữ dữ liệu nhập, làm mới danh sách (nút Thêm chuyển sang trạng thái 3/3) |
+| 409 `PLANNING_DUPLICATE` "Nhân sự đã có quy hoạch cùng chức vụ và khoa/phòng này" | Dưới **cả hai** ô Chức vụ và Khoa/phòng |
+| 409 `VERSION_CONFLICT` | Hộp 5.5 đổi chữ: "Mục quy hoạch đã được người khác cập nhật"; [Tải lại mục này] |
+| 404 "Không tìm thấy mục quy hoạch" | Đóng modal + toast + làm mới danh sách |
+| 503 | Giữ modal, toast + Thử lại (5.4) |
+
+- **Xóa (ADMIN):** `ConfirmDeleteDialog` entity `planningEntry`; hộp 1 hiển thị `impact` ("Mục quy hoạch "Trưởng khoa" tại "Khoa Nội" của … sẽ bị ẩn; tệp đính kèm trong thư viện được giữ nguyên"); hộp 2 gõ lại **số id** (`confirmText`). Thành công: toast "Đã xóa mục quy hoạch. Tệp trong thư viện được giữ nguyên." Khôi phục ở Thùng rác: lỗi 409 hiện nguyên văn ("Nhân sự đã đủ 3 chức vụ quy hoạch", "…cùng chức vụ và khoa/phòng này", "Không khôi phục được: chức vụ, khoa/phòng, tệp đính kèm hoặc hồ sơ nhân sự đã bị xóa").
+- **Trạng thái:** *Đang tải:* skeleton khối chức vụ hiện tại + 3 hàng; *Rỗng:* "Chưa có chức vụ quy hoạch" + dòng phụ "Mỗi người có tối đa 3 chức vụ quy hoạch." + nút [+ Thêm quy hoạch] (nếu được phép; trang xem: chỉ chữ); *Lỗi:* ErrorState + Thử lại (không ảnh hưởng tab khác; 404 hồ sơ → trang 404); *Thành công:* toast "Đã thêm quy hoạch" / "Đã lưu quy hoạch"; *Không quyền:* USER không thấy "Xóa"; trang xem không có nút.
+- **Tạo mới hồ sơ:** tab hiện mờ `aria-disabled` + tooltip "Lưu hồ sơ trước khi thêm quy hoạch." (như các tab chức năng).
+- **Bàn phím/A11y:** bảng ngữ nghĩa; chip đếm và `TermChip` luôn có chữ; modal bẫy focus, trả focus về nút mở; lỗi theo trường `aria-describedby`; khối giải thích 3/3 là `<p id>` được nút trỏ tới bằng `aria-describedby`.
+- **Responsive:** bảng cuộn ngang (cột "Chức vụ quy hoạch" dính trái < 1024); modal full-screen < 640, `YearRangeInput` xếp 2 cột nhỏ rồi 1 cột < 360.
+
+### 15.10 QH-U03 — Thư viện tệp `/library` và `LibraryPicker`
+
+#### a) Trang `/library`
+
+```
+Thư viện tệp                                                       [Tải tệp lên]*
+Tệp dùng chung (quyết định, văn bản…). Tìm trước khi tải để tránh trùng.
+[🔍 Tìm theo tên tệp…                    ]       PDF, DOC, DOCX, XLS, XLSX, JPG, PNG · tối đa 10 MB
+┌ Tên tệp                     │ Loại │ Kích thước │ Ngày tải lên │ Thao tác                    ┐
+│ 📄 QD-123-quy-hoach.pdf      │ PDF  │ 1,2 MB     │ 04/12/2026   │ Tải xuống  Đổi tên* Xóa*    │
+│    (tên gốc: scan0012.pdf)   │      │            │              │                             │
+                                            Hiển thị 1–50 / 120   ‹ 1 2 3 ›
+```
+(* chỉ ADMIN.)
+
+- Dữ liệu `GET /api/library?q=&page=&pageSize=` → `{data:[{id,name,originalName,displayName,mime,size,version,createdAt}], total, page, pageSize}`; sắp mới nhất trước. Tìm debounce 300 ms, không dấu, không phân biệt hoa/thường; lọc/trang lưu URL (`?q=&page=`). `pageSize` mặc định 50 (tối đa 100).
+- Cột Tên: icon theo đuôi + `name` (tên hiển thị hoặc tên gốc); nếu có `displayName` thì dòng phụ "Tên gốc: …". Kích thước KB/MB. Ngày `dd/MM/yyyy`.
+- **[Tải tệp lên]** (primary duy nhất): mở hộp chọn tệp (hoặc kéo-thả cả trang vào vùng bảng). Kiểm tra client không gửi request: đuôi ngoài danh sách → "Chỉ nhận tệp PDF, DOC, DOCX, XLS, XLSX, JPG, PNG"; > 10 MB → "Tệp vượt quá 10 MB"; 0 byte → "Tệp rỗng". Gửi `POST /api/library` multipart `file` (tải từng tệp; nhiều tệp xử lý lần lượt, mỗi tệp một dòng kết quả trong toast gộp):
+  - **201** `{id, duplicate:false}` → toast "Đã thêm vào thư viện: <tên>"; dòng mới lên đầu (nháy nền xanh 2 s).
+  - **200** `{id, duplicate:true}` → toast thông tin (xanh dương, `role="status"`): "Tệp này đã có trong thư viện, không tải thêm bản sao." kèm nút "Xem tệp có sẵn" (cuộn/tô sáng dòng có `id`; nếu dòng không nằm trang hiện tại: đặt `q` rỗng, về trang 1 và tìm dòng — xem điểm mở M3).
+  - 400: hiện `message` backend dưới nút ("Tệp không hợp lệ…", sai loại/chữ ký, > 10 MB, rỗng); 503: Thử lại (5.4).
+- **Tải xuống:** `GET /api/library/:id/download` bằng fetch → blob, lưu tên theo `Content-Disposition` (tên hiển thị + đuôi gốc); 404 → toast "Không tìm thấy tệp (có thể đã bị xóa)" và làm mới danh sách. Không có xem trước trong ứng dụng ("Mở tệp" = tải về).
+- **Đổi tên (ADMIN)** → modal "Đổi tên hiển thị": ô "Tên hiển thị" (≤ 255, hint "Để trống để dùng lại tên gốc: scan0012.pdf"); `PATCH /api/library/:id {displayName|null, version}`; 400 "Tên không hợp lệ"/"Tên quá dài (tối đa 255 ký tự)" dưới ô; 409 `VERSION_CONFLICT` hộp 5.5 ("Tệp đã được người khác thay đổi"; [Tải lại]); thành công toast "Đã đổi tên tệp".
+- **Xóa (ADMIN)** → `ConfirmDeleteDialog` entity `libraryFile`: hộp 1 nêu `impact` ("Tệp "…" đang được N mục quy hoạch sử dụng"); nếu đang dùng, 409 "Tệp đang được N mục quy hoạch sử dụng, không thể xóa" hiện ở hộp 1 và ẩn "Tiếp tục"; hộp 2 gõ lại **số id**. Xóa mềm, khôi phục ở Thùng rác (409 "Đã có tệp khác cùng nội dung trong thư viện, không thể khôi phục").
+- **Trạng thái:** *Đang tải:* skeleton 8 hàng; *Rỗng chưa tìm:* "Thư viện chưa có tệp nào" + "Tải lên tệp đầu tiên, ví dụ quyết định quy hoạch." + nút [Tải tệp lên]; *Rỗng khi tìm:* "Không tìm thấy tệp phù hợp" + [Xóa tìm kiếm]; *Lỗi:* ErrorState + Thử lại; *Thành công:* toast; *Không quyền:* USER không thấy "Đổi tên"/"Xóa" (đọc/tải lên/tải xuống mở); 403 → toast.
+- **Bàn phím/A11y:** vùng kéo-thả có nút thay thế (không chỉ kéo-thả); bảng ngữ nghĩa; icon loại tệp `aria-hidden` kèm cột chữ "Loại".
+- **Responsive:** < 1024 ẩn cột Loại, Kích thước (hiện trong dòng phụ "PDF · 1,2 MB"); < 640 hàng thành thẻ, nút thao tác trong menu "⋯".
+
+#### b) `LibraryPicker` (dùng trong modal quy hoạch)
+
+Ô trong form (chưa chọn): nút secondary **"Chọn tệp từ thư viện…"** + hint "Ưu tiên chọn tệp đã có trong thư viện." Đã chọn: khối "📎 qd-123.pdf · 1,2 MB" + `FileStatusLink` (Tải xuống) + nút [Đổi tệp] + [Gỡ tệp] (ghost). Tệp bị xóa sau đó (`libraryFile = null` dù trước có id) → hiển thị "Tệp đã bị xóa khỏi thư viện" cảnh báo + [Chọn tệp khác].
+
+```
+Chọn tệp quyết định
+[ Chọn từ thư viện ]  [ Tải tệp mới ]                     ← Tabs, tab 1 mặc định
+[🔍 Tìm theo tên tệp…                         ]
+ ( ) QD-123-quy-hoach.pdf        PDF   1,2 MB   04/12/2026
+ (•) QD-45-bo-nhiem.docx         DOCX  80 KB    01/12/2026
+ …                                          ‹ 1 2 ›
+                                         [Hủy]   [Chọn tệp]*  (tắt đến khi chọn 1 tệp)
+```
+
+- **Tab "Chọn từ thư viện"** (mặc định, tự focus ô tìm): danh sách radio (`role="radiogroup"`, ↑/↓ chọn, Enter = [Chọn tệp]), `GET /api/library?q=&page=&pageSize=25`. Rỗng khi tìm: "Không có tệp phù hợp trong thư viện." + nút liên kết "Tải tệp mới" (chuyển tab 2). Thư viện rỗng: "Thư viện chưa có tệp nào. Hãy tải tệp mới."
+- **Tab "Tải tệp mới"**: vùng chọn tệp (Enter/Space mở hộp chọn), thông tin tệp + [Bỏ chọn], nút primary **[Tải lên và chọn]**; dòng gợi ý "Nên tìm trong thư viện trước để tránh trùng." Kiểm tra client như trang `/library`. Kết quả:
+  - 201 → đóng hộp, trả `{id,name}` cho form, toast "Đã thêm vào thư viện và chọn tệp".
+  - 200 `duplicate:true` → **không đóng**; khối thông tin (`role="status"`): "Tệp này đã có trong thư viện nên không tải thêm. Đã chọn tệp có sẵn." + chuyển sang tab 1 với tệp đó chọn sẵn; người dùng bấm [Chọn tệp] để xác nhận.
+  - 400/503: khối lỗi trong tab, giữ tệp đã chọn.
+- Mỗi tab giữ trạng thái riêng khi chuyển tab; Esc đóng hộp (không lưu lựa chọn); đóng hộp trả focus về nút mở.
+- **Trạng thái:** *Tải* skeleton 5 hàng; *Lỗi* ErrorState + Thử lại trong tab; *Không quyền:* không áp dụng (mọi vai trò dùng được).
+- **Responsive:** modal `md`; < 640 full-screen, nút Chọn dính đáy.
+
+### 15.11 QH-U03 — Danh sách quy hoạch `/planning`
+
+```
+Quy hoạch                                                             [+ Thêm quy hoạch]*
+┌ Lọc ─────────────────────────────────────────────────────────────────────────────────┐
+│ [🔍 Họ tên hoặc Mã CBVC…        ] Đơn vị [▾] Khoa/phòng quy hoạch [▾] Chức vụ quy hoạch [▾] │
+│ ☑ Chỉ còn hiệu lực (đang làm việc, chưa hết nhiệm kỳ)                      [Xóa bộ lọc]  │
+└──────────────────────────────────────────────────────────────────────────────────────┘
+ 248 mục quy hoạch
+┌ Mã CBVC │ Họ tên        │ Chức vụ quy hoạch   │ Khoa/phòng QH │ Nhiệm kỳ         │ Số QĐ │ Tệp │ ┐
+│ CB001   │ Nguyễn Thị Ánh│ Trưởng khoa [Cấp 3] │ Khoa Nội      │ 2025–2030 ✓ Còn…  │ 123/… │ 📎  │ Sửa ┘
+                                                Hiển thị 1–50 / 248   ‹ 1 2 3 ›
+```
+
+- Dữ liệu `GET /api/planning-entries?positionId&departmentId&unitId&q&activeOnly&page&pageSize` → `{data:[PlanningEntryDto], total, page, pageSize}` với DTO: `id, employeeId, staffCode, employeeName, employeeStatus, slot, positionId, positionCode, positionName, rankLevel, departmentId, departmentName, unitId, termStartYear, termEndYear, decisionNo, libraryFile{id,name}|null, version`. Backend sắp theo Mã CBVC rồi slot — **không có điều khiển sắp xếp**.
+- Bộ lọc lưu trên URL (`?q=&unitId=&departmentId=&positionId=&activeOnly=1&page=`), đổi lọc về `page=1`. "Khoa/phòng" phụ thuộc "Đơn vị" (đổi đơn vị xóa khoa/phòng). "Chức vụ" dùng `PositionCombobox ranked`. **"Chỉ còn hiệu lực" bật mặc định** (`activeOnly=true`); khi tắt hiện cột trạng thái nhân sự `LEFT` bằng chip "Đã nghỉ việc".
+- Cột: Mã CBVC (mono, link `/employees/code/:staffCode`), Họ tên, Chức vụ quy hoạch + `RankBadge`, Khoa/phòng quy hoạch, Nhiệm kỳ + `TermChip`, Số QĐ, Tệp (`FileStatusLink`, rút gọn tên), Thao tác: "Sửa" (mở modal quy hoạch với mục đó — dùng chung `PlanningEntryModal`, bị khóa nếu nhân sự `LEFT`) và liên kết "Hồ sơ" → `/employees/:id?tab=planning`. Bấm hàng/Enter → `/employees/:id?tab=planning`. Không có Xóa ở trang này (xóa ở tab hồ sơ, ADMIN).
+- **[+ Thêm quy hoạch]** (primary duy nhất của đầu trang) → modal "Thêm quy hoạch — chọn nhân sự" gồm `StaffPicker`: ô "Mã CBVC" (tối đa 20, tự IN HOA, Enter tìm). Kết quả:
+  - Tìm thấy, còn chỗ: hiện `StaffLabel` + "Đang có 1/3 chức vụ quy hoạch." + nút primary [Tiếp tục] → mở `PlanningEntryModal` của người đó.
+  - 3/3: "CB001 — … đã đủ 3 chức vụ quy hoạch. Hãy sửa một mục hiện có ở hồ sơ." + liên kết "Mở hồ sơ"; nút Tiếp tục khóa.
+  - Nhân sự `LEFT`: "Nhân sự đã nghỉ việc, không thể thêm quy hoạch."
+  - 404: "Không tìm thấy hồ sơ có Mã CBVC CB999."; mã dài > 20: lỗi tại ô, không gọi API.
+  Số mục hiện có của người đó lấy từ `GET /api/employees/:id/planning-entries`.
+- **Trạng thái:** *Đang tải:* skeleton 8 hàng, giữ bảng cũ mờ khi đổi lọc; *Rỗng chưa lọc:* "Chưa có mục quy hoạch nào" + "Thêm quy hoạch đầu tiên cho một nhân sự." + nút [+ Thêm quy hoạch]; *Rỗng đang lọc:* "Không tìm thấy mục quy hoạch phù hợp" + [Xóa bộ lọc]; *Lỗi:* ErrorState + Thử lại; *Thành công:* toast sau lưu; *Không quyền:* mọi vai trò xem/thêm/sửa; không có xóa.
+- **Bàn phím/A11y:** hàng `tabIndex=0` + Enter; `TermChip` có chữ; nhãn mọi ô lọc; vùng kết quả `aria-live="polite"` thông báo "248 mục quy hoạch".
+- **Responsive:** ≥ 1280 đủ cột; 1024–1279 ẩn Số QĐ, Tệp; < 1024 bộ lọc gập "Bộ lọc (n)"; < 640 bảng cuộn ngang, cột Mã CBVC dính trái.
+
+### 15.12 QH-U03 — Quá trình công tác sau chuyển đổi: hiển thị dòng chờ & đường dẫn sâu
+
+Áp dụng cho tab "Quá trình công tác" (chức năng động, 8.5) — chỉ phần khác biệt:
+
+- Bảng: cột **Chức vụ** (`lookup`), **Chức danh** (`lookup`), Từ ngày, Đến ngày, Loại… Dòng **chờ chuẩn hóa** (`chuc_vu` trống): ô Chức vụ hiện chip `warn-50` "⚠ Chưa chọn chức vụ" và dòng phụ "Ghi cũ: Phó khoa" (nếu có trường "Chức vụ (ghi cũ)" và có giá trị).
+- Đầu tab: nếu có ≥ 1 dòng chờ trong dữ liệu đã tải → banner vàng `role="status"`: "N dòng chưa chọn chức vụ. Bấm Sửa để chọn — rà soát tiêu chuẩn chưa tính được các dòng này." Nhãn tab: "Quá trình công tác (5) ⚠".
+- `RecordFormModal` của bản ghi chờ: phía trên ô "Chức vụ" hiện khối thông tin (`ink-600`, nền `primary-50`): "Ghi cũ: «Trưởng khoa Nội». Hãy chọn chức vụ tương ứng trong danh mục." (hiện khi hàm có trường key `chuc_vu_ghi_cu*` có giá trị). Lưu khi chưa chọn → 400 `chuc_vu` "Trường này là bắt buộc".
+- **Đường dẫn sâu:** `/employees/:id/edit?tab=<mã chức năng>&recordId=<id>` (và `/employees/:id?tab=planning`): mở đúng tab; có `recordId` thì tự mở modal Sửa bản ghi đó (nếu không thấy → toast "Không tìm thấy bản ghi, có thể đã bị xóa"). Dùng cho liên kết từ `/planning/pending` và lý do rà soát.
+- Nhập Excel: xem 15.5.
+
+### 15.13 QH-U04 — Rà soát tiêu chuẩn quy hoạch — `/appointment/review`
+
+```
+Rà soát tiêu chuẩn quy hoạch                                               [Xuất Excel]
+┌ Chọn đối tượng rà soát ────────────────────────────────────────────────────────────────┐
+│ Chức vụ * [ Trưởng khoa — cấp 3        ▾ ]   Khoa/phòng * [ Khoa Nội · BV A      ▾ ]      │
+│ ☐ Bao gồm người đã hết nhiệm kỳ quy hoạch   ☐ Bao gồm người đã nghỉ việc                 │
+│                                                                      [Rà soát]*           │
+└───────────────────────────────────────────────────────────────────────────────────────┘
+⚠ 3 dòng Quá trình công tác chưa chọn chức vụ nên chưa được tính.  [Chuẩn hóa chức vụ cũ →]
+⚠ Chức vụ này chưa khai báo tiêu chuẩn: mọi tiêu chí hiện "Không yêu cầu".  [Khai báo tiêu chuẩn →] (ADMIN)
+Kết quả cho: Trưởng khoa (cấp 3) tại Khoa Nội      ▸ Tiêu chuẩn áp dụng
+[ Đạt tiêu chuẩn (5) ] [ Chưa đạt tiêu chuẩn (3) ]                         [🔍 Lọc theo Mã/Họ tên]
+```
+
+**Vùng chọn (1 nút primary: [Rà soát])**
+- `PositionCombobox mode="ranked"` (hiện "Trưởng khoa — cấp 3"; gợi ý dưới ô khi chọn: "Cấp liền kề thấp hơn: cấp 2"); `DepartmentCombobox`. Cả hai bắt buộc; thiếu → lỗi dưới ô "Chọn chức vụ" / "Chọn khoa/phòng" khi bấm Rà soát.
+- 2 checkbox → `includeExpired`, `includeLeft`. Đổi checkbox sau khi đã có kết quả **không tự chạy lại**: hiện dòng gợi ý "Tùy chọn đã đổi — bấm Rà soát để cập nhật."
+- Tham số lưu URL (`?positionId=&departmentId=&includeExpired=1&includeLeft=1&tab=`); mở URL có đủ 2 id thì **tự rà soát** khi tải. Enter trong ô chọn = Rà soát.
+- `GET /api/appointment/review?positionId&departmentId&includeExpired&includeLeft` → `{position, department, standard, standardConfigured, qualified:{sameDepartment[], equivalentElsewhere[]}, notQualified[], warnings:{pendingRows, invalidRows}}`.
+- **[Xuất Excel]** (secondary; tắt khi chưa có kết quả hoặc đang tải): `GET /api/appointment/review/export?<cùng tham số>` → fetch → blob, tên theo header (`ra-soat-<mã chức vụ>-<mã khoa>-YYYYMMDD.xlsx`); đang xuất "Đang xuất…". Lỗi → toast.
+
+**Banner & cảnh báo (trên kết quả)**
+- `warnings.pendingRows > 0` → banner vàng: "{N} dòng Quá trình công tác chưa chọn chức vụ nên chưa được tính vào kinh nghiệm." + liên kết **"Chuẩn hóa chức vụ cũ"** → `/planning/pending`. (Con số tổng của các người được xét — ghi chú nhỏ: "Chỉ tính những người trong kết quả.")
+- `warnings.invalidRows > 0` → "{M} dòng Quá trình công tác sai hoặc thiếu ngày nên bị bỏ qua."
+- `standardConfigured = false` → banner vàng: "Chức vụ này chưa khai báo tiêu chuẩn: mọi tiêu chí hiển thị "Không yêu cầu", tất cả người quy hoạch được coi là đủ tiêu chuẩn." + (ADMIN) liên kết "Khai báo tiêu chuẩn" → `/admin/position-standards?positionId=<id>`; USER: "Hãy nhờ quản trị viên khai báo tiêu chuẩn."
+- Các banner là `role="status"`, có icon cảnh báo và chữ (không chỉ màu).
+
+**Vùng "Tiêu chuẩn áp dụng"** (`<details>` thu gọn): bốn dòng: "Trình độ chuyên môn: tối thiểu Đại học" / "Không yêu cầu"; "Lý luận chính trị: tối thiểu …"; "Chứng chỉ quản lý: 1 trong QLNN CV, QL BV" / "Phải có QLNN CV chính" / "Không yêu cầu"; "Kinh nghiệm cấp liền kề: tối thiểu 2 năm giữ chức vụ cấp ≥ 2" / "Không yêu cầu". Tên mục tra từ danh mục (`GET /api/functions` catalogs) theo các id trong `standard`.
+
+**Tab 1 — "Đạt tiêu chuẩn (n)"** gồm **2 nhóm** `Disclosure` (mở sẵn), mỗi nhóm có số lượng trong tiêu đề:
+
+1. **"Quy hoạch chức vụ này tại chính khoa/phòng (n)"** = `qualified.sameDepartment`.
+2. **"Quy hoạch chức vụ cấp tương đương tại khoa/phòng khác (n)"** (ghi chú "cấp 3") = `qualified.equivalentElsewhere`.
+
+| Cột | Nội dung |
+|-----|----------|
+| Mã CBVC | mono, link `/employees/code/:staffCode` |
+| Họ tên | + chip "Đã nghỉ việc" nếu `employeeStatus = LEFT` |
+| Khoa/phòng công tác | `departmentName` |
+| Quy hoạch | từng mục `entries[]`: "Trưởng khoa · Khoa Nội · 2025–2030 · QĐ 123/…" (nhóm 2: chức vụ/khoa **của mục tương đương**) + `TermChip` |
+| Tiêu chí | 4 icon nhỏ (✓ Đạt / – Không yêu cầu) có `aria-label` và chữ ẩn; nếu có `warnings[]` ở tiêu chí nào: icon "⚠ Có cảnh báo" + tooltip/`title` nguyên văn |
+
+- Hàng trống trong nhóm: "Không có nhân sự." Sắp xếp cố định (họ tên không dấu, rồi Mã CBVC) theo backend.
+
+**Tab 2 — "Chưa đạt tiêu chuẩn (m)"** = `notQualified` (chỉ người quy hoạch **tại chính khoa/phòng**; ghi chú đầu tab: "Chỉ gồm người quy hoạch chức vụ này tại khoa/phòng đang chọn."). Có bộ lọc nhanh (nhóm nút/`radio`): "Tất cả" · "Chưa đạt" (`NOT_QUALIFIED`) · "Chưa đủ dữ liệu" (`INSUFFICIENT_DATA`), kèm số.
+
+| Cột | Nội dung |
+|-----|----------|
+| Mã CBVC · Họ tên · Quy hoạch | như tab 1 |
+| Kết luận | `OverallChip` |
+| Trình độ chuyên môn · Lý luận chính trị · Chứng chỉ quản lý · Kinh nghiệm cấp liền kề | `CriterionCell` mỗi ô |
+
+`CriterionCell` — **biểu tượng + chữ + lý do**, không chỉ màu:
+
+| `status` | Icon | Chữ | Màu chữ/nền | Lý do (`reason`) |
+|----------|------|-----|-------------|------------------|
+| `PASS` | ✓ (`Check`) | Đạt | `success-700` / `success-50` | không hiện (nếu có `warnings[]` thì hiện ⚠ + từng cảnh báo) |
+| `FAIL` | ✗ (`X`) | Không đạt | `danger-700` / `danger-50` | hiện đầy đủ, vd "Trình độ chuyên môn: Cao đẳng, yêu cầu tối thiểu Đại học" |
+| `NO_DATA` | ? (`HelpCircle`) | Thiếu dữ liệu | `warn-800` / `warn-50` | vd "Chưa có dữ liệu Lý luận chính trị", "1 dòng Quá trình công tác chưa chọn chức vụ" (kèm liên kết nhỏ "Chuẩn hóa →" khi lý do nhắc dòng chưa chọn chức vụ/sai ngày), "Chưa cấu hình nguồn dữ liệu" |
+| `NOT_REQUIRED` | – (`Minus`) | Không yêu cầu | `ink-500` / không nền | không hiện |
+
+- Lý do hiển thị dưới chữ trạng thái, cỡ 12px `ink-600`, xuống dòng (tối đa 3 dòng, bấm "Xem thêm" nếu dài; đầy đủ trong `title`). Hàng cao tự động.
+- Mỗi ô là `<td>` có `aria-label` ghép "Kinh nghiệm cấp liền kề: Không đạt. Đã giữ cấp ≥ 2 tổng 1,0 năm, yêu cầu 2 năm."
+- **Tab tách bằng `CountTabs`** (`role="tablist"`, ←/→, Home/End); tab đang chọn lưu `?tab=qualified|notqualified`. Ô "Lọc theo Mã/Họ tên" lọc phía client trong tab hiện hành.
+
+**Trạng thái**
+- *Chưa chạy:* EmptyState "Chọn chức vụ và khoa/phòng rồi bấm Rà soát" + dòng phụ "Kết quả gồm người đạt tiêu chuẩn và người chưa đạt kèm lý do."
+- *Đang tải:* nút "Đang rà soát…"; vùng kết quả skeleton 2 tab (6 hàng); `aria-busy="true"`; vùng chọn vẫn dùng được nhưng nút tắt.
+- *Rỗng (không ai quy hoạch phù hợp):* EmptyState "Chưa có ai quy hoạch chức vụ này tại khoa/phòng này hoặc cấp tương đương ở nơi khác" + liên kết "Thêm quy hoạch" → `/planning`. Rỗng từng nhóm/tab riêng: tab 1 nhóm trống "Không có nhân sự."; tab 2 trống "Không có ai chưa đạt tiêu chuẩn."
+- *Lỗi:* ErrorState + [Thử lại] (giữ lựa chọn). Lỗi nghiệp vụ: **409 `POSITION_NO_RANK`** → khối lỗi "Chức vụ này chưa có cấp bậc nên không rà soát được." + (ADMIN) liên kết "Đặt cấp bậc ở Danh mục"; **404** "Không tìm thấy chức vụ" / "Không tìm thấy khoa/phòng" → "Chức vụ hoặc khoa/phòng không còn tồn tại. Hãy chọn lại." (làm mới combobox); 400 thiếu/sai tham số → lỗi dưới ô; 503 → banner cổng ghi (chỉ ghi bị chặn, GET vẫn chạy).
+- *Thành công:* vùng trạng thái `aria-live="polite"` đọc "Tìm thấy 5 người đủ tiêu chuẩn, 3 người chưa đạt tiêu chuẩn."; xuất Excel thành công → toast "Đã xuất ra-soat-….xlsx".
+- *Không có quyền:* mọi vai trò dùng được; USER không thấy liên kết dẫn tới màn hình ADMIN (thay bằng câu hướng dẫn).
+
+**Bàn phím/A11y:** tab trình tự: vùng chọn → [Rà soát] → [Xuất Excel] → banner → tab → bảng; sau khi có kết quả, focus chuyển vào tiêu đề "Kết quả cho: …" (`tabindex=-1`); `Disclosure` dùng `aria-expanded`; icon trạng thái `aria-hidden` kèm chữ; bảng cuộn ngang có `tabindex=0` + `aria-label="Bảng kết quả rà soát, cuộn ngang bằng phím mũi tên"`.
+**Responsive:** ≥ 1280 đủ cột; 1024–1279 cột "Quy hoạch" rút gọn (bấm mở); < 1024 vùng chọn xếp dọc, bảng cuộn ngang (Mã CBVC dính trái); < 640 tab 2 hiển thị mỗi người là **thẻ**: tiêu đề "CB001 — Họ tên", kết luận, rồi 4 dòng "Tiêu chí: icon Chữ — lý do"; nút Rà soát/Xuất Excel full-width.
+
+### 15.14 QH-U04 — Chuẩn hóa chức vụ cũ — `/planning/pending`
+
+Màn hình tạm: xử lý các dòng Quá trình công tác chưa chọn được chức vụ khi chuyển đổi.
+
+```
+Chuẩn hóa chức vụ cũ
+Những dòng Quá trình công tác chưa chọn được chức vụ từ danh mục. Gán chức vụ để rà soát tính được kinh nghiệm.
+( • Theo ghi cũ ) ( Theo dòng )                                  [🔍 Tìm ghi cũ…]
+┌ Ghi cũ (văn bản gốc)       │ Số dòng │ Số người │ Thao tác                    ┐
+│ Trưởng khoa Nội            │ 12      │ 9        │ [Gán chức vụ…]*  Xem dòng   │
+│  Biến thể: trưởng  khoa nội · Trưởng khoa nội                                  │
+│ (không có ghi cũ)          │ 3       │ 3        │ [Gán chức vụ…]*  Xem dòng   │
+                                                  Hiển thị 1–50 / 12   ‹ 1 ›
+```
+(* chỉ ADMIN; USER không thấy nút gán.)
+
+- Điều khiển chế độ: 2 nút radio dạng phân đoạn "Theo ghi cũ" (`view=text`, mặc định) / "Theo dòng" (`view=row`), lưu URL `?view=text|row`.
+- **Chế độ "Theo ghi cũ"** (`GET /api/planning/work-history/pending?view=text&q=&page=&pageSize=` → `{data:[{text,sample[≤3],rowCount,employeeCount}],total,page,pageSize}`): cột Ghi cũ (`text`; rỗng → "(không có ghi cũ)" nghiêng), dòng phụ "Biến thể: …" khi `sample.length > 1` (các cách viết khác nhau của cùng chuỗi chuẩn hóa), Số dòng, Số người (`tabular-nums`, căn phải), Thao tác. Sắp theo số dòng giảm dần (do backend). Ô tìm lọc theo chuỗi (không dấu), debounce 300 ms.
+  - **[Gán chức vụ…]** (ADMIN, secondary; không có primary vì là bảng) → modal "Gán chức vụ cho «Trưởng khoa Nội»":
+
+```
+Gán chức vụ cho «Trưởng khoa Nội»
+Sẽ gán cho 12 dòng của 9 người.
+Chức vụ *  [ Trưởng khoa — cấp 3  ▾ ]       ← PositionCombobox mode="all"
+⚠ Thao tác ghi thẳng vào hồ sơ của 9 người và có ghi nhật ký. Văn bản gốc vẫn được giữ ở "Chức vụ (ghi cũ)" để đối chiếu.
+(khi chọn "Không": ⓘ Chọn "Không" nghĩa là những dòng này không giữ chức vụ nào.)
+                                              [Hủy]   [Gán cho 12 dòng]*
+```
+
+  - `POST /api/planning/work-history/bulk-assign {text, positionId, expectedCount}` (`text` là **chuỗi đại diện** của dòng, `expectedCount = rowCount` đã hiển thị) → 200 `{updated}` → đóng modal, toast "Đã gán «Trưởng khoa» cho 12 dòng.", làm mới danh sách, huy hiệu sidebar, cache hồ sơ/bản ghi.
+  - Nút xác nhận nêu **số dòng** ("Gán cho 12 dòng"), tắt khi chưa chọn chức vụ; đang gửi "Đang gán…".
+  - **409 `PENDING_COUNT_MISMATCH`** "Dữ liệu đã thay đổi, vui lòng tải lại danh sách": đóng modal, **tải lại danh sách**, toast vàng "Dữ liệu vừa thay đổi (còn lại N dòng). Danh sách đã được tải lại — hãy kiểm tra rồi gán lại." (N từ `details.actualCount`).
+  - 400 `positionId` "Chọn một chức vụ đang hoạt động" dưới ô; 403 toast; 503 giữ modal + Thử lại.
+- **Chế độ "Theo dòng"** (`view=row&text=<chuỗi>&departmentId=&q=&page=`): đầu bảng có Combobox **"Ghi cũ *"** (nguồn: danh sách nhóm của chế độ trên; gồm "(không có ghi cũ)" → `text=""`), `DepartmentCombobox` "Khoa/phòng", ô "Tìm theo Mã CBVC/họ tên". Chưa chọn ghi cũ → EmptyState "Chọn một chuỗi ghi cũ để xem từng dòng" (hoặc đi từ nút "Xem dòng" thì chọn sẵn). Bảng `{recordId,employeeId,staffCode,fullName,departmentId,legacyText,fromDate,toDate}`: Mã CBVC (mono, link hồ sơ), Họ tên, Ghi cũ, Từ ngày, Đến ngày (dd/MM/yyyy, trống "—"), **"Mở hồ sơ"** → `/employees/:employeeId/edit?tab=qua_trinh_cong_tac&recordId=<recordId>` (thẻ mới, `rel="noopener"`, nhãn rõ "Mở hồ sơ (thẻ mới)") để USER/ADMIN sửa từng dòng.
+- **Trạng thái**
+  - *Đang tải:* skeleton 8 hàng; đổi tìm kiếm giữ bảng cũ mờ.
+  - *Rỗng — đã chuẩn hóa xong* (`total = 0`, chưa tìm): EmptyState tích xanh "Đã chuẩn hóa xong" + "Không còn dòng Quá trình công tác nào thiếu chức vụ." + (ADMIN) dòng gợi ý "Bạn có thể xóa trường "Chức vụ (ghi cũ)" ở Chức năng › Quá trình công tác." với liên kết `/admin/functions`.
+  - *Rỗng khi tìm:* "Không có ghi cũ phù hợp" + [Xóa tìm kiếm].
+  - *409 chưa chuyển đổi* ("Chưa có trường "Chức vụ (ghi cũ)": dữ liệu Quá trình công tác chưa được chuyển đổi" / "Không còn chức năng "Quá trình công tác""): EmptyState "Chưa có dữ liệu cần chuẩn hóa" + giải thích + (ADMIN) liên kết "Xem trạng thái chuyển đổi" → `/admin/system`.
+  - *Lỗi:* ErrorState + Thử lại.
+  - *Thành công:* toast sau gán.
+  - *Không quyền:* USER xem được, **không** thấy "Gán chức vụ…" (thay bằng chú thích đầu bảng "Chỉ quản trị viên được gán hàng loạt. Bạn có thể mở từng dòng để sửa."); 403 → toast.
+- **Bàn phím/A11y:** phân đoạn là `radiogroup`; nút thao tác trong hàng có `aria-label="Gán chức vụ cho Trưởng khoa Nội"`; modal focus vào Combobox; thông báo xác nhận số dòng nằm trong nội dung modal (đọc được).
+- **Responsive:** < 1024 bảng cuộn ngang, cột Ghi cũ dính trái; < 640 mỗi hàng thành thẻ (ghi cũ, số dòng/người, nút gán full-width).
+
+### 15.15 Chung cho mọi màn hình mục 15
+
+- **Cổng ghi (5.4):** mọi thao tác ghi (POST/PUT/PATCH/DELETE) có thể nhận 503; giữ dữ liệu form, toast + nút "Thử lại"; các GET (rà soát, danh sách) vẫn chạy.
+- **Màu không đủ:** mọi chip trạng thái ở mục này có icon + chữ; `RankBadge` luôn "Cấp N".
+- **Không quá 1 nút primary mỗi vùng:** đầu trang `/planning` = [+ Thêm quy hoạch]; `/library` = [Tải tệp lên]; `/appointment/review` = [Rà soát] (Xuất Excel secondary); `/planning/pending` = không có (nút gán ở hàng là secondary; modal có primary riêng); mỗi thẻ ở tab Nguồn tiêu chí và panel tiêu chuẩn = 1 primary.
+- **Phím tắt:** Ctrl+S lưu trong modal/panel có form; Esc đóng modal.
+- **Giờ & ngày:** dd/MM/yyyy; năm quy hoạch hiển thị số nguyên, không dấu phân cách nghìn (2025, không 2.025).
+
+### 15.16 Microcopy mục 15 (bổ sung vào mục 11)
+
+| Ngữ cảnh | Văn bản |
+|----------|---------|
+| Nút | + Thêm quy hoạch · Lưu tiêu chuẩn · Hủy thay đổi · Lưu nguồn <tên> · Rà soát · Xuất Excel · Tải tệp lên · Tải lên và chọn · Chọn tệp · Chọn tệp từ thư viện… · Đổi tệp · Gỡ tệp · Gán chức vụ… · Gán cho N dòng · Xem dòng · Mở hồ sơ (thẻ mới) · Đổi tên · Tải xuống |
+| Tab | Chọn từ thư viện · Tải tệp mới · Đạt tiêu chuẩn (n) · Chưa đạt tiêu chuẩn (n) · Tiêu chuẩn chức vụ · Nguồn tiêu chí · Quy hoạch (n/3) |
+| Trạng thái tiêu chí | Đạt · Không đạt · Thiếu dữ liệu · Không yêu cầu |
+| Kết luận | Đủ tiêu chuẩn · Chưa đạt · Chưa đủ dữ liệu |
+| Nhiệm kỳ | Còn hiệu lực · Hết nhiệm kỳ |
+| Đủ 3 quy hoạch | Đã đủ 3 chức vụ quy hoạch. Sửa một mục để đổi, hoặc nhờ quản trị viên xóa bớt. |
+| Trùng quy hoạch | Nhân sự đã có quy hoạch cùng chức vụ và khoa/phòng này |
+| Nhiệm kỳ sai | Năm kết thúc phải từ năm bắt đầu trở đi · Nhiệm kỳ quy hoạch tối đa 10 năm |
+| Chức vụ không cấp | Chức vụ chưa có cấp bậc, không dùng để quy hoạch |
+| Nghỉ việc | Nhân sự đã nghỉ việc, không thể thêm hoặc sửa quy hoạch. |
+| Tệp trùng | Tệp này đã có trong thư viện, không tải thêm bản sao. |
+| Tệp sai loại | Chỉ nhận tệp PDF, DOC, DOCX, XLS, XLSX, JPG, PNG |
+| Tệp đang dùng | Tệp đang được N mục quy hoạch sử dụng, không thể xóa |
+| Mục hệ thống | Mục hệ thống, không xóa được · Mục hệ thống, không ẩn được · Mục "Không" không có cấp bậc |
+| Thiếu nguồn | Chưa chọn nguồn dữ liệu — cấu hình ở tab Nguồn tiêu chí. |
+| Chưa khai báo tiêu chuẩn | Chức vụ này chưa khai báo tiêu chuẩn: mọi tiêu chí hiển thị "Không yêu cầu". |
+| Dòng chờ | N dòng Quá trình công tác chưa chọn chức vụ nên chưa được tính. |
+| Gán lệch số | Dữ liệu vừa thay đổi (còn lại N dòng). Danh sách đã được tải lại — hãy kiểm tra rồi gán lại. |
+| Chuẩn hóa xong | Đã chuẩn hóa xong. Không còn dòng Quá trình công tác nào thiếu chức vụ. |
+| Chưa chuyển đổi | Chưa có dữ liệu cần chuẩn hóa: Quá trình công tác chưa được chuyển đổi. |
+| Rà soát rỗng | Chưa có ai quy hoạch chức vụ này tại khoa/phòng này hoặc cấp tương đương ở nơi khác |
+| Chưa rà soát | Chọn chức vụ và khoa/phòng rồi bấm Rà soát |
+| Cấp bậc hint | Cấp 1 thấp nhất. Ví dụ: Điều dưỡng trưởng = 1, Phó trưởng khoa = 2, Trưởng khoa = 3. |
+
+### 15.17 Ánh xạ endpoint → màn hình (nguồn: mã backend đã merge)
+
+| Màn hình | Endpoint | Quyền | Trường/ghi chú chính | Lỗi cần xử lý |
+|----------|----------|-------|----------------------|---------------|
+| 15.5 FieldModal, FieldInput | `POST/PATCH /api/functions/:id/fields…` (`type:"lookup"`, `options.lookupType`); `GET /api/lookups/types`; `GET /api/lookups/:type?active=&includeDeleted=`; `GET/POST/PATCH /api/employees/:id/records…` | ADMIN (thiết kế); mọi (nhập) | giá trị = id mục; hiển thị tên | 400 theo `key`/`options.lookupType`; 409 `FIELD_TYPE_LOCKED` |
+| 15.6 Danh mục Chức vụ | `GET/POST/PATCH /api/lookups/POSITION[/:id]` | đọc mọi; ghi ADMIN | `rankLevel` (1–20\|null), `isSystem`; `DELETE` qua `POST /api/delete-requests` | 400 `rankLevel`; 409 "Mục hệ thống…" |
+| 15.7 `/admin/system` | `GET /api/planning/conversions`; `GET /api/planning/work-history/pending?view=text&pageSize=1` | ADMIN | `{name,status,details,createdAt,updatedAt}`; `total` | 409 (chưa chuyển đổi) |
+| 15.8a Tiêu chuẩn | `GET /api/position-standards`; `GET/PUT /api/position-standards/:positionId` | đọc mọi; ghi ADMIN | DTO `{positionId,code,name,rankLevel,isActive,configured,minProItemId,minPoliticalItemId,certMode(NONE\|ANY\|SPECIFIC),certItemIds,requireLowerExperience,minLowerYears,note,version,updatedAt}` | 400 theo trường; 409 `POSITION_NO_RANK`, `VERSION_CONFLICT` |
+| 15.8b Nguồn | `GET /api/planning/criteria-sources[/:criterion]`; `PUT /api/planning/criteria-sources/PRO\|POLITICAL\|MGMT_CERT {functionId,fieldId,ranks[{catalogItemId,rankValue}]}`; `PUT …/EXPERIENCE {functionId,fieldMap{fromFieldId,toFieldId,positionFieldId,typeFieldId?,excludedTypeItemIds[]}}`; `GET /api/functions` | đọc mọi; ghi ADMIN | nguồn chưa đặt trả `functionId:null` | 400 theo `fieldId`/`ranks`/`fieldMap.*`; 404 tiêu chí lạ; 409 khi xóa chức năng/trường nguồn |
+| 15.9 Tab Quy hoạch | `GET/POST /api/employees/:id/planning-entries`; `PATCH …/:entryId`; xóa: `POST /api/delete-requests {entity:"planningEntry"}` + `DELETE /api/planning-entries/:id` | mọi; xóa ADMIN | DTO ở 15.11; PATCH bắt buộc `version` | 400 `positionId/departmentId/termStartYear/termEndYear/libraryFileId/employeeId`; 404; 409 `PLANNING_LIMIT`, `PLANNING_DUPLICATE`, `VERSION_CONFLICT` |
+| 15.10 Thư viện, LibraryPicker | `GET /api/library?q&page&pageSize`; `POST /api/library` (multipart `file`; 201 `{id,duplicate:false}` / 200 `{id,duplicate:true}`); `GET /api/library/:id/download`; `PATCH /api/library/:id {displayName\|null,version}`; xóa: `delete-requests {entity:"libraryFile"}` + `DELETE /api/library/:id` | mọi; đổi tên/xóa ADMIN | tên hiển thị = `displayName ?? originalName` | 400 sai loại/chữ ký/cỡ/rỗng; 404; 409 `VERSION_CONFLICT`, tệp đang dùng |
+| 15.11 `/planning` | `GET /api/planning-entries?positionId&departmentId&unitId&q&activeOnly&page&pageSize`; `GET /api/employees/by-code/:staffCode`; `GET /api/employees/:id/planning-entries`; `GET /api/departments?unitId=&active=true`; `GET /api/units` | mọi | `activeOnly=true` mặc định | 404 mã CBVC |
+| 15.12 Tab QTCT | `GET /api/employees/:id/records?functionId=` | mọi | `chuc_vu` trống = dòng chờ | 400 `chuc_vu` bắt buộc |
+| 15.13 Rà soát | `GET /api/appointment/review?positionId&departmentId&includeExpired&includeLeft`; `GET /api/appointment/review/export?…` | mọi | `criteria[].status = PASS\|FAIL\|NO_DATA\|NOT_REQUIRED`, `overall`, `warnings{pendingRows,invalidRows}`, `standardConfigured` | 400; 404; 409 `POSITION_NO_RANK` |
+| 15.14 Chuẩn hóa | `GET /api/planning/work-history/pending?view=text\|row&text&departmentId&q&page&pageSize`; `POST /api/planning/work-history/bulk-assign {text,positionId,expectedCount}` | xem mọi; gán ADMIN | `{updated}` | 400 `positionId`; 409 `PENDING_COUNT_MISMATCH` (`details.actualCount`) và 409 chưa chuyển đổi; 503 |
+
+### 15.18 Điểm mở (cần planner/coder xác nhận)
+
+1. **M1 — Huy hiệu số dòng chờ:** `pending?view=text` chỉ trả `total` = số **chuỗi**, không có tổng số dòng/số người. Spec dùng số chuỗi. Đề xuất backend thêm `summary:{rowCount, employeeCount}` vào response `view=text` để hiển thị "12 dòng của 9 người".
+2. **M2 — `details` của `data_conversions`:** tên khóa thống kê (khớp / gán "Không" / chờ / tổng) chưa cố định ngoài `legacyFieldKey` và lý do; spec hiển thị cặp khóa–giá trị với nhãn cho khóa đã biết. Coder đối chiếu `qtct-chuc-vu.ts` rồi chốt nhãn.
+3. **M3 — Tệp trùng:** `POST /api/library` trả `{id,duplicate}` không kèm tên; `GET /api/library/:id` không có. Muốn hiện tên tệp có sẵn phải tìm trong danh sách. Đề xuất trả thêm `name` hoặc thêm endpoint đọc 1 tệp.
+4. **M4 — `GET /api/lookups/:type?includeDeleted=true`:** spec dựa vào tham số này để tra tên mục đã xóa khi hiển thị trường `lookup`; cần xác nhận `listFilterSchema` hỗ trợ cho mọi loại (đã thấy ở `departments`).
+5. **M5 — Tên mục trong tiêu chuẩn:** DTO `PositionStandardDto` chỉ có id mục; giao diện tra tên từ `GET /api/functions` (catalogs). Nếu `GET /api/functions` không trả mục đã ẩn thì ô tiêu chuẩn có thể không hiện tên — xem xét thêm tên vào DTO.
+6. **M6 — Nguồn "Chứng chỉ quản lý":** backend bắt `rankValue` 1–20 cho mọi nguồn danh mục. Thiết kế dùng checkbox "Dùng cho tiêu chuẩn" và gửi `rankValue: 1`. Nếu planner muốn xếp bậc chứng chỉ thật thì đổi sang ô số.
+7. **M7 — `confirmText` là số id** cho `libraryFile` và `planningEntry` (backend); người dùng phải gõ lại số id. Đề xuất đổi sang chuỗi dễ nhớ (tên tệp rút gọn / "XOA").
+8. **M8 — Danh sách quy hoạch toàn đơn vị:** DTO có `unitId` nhưng không có tên đơn vị và không có khoa/phòng hiện tại của nhân sự; không có tham số sắp xếp. Spec không hiển thị hai thông tin đó; cần xác nhận chấp nhận được.
+9. **M9 — `warnings.pendingRows/invalidRows`:** là tổng trên mọi ứng viên được xét (kể cả người nhóm 2 không hiện ở tab 2), không theo từng người; banner ghi chú "chỉ tính những người trong kết quả". Số theo từng người nằm trong `criteria[].reason`.
+10. **M10 — Gán hàng loạt với "Không":** backend cho phép gán `positionId` = "Không". Spec cho chọn kèm cảnh báo; xác nhận có muốn chặn không (rủi ro biến "chưa biết" thành "không giữ chức vụ").
+11. **M11 — Đường dẫn sâu:** `?tab=` và `&recordId=` ở 15.12 là yêu cầu giao diện mới (frontend QH-F05/F09), chưa có trong mục 8.4/8.6.
+12. **M12 — `activeOnly` mặc định bật** ở `/planning`: chọn theo thói quen "xem ai đang còn quy hoạch"; planner có thể đổi mặc định.
+13. **M13 — Ràng buộc tiêu chí "kinh nghiệm" khi chức vụ ở cấp thấp nhất:** spec ẩn/khóa Switch vì không có cấp liền kề (tính phía client); backend trả `NOT_REQUIRED`. Nên kiểm tra khớp.
+14. **M14 — Tooling:** phần này đang ở `docs/UI-SPEC-v1.1-QUY-HOACH.md` vì agent thiết kế không có công cụ sửa/nối vào tệp lớn; điều phối cần nối vào cuối `docs/UI-SPEC.md` và áp dụng bảng 15.2.
