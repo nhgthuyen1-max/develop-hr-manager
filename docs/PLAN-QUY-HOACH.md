@@ -273,9 +273,10 @@ Quy ước như PLAN.md mục 6 (1 phiên/task; backend kèm test, `npm test -w 
   Phụ thuộc: QH-B05 | Agent: coder | File: `backend/src/modules/planning/{pending,routes}.ts`, `backend/tests/work-history-pending.test.ts` | Ước lượng: M
   Xong khi: test QH-US3 phần chuẩn hóa (`view=text|row`, 409 lệch `expectedCount`, 400 chức vụ ẩn, 403, 503 khi cổng đóng, `version` + 1, audit từng bản ghi, chuỗi biến khỏi danh sách).
   Ghi chú: `view=text` trả `{text, sample[≤3 biến thể], rowCount, employeeCount}` (lọc `q` theo chuỗi, không lọc khoa/phòng để `expectedCount` luôn khớp với `bulk-assign`); `view=row` bắt buộc `text` (rỗng = nhóm không có ghi cũ), lọc `departmentId`, `q` (mã/họ tên). Chưa chuyển đổi `DONE` → 409; lệch số dòng → 409 `PENDING_COUNT_MISMATCH`.
-- [ ] QH-B09 — Tiêu chuẩn chức vụ
+- [x] QH-B09 — Tiêu chuẩn chức vụ
   Phụ thuộc: QH-B04, QH-B07 | Agent: coder | File: `backend/src/modules/position-standards/{routes,service,schemas}.ts`, `backend/src/app.ts`, `backend/tests/position-standards.test.ts` | Ước lượng: S
   Xong khi: test QH-US5 phần tiêu chuẩn; GET danh sách mọi chức vụ có cấp kèm cờ đã khai báo.
+  Ghi chú: DTO `{positionId, code, name, rankLevel, isActive, configured, minProItemId, minPoliticalItemId, certMode, certItemIds, requireLowerExperience, minLowerYears, note, version, updatedAt}`; chưa khai báo → mặc định, `version` 0. PUT: `SPECIFIC` đúng 1 chứng chỉ, `ANY` ≥ 1, `NONE` không có; mọi mục phải đã xếp bậc ở nguồn tương ứng; `version` tùy chọn (lệch → 409 `VERSION_CONFLICT`); chức vụ không cấp/`KHONG` → 409 `POSITION_NO_RANK` (cả GET một chức vụ).
 - [ ] QH-B10 — Quy hoạch: CRUD, tối đa 3, danh sách
   Phụ thuộc: QH-B04, QH-B06 | Agent: coder | File: `backend/src/modules/planning/{entries-routes,entries-service,entity,schemas}.ts`, `backend/src/app.ts`, `backend/tests/planning-entries.test.ts` | Ước lượng: M
   Xong khi: test QH-US6 đầy đủ (gồm "Không" → 400, đồng thời, khôi phục 409); `GET /planning-entries` lọc + phân trang + `staffCode`.
