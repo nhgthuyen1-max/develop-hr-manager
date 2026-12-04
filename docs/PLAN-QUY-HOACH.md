@@ -324,7 +324,7 @@ Quy ước như PLAN.md mục 6 (1 phiên/task; backend kèm test, `npm test -w 
 - [x] QH-F05 — Tab "Quy hoạch" trên hồ sơ
   Phụ thuộc: QH-U03, QH-B10, QH-F04 | Agent: coder | File: `frontend/src/pages/employees/{Edit,View}.tsx`, mới `frontend/src/pages/employees/planning/{PlanningTab,PlanningEntryModal}.tsx`, test kèm | Ước lượng: M
   Xong khi: thêm/sửa mục, khóa khi 3/3, combobox chức vụ chỉ chức vụ có cấp, lỗi 400/409 đúng chỗ, `VersionConflictDialog`, trang xem chỉ đọc, mở tệp library qua link tải.
-- [ ] QH-F06 — Trang `/planning`
+- [x] QH-F06 — Trang `/planning`
   Phụ thuộc: QH-F05 | Agent: coder | File: `frontend/src/pages/planning/PlanningListPage.tsx`, test kèm | Ước lượng: S
   Xong khi: lọc đơn vị/khoa/chức vụ/còn hiệu lực, phân trang, thêm theo Mã CBVC (dùng lại modal), bộ lọc trên URL; rỗng/lỗi theo mẫu.
 - [ ] QH-F07 — Tiêu chuẩn chức vụ & Nguồn tiêu chí
