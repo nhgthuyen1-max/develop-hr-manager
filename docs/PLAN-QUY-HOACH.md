@@ -1,7 +1,7 @@
 # Kế hoạch tính năng — Cấp bậc chức vụ, Quy hoạch, Rà soát tiêu chuẩn quy hoạch
 
-> Phiên bản 1.1 — 2026-12-04 — Người lập: planner. Trạng thái: **đã duyệt** (Thuyen), Đ1 và Đ4 đã chốt.
-> Thay đổi 1.1 so với 1.0: (1) **Đ4 chốt** — cấp 1 thấp nhất. (2) **Đ1 đổi** — bỏ bảng `position_history` (bỏ QH-US3, API `/position-history`, bảng lịch sử trên hồ sơ); kinh nghiệm tính từ chức năng động có sẵn **"Quá trình công tác"** qua cấu hình "nguồn kinh nghiệm" + khớp chức vụ văn bản tự do với danh mục (tên/mã/**tên gọi khác**) + danh sách dòng chưa nhận diện. Đánh lại số story và task (chưa task nào bắt đầu). Thêm mục 0.2 "Giả định cần Thuyen xem lại".
+> Phiên bản 1.2 — 2026-12-04 — Người lập: planner. Trạng thái: **đã duyệt** (Thuyen); Đ1, Đ4 đã chốt; v1.2 theo yêu cầu đổi của Thuyen.
+> Thay đổi 1.2 so với 1.1: (1) Trường "Chức vụ" (`chuc_vu`) của "Quá trình công tác" thành **bắt buộc chọn từ danh mục Chức vụ** → thêm **kiểu trường mới `lookup`** (tham chiếu danh mục chung `lookup_items`) cho chức năng động; đề xuất tương lai 4.3 cũ thành task chính thức. (2) Danh mục Chức vụ có mục hệ thống **"Không"** (`KHONG`). (3) Thêm trường **"Chức danh"** (`chuc_danh`) chọn từ danh mục **Chức danh nghề nghiệp** (`PROFESSIONAL_TITLE` — đã có trong `lookups/types.ts`, cột `employees.professional_title_id`). (4) Chuyển đổi dữ liệu cũ một lần (mục 4.1). (5) **Bỏ** bảng `position_aliases` và màn hình "Chức vụ chưa nhận diện"; thay bằng màn hình tạm **"Chuẩn hóa chức vụ cũ"** chỉ dùng cho các dòng chưa chuyển được. Đánh lại số story/task (chưa task nào bắt đầu).
 > Bổ sung cho `docs/PLAN.md` (v3.2), **không thay thế**. Quy ước chung (API, lỗi, audit, xóa 2 bước, cổng ghi, Mã CBVC, ADMIN/USER) theo PLAN.md mục 4–5. Task đánh số riêng `QH-B..`, `QH-U..`, `QH-F..`.
 
 ---
@@ -12,121 +12,137 @@
 
 | # | Chủ đề | Quyết định |
 |---|--------|-----------|
-| **Đ4** | Cấp bậc, "ĐDT" — **ĐÃ CHỐT** | ĐDT = Điều dưỡng trưởng. **Cấp 1 thấp nhất**, số lớn hơn = cao hơn: ĐDT/KTV trưởng = 1, Phó trưởng khoa/phòng = 2, Trưởng khoa/phòng = 3, Phó giám đốc = 4, Giám đốc = 5. Nhiều chức vụ chung 1 cấp. Chức vụ không có cấp (vd "Nhân viên") không phải chức vụ lãnh đạo: không chọn làm chức vụ quy hoạch, không tính kinh nghiệm. Cấp 1–20, áp dụng chung mọi loại khoa/phòng. So sánh cấp gói trong 1 hàm `isLowerRank()`. |
-| **Đ1** | Kinh nghiệm cấp liền kề — **ĐÃ CHỐT** | **Không** tạo bảng lịch sử chức vụ. Nguồn = chức năng động **"Quá trình công tác"** (`qua_trinh_cong_tac`: `tu_ngay`, `den_ngay`, `chuc_vu` văn bản tự do, `loai`, …) qua cấu hình "nguồn kinh nghiệm" (ADMIN sửa ánh xạ trường). `chuc_vu` được chuẩn hóa rồi khớp **chính xác** với tên/mã/tên gọi khác của chức vụ (mục 4.1). "Liền kề" = cấp thấp hơn gần nhất đang có trong danh mục (r'); giữ chức vụ cấp ≥ r' đều tính. Số năm tối thiểu mặc định 0 (chỉ cần đã/đang giữ), ADMIN đặt theo từng chức vụ. Chức vụ thấp nhất → "không yêu cầu". Chi tiết mục 4.2. |
-| Đ2 | Nguồn trình độ chuyên môn / LLCT / chứng chỉ | `EDUCATION_LEVEL` là trình độ **văn hóa** → không dùng. Chuyên môn = `trinh_do_chuyen_mon.loai_bang`. **Tạo sẵn 2 chức năng động mới** "Lý luận chính trị" (`ly_luan_chinh_tri`) và "Chứng chỉ bồi dưỡng" (`chung_chi_boi_duong`). Thứ bậc mặc định (ADMIN sửa): TRUNGCAP 1 < CAODANG 2 < DAIHOC 3 < CKI = THS 4 < CKII = TS 5 (CHUNGCHI không xếp bậc); LLCT SO_CAP 1 < TRUNG_CAP 2 < CAO_CAP = CU_NHAN 3. Đạt khi bậc cao nhất trong các bản ghi chưa xóa ≥ bậc tối thiểu. Chứng chỉ so khớp theo mục. |
-| Đ3 | "Cấp bậc tương đương" | Cùng số cấp, tại mọi khoa/phòng **khác** (kể cả chính chức vụ đó). Không phân biệt khoa/phòng. Chức vụ khác cùng cấp tại chính khoa/phòng đang xét không thuộc nhóm nào. |
-| Đ5 | Thư mục library | `DATA_DIR\uploads\library\` (sao lưu tự động đã chép theo). Tên tệp UUID, tên gốc trong DB — **không thả tệp trực tiếp bằng Explorer**. Hộp chọn mở tab "Thư viện" trước (tìm không dấu); tải mới → SHA-256 trùng thì dùng tệp cũ. Client chỉ gửi `libraryFileId`; ghi cờ `wx`; kiểm tra đuôi + chữ ký; PDF/DOC/DOCX/XLS/XLSX/JPG/PNG ≤ 10 MB (dùng lại `lib/files.ts`). USER: xem/tìm/tải lên/tải xuống; ADMIN: đổi tên hiển thị, xóa 2 bước (xóa mềm). Tệp đang dùng → 409. Xóa mục quy hoạch không xóa tệp. Không xóa vật lý. |
-| Đ6 | Quyền | Quy hoạch: USER + ADMIN thêm/sửa, ADMIN xóa. Rà soát, xuất Excel, xem danh sách dòng chưa nhận diện: mọi vai trò. Cấp bậc, tên gọi khác, tiêu chuẩn, nguồn tiêu chí: ADMIN. |
-| Đ7 | Phạm vi rà soát | Loại nhân sự `LEFT`/đã xóa và mục có năm kết thúc < năm hiện tại (2 ô bật lại). Nhiệm kỳ tương lai có tính. Trùng chức vụ + khoa/phòng trong cùng người → 409; cùng chức vụ khác khoa/phòng → cho phép. Không thêm quy hoạch cho người `LEFT`. |
-| Đ8 | Tiêu chuẩn | 1 bộ / chức vụ chung. Danh mục chứng chỉ = danh mục "Loại chứng chỉ" của chức năng "Chứng chỉ bồi dưỡng". Ba chế độ: Không yêu cầu / Chỉ cần 1 trong các chứng chỉ / Phải có 1 chứng chỉ nhất định. Không xét hạn chứng chỉ. |
-| Đ9 | Hiệu năng | ~3.000 nhân sự, ≤ 9.000 mục quy hoạch, ~30.000 dòng Quá trình công tác: rà soát p95 ≤ 500 ms; danh sách dòng chưa nhận diện ≤ 1 s; xuất Excel ≤ 3 s. |
-| Đ10 | Audit / xóa / Excel | Audit mọi thao tác ghi; xóa 2 bước + thùng rác; xuất Excel kết quả rà soát. Chưa nhập Excel mục quy hoạch. |
-| Đ11 | Trường mục quy hoạch | Bắt buộc: chức vụ, khoa/phòng, năm bắt đầu, năm kết thúc. Tùy chọn: Số QĐ (≤ 50 ký tự), tệp. Năm 2000–2100, kết thúc ≥ bắt đầu, nhiệm kỳ ≤ 10 năm. |
-| Đ12 | Menu | Không có menu "Quản lý" → nhóm sidebar mới **"QUY HOẠCH – BỔ NHIỆM"**; trang cấu hình trong "QUẢN TRỊ". |
+| **Đ4** | Cấp bậc — **ĐÃ CHỐT** | **Cấp 1 thấp nhất**: ĐDT/KTV trưởng = 1, Phó trưởng khoa/phòng = 2, Trưởng khoa/phòng = 3, Phó giám đốc = 4, Giám đốc = 5. Nhiều chức vụ chung 1 cấp. Chức vụ không có cấp (gồm **"Không"**, "Nhân viên") không chọn làm chức vụ quy hoạch, không tính kinh nghiệm, không được tính khi xác định "cấp liền kề". Cấp 1–20. So sánh gói trong `isLowerRank()`. |
+| **Đ1** | Kinh nghiệm — **ĐÃ CHỐT (v1.2)** | Nguồn = chức năng động **"Quá trình công tác"**, trường `chuc_vu` **kiểu `lookup` → POSITION, bắt buộc**; cùng `tu_ngay`, `den_ngay`, `loai`. Không còn khớp chữ khi rà soát. Cấu hình "nguồn kinh nghiệm" (ADMIN) ánh xạ 4 trường. "Liền kề" = r' = cấp lớn nhất < r trong các chức vụ chưa xóa có cấp; giữ chức vụ cấp ≥ r' đều tính. Số năm tối thiểu mặc định 0, ADMIN đặt theo chức vụ. Chi tiết mục 4.3. |
+| **Đ13** | Kiểu trường mới `lookup` | Trường chức năng động trỏ 1 loại danh mục chung (`options.lookupType`, mọi loại trong `LOOKUP_TYPES`); lưu `lookup_items.id`; hành vi như `catalog` (mục ẩn/xóa giữ được khi không đổi, hiện "(đã ẩn)"/"(đã xóa)"; nhập Excel bằng **mã**; lọc/thống kê khi "cho phép lọc"). Không cho đổi kiểu trường có dữ liệu qua giao diện (giữ quy tắc US-06); việc đổi `chuc_vu` text → lookup chỉ do **chuyển đổi hệ thống một lần** (4.1). |
+| **Đ14** | Dòng cũ không khớp chức vụ | **Khuyến nghị: để trống, chờ xử lý — KHÔNG gán "Không".** Lý do: gán "Không" biến "chưa biết" thành dữ kiện sai ("không giữ chức vụ") → rà soát ra FAIL thay vì "Chưa đủ dữ liệu", không ai phát hiện. Văn bản gốc giữ ở trường mới "Chức vụ (ghi cũ)" để đối chiếu; màn hình "Chuẩn hóa chức vụ cũ" gán hàng loạt. |
+| **Đ15** | Bỏ `position_aliases` và màn hình "chưa nhận diện" | Bỏ. Sau chuyển đổi, dữ liệu là id nên rà soát không cần khớp chữ. Khớp chữ chỉ cần **một lần** khi chuyển đổi: chuẩn hóa + khớp chính xác tên/mã + bảng tên gọi phổ biến gắn sẵn trong code (G10); phần còn lại xử lý bằng gán hàng loạt (ghi thẳng dữ liệu thật, có audit) — ít bảng, ít màn hình hơn duy trì alias lâu dài. |
+| Đ2 | Nguồn chuyên môn / LLCT / chứng chỉ | `EDUCATION_LEVEL` là trình độ văn hóa → không dùng. Chuyên môn = `trinh_do_chuyen_mon.loai_bang`. Tạo sẵn 2 chức năng mới "Lý luận chính trị" (`ly_luan_chinh_tri`), "Chứng chỉ bồi dưỡng" (`chung_chi_boi_duong`). Bậc mặc định: TRUNGCAP 1 < CAODANG 2 < DAIHOC 3 < CKI = THS 4 < CKII = TS 5 (CHUNGCHI không xếp bậc); LLCT SO_CAP 1 < TRUNG_CAP 2 < CAO_CAP = CU_NHAN 3. |
+| Đ3 | Cấp tương đương | Cùng số cấp, tại khoa/phòng **khác**. Không phân biệt khoa/phòng. |
+| Đ5 | Thư mục library | `DATA_DIR\uploads\library\`, tên UUID, chống trùng SHA-256, client chỉ gửi id, ghi `wx`, kiểm tra đuôi + chữ ký, ≤ 10 MB (dùng lại `lib/files.ts`). USER xem/tìm/tải lên/tải xuống; ADMIN đổi tên hiển thị, xóa 2 bước (mềm). Tệp đang dùng → 409. Xóa mục quy hoạch không xóa tệp. |
+| Đ6 | Quyền | Quy hoạch: USER + ADMIN thêm/sửa, ADMIN xóa. Rà soát, xuất Excel, xem danh sách chức vụ cũ chờ chuẩn hóa: mọi vai trò. Cấp bậc, tiêu chuẩn, nguồn tiêu chí, **gán hàng loạt**: ADMIN. |
+| Đ7 | Phạm vi rà soát | Loại `LEFT`/đã xóa và nhiệm kỳ đã hết (2 ô bật lại). Trùng chức vụ + khoa/phòng trong cùng người → 409. Không thêm quy hoạch cho người `LEFT`. |
+| Đ8 | Tiêu chuẩn | 1 bộ / chức vụ. Chứng chỉ từ danh mục "Loại chứng chỉ" của "Chứng chỉ bồi dưỡng"; 3 chế độ Không yêu cầu / 1 trong các chứng chỉ / 1 chứng chỉ nhất định. |
+| Đ9 | Hiệu năng | ~3.000 nhân sự, ≤ 9.000 mục quy hoạch, ~30.000 dòng Quá trình công tác: rà soát p95 ≤ 500 ms; chuyển đổi dữ liệu ≤ 15 s; xuất ≤ 3 s. |
+| Đ10 | Audit / xóa / Excel | Audit mọi thao tác ghi (gồm chuyển đổi, gán hàng loạt); xóa 2 bước; xuất Excel rà soát; chưa nhập Excel mục quy hoạch. |
+| Đ11 | Trường mục quy hoạch | Bắt buộc: chức vụ, khoa/phòng, năm bắt đầu, năm kết thúc; tùy chọn: Số QĐ (≤ 50), tệp. Năm 2000–2100, kết thúc ≥ bắt đầu, ≤ 10 năm. |
+| Đ12 | Menu | Nhóm sidebar mới **"QUY HOẠCH – BỔ NHIỆM"**; cấu hình trong "QUẢN TRỊ". |
 
-### 0.2 Giả định cần Thuyen xem lại (đang áp dụng, đổi được bằng cấu hình hoặc sửa nhỏ)
-- **G1** Dòng Quá trình công tác có `loai` = "Nghỉ việc" (mã `NGHIVIEC`) bị loại; mọi loại khác (Tuyển dụng, Điều động, Bổ nhiệm, Biệt phái, Luân chuyển, Chuyển công tác) đều tính nếu chức vụ khớp. Danh sách loại bị loại do ADMIN cấu hình.
-- **G2** Không xét `noi_cong_tac`: giữ chức vụ ở bất kỳ khoa/phòng/đơn vị nào (kể cả ngoài đơn vị) đều tính kinh nghiệm.
-- **G3** Chỉ khớp **chính xác** sau chuẩn hóa, không khớp gần đúng ("Trưởng khoa Nội" ≠ "Trưởng khoa" → phải khai báo tên gọi khác hoặc sửa dữ liệu).
-- **G4** `chuc_vu` trống → dòng không phải giữ chức vụ: bỏ qua, **không** tính là "chưa nhận diện".
-- **G5** Đang giữ chức vụ cấp ≥ r' (`employees.position_id`) và số năm tối thiểu = 0 → đạt, kể cả khi chưa có dòng Quá trình công tác.
-- **G6** `den_ngay < tu_ngay`, thiếu `tu_ngay`, hoặc `tu_ngay` ở tương lai → dòng bị bỏ qua và tính vào cảnh báo dữ liệu lỗi.
-- **G7** Một năm = 365,25 ngày; hiển thị 1 chữ số thập phân.
+### 0.2 Giả định cần Thuyen xem lại
+- **G1** Dòng `loai` = "Nghỉ việc" (`NGHIVIEC`) không tính kinh nghiệm; danh sách loại bị loại do ADMIN cấu hình.
+- **G2** Không xét `noi_cong_tac`: giữ chức vụ ở đâu cũng tính.
+- **G3** (Đ14) Dòng cũ không khớp → để trống chờ xử lý, không gán "Không".
+- **G4** Dòng cũ có `chuc_vu` **trống** → gán "Không" (người nhập không ghi chức vụ = không giữ chức vụ).
+- **G5** "Chức danh" (`chuc_danh`) **không bắt buộc**; dòng cũ để trống, không tự suy từ `employees.professional_title_id`.
+- **G6** Đang giữ chức vụ cấp ≥ r' (`employees.position_id`) và yêu cầu 0 năm → đạt, kể cả khi chưa có dòng Quá trình công tác.
+- **G7** Thiếu/sai `tu_ngay`, `den_ngay < tu_ngay`, `tu_ngay` ở tương lai → dòng bị bỏ qua, tính vào cảnh báo.
+- **G8** 1 năm = 365,25 ngày.
+- **G9** Mục "Không" là mục hệ thống: không xóa, không ẩn, không gán cấp bậc; ADMIN chỉ đổi được tên hiển thị.
+- **G10** Khớp khi chuyển đổi: chính xác sau chuẩn hóa với tên/mã chức vụ + tên gọi phổ biến gắn sẵn: "Phó khoa" → `PHOTRUONGKHOA`, "Phó phòng" → `PHOTRUONGPHONG`, "ĐDT"/"Điều dưỡng trưởng khoa" → `DIEUDUONGTRUONG`, "KTV trưởng" → `KYTHUATVIENTRUONG` (chỉ áp dụng khi mã đích tồn tại). Không khớp gần đúng.
+- **G11** Kiểu `lookup` mở cho mọi loại danh mục chung (không chỉ Chức vụ/CDNN) — chi phí như nhau, dùng lại được.
 
 ---
 
 ## 1. Tóm tắt yêu cầu
 
-**Mục tiêu.** Cán bộ TCCB (USER/ADMIN) lưu tối đa 3 chức vụ quy hoạch / nhân sự, kèm quyết định lấy từ thư viện tệp; khi chuẩn bị bổ nhiệm 1 chức vụ tại 1 khoa/phòng, xem trong ≤ 1 s ai đạt/chưa đạt, chưa đạt vì tiêu chí nào, và xuất Excel.
+**Mục tiêu.** Cán bộ TCCB lưu tối đa 3 chức vụ quy hoạch / nhân sự (kèm quyết định từ thư viện tệp); khi chuẩn bị bổ nhiệm, trong ≤ 1 s thấy ai đạt/chưa đạt và vì sao; thời gian giữ chức vụ lấy từ "Quá trình công tác" có chức vụ chọn từ danh mục.
 
 ### 1.1 Trong phạm vi
-1. Trường **cấp bậc** cho danh mục Chức vụ + **tên gọi khác** (alias) của chức vụ.
-2. **Tiêu chuẩn chức vụ** (ADMIN): chuyên môn tối thiểu, LLCT tối thiểu, chứng chỉ quản lý (3 chế độ), kinh nghiệm cấp liền kề (bật/tắt + số năm).
-3. **Cấu hình nguồn tiêu chí** (ADMIN): chuyên môn, LLCT, chứng chỉ (chức năng + trường danh mục + xếp bậc) và **nguồn kinh nghiệm** (chức năng + ánh xạ trường từ ngày/đến ngày/chức vụ/loại + loại bị loại). Seed 2 chức năng mới và cấu hình mặc định.
-4. **Nhận diện chức vụ** trong Quá trình công tác + màn hình **"Chức vụ chưa nhận diện"**.
-5. **Thư viện tệp** + hộp chọn tệp ưu tiên tệp có sẵn.
-6. **Quy hoạch**: tối đa 3 mục/người; thêm/sửa trên hồ sơ và trang danh sách; xóa 2 bước.
-7. **Bổ nhiệm › Rà soát tiêu chuẩn quy hoạch**: 2 tab, lý do từng tiêu chí, cảnh báo dòng chưa nhận diện, xuất Excel.
+1. **Cấp bậc** cho danh mục Chức vụ; mục hệ thống **"Không"**.
+2. **Kiểu trường `lookup`** cho chức năng động (thiết kế trường, form, hiển thị, validate, tìm, lọc, thống kê, xuất, **nhập Excel bằng mã**).
+3. **Chuyển đổi "Quá trình công tác"**: `chuc_vu` → lookup POSITION bắt buộc; thêm `chuc_danh` (lookup PROFESSIONAL_TITLE); giữ văn bản cũ ở `chuc_vu_ghi_cu`; seed cài mới; màn hình tạm **"Chuẩn hóa chức vụ cũ"** (xem + ADMIN gán hàng loạt).
+4. **Tiêu chuẩn chức vụ** và **nguồn tiêu chí** (chuyên môn, LLCT, chứng chỉ, kinh nghiệm); seed 2 chức năng mới.
+5. **Thư viện tệp** + hộp chọn ưu tiên tệp có sẵn.
+6. **Quy hoạch** tối đa 3 mục/người.
+7. **Bổ nhiệm › Rà soát tiêu chuẩn quy hoạch**: 2 tab, lý do từng tiêu chí, xuất Excel.
 
 ### 1.2 Ngoài phạm vi
-- **Nhánh 2 của Bổ nhiệm** (chỉ chừa route `/appointment/*`, API `/api/appointment/*`; không hiện trên menu).
-- Bảng lịch sử chức vụ riêng; khớp gần đúng/tự đoán chức vụ; đổi kiểu trường `chuc_vu` (xem 4.3 — đề xuất tương lai).
-- Tiêu chuẩn khác (tuổi, sức khỏe, xếp loại, chuyên ngành, ngoại ngữ, tin học, hạn chứng chỉ); tiêu chuẩn theo khoa/phòng.
-- Nhập Excel mục quy hoạch; quét tệp thả vào thư mục library; thư mục con, phân quyền theo tệp, xóa vật lý, xem trước tệp.
+- Nhánh 2 của Bổ nhiệm (chừa `/appointment/*`, không hiện menu).
+- Đổi kiểu trường có dữ liệu qua giao diện (vẫn 409); chuyển đổi tự động cho trường văn bản khác ngoài `qua_trinh_cong_tac.chuc_vu`; khớp gần đúng; bảng alias.
+- Tự điền `chuc_danh` cho dòng cũ; quy tắc liên trường (vd chức danh phải khớp chức vụ).
+- Tiêu chuẩn khác (tuổi, sức khỏe, xếp loại, ngoại ngữ, tin học, hạn chứng chỉ); tiêu chuẩn theo khoa/phòng.
+- Nhập Excel mục quy hoạch; quét tệp thả vào thư mục library; xóa vật lý tệp; xem trước tệp.
 - Phê duyệt quy hoạch, in theo mẫu, nhắc hết nhiệm kỳ; phân biệt khoa/phòng.
 
 ### 1.3 Điều chỉnh so với ý gốc (và lý do)
 | Ý gốc | Điều chỉnh | Lý do |
 |-------|-----------|-------|
-| "ĐDT cấp 1 … tăng dần" | Cấp 1 = thấp nhất (đã chốt Đ4). | Khớp thứ tự ĐDT < Phó < Trưởng. |
-| Kinh nghiệm giữ chức vụ thấp hơn | Lấy từ "Quá trình công tác" có sẵn; `chuc_vu` văn bản tự do được khớp với danh mục qua tên/mã/tên gọi khác; dòng không khớp → không tính, có cảnh báo + danh sách để sửa. | Tận dụng dữ liệu đã nhập, không thêm màn hình nhập mới (Thuyen chốt). Văn bản tự do không bảo đảm khớp nên cần alias và danh sách đối soát. |
-| Tiêu chuẩn trình độ, LLCT, chứng chỉ | So với dữ liệu chức năng động qua cấu hình nguồn + xếp bậc. | Dữ liệu nằm ở chức năng động; ADMIN có thể đổi danh mục/trường. |
-| Thư mục library để mở tệp | Tệp tên UUID trong `uploads\library\`, mở qua API có đăng nhập, chọn bằng id. Thư mục **chưa tồn tại** — tạo mới. | Giữ mô hình bảo mật và sao lưu hiện có. |
-| Kết quả 2 nhóm | Thêm trạng thái **"Chưa đủ dữ liệu"** khác "Không đạt", hiện ở tab "Chưa đạt" với nhãn riêng. | Tránh kết luận sai khi thiếu dữ liệu hoặc chức vụ chưa nhận diện. |
-| Menu "Quản lý" | Nhóm menu mới "QUY HOẠCH – BỔ NHIỆM". | Không có menu "Quản lý". |
+| "ĐDT cấp 1 … tăng dần" | Cấp 1 = thấp nhất (Đ4). | Khớp ĐDT < Phó < Trưởng. |
+| `chuc_vu` bắt buộc chọn từ danh mục | Thêm **kiểu trường chung `lookup`** thay vì danh mục riêng của chức năng. | Danh mục riêng (`catalog`) sẽ nhân đôi danh mục Chức vụ → lệch dữ liệu, mất cấp bậc. |
+| Đổi kiểu trường đã có dữ liệu | Chỉ qua **chuyển đổi hệ thống một lần**, có sao lưu trước, giữ văn bản gốc; giao diện vẫn cấm đổi kiểu. | Giữ quy tắc an toàn US-06; không mất dữ liệu. |
+| Dòng cũ không khớp | Để trống + màn hình gán hàng loạt (không gán "Không"). | Tránh kết luận sai (Đ14). |
+| Kinh nghiệm cấp liền kề | Tính từ Quá trình công tác (id chức vụ), không khớp chữ, không bảng riêng. | Theo Thuyen; dữ liệu có cấu trúc. |
+| Tiêu chuẩn trình độ/LLCT/chứng chỉ | So với chức năng động qua cấu hình nguồn + xếp bậc. | Dữ liệu nằm ở chức năng động, ADMIN có thể đổi. |
+| Thư mục library | Thư mục **mới** `uploads\library\`, tệp tên UUID, mở qua API. | Bảo mật + sao lưu sẵn có. |
+| 2 nhóm kết quả | Thêm trạng thái "Chưa đủ dữ liệu". | Tránh kết luận sai khi thiếu dữ liệu. |
+| Menu "Quản lý" | Nhóm "QUY HOẠCH – BỔ NHIỆM". | Không có menu "Quản lý". |
 
 ### 1.4 User stories & tiêu chí nghiệm thu
 
-**QH-US1 Cấp bậc chức vụ.** Là ADMIN, tôi muốn gán cấp bậc cho chức vụ.
-- `PATCH /api/lookups/POSITION/:id {rankLevel: 3}` → 200; GET trả `rankLevel`; audit `UPDATE` có `rankLevel`.
-- Ngoài 1–20/không nguyên → 400; `rankLevel` cho type khác POSITION → 400; `null` → bỏ cấp (200). USER → 403.
-- Migration trên DB cũ: chức vụ seed nhận cấp mặc định Đ4 nếu mã khớp và chưa có cấp.
+**QH-US1 Cấp bậc & mục "Không".** Là ADMIN, tôi muốn gán cấp bậc cho chức vụ và có lựa chọn "Không".
+- `PATCH /api/lookups/POSITION/:id {rankLevel: 3}` → 200, GET trả `rankLevel`, audit có `rankLevel`. Ngoài 1–20 → 400; cho type khác POSITION → 400; `null` → bỏ cấp. USER → 403.
+- Sau nâng cấp/cài mới có đúng 1 mục POSITION mã `KHONG` tên "Không", `rankLevel = null`. Gán cấp cho `KHONG` → 400; ẩn (`isActive=false`) → 409; xóa (bước 1) → 409 "Mục hệ thống, không xóa được"; đổi tên → 200.
+- Chức vụ seed có cấp mặc định Đ4 nếu mã khớp và chưa có cấp.
 
-**QH-US2 Thư viện tệp.** Là USER, tôi muốn tải lên/tìm/tải xuống tệp dùng chung.
-- PDF hợp lệ ≤ 10 MB → 201 `{id, originalName, size, duplicate:false}`, tệp ở `uploads\library\<uuid>`; cùng nội dung tên khác → 200 `{id cũ, duplicate:true}`, không thêm dòng/tệp.
-- Sai loại/chữ ký, > 10 MB, rỗng → 400. Tên `..\..\x.pdf` → tên hiển thị `x.pdf`, tệp vẫn trong thư mục library.
-- `GET /api/library?q=quyet dinh` khớp "Quyết định 12.pdf"; phân trang ≤ 100. Tải xuống đúng nội dung, tên tiếng Việt; không có/đã xóa → 404; chưa đăng nhập → 401.
-- ADMIN xóa 2 bước: đang được N mục dùng → 409 "Tệp đang được N mục quy hoạch sử dụng"; không dùng → xóa mềm, khôi phục được. USER → 403.
-- "Sao lưu ngay" → có `backups\uploads\library\…`; job dọn tệp 24 giờ không xóa tệp library.
+**QH-US2 Kiểu trường "Danh mục hệ thống" (`lookup`).** Là ADMIN, tôi muốn trường chức năng động chọn từ danh mục chung.
+- `POST /api/functions/:id/fields {type:"lookup", options:{lookupType:"POSITION"}}` → 201; thiếu/sai `lookupType` → 400; `catalogId` kèm `lookup` → 400. Đổi kiểu trường lookup có dữ liệu → 409 (như cũ).
+- Lưu bản ghi: giá trị không phải số nguyên / id không tồn tại / sai `type` / đã ẩn hoặc xóa (khi đổi giá trị) → 400 theo `key`; giữ nguyên giá trị đã ẩn/xóa khi sửa trường khác → 200. Hiển thị tên, kèm "(đã ẩn)"/"(đã xóa)".
+- Tìm "inRecords" khớp tên mục; trường `filterable` lọc `ff.<fieldId>=<id>` và thống kê `GET /api/stats/function-field/:fieldId` theo mục; xuất Excel hiện tên.
+- Nhập Excel: biểu mẫu có cột theo `key`, sheet "Danh mục" liệt kê Mã + Tên các mục **đang hoạt động** của loại đó; ô nhận **mã** không phân biệt hoa/thường ("truongkhoa" nhận; "Trưởng khoa" → lỗi dòng); mã ẩn/xóa/sai loại → lỗi dòng; bắt buộc mà trống → lỗi dòng.
+- Xóa/ẩn mục danh mục đang được bản ghi dùng qua trường lookup: impact bước 1 có "N bản ghi chức năng"; bản ghi cũ hiện "(đã ẩn)"/"(đã xóa)".
 
-**QH-US3 Tiêu chuẩn chức vụ & nguồn tiêu chí.** Là ADMIN, tôi muốn khai báo tiêu chuẩn và nơi lấy dữ liệu.
-- `PUT /api/position-standards/:positionId {minProItemId, minPoliticalItemId, certMode:"ANY_OF", certItemIds:[a,b], requireLowerExperience:true, minLowerYears:2}` → 200; chức vụ không có cấp → 409.
-- `ANY_OF` 0 mục, `SPECIFIC` khác 1 mục, `NONE` kèm mục → 400; mục không thuộc danh mục nguồn / chưa xếp bậc → 400; `minLowerYears` ngoài 0–40 → 400. USER → 403.
-- `PUT /api/planning/criteria-sources/PRO|POLITICAL|MGMT_CERT {functionId, fieldId, ranks}` → 200; trường không phải `catalog`/không thuộc chức năng → 400.
-- `PUT /api/planning/criteria-sources/EXPERIENCE {functionId, fieldMap:{fromFieldId, toFieldId, positionFieldId, typeFieldId?, excludedTypeItemIds[]}}` → 200; `from`/`to` không phải `date`, `position` không phải `text`, `type` không phải `catalog`, mục loại không thuộc danh mục của `type`, trường không thuộc chức năng → 400.
-- Xóa chức năng/trường đang là nguồn tiêu chí (kể cả nguồn kinh nghiệm) → 409 "Đang dùng làm nguồn tiêu chuẩn quy hoạch".
+**QH-US3 Chuyển đổi Quá trình công tác & chuẩn hóa chức vụ cũ.** Là ADMIN, tôi muốn dữ liệu cũ được chuyển sang danh mục an toàn và xử lý được phần còn lại.
+- Given DB cũ có 4 dòng `chuc_vu` = "  TRƯỞNG   khoa ", "Phó khoa", "Trưởng khoa Nội", "" When khởi động bản mới → có sao lưu trước nâng cấp; dòng 1 = id "Trưởng khoa", dòng 2 = id "Phó trưởng khoa" (G10), dòng 3 = trống (chờ), dòng 4 = id "Không"; mọi dòng có văn bản gốc ở `chuc_vu_ghi_cu`; trường `chuc_vu` thành `lookup` POSITION bắt buộc; có trường `chuc_danh` (lookup PROFESSIONAL_TITLE, không bắt buộc); `search_text`/chỉ mục lọc dựng lại; `data_conversions` có dòng `QTCT_CHUC_VU_V1` = `DONE` kèm thống kê; audit tóm tắt.
+- Khởi động lần 2 → không chạy lại. Lỗi giữa chừng → không đổi gì (1 transaction), dịch vụ ghi log và vẫn chạy, trạng thái `FAILED` hiện ở `/admin/system`.
+- Trường đã bị ADMIN xóa/đổi kiểu, hoặc chức năng đã xóa → bỏ qua, trạng thái `SKIPPED` + lý do; nguồn kinh nghiệm để trống (rà soát báo "Chưa cấu hình nguồn kinh nghiệm"). Cài mới → `NOT_NEEDED`, seed sẵn trường lookup.
+- `node backend/dist/cli.js convert-qtct --dry-run` → in số dòng khớp / gán "Không" / chờ, kèm 20 chuỗi chờ nhiều nhất; không ghi DB.
+- Sửa bản ghi cũ đang chờ → bắt buộc chọn chức vụ (400 nếu trống) — đúng quy tắc "bật bắt buộc" hiện có.
+- `GET /api/planning/work-history/pending?view=text` → `{text, sample, rowCount, employeeCount}` của các dòng `chuc_vu` trống; `view=row&text=` → từng dòng (Mã CBVC, họ tên, ghi cũ, từ/đến ngày, link). ADMIN `POST /api/planning/work-history/bulk-assign {text, positionId, expectedCount}` → 200 `{updated}`; mỗi bản ghi `version` + 1, audit `UPDATE`, chỉ mục dựng lại; `expectedCount` lệch → 409 (dữ liệu đã đổi); chức vụ ẩn/xóa → 400; USER → 403; cổng ghi đóng → 503.
 
-**QH-US4 Quy hoạch.** Là USER, tôi muốn ghi tối đa 3 chức vụ quy hoạch cho một nhân sự.
-- Mục hợp lệ (Đ11) → 201 có `slot` 1–3; GET trả kèm tên/cấp chức vụ, khoa/phòng, tệp library (id + tên).
-- Đủ 3 → 409 `PLANNING_LIMIT`; 2 request đồng thời thêm mục thứ 3 → đúng 1 thành công. Trùng chức vụ + khoa/phòng → 409 `PLANNING_DUPLICATE`.
-- Chức vụ không có cấp/đã ẩn, khoa/phòng ẩn/xóa, năm sai, `libraryFileId` không hợp lệ → 400 theo trường; nhân sự `LEFT` → 400; không tồn tại → 404; `version` cũ → 409.
-- ADMIN xóa 2 bước (`XOA`), tệp không bị xóa; khôi phục khi đã đủ 3 hoặc trùng → 409.
+**QH-US4 Thư viện tệp.** Là USER, tôi muốn tải lên/tìm/tải xuống tệp dùng chung.
+- PDF ≤ 10 MB → 201 `{id, duplicate:false}`; cùng nội dung → 200 `{id cũ, duplicate:true}`. Sai loại/chữ ký, > 10 MB, rỗng → 400; tên `..\..\x.pdf` → hiển thị `x.pdf`, tệp vẫn trong thư mục library.
+- Tìm không dấu, phân trang ≤ 100; tải xuống đúng nội dung, tên tiếng Việt; 404/401.
+- ADMIN xóa 2 bước: đang dùng → 409; không dùng → xóa mềm, khôi phục được; USER → 403. Có trong bản sao lưu; job dọn 24 giờ không xóa.
 
-**QH-US5 Nhận diện chức vụ trong Quá trình công tác.** Là ADMIN/USER, tôi muốn biết dòng nào chưa nhận diện được chức vụ và sửa được.
-- Chức vụ "Trưởng khoa" (mã `TRUONGKHOA`): dòng `chuc_vu` = "  TRƯỞNG   khoa " hoặc "truongkhoa" → khớp; "Trưởng khoa Nội" → chưa nhận diện.
-- ADMIN `POST /api/lookups/POSITION/:id/aliases {alias:"Trưởng khoa Nội"}` → 201, dòng trên khớp ngay ở lần rà soát sau. Alias trùng (sau chuẩn hóa) với alias/tên/mã của chức vụ **khác** → 409; rỗng/> 200 ký tự → 400; USER → 403. Xóa alias: ADMIN 2 bước (confirmText = alias).
-- Chuỗi khớp nhiều chức vụ (vd 2 chức vụ trùng tên) → coi là chưa nhận diện, lý do "Trùng nhiều chức vụ".
-- `GET /api/planning/work-history/unmatched?view=text` → nhóm theo chuỗi đã chuẩn hóa: `{text, sample, rowCount, employeeCount}`; `view=row&text=…|employeeId=…` → từng dòng `{staffCode, fullName, employeeId, recordId, chucVu, tuNgay, denNgay, reason}`; phân trang ≤ 100; chỉ nhân sự chưa xóa; dòng `chuc_vu` trống không có. Nguồn chưa cấu hình → 409 "Chưa cấu hình nguồn kinh nghiệm". Chưa đăng nhập → 401.
+**QH-US5 Tiêu chuẩn chức vụ & nguồn tiêu chí.** Là ADMIN, tôi muốn khai báo tiêu chuẩn và nơi lấy dữ liệu.
+- `PUT /api/position-standards/:positionId` (4 tiêu chí) → 200; chức vụ không có cấp → 409; quy tắc chứng chỉ sai / mục chưa xếp bậc / `minLowerYears` ngoài 0–40 → 400; USER → 403.
+- `PUT /api/planning/criteria-sources/PRO|POLITICAL|MGMT_CERT {functionId, fieldId, ranks}` → 200; trường không phải `catalog` → 400.
+- `PUT /api/planning/criteria-sources/EXPERIENCE {functionId, fieldMap:{fromFieldId, toFieldId, positionFieldId, typeFieldId?, excludedTypeItemIds[]}}` → 200; `from`/`to` không phải `date`, `position` không phải `lookup` POSITION, `type` không phải `catalog`, trường khác chức năng → 400.
+- Xóa chức năng/trường đang là nguồn → 409.
 
-**QH-US6 Rà soát tiêu chuẩn quy hoạch.** Là USER, tôi muốn chọn chức vụ + khoa/phòng để xem ai đạt/chưa đạt.
-- `GET /api/appointment/review?positionId=P&departmentId=D` → 200 `{position, department, standard, standardConfigured, qualified:{sameDepartment, equivalentElsewhere}, notQualified, warnings:{unmatchedRows, invalidRows}}`; mỗi người: `staffCode`, họ tên, khoa/phòng hiện tại, mục quy hoạch liên quan, `overall` (`QUALIFIED|NOT_QUALIFIED|INSUFFICIENT_DATA`), `criteria[]` (`PASS|FAIL|NO_DATA|NOT_REQUIRED` + lý do + `warnings[]`).
-- Bộ test: A (P tại D, đủ chuẩn) → `sameDepartment`; B (chức vụ khác cấp 3 tại E, đủ chuẩn) → `equivalentElsewhere`; C (P tại D, CĐ khi yêu cầu ĐH) → `notQualified` "Trình độ chuyên môn: Cao đẳng, yêu cầu tối thiểu Đại học"; E (P tại D, chưa có LLCT) → `INSUFFICIENT_DATA` "Chưa có dữ liệu Lý luận chính trị"; F (cấp 3 tại E, không đạt) → không xuất hiện; G (`LEFT`/hết nhiệm kỳ) → chỉ xuất hiện khi bật `includeLeft`/`includeExpired`.
-- Kinh nghiệm (xét Trưởng khoa, cấp 3, r' = 2, yêu cầu 2 năm): H có dòng "Phó trưởng khoa" 2020-01-01 → 2021-06-30 và "Phó Trưởng Khoa" 2021-01-01 → trống → `PASS` (gộp chồng lấn, đến hôm nay); I chỉ có dòng "Phó khoa Ngoại" (chưa nhận diện) → `NO_DATA` "1 dòng Quá trình công tác chưa nhận diện được chức vụ — khai báo tên gọi khác hoặc sửa dữ liệu"; K có dòng "Phó trưởng khoa" 1 năm, không dòng lỗi → `FAIL` "Đã giữ cấp ≥ 2 tổng 1,0 năm, yêu cầu 2 năm"; L đang giữ Phó trưởng khoa (`position_id`) không có dòng nào → `NO_DATA` "Đang giữ Phó trưởng khoa nhưng chưa có ngày bổ nhiệm"; M có dòng khớp nhưng `loai` = Nghỉ việc → dòng bị loại.
-- Người thuộc cả 2 nhóm → chỉ nhóm 1. Không ai → mảng rỗng. Chức vụ không có cấp → 409; id không có/đã xóa → 404; thiếu tham số → 400; chưa có tiêu chuẩn → 200 `standardConfigured=false`, mọi tiêu chí `NOT_REQUIRED`. Chưa đăng nhập → 401.
-- `GET /api/appointment/review/export?…` → `ra-soat-<mã chức vụ>-<mã khoa>-YYYYMMDD.xlsx`, sheet "Đạt tiêu chuẩn" (cột Nhóm) và "Chưa đạt" (1 cột/tiêu chí + Lý do); ô bắt đầu `= + - @` là văn bản.
-- Hiệu năng theo Đ9.
+**QH-US6 Quy hoạch.** Là USER, tôi muốn ghi tối đa 3 chức vụ quy hoạch.
+- Hợp lệ → 201 có `slot`; đủ 3 → 409 `PLANNING_LIMIT` (cả khi 2 request đồng thời); trùng chức vụ + khoa/phòng → 409 `PLANNING_DUPLICATE`.
+- Chức vụ không có cấp (gồm "Không") / ẩn, khoa/phòng ẩn/xóa, năm sai, `libraryFileId` sai → 400; `LEFT` → 400; 404; `version` cũ → 409.
+- ADMIN xóa 2 bước (không xóa tệp); khôi phục khi đủ 3/trùng → 409.
+
+**QH-US7 Rà soát tiêu chuẩn quy hoạch.** Là USER, tôi muốn chọn chức vụ + khoa/phòng để xem ai đạt/chưa đạt.
+- `GET /api/appointment/review?positionId=P&departmentId=D` → 200 `{position, department, standard, standardConfigured, qualified:{sameDepartment, equivalentElsewhere}, notQualified, warnings:{pendingRows, invalidRows}}`; mỗi người: `staffCode`, họ tên, khoa/phòng, mục quy hoạch, `overall` (`QUALIFIED|NOT_QUALIFIED|INSUFFICIENT_DATA`), `criteria[]` (`PASS|FAIL|NO_DATA|NOT_REQUIRED` + lý do + `warnings[]`).
+- Bộ A–G: A (quy hoạch P tại D, đủ chuẩn) → `sameDepartment`; B (chức vụ khác cùng cấp tại E, đủ chuẩn) → `equivalentElsewhere`; C (P tại D, CĐ khi yêu cầu ĐH) → `notQualified` "Trình độ chuyên môn: Cao đẳng, yêu cầu tối thiểu Đại học"; E (P tại D, chưa có LLCT) → `INSUFFICIENT_DATA` "Chưa có dữ liệu Lý luận chính trị"; F (cấp 3 tại E, không đạt) → không xuất hiện; G (`LEFT`/hết nhiệm kỳ) → chỉ khi bật `includeLeft`/`includeExpired`.
+- Kinh nghiệm (xét Trưởng khoa, r' = 2, yêu cầu 2 năm): H có 2 dòng "Phó trưởng khoa" chồng lấn, dòng sau `den_ngay` trống → `PASS`; I chỉ có 1 dòng `chuc_vu` trống (chờ chuẩn hóa) → `NO_DATA` "1 dòng Quá trình công tác chưa chọn chức vụ"; K 1 năm Phó trưởng khoa → `FAIL` "Đã giữ cấp ≥ 2 tổng 1,0 năm, yêu cầu 2 năm"; L đang giữ Phó trưởng khoa (`position_id`), không có dòng → `NO_DATA` "Đang giữ … nhưng chưa có ngày bổ nhiệm"; M dòng khớp nhưng `loai` = Nghỉ việc → bị loại; N chỉ có dòng "Không"/"Nhân viên" → `FAIL` "Chưa giữ chức vụ cấp ≥ 2".
+- Người ở cả 2 nhóm → nhóm 1. Không ai → rỗng. Chức vụ không có cấp → 409; 404; thiếu tham số 400; chưa có tiêu chuẩn → `standardConfigured=false`; 401.
+- Xuất `ra-soat-<mã chức vụ>-<mã khoa>-YYYYMMDD.xlsx`: sheet "Đạt tiêu chuẩn" (cột Nhóm) và "Chưa đạt" (1 cột/tiêu chí + Lý do); ô bắt đầu `= + - @` là văn bản. Hiệu năng Đ9.
 
 ---
 
 ## 2. Thiết kế dữ liệu — migration `005_planning` (thêm cuối `backend/src/db/migrations/index.ts`)
 
-Bảng mới có cột audit/xóa mềm chuẩn trừ khi ghi khác.
-
 | Bảng/cột | Nội dung | Ràng buộc |
 |----------|----------|-----------|
-| `lookup_items.rank_level` | INTEGER NULL | CHECK NULL hoặc 1–20; service: chỉ cho `type='POSITION'` |
-| `position_aliases` | `position_id` (lookup POSITION), `alias` (≤ 200), `alias_norm` | UNIQUE `alias_norm` WHERE `deleted_at IS NULL`; service chặn trùng tên/mã chuẩn hóa của chức vụ khác |
-| `library_files` | `uuid` UNIQUE, `original_name`, `display_name?`, `mime`, `size`, `sha256`, `search_text`, `version` | UNIQUE `sha256` WHERE `deleted_at IS NULL`; index `search_text` |
-| `criteria_sources` | `criterion` PK (`PRO`,`POLITICAL`,`MGMT_CERT`,`EXPERIENCE`), `function_id`, `field_id?` (3 tiêu chí đầu), `field_map?` (JSON, chỉ `EXPERIENCE`: `fromFieldId`, `toFieldId`, `positionFieldId`, `typeFieldId?`, `excludedTypeItemIds[]`), `updated_*` | không xóa mềm; JSON đọc/ghi qua service (không truy vấn theo khóa JSON) |
-| `criteria_item_ranks` | `criterion`, `catalog_item_id`, `rank_value` 1–20 | PK (`criterion`,`catalog_item_id`) |
-| `position_standards` | `position_id` PK, `min_pro_item_id?`, `min_political_item_id?`, `cert_mode` (`NONE`,`ANY_OF`,`SPECIFIC`), `require_lower_experience`, `min_lower_years` 0–40 (mặc định 0), `note?`, `version` | không xóa mềm |
+| `function_fields.type` | thêm giá trị `'lookup'`; `options.lookupType` | SQLite không sửa được CHECK → **dựng lại bảng** `function_fields` (tạo bảng mới, chép, xóa, đổi tên, tạo lại index) trong migration với `PRAGMA defer_foreign_keys=ON` (có test FK `record_filter_values.field_id` còn đúng) |
+| `lookup_items.rank_level` | INTEGER NULL | CHECK NULL hoặc 1–20; service chỉ cho POSITION, cấm cho `KHONG` |
+| mục `lookup_items` POSITION `KHONG` | "Không", `sort_order` 0 | chèn nếu chưa có mã `KHONG`; có rồi → dùng lại, đặt `rank_level` NULL, `is_active` 1, khôi phục nếu đã xóa mềm |
+| `data_conversions` | `name` PK, `status` (`DONE`,`SKIPPED`,`NOT_NEEDED`,`FAILED`), `details` JSON (số dòng, `legacyFieldKey`, lý do), `created_at`, `updated_at` | không xóa |
+| `library_files` | `uuid` UNIQUE, `original_name`, `display_name?`, `mime`, `size`, `sha256`, `search_text`, `version`, audit/xóa mềm | UNIQUE `sha256` WHERE `deleted_at IS NULL` |
+| `criteria_sources` | `criterion` PK (`PRO`,`POLITICAL`,`MGMT_CERT`,`EXPERIENCE`), `function_id`, `field_id?`, `field_map?` JSON (chỉ EXPERIENCE), `updated_*` | — |
+| `criteria_item_ranks` | `criterion`, `catalog_item_id`, `rank_value` 1–20 | PK 2 cột |
+| `position_standards` | `position_id` PK, `min_pro_item_id?`, `min_political_item_id?`, `cert_mode`, `require_lower_experience`, `min_lower_years` (0), `note?`, `version` | — |
 | `position_standard_certs` | `position_id`, `catalog_item_id` | PK 2 cột |
-| `planning_entries` | `employee_id`, `slot` 1–3, `position_id`, `department_id`, `term_start_year`, `term_end_year`, `decision_no?`, `library_file_id?`, `version` | CHECK slot, CHECK năm; **UNIQUE (`employee_id`,`slot`) WHERE `deleted_at IS NULL`**; UNIQUE (`employee_id`,`position_id`,`department_id`) WHERE `deleted_at IS NULL`; index (`position_id`,`department_id`), (`department_id`), (`library_file_id`) |
+| `planning_entries` | `employee_id`, `slot` 1–3, `position_id`, `department_id`, `term_start_year`, `term_end_year`, `decision_no?`, `library_file_id?`, `version`, audit/xóa mềm | CHECK slot, năm; **UNIQUE (`employee_id`,`slot`) WHERE `deleted_at IS NULL`**; UNIQUE (`employee_id`,`position_id`,`department_id`) WHERE `deleted_at IS NULL`; index (`position_id`,`department_id`), (`library_file_id`) |
 
-**Tối đa 3 — 2 lớp:** service đếm trong transaction + cấp slot trống nhỏ nhất (hết → 409 `PLANNING_LIMIT`); DB chốt bằng UNIQUE (employee, slot) + CHECK slot ≤ 3, vi phạm UNIQUE ánh xạ 409 (`isUniqueViolation`). Khôi phục từ thùng rác: cấp lại slot, hết → 409.
+**Tối đa 3 — 2 lớp:** service đếm + cấp slot trong transaction (409 `PLANNING_LIMIT`); DB chốt bằng UNIQUE (employee, slot) + CHECK, lỗi UNIQUE → 409.
 
-**Seed trong migration (idempotent theo `code`):** chức năng `ly_luan_chinh_tri` (danh mục "Trình độ LLCT": `SO_CAP`, `TRUNG_CAP`, `CAO_CAP`, `CU_NHAN`; trường: Trình độ* (DM)[L], Nơi đào tạo, Năm tốt nghiệp, Số văn bằng, Tệp); `chung_chi_boi_duong` (danh mục "Loại chứng chỉ": QLNN ngạch chuyên viên, QLNN ngạch chuyên viên chính, Quản lý bệnh viện, Bồi dưỡng lãnh đạo cấp phòng, Khác; trường: Loại chứng chỉ* (DM)[L], Nơi cấp, Ngày cấp, Số chứng chỉ, Tệp); `criteria_sources` + bậc mặc định (Đ2); **nguồn kinh nghiệm mặc định** = `qua_trinh_cong_tac` với `tu_ngay`/`den_ngay`/`chuc_vu`/`loai`, loại bị loại = mục mã `NGHIVIEC` (bỏ qua nếu chức năng/trường không còn → nguồn để trống); `rank_level` mặc định Đ4 cho mã seed (`DIEUDUONGTRUONG`, `KYTHUATVIENTRUONG` = 1; `PHOTRUONGKHOA`, `PHOTRUONGPHONG` = 2; `TRUONGKHOA`, `TRUONGPHONG` = 3; `PHOGIAMDOC` = 4; `GIAMDOC` = 5). Alias mặc định: "Phó khoa" → Phó trưởng khoa, "Phó phòng" → Phó trưởng phòng. Đồng bộ `db/seed/functions.ts` để cài mới không trùng.
+**Seed trong migration (idempotent theo `code`):** chức năng `ly_luan_chinh_tri` (danh mục "Trình độ LLCT": `SO_CAP`, `TRUNG_CAP`, `CAO_CAP`, `CU_NHAN`; trường: Trình độ* (DM)[L], Nơi đào tạo, Năm tốt nghiệp, Số văn bằng, Tệp) và `chung_chi_boi_duong` (danh mục "Loại chứng chỉ": QLNN ngạch chuyên viên, QLNN ngạch chuyên viên chính, Quản lý bệnh viện, Bồi dưỡng lãnh đạo cấp phòng, Khác; trường: Loại chứng chỉ* (DM)[L], Nơi cấp, Ngày cấp, Số chứng chỉ, Tệp); bậc mặc định Đ2; `rank_level` mặc định Đ4 cho mã seed (`DIEUDUONGTRUONG`, `KYTHUATVIENTRUONG` = 1; `PHOTRUONGKHOA`, `PHOTRUONGPHONG` = 2; `TRUONGKHOA`, `TRUONGPHONG` = 3; `PHOGIAMDOC` = 4; `GIAMDOC` = 5); nguồn tiêu chí PRO/POLITICAL/MGMT_CERT. Nguồn EXPERIENCE do bước chuyển đổi (4.1) đặt.
+**Cài mới:** `db/seed/functions.ts` sửa "Quá trình công tác": `chuc_vu` = `lookup` POSITION **bắt buộc**, thêm `chuc_danh` = `lookup` PROFESSIONAL_TITLE (sau `chuc_vu`); không có `chuc_vu_ghi_cu`; `lookups-data.ts` thêm `KHONG`. Chuyển đổi ghi `NOT_NEEDED`.
 
 ---
 
@@ -134,55 +150,64 @@ Bảng mới có cột audit/xóa mềm chuẩn trừ khi ghi khác.
 
 | Method | Đường dẫn | Quyền | Mã lỗi chính |
 |--------|-----------|-------|--------------|
-| GET/POST/PATCH | `/lookups/POSITION[/:id]` (thêm `rankLevel`, GET kèm `aliases`) | đọc mọi; ghi ADMIN | 400 |
-| GET/POST | `/lookups/POSITION/:id/aliases` | đọc mọi; ghi ADMIN | 400, 404, 409 trùng |
-| DELETE | `/position-aliases/:id` (2 bước, entity `positionAlias`) | ADMIN | 400 token |
-| GET | `/library?q=&page=&pageSize=` | mọi | — |
-| POST | `/library` (multipart `file`) | mọi | 201 / 200 `duplicate`; 400 |
-| GET | `/library/:id/download` | mọi | 404 |
-| PATCH | `/library/:id` `{displayName, version}` | ADMIN | 400, 404, 409 |
-| DELETE | `/library/:id` (entity `libraryFile`) | ADMIN | 409 đang dùng |
-| GET / PUT | `/planning/criteria-sources[/:criterion]` (gồm `EXPERIENCE`) | đọc mọi; ghi ADMIN | 400 |
-| GET | `/planning/work-history/unmatched?view=text\|row&text=&employeeId=&departmentId=&q=&page=` | mọi | 409 chưa cấu hình nguồn |
+| GET/POST/PATCH | `/lookups/POSITION[/:id]` (+ `rankLevel`, `isSystem`) | đọc mọi; ghi ADMIN | 400; 409 ẩn/xóa `KHONG` |
+| POST/PATCH | `/functions/:id/fields`, `/fields/:id` (+ `type:"lookup"`, `options.lookupType`) | ADMIN | 400, 409 đổi kiểu |
+| GET | `/functions` (trường lookup kèm `lookupType`) | mọi | — |
+| GET/POST, PATCH | `/employees/:id/records…` (giá trị lookup = id) | mọi | 400 theo `key` |
+| GET/POST | `/imports/templates/functions/:id`, `/imports/validate` (cột lookup nhận mã) | như cũ | lỗi dòng |
+| GET | `/planning/conversions` | ADMIN | trạng thái `data_conversions` |
+| GET | `/planning/work-history/pending?view=text\|row&text=&departmentId=&q=&page=` | mọi | 409 chưa có trường ghi cũ/nguồn |
+| POST | `/planning/work-history/bulk-assign` `{text, positionId, expectedCount}` | ADMIN | 400, 409 lệch số, 503 |
+| GET | `/library?q=&page=&pageSize=` · POST `/library` · GET `/library/:id/download` | mọi | 400, 404 |
+| PATCH / DELETE | `/library/:id` (entity `libraryFile`) | ADMIN | 409 đang dùng |
+| GET / PUT | `/planning/criteria-sources[/:criterion]` | đọc mọi; ghi ADMIN | 400 |
 | GET / GET, PUT | `/position-standards`, `/position-standards/:positionId` | đọc mọi; ghi ADMIN | 400, 404, 409 |
-| GET/POST, PATCH | `/employees/:id/planning-entries[/:entryId]` | mọi | 400, 404, 409 `PLANNING_LIMIT`/`PLANNING_DUPLICATE`/version |
+| GET/POST, PATCH | `/employees/:id/planning-entries[/:entryId]` | mọi | 400, 404, 409 |
 | GET | `/planning-entries?positionId=&departmentId=&unitId=&q=&activeOnly=&page=` | mọi | — |
 | DELETE | `/planning-entries/:id` (entity `planningEntry`) | ADMIN | 400 token |
-| GET | `/appointment/review?positionId=&departmentId=&includeExpired=&includeLeft=` | mọi | 400, 404, 409 |
-| GET | `/appointment/review/export?…` | mọi | như trên |
+| GET | `/appointment/review?positionId=&departmentId=&includeExpired=&includeLeft=` · `/appointment/review/export?…` | mọi | 400, 404, 409 |
 
-Entity mới cho xóa/thùng rác: `libraryFile`, `planningEntry`, `positionAlias`. Impact khi xóa chức vụ / khoa phòng: thêm "N mục quy hoạch", "M tên gọi khác".
+Impact khi xóa mục danh mục chung: thêm "N bản ghi chức năng" (đếm qua mọi trường lookup cùng loại, hàm đọc JSON trong `dialect.ts`) và với chức vụ/khoa phòng: "N mục quy hoạch".
 
 ---
 
-## 4. Thuật toán
+## 4. Chuyển đổi & thuật toán
 
-### 4.1 Nhận diện chức vụ (`backend/src/modules/planning/position-matcher.ts`, hàm thuần)
-1. `normPos(s)` = `normalize(s)` có sẵn (`lib/normalize.ts`: bỏ dấu, đ→d, chữ thường) + gộp mọi khoảng trắng thành 1 + trim. Rỗng → "không phải chức vụ" (G4).
-2. Dựng bảng `khóa → position_id` từ chức vụ POSITION **chưa xóa** (kể cả đang ẩn — dữ liệu cũ): khóa = `normPos(name)`, `normPos(code)`, và `alias_norm` của alias chưa xóa. Khóa trỏ ≥ 2 chức vụ → đánh dấu "trùng".
-3. Khớp dòng: tra `normPos(chuc_vu)` **chính xác** → `MATCHED(position_id)` | `AMBIGUOUS` | `UNMATCHED`. Không khớp gần đúng (G3).
-4. Bảng tra dựng 1 lần/request (≤ vài trăm khóa); không lưu kết quả khớp vào DB → thêm alias có hiệu lực ngay.
+### 4.1 Chuyển đổi "Quá trình công tác" (`backend/src/conversions/qtct-chuc-vu.ts`) — thứ tự bắt buộc
+Chạy khi khởi động, **sau** `migrateSafely` (đã tự sao lưu DB vì có migration 005 chờ) và **trước** khi mở cổng HTTP; 1 transaction; idempotent theo `data_conversions.name = 'QTCT_CHUC_VU_V1'`.
+1. Đã có dòng `QTCT_CHUC_VU_V1` → dừng.
+2. Tìm chức năng `qua_trinh_cong_tac` chưa xóa và trường `chuc_vu` chưa xóa. Trường đã là `lookup` POSITION → `NOT_NEEDED`. Không có chức năng/trường, hoặc kiểu khác `text` → `SKIPPED` (lý do), dừng (ADMIN tự tạo trường lookup và cấu hình nguồn).
+3. Tạo trường text `chuc_vu_ghi_cu` "Chức vụ (ghi cũ)" ngay sau `chuc_vu`, không bắt buộc, không lọc, hiện ở bảng (key đã tồn tại → thêm hậu tố `_2`, `_3`…; lưu key vào `details.legacyFieldKey`).
+4. Dựng bảng khớp: `normPos(s)` = `normalize()` (bỏ dấu, đ→d, chữ thường) + gộp khoảng trắng + trim; khóa = tên và mã của mọi chức vụ chưa xóa (kể cả đang ẩn) + tên gọi phổ biến G10; khóa trỏ ≥ 2 chức vụ → "trùng".
+5. Với **mọi** bản ghi của chức năng (kể cả đã xóa mềm, để khôi phục vẫn đúng): văn bản gốc khác rỗng → chép vào `chuc_vu_ghi_cu`; rỗng → `chuc_vu = id KHONG` (G4); khớp 1 chức vụ → `chuc_vu = id`; không khớp/trùng → xóa khóa `chuc_vu` (chờ xử lý, G3). Không đổi `version` (chuyển đổi hệ thống), không đổi `updated_by`.
+6. Đổi trường `chuc_vu`: `type='lookup'`, `options={"lookupType":"POSITION"}`, `required=1`. Bản ghi đang trống chỉ bị bắt chọn khi được sửa (quy tắc US-06 hiện có).
+7. Tạo trường `chuc_danh` "Chức danh" `lookup` PROFESSIONAL_TITLE, không bắt buộc, sau `chuc_vu` (key trùng → hậu tố).
+8. Dựng lại `search_text` và `record_filter_values` của các bản ghi (dùng `records/indexer.ts`).
+9. Đặt nguồn EXPERIENCE = (`qua_trinh_cong_tac`, `tu_ngay`, `den_ngay`, `chuc_vu`, `loai`, loại bị loại = mục mã `NGHIVIEC` nếu có) nếu nguồn đang trống.
+10. Ghi `data_conversions` `DONE` + thống kê (khớp / gán Không / chờ / tổng), audit `UPDATE` entity `field` cho 3 trường và 1 audit tóm tắt entity `dataConversion`. Lỗi bất kỳ → ROLLBACK, ghi `FAILED` (transaction riêng), log `error`, dịch vụ vẫn chạy với dữ liệu cũ; khởi động sau thử lại.
+- `cli.js convert-qtct --dry-run`: chạy bước 2–5 trên bộ nhớ, in báo cáo, không ghi — dùng trước khi nâng cấp để Thuyen ước lượng việc chuẩn hóa.
+- **Sau khi chuẩn hóa xong** (0 dòng chờ): ADMIN có thể xóa trường `chuc_vu_ghi_cu` (2 bước; giá trị JSON vẫn giữ theo quy tắc xóa trường).
 
-### 4.2 Rà soát (`backend/src/modules/appointment/review.ts` hàm thuần + `loader.ts`)
-1. **Đầu vào:** P là POSITION chưa xóa có `rank_level = r` (không → 409); D khoa/phòng chưa xóa (không → 404). `today`, `year` theo giờ VN.
-2. **Nạp** tiêu chuẩn S của P (không có → `standardConfigured=false`, mọi tiêu chí `NOT_REQUIRED`), `criteria_sources`, `criteria_item_ranks`.
-3. **Ứng viên** (1 truy vấn JOIN `planning_entries` × `lookup_items` × `employees`): mục chưa xóa; nhân sự chưa xóa, `WORKING` (trừ `includeLeft`); `term_end_year >= year` (trừ `includeExpired`). Nhóm 1: `position_id = P AND department_id = D`. Nhóm 2: `rank_level = r AND department_id <> D`, loại người đã ở Nhóm 1; nhiều mục → 1 dòng.
-4. **Nạp theo lô** (≤ 500 id/lô): bản ghi chưa xóa của các chức năng nguồn (giá trị trường đọc từ `data` trong bộ nhớ; hàm đặc thù nếu cần đặt ở `dialect.ts`), `employees.position_id`.
-5. **Đánh giá tiêu chí** → `PASS | FAIL | NO_DATA | NOT_REQUIRED`:
+### 4.2 Gán hàng loạt (`backend/src/modules/planning/pending.ts`)
+- "Dòng chờ" = bản ghi chưa xóa, nhân sự chưa xóa, `chuc_vu` trống. Nhóm theo `normPos(chuc_vu_ghi_cu)` (trống → nhóm "(không có ghi cũ)").
+- `bulk-assign`: trong 1 transaction, chọn lại dòng chờ có cùng chuỗi chuẩn hóa; số dòng ≠ `expectedCount` → 409; đặt `chuc_vu`, `version` + 1, `updated_by`, audit `UPDATE` (kèm `employee_id`), dựng lại chỉ mục. Đi qua cổng ghi như mọi request ghi.
+
+### 4.3 Rà soát (`backend/src/modules/appointment/review.ts` hàm thuần + `loader.ts`)
+1. P là POSITION chưa xóa có `rank_level = r` (không → 409); D khoa/phòng chưa xóa (404). `today`, `year` giờ VN.
+2. Nạp tiêu chuẩn S (không có → `standardConfigured=false`, mọi tiêu chí `NOT_REQUIRED`), nguồn tiêu chí, bậc.
+3. Ứng viên (1 truy vấn JOIN): mục chưa xóa; nhân sự chưa xóa, `WORKING` (trừ `includeLeft`); `term_end_year >= year` (trừ `includeExpired`). Nhóm 1: `position_id = P AND department_id = D`; Nhóm 2: `rank_level = r AND department_id <> D`, trừ người đã ở Nhóm 1; nhiều mục → 1 dòng.
+4. Nạp theo lô (≤ 500 id): bản ghi chưa xóa của các chức năng nguồn (đọc `data` trong bộ nhớ), `employees.position_id`, bảng `id → rank_level` của POSITION.
+5. Tiêu chí:
    - **Chuyên môn / LLCT:** S không đặt mức → `NOT_REQUIRED`; nguồn chưa cấu hình/đã hỏng → `NO_DATA` "Chưa cấu hình nguồn dữ liệu"; không có bản ghi nào mang mục đã xếp bậc → `NO_DATA` "Chưa có dữ liệu …"; bậc cao nhất ≥ tối thiểu → `PASS`, ngược lại `FAIL` "…: <mục cao nhất>, yêu cầu tối thiểu <mục>".
    - **Chứng chỉ:** `NONE` → `NOT_REQUIRED`; không có bản ghi nào → `NO_DATA`; `ANY_OF` có ≥ 1 mục trong danh sách / `SPECIFIC` có đúng mục → `PASS`; khác → `FAIL` "Thiếu chứng chỉ: …; đang có: …".
    - **Kinh nghiệm:**
-     a. Tắt → `NOT_REQUIRED`. r' = cấp lớn nhất < r trong POSITION chưa xóa có cấp; không có → `NOT_REQUIRED`. Nguồn kinh nghiệm chưa cấu hình/hỏng → `NO_DATA` "Chưa cấu hình nguồn kinh nghiệm".
-     b. Với mỗi bản ghi nguồn của người đó: bỏ qua nếu `chuc_vu` trống (G4) hoặc `loai` ∈ loại bị loại (G1). Khớp chức vụ (4.1): `UNMATCHED`/`AMBIGUOUS` → đếm `unmatched`; `MATCHED` nhưng cấp trống hoặc < r' → bỏ qua. Thiếu/sai `tu_ngay`, `den_ngay < tu_ngay`, `tu_ngay > today` → đếm `invalid` (G6).
-     c. Khoảng hợp lệ = [`tu_ngay`, `den_ngay` ?? `today`]; gộp chồng lấn; `years` = tổng ngày / 365,25 (G7).
-     d. `curHeld` = `employees.position_id` có cấp ≥ r'; `curDated` = có dòng khớp đúng `position_id` đó với `den_ngay` trống.
-     e. Kết luận: `min_lower_years = 0`: có ≥ 1 khoảng hợp lệ hoặc `curHeld` → `PASS` (G5). `> 0`: `years ≥ N` → `PASS`. Nếu chưa `PASS`: `unmatched + invalid > 0` → `NO_DATA` "N dòng Quá trình công tác chưa nhận diện được chức vụ / sai ngày — khai báo tên gọi khác hoặc sửa dữ liệu" (kèm link danh sách); hoặc `curHeld && !curDated` → `NO_DATA` "Đang giữ <chức vụ> nhưng chưa có ngày bổ nhiệm"; còn lại → `FAIL` "Đã giữ cấp ≥ r' tổng x năm, yêu cầu N năm" / "Chưa giữ chức vụ cấp ≥ r'". Khi `PASS` mà vẫn có dòng chưa nhận diện → giữ `PASS`, thêm `warnings[]`.
-6. **Kết luận chung:** có `FAIL` → `NOT_QUALIFIED`; không FAIL nhưng có `NO_DATA` → `INSUFFICIENT_DATA`; còn lại → `QUALIFIED`.
-7. **Phân tab:** `qualified.sameDepartment` = Nhóm 1 & QUALIFIED; `qualified.equivalentElsewhere` = Nhóm 2 & QUALIFIED; `notQualified` = Nhóm 1 & (NOT_QUALIFIED | INSUFFICIENT_DATA). `warnings` tổng = số dòng chưa nhận diện/sai ngày của các ứng viên. Sắp xếp: họ tên không dấu, rồi Mã CBVC.
-
-### 4.3 Đề xuất tương lai (không làm giai đoạn này): đổi `chuc_vu` sang kiểu danh mục
-- Không đổi kiểu trường đang có dữ liệu (PLAN US-06 cấm, 409). Cách làm: thêm **kiểu trường mới `lookup`** trỏ danh mục chung POSITION (mở rộng `dynamic-validator`, form, biểu mẫu nhập Excel); tạo trường mới "Chức vụ (danh mục)"; công cụ chuyển dữ liệu điền trường mới từ các dòng đã khớp ở 4.1; dòng chưa khớp giữ ở trường văn bản cũ (ẩn khỏi form nhập mới, không xóa) để sửa dần; nguồn kinh nghiệm chuyển `positionFieldId` sang trường mới (matcher hỗ trợ cả 2 kiểu).
-- Rủi ro: dòng chưa khớp không tự chuyển được; khớp sai do alias sai bị "đóng băng" thành dữ liệu; biểu mẫu Excel đổi cột (tệp người dùng đang giữ báo lỗi); nhập Excel phải dùng mã chức vụ (A6); dữ liệu lịch sử có chức vụ nay đã xóa khỏi danh mục.
+     a. Tắt → `NOT_REQUIRED`. r' = cấp lớn nhất < r trong POSITION chưa xóa **có cấp** ("Không" và chức vụ không cấp bị bỏ); không có → `NOT_REQUIRED`. Nguồn hỏng → `NO_DATA` "Chưa cấu hình nguồn kinh nghiệm".
+     b. Mỗi bản ghi nguồn: `loai` ∈ loại bị loại → bỏ (G1). `chuc_vu` trống → `pending++`. Chức vụ có cấp trống (gồm "Không") hoặc < r' → bỏ. Ngày sai (G7) → `invalid++`.
+     c. Khoảng [`tu_ngay`, `den_ngay` ?? `today`], gộp chồng lấn, `years` = ngày / 365,25.
+     d. `curHeld` = `employees.position_id` có cấp ≥ r'; `curDated` = có dòng cùng chức vụ đó, `den_ngay` trống.
+     e. `min_lower_years = 0`: có khoảng hợp lệ hoặc `curHeld` → `PASS` (G6). `> 0`: `years ≥ N` → `PASS`. Chưa PASS: `pending + invalid > 0` → `NO_DATA` "N dòng Quá trình công tác chưa chọn chức vụ / sai ngày" (kèm link màn hình chuẩn hóa/hồ sơ); hoặc `curHeld && !curDated` → `NO_DATA` "Đang giữ <chức vụ> nhưng chưa có ngày bổ nhiệm"; còn lại → `FAIL` "Đã giữ cấp ≥ r' tổng x năm, yêu cầu N năm" / "Chưa giữ chức vụ cấp ≥ r'". PASS mà vẫn có dòng chờ → giữ PASS + `warnings[]`.
+6. Kết luận: có FAIL → `NOT_QUALIFIED`; có NO_DATA → `INSUFFICIENT_DATA`; còn lại `QUALIFIED`.
+7. Phân tab: `sameDepartment` = Nhóm 1 & QUALIFIED; `equivalentElsewhere` = Nhóm 2 & QUALIFIED; `notQualified` = Nhóm 1 & (NOT_QUALIFIED | INSUFFICIENT_DATA). Sắp xếp họ tên không dấu, rồi Mã CBVC.
 
 ---
 
@@ -190,18 +215,22 @@ Entity mới cho xóa/thùng rác: `libraryFile`, `planningEntry`, `positionAlia
 
 | File | Thay đổi |
 |------|----------|
-| `backend/src/db/migrations/index.ts`, mới `005_planning.ts`; `backend/src/db/schema.ts` | migration + kiểu bảng mới |
-| `backend/src/lib/code-list.ts`, `backend/src/modules/lookups/{routes,specs,entity}.ts` | `rankLevel`, alias của POSITION, impact xóa |
-| `backend/src/modules/departments/entity.ts` | impact xóa gồm mục quy hoạch |
-| `backend/src/lib/files.ts` | khu lưu `uploads/library/<uuid>`, SHA-256; không đổi CHECK `files.kind`; job dọn tệp không đụng library |
-| `backend/src/lib/normalize.ts` | (nếu cần) thêm `normPos` hoặc đặt trong `position-matcher.ts` |
-| `backend/src/modules/functions/entity.ts` (+ fields) | chặn xóa chức năng/trường là nguồn tiêu chí/kinh nghiệm (409) |
-| `backend/src/db/seed/{functions,lookups-data,demo,large}.ts` | 2 chức năng mới, cấp bậc, alias mặc định, dữ liệu mẫu quy hoạch + Quá trình công tác có chức vụ |
-| `backend/src/app.ts` | gắn router `library`, `planning`, `position-standards`, `appointment`, `position-aliases` |
-| Mới: `backend/src/modules/{library,planning,position-standards,appointment}/*` | module mới |
-| `frontend/src/components/layout/Sidebar.tsx`, `frontend/src/router.tsx` | nhóm menu + route |
-| `frontend/src/pages/admin/lookups/{LookupsPage,ItemModal}.tsx`, `frontend/src/api/{lookupAdmin,lookups}.ts` | cột Cấp bậc, quản lý tên gọi khác |
-| `frontend/src/pages/employees/{Edit,View}.tsx` | tab cố định "Quy hoạch" |
+| `backend/src/db/migrations/{index,005_planning}.ts`, `backend/src/db/schema.ts` | migration (gồm dựng lại `function_fields`), kiểu `FieldType` thêm `lookup`, bảng mới |
+| `backend/src/modules/functions/{schemas,fields-service,entity}.ts` | kiểu `lookup` + `options.lookupType`; chặn xóa trường/chức năng là nguồn tiêu chí |
+| `backend/src/modules/records/{dynamic-validator,service,indexer}.ts` | validate lookup, `search_text` (tên mục), chỉ mục lọc |
+| `backend/src/modules/employees/{list-query,export}.ts`, `backend/src/modules/stats/service.ts` | lọc `ff.`, xuất tên, thống kê theo trường lookup |
+| `backend/src/modules/import/{template,columns,columns-function,function-importer}.ts` | cột lookup nhận mã, sheet "Danh mục", lỗi dòng |
+| `backend/src/lib/code-list.ts`, `backend/src/modules/lookups/{routes,specs,entity}.ts`, `backend/src/modules/departments/entity.ts` | `rankLevel`, bảo vệ `KHONG`, impact (bản ghi lookup, mục quy hoạch) |
+| `backend/src/db/dialect.ts` | hàm đếm bản ghi theo giá trị JSON (impact) |
+| `backend/src/lib/files.ts` | khu lưu `uploads/library`, SHA-256 |
+| `backend/src/server.ts`, `backend/src/cli.ts`, mới `backend/src/conversions/qtct-chuc-vu.ts` | chạy chuyển đổi sau migrate, lệnh `convert-qtct --dry-run` |
+| `backend/src/db/seed/{functions,lookups-data,demo,large,sample-data}.ts` | QTCT kiểu lookup + `chuc_danh`, `KHONG`, 2 chức năng mới, dữ liệu mẫu |
+| `backend/src/app.ts`; mới `backend/src/modules/{library,planning,position-standards,appointment}/*` | router + module mới |
+| `frontend/src/features/dynamic/{FieldInput,FieldDisplay,buildZod,FunctionFilter,RecordFormModal}.tsx`, `frontend/src/api/functions.ts` | hiển thị/nhập/lọc trường lookup (Combobox từ `/api/lookups/:type`) |
+| `frontend/src/pages/admin/functions/{FieldModal,PreviewTab}.tsx`, `frontend/src/pages/stats/StatsPage.tsx` | chọn kiểu "Danh mục hệ thống", thống kê |
+| `frontend/src/pages/admin/lookups/{LookupsPage,ItemModal}.tsx`, `frontend/src/api/lookupAdmin.ts` | cột Cấp bậc, khóa thao tác với mục hệ thống |
+| `frontend/src/pages/admin/system/SystemPage.tsx` | hiện trạng thái chuyển đổi |
+| `frontend/src/components/layout/Sidebar.tsx`, `frontend/src/router.tsx`, `frontend/src/pages/employees/{Edit,View}.tsx` | menu, route, tab "Quy hoạch" |
 | Mới: `frontend/src/api/{library,planning,positionStandards,appointment}.ts`, `frontend/src/components/ui/LibraryPicker.tsx`, `frontend/src/pages/{library,planning,appointment}/*`, `frontend/src/pages/admin/position-standards/*` | màn hình mới |
 | `docs/UI-SPEC.md`, `docs/ADMIN-GUIDE.md` | mục mới |
 
@@ -209,107 +238,122 @@ Entity mới cho xóa/thùng rác: `libraryFile`, `planningEntry`, `positionAlia
 
 ## 6. Danh sách task
 
-Quy ước như PLAN.md mục 6: mỗi task 1 phiên; backend kèm test Vitest + Supertest, `npm test -w backend` xanh mới đánh `[x]`; UI do `ui-ux-designer` chỉ ghi `docs/UI-SPEC.md` (song song backend); frontend chờ task UI phụ thuộc. Ước lượng: S ≤ 2 giờ, M ≈ nửa ngày, L ≈ 1 ngày.
+Quy ước như PLAN.md mục 6 (1 phiên/task; backend kèm test, `npm test -w backend` xanh mới `[x]`; UI chỉ ghi `docs/UI-SPEC.md`, song song backend; frontend chờ task UI). Ước lượng: S ≤ 2 giờ, M ≈ nửa ngày, L ≈ 1 ngày.
 
 ### 6.1 [BACKEND]
 - [ ] QH-B01 — Migration `005_planning`, kiểu Kysely, seed mặc định
-  Phụ thuộc: — | Agent: coder | File: `backend/src/db/migrations/{005_planning,index}.ts`, `backend/src/db/schema.ts`, `backend/src/db/seed/{functions,lookups-data}.ts`, `backend/tests/planning-migration.test.ts` | Ước lượng: M
-  Xong khi: bảng/index/CHECK mục 2 tồn tại; slot 4 hoặc 2 dòng cùng (employee, slot) chưa xóa → lỗi DB, dòng đã xóa mềm thì được; chạy 2 lần không lỗi; DB cũ (dữ liệu B18) sau migrate có 2 chức năng mới, cấp bậc, alias, 4 nguồn tiêu chí mặc định (EXPERIENCE trỏ `qua_trinh_cong_tac`); DB đã xóa chức năng Quá trình công tác → nguồn EXPERIENCE trống, không lỗi; cài mới không trùng chức năng.
-- [ ] QH-B02 — Cấp bậc chức vụ trên API danh mục
+  Phụ thuộc: — | Agent: coder | File: `backend/src/db/migrations/{005_planning,index}.ts`, `backend/src/db/schema.ts`, `backend/src/db/seed/{functions,lookups-data}.ts`, `backend/tests/planning-migration.test.ts` | Ước lượng: L
+  Xong khi: bảng/index/CHECK mục 2; `function_fields` nhận `type='lookup'`, dữ liệu/index/FK sau dựng lại còn nguyên (đếm dòng, `PRAGMA foreign_key_check` rỗng); slot 4 / trùng slot → lỗi DB; mục `KHONG` có đúng 1 (cả khi DB đã có `KHONG` đã xóa mềm); chạy 2 lần không lỗi; DB cũ có 2 chức năng mới, cấp bậc, nguồn PRO/POLITICAL/MGMT_CERT; cài mới: QTCT có `chuc_vu` lookup bắt buộc + `chuc_danh`.
+- [ ] QH-B02 — Kiểu trường `lookup`: định nghĩa, validate, bản ghi, tìm, lọc, thống kê, xuất, impact
+  Phụ thuộc: QH-B01 | Agent: coder | File: `backend/src/modules/functions/{schemas,fields-service}.ts`, `backend/src/modules/records/{dynamic-validator,service,indexer}.ts`, `backend/src/modules/employees/{list-query,export}.ts`, `backend/src/modules/stats/service.ts`, `backend/src/modules/lookups/entity.ts`, `backend/src/db/dialect.ts`, `backend/tests/field-lookup.test.ts` | Ước lượng: L
+  Xong khi: test QH-US2 phần API (tạo trường 201/400, đổi kiểu 409, lưu bản ghi 400/200 với mục ẩn/xóa, `inRecords`, `ff.`, thống kê, xuất tên, impact "N bản ghi chức năng"); test cũ của chức năng động xanh.
+- [ ] QH-B03 — Nhập Excel cho trường `lookup`
+  Phụ thuộc: QH-B02 | Agent: coder | File: `backend/src/modules/import/{template,columns,columns-function,function-importer}.ts`, `backend/tests/import-lookup.test.ts` | Ước lượng: M
+  Xong khi: biểu mẫu QTCT có cột `chuc_vu` (" *") và `chuc_danh`, sheet "Danh mục" có Chức vụ (gồm `KHONG`) và CDNN đang hoạt động; mã không phân biệt hoa/thường nhận; tên/mã ẩn/xóa/sai loại/trống khi bắt buộc → lỗi dòng; phát hiện trùng hoạt động với giá trị lookup; test nhập cũ xanh.
+- [ ] QH-B04 — Cấp bậc chức vụ & mục hệ thống "Không"
   Phụ thuộc: QH-B01 | Agent: coder | File: `backend/src/lib/code-list.ts`, `backend/src/modules/lookups/{routes,specs,entity}.ts`, `backend/src/modules/departments/entity.ts`, `backend/tests/lookups-rank.test.ts` | Ước lượng: S
-  Xong khi: test QH-US1; test cũ của lookups xanh; impact xóa chức vụ/khoa phòng có số mục quy hoạch.
-- [ ] QH-B03 — Thư viện tệp
+  Xong khi: test QH-US1 (gồm `KHONG`: cấp → 400, ẩn → 409, xóa → 409, đổi tên 200; `isSystem` trong GET); impact chức vụ/khoa có số mục quy hoạch.
+- [ ] QH-B05 — Chuyển đổi Quá trình công tác + lệnh dry-run + trạng thái
+  Phụ thuộc: QH-B02, QH-B04 | Agent: coder | File: `backend/src/conversions/qtct-chuc-vu.ts`, `backend/src/server.ts`, `backend/src/cli.ts`, `backend/src/modules/planning/routes.ts` (`GET /planning/conversions`), `backend/tests/qtct-conversion.test.ts` | Ước lượng: L
+  Xong khi: test QH-US3 phần chuyển đổi (4 dòng mẫu, bản ghi đã xóa mềm cũng chuyển, key trùng → hậu tố, `NOT_NEEDED`/`SKIPPED`/`FAILED` + ROLLBACK, chạy lại không đổi gì, `search_text`/chỉ mục đúng, nguồn EXPERIENCE được đặt, audit); dry-run không ghi; 30.000 dòng ≤ 15 s.
+- [ ] QH-B06 — Thư viện tệp
   Phụ thuộc: QH-B01 | Agent: coder | File: `backend/src/lib/files.ts`, `backend/src/modules/library/{routes,service,entity}.ts`, `backend/src/app.ts`, `backend/tests/library.test.ts` | Ước lượng: M
-  Xong khi: test QH-US2 đầy đủ (trùng SHA-256, path traversal trong tên, chữ ký, cỡ, 404/401, xóa 409/xóa mềm/khôi phục, không bị job dọn, có trong sao lưu).
-- [ ] QH-B04 — Nguồn tiêu chí (gồm nguồn kinh nghiệm) & chặn xóa nguồn
-  Phụ thuộc: QH-B01 | Agent: coder | File: `backend/src/modules/planning/{criteria,routes}.ts`, `backend/src/modules/functions/entity.ts`, `backend/tests/criteria-sources.test.ts` | Ước lượng: M
-  Xong khi: GET trả 4 nguồn kèm tên chức năng/trường/mục + bậc + `fieldMap`; PUT hợp lệ 200 + audit; mọi lỗi 400 ở QH-US3 (sai kiểu trường, trường khác chức năng, mục loại sai danh mục); USER PUT 403; xóa chức năng/trường là nguồn (cả 4 loại, kể cả `tu_ngay`/`chuc_vu`) → 409.
-- [ ] QH-B05 — Nhận diện chức vụ: matcher, tên gọi khác, danh sách chưa nhận diện
-  Phụ thuộc: QH-B02, QH-B04 | Agent: coder | File: `backend/src/modules/planning/{position-matcher,aliases,unmatched}.ts`, `backend/src/modules/planning/routes.ts`, `backend/src/modules/lookups/routes.ts`, `backend/tests/{position-matcher,position-aliases,unmatched}.test.ts` | Ước lượng: M
-  Xong khi: test đơn vị matcher (dấu, hoa/thường, khoảng trắng, mã, alias, trùng nhiều chức vụ, chức vụ ẩn vẫn khớp, chức vụ xóa không khớp); test QH-US5 (alias 201/409/400/403, xóa 2 bước, danh sách `view=text|row`, bỏ dòng trống, 409 chưa cấu hình); 30.000 dòng → danh sách ≤ 1 s.
-- [ ] QH-B06 — Tiêu chuẩn chức vụ
-  Phụ thuộc: QH-B02, QH-B04 | Agent: coder | File: `backend/src/modules/position-standards/{routes,service,schemas}.ts`, `backend/src/app.ts`, `backend/tests/position-standards.test.ts` | Ước lượng: S
-  Xong khi: test QH-US3 phần tiêu chuẩn (200, 409 chưa có cấp, 400 từng quy tắc, 403, audit); GET danh sách mọi chức vụ có cấp kèm cờ đã khai báo.
-- [ ] QH-B07 — Quy hoạch: CRUD, tối đa 3, danh sách toàn bộ
-  Phụ thuộc: QH-B02, QH-B03 | Agent: coder | File: `backend/src/modules/planning/{entries-routes,entries-service,entity,schemas}.ts`, `backend/src/app.ts`, `backend/tests/planning-entries.test.ts` | Ước lượng: M
-  Xong khi: test QH-US4 đầy đủ (gồm đồng thời, khôi phục 409, xóa không xóa tệp); `GET /planning-entries` lọc + phân trang + `staffCode`; cổng ghi đóng → 503.
-- [ ] QH-B08 — Thuật toán & API rà soát
-  Phụ thuộc: QH-B05, QH-B06, QH-B07 | Agent: coder | File: `backend/src/modules/appointment/{review,loader,routes}.ts`, `backend/src/db/dialect.ts` (nếu cần), `backend/src/app.ts`, `backend/tests/appointment-review.test.ts` | Ước lượng: L
-  Xong khi: test hàm thuần mọi nhánh 4.2 (gộp chồng lấn, `den_ngay` trống, loại Nghỉ việc, dòng sai ngày, chưa nhận diện → NO_DATA không phải FAIL, PASS kèm cảnh báo, `curHeld` có/không ngày, r' có khoảng trống, chức vụ thấp nhất, nguồn hỏng); test API bộ A–M ở QH-US6; 400/404/409/401; `standardConfigured=false`.
-- [ ] QH-B09 — Xuất Excel kết quả rà soát
-  Phụ thuộc: QH-B08 | Agent: coder | File: `backend/src/modules/appointment/{export,routes}.ts`, `backend/tests/appointment-export.test.ts` | Ước lượng: S
-  Xong khi: đúng tên tệp, 2 sheet, cột theo QH-US6 (lý do kinh nghiệm có số dòng chưa nhận diện), chống công thức, rỗng chỉ có tiêu đề.
-- [ ] QH-B10 — Dữ liệu mẫu & đo hiệu năng
-  Phụ thuộc: QH-B09 | Agent: coder | File: `backend/src/db/seed/{demo,large}.ts`, `backend/tests/perf/planning-review.ts` | Ước lượng: S
-  Xong khi: `seed:demo` có ~20 mục quy hoạch, tiêu chuẩn mẫu, dòng Quá trình công tác có chức vụ (cả khớp và chưa khớp); `seed:large` ~6.000 mục, ~30.000 dòng Quá trình công tác; rà soát p95 ≤ 500 ms (30 phiên autocannon), xuất ≤ 3 s; `npm test -w backend` xanh.
+  Xong khi: test QH-US4 đầy đủ (trùng SHA-256, path traversal trong tên, chữ ký, cỡ, 404/401, xóa 409/xóa mềm/khôi phục, không bị job dọn, có trong sao lưu).
+- [ ] QH-B07 — Nguồn tiêu chí (gồm kinh nghiệm) & chặn xóa nguồn
+  Phụ thuộc: QH-B02 | Agent: coder | File: `backend/src/modules/planning/{criteria,routes}.ts`, `backend/src/modules/functions/entity.ts`, `backend/tests/criteria-sources.test.ts` | Ước lượng: M
+  Xong khi: test QH-US5 phần nguồn (`position` phải `lookup` POSITION; các lỗi 400; xóa nguồn 409; USER 403; audit).
+- [ ] QH-B08 — Danh sách dòng chờ & gán hàng loạt
+  Phụ thuộc: QH-B05 | Agent: coder | File: `backend/src/modules/planning/{pending,routes}.ts`, `backend/tests/work-history-pending.test.ts` | Ước lượng: M
+  Xong khi: test QH-US3 phần chuẩn hóa (`view=text|row`, 409 lệch `expectedCount`, 400 chức vụ ẩn, 403, 503 khi cổng đóng, `version` + 1, audit từng bản ghi, chuỗi biến khỏi danh sách).
+- [ ] QH-B09 — Tiêu chuẩn chức vụ
+  Phụ thuộc: QH-B04, QH-B07 | Agent: coder | File: `backend/src/modules/position-standards/{routes,service,schemas}.ts`, `backend/src/app.ts`, `backend/tests/position-standards.test.ts` | Ước lượng: S
+  Xong khi: test QH-US5 phần tiêu chuẩn; GET danh sách mọi chức vụ có cấp kèm cờ đã khai báo.
+- [ ] QH-B10 — Quy hoạch: CRUD, tối đa 3, danh sách
+  Phụ thuộc: QH-B04, QH-B06 | Agent: coder | File: `backend/src/modules/planning/{entries-routes,entries-service,entity,schemas}.ts`, `backend/src/app.ts`, `backend/tests/planning-entries.test.ts` | Ước lượng: M
+  Xong khi: test QH-US6 đầy đủ (gồm "Không" → 400, đồng thời, khôi phục 409); `GET /planning-entries` lọc + phân trang + `staffCode`.
+- [ ] QH-B11 — Thuật toán & API rà soát
+  Phụ thuộc: QH-B05, QH-B09, QH-B10 | Agent: coder | File: `backend/src/modules/appointment/{review,loader,routes}.ts`, `backend/src/app.ts`, `backend/tests/appointment-review.test.ts` | Ước lượng: L
+  Xong khi: test hàm thuần mọi nhánh 4.3 (r' bỏ qua "Không"/chức vụ không cấp, dòng chờ → NO_DATA không phải FAIL, PASS kèm cảnh báo, gộp chồng lấn, loại Nghỉ việc, sai ngày, `curHeld`); test API bộ A–N; 400/404/409/401.
+- [ ] QH-B12 — Xuất Excel rà soát
+  Phụ thuộc: QH-B11 | Agent: coder | File: `backend/src/modules/appointment/{export,routes}.ts`, `backend/tests/appointment-export.test.ts` | Ước lượng: S
+  Xong khi: tên tệp, 2 sheet, cột theo QH-US7, chống công thức, rỗng chỉ tiêu đề.
+- [ ] QH-B13 — Dữ liệu mẫu & đo hiệu năng
+  Phụ thuộc: QH-B08, QH-B12 | Agent: coder | File: `backend/src/db/seed/{demo,large,sample-data}.ts`, `backend/tests/perf/planning-review.ts` | Ước lượng: S
+  Xong khi: `seed:demo` có quy hoạch, tiêu chuẩn, QTCT có chức vụ/chức danh; `seed:large` ~6.000 mục, ~30.000 dòng QTCT; rà soát p95 ≤ 500 ms, xuất ≤ 3 s; `npm test -w backend` xanh.
 
-### 6.2 [UI-DESIGN] (ui-ux-designer → mục mới "Quy hoạch – Bổ nhiệm" trong `docs/UI-SPEC.md`)
-- [ ] QH-U01 — Cấp bậc + tên gọi khác trong Danh mục chức vụ; Tiêu chuẩn chức vụ; Nguồn tiêu chí (gồm nguồn kinh nghiệm) (ADMIN)
+### 6.2 [UI-DESIGN] (ui-ux-designer → mục mới trong `docs/UI-SPEC.md`)
+- [ ] QH-U01 — Kiểu trường "Danh mục hệ thống" & Danh mục chức vụ
+  Phụ thuộc: — | Agent: ui-ux-designer | File: `docs/UI-SPEC.md` | Ước lượng: S
+  Xong khi: FieldModal có kiểu "Danh mục hệ thống" + chọn loại danh mục; quy tắc hiển thị/nhập/lọc trong mục 8.5 (Combobox, "(đã ẩn)"); cột "Cấp bậc" (chỉ nhóm Chức vụ), chip "Mục hệ thống" và nút bị khóa cho `KHONG`; trạng thái chuyển đổi ở `/admin/system`.
+- [ ] QH-U02 — Tiêu chuẩn chức vụ & Nguồn tiêu chí (ADMIN)
+  Phụ thuộc: — | Agent: ui-ux-designer | File: `docs/UI-SPEC.md` | Ước lượng: S
+  Xong khi: `/admin/position-standards` (bảng theo cấp, panel 4 tiêu chí, 3 radio chứng chỉ + chọn nhiều/chọn 1); tab "Nguồn tiêu chí" (3 nguồn danh mục + xếp bậc; nguồn kinh nghiệm 4 combobox lọc theo kiểu + chọn nhiều loại bị loại); microcopy 400/409.
+- [ ] QH-U03 — Thư viện, LibraryPicker, tab "Quy hoạch", trang `/planning`
   Phụ thuộc: — | Agent: ui-ux-designer | File: `docs/UI-SPEC.md` | Ước lượng: M
-  Xong khi: wireframe + trạng thái cho cột "Cấp bậc" và danh sách "Tên gọi khác" trong modal chức vụ (chỉ nhóm Chức vụ); `/admin/position-standards` (bảng theo cấp, panel 4 tiêu chí, 3 radio chứng chỉ); tab "Nguồn tiêu chí": 3 nguồn danh mục + xếp bậc, nguồn kinh nghiệm (chọn chức năng, 4 combobox trường lọc theo kiểu, chọn nhiều loại bị loại); microcopy 400/409.
-- [ ] QH-U02 — Thư viện tệp, LibraryPicker, tab "Quy hoạch" trên hồ sơ, trang `/planning`
+  Xong khi: LibraryPicker 2 tab ("Chọn từ thư viện" mặc định, "Tải tệp mới") + thông báo trùng; trang `/library`; tab hồ sơ "Quy hoạch" gồm chức vụ hiện tại (chỉ đọc) + bảng quy hoạch (đếm "2/3", nút Thêm tắt khi đủ kèm giải thích) + modal mục quy hoạch; trang `/planning` (lọc, thêm theo Mã CBVC); xóa 2 bước cho ADMIN; trạng thái rỗng/lỗi/tải.
+- [ ] QH-U04 — Rà soát, "Chuẩn hóa chức vụ cũ", nhóm menu
   Phụ thuộc: — | Agent: ui-ux-designer | File: `docs/UI-SPEC.md` | Ước lượng: M
-  Xong khi: LibraryPicker 2 tab ("Chọn từ thư viện" mặc định, "Tải tệp mới"), thông báo trùng; trang `/library`; tab hồ sơ gồm chức vụ hiện tại (chỉ đọc) + bảng quy hoạch (đếm "2/3", nút Thêm tắt khi đủ kèm giải thích) + modal mục; trang `/planning` (lọc, thêm theo Mã CBVC); xóa 2 bước ADMIN.
-- [ ] QH-U03 — Rà soát, "Chức vụ chưa nhận diện", nhóm menu
-  Phụ thuộc: — | Agent: ui-ux-designer | File: `docs/UI-SPEC.md` | Ước lượng: M
-  Xong khi: sidebar "QUY HOẠCH – BỔ NHIỆM" (Quy hoạch, Rà soát tiêu chuẩn, Chức vụ chưa nhận diện, Thư viện tệp) + chỗ chừa nhánh 2; `/appointment/review`: chọn chức vụ (hiện cấp) + khoa/phòng, 2 ô tùy chọn, "Rà soát", "Xuất Excel", banner cảnh báo "N dòng Quá trình công tác chưa nhận diện" có link; tab 1 hai nhóm có số lượng; tab 2 cột từng tiêu chí (biểu tượng + chữ, không chỉ màu) + lý do; `/planning/unmatched`: chế độ "Theo tên gọi" (chuỗi, số dòng, số người; ADMIN có nút "Gán vào chức vụ…" tạo tên gọi khác) và "Theo dòng" (Mã CBVC, họ tên, chức vụ ghi, từ/đến ngày, lý do, link mở tab Quá trình công tác của hồ sơ).
+  Xong khi: sidebar "QUY HOẠCH – BỔ NHIỆM" (Quy hoạch, Rà soát tiêu chuẩn, Thư viện tệp, "Chuẩn hóa chức vụ cũ" có số dòng chờ, ẩn khi 0) + chỗ chừa nhánh 2; `/appointment/review`: chọn chức vụ (hiện cấp) + khoa/phòng, 2 ô tùy chọn, "Rà soát", "Xuất Excel", banner "N dòng Quá trình công tác chưa chọn chức vụ"; tab 1 hai nhóm có số lượng; tab 2 cột từng tiêu chí (biểu tượng + chữ, không chỉ màu) + lý do; cảnh báo chưa khai báo tiêu chuẩn; `/planning/pending`: chế độ "Theo ghi cũ" (chuỗi, số dòng, số người, ADMIN "Gán chức vụ…" có hộp xác nhận nêu số dòng) và "Theo dòng" (link mở tab Quá trình công tác trên hồ sơ).
 
 ### 6.3 [FRONTEND]
 - [ ] QH-F01 — API client, kiểu, route, nhóm menu
-  Phụ thuộc: QH-U03, QH-B01 | Agent: coder | File: `frontend/src/api/{library,planning,positionStandards,appointment}.ts`, `frontend/src/router.tsx`, `frontend/src/components/layout/Sidebar.tsx` | Ước lượng: S
-  Xong khi: route `/planning`, `/planning/unmatched`, `/appointment/review`, `/library`, `/admin/position-standards` (guard ADMIN) mở được trang khung; test sidebar USER thấy nhóm mới, không thấy mục ADMIN.
-- [ ] QH-F02 — Cấp bậc & tên gọi khác trong Danh mục chức vụ
-  Phụ thuộc: QH-U01, QH-B05 | Agent: coder | File: `frontend/src/pages/admin/lookups/{LookupsPage,ItemModal}.tsx`, `frontend/src/api/lookupAdmin.ts`, `frontend/src/pages/admin/lookups/lookups.test.tsx` | Ước lượng: S
-  Xong khi: cột/ô "Cấp bậc" và danh sách thêm/xóa (2 bước) tên gọi khác chỉ ở nhóm Chức vụ; lỗi 400/409 hiện dưới ô; nhóm khác không đổi.
-- [ ] QH-F03 — Trang Thư viện & LibraryPicker
-  Phụ thuộc: QH-U02, QH-B03, QH-F01 | Agent: coder | File: `frontend/src/components/ui/LibraryPicker.tsx`, `frontend/src/pages/library/LibraryPage.tsx`, test kèm | Ước lượng: M
-  Xong khi: tìm không dấu, chọn tệp có sẵn trả `libraryFileId`; tải mới → chọn luôn; trùng → thông báo + chọn tệp cũ; kiểm tra loại/cỡ phía client; ADMIN đổi tên/xóa 2 bước.
-- [ ] QH-F04 — Tab "Quy hoạch" trên hồ sơ
-  Phụ thuộc: QH-U02, QH-B07, QH-F03 | Agent: coder | File: `frontend/src/pages/employees/{Edit,View}.tsx`, mới `frontend/src/pages/employees/planning/{PlanningTab,PlanningEntryModal}.tsx`, test kèm | Ước lượng: M
-  Xong khi: thêm/sửa mục, nút Thêm tắt khi 3/3; lỗi 409/400 đúng chỗ; xung đột version dùng `VersionConflictDialog`; trang xem chỉ đọc; mở tệp library qua link tải.
-- [ ] QH-F05 — Trang danh sách Quy hoạch `/planning`
-  Phụ thuộc: QH-F04 | Agent: coder | File: `frontend/src/pages/planning/PlanningListPage.tsx`, test kèm | Ước lượng: S
+  Phụ thuộc: QH-U04, QH-B01 | Agent: coder | File: `frontend/src/api/{library,planning,positionStandards,appointment}.ts`, `frontend/src/router.tsx`, `frontend/src/components/layout/Sidebar.tsx` | Ước lượng: S
+  Xong khi: route `/planning`, `/planning/pending`, `/appointment/review`, `/library`, `/admin/position-standards` (guard ADMIN) mở được trang khung; test sidebar theo vai trò.
+- [ ] QH-F02 — Trường `lookup` trong bộ dựng động & thiết kế chức năng
+  Phụ thuộc: QH-U01, QH-B02 | Agent: coder | File: `frontend/src/features/dynamic/{FieldInput,FieldDisplay,buildZod,FunctionFilter,RecordFormModal}.tsx`, `frontend/src/api/functions.ts`, `frontend/src/pages/admin/functions/{FieldModal,PreviewTab}.tsx`, `frontend/src/pages/stats/StatsPage.tsx`, test kèm | Ước lượng: M
+  Xong khi: tạo trường lookup trên giao diện; tab QTCT chọn chức vụ (bắt buộc) và chức danh bằng Combobox, mục ẩn hiện "(đã ẩn)"; lọc + thống kê theo trường lookup; test động cũ xanh.
+- [ ] QH-F03 — Cấp bậc & mục "Không" trong Danh mục; trạng thái chuyển đổi
+  Phụ thuộc: QH-U01, QH-B04, QH-B05 | Agent: coder | File: `frontend/src/pages/admin/lookups/{LookupsPage,ItemModal}.tsx`, `frontend/src/api/lookupAdmin.ts`, `frontend/src/pages/admin/system/SystemPage.tsx`, test kèm | Ước lượng: S
+  Xong khi: cột/ô Cấp bậc chỉ ở Chức vụ; `KHONG` khóa xóa/ẩn/cấp; `/admin/system` hiện `DONE/SKIPPED/FAILED` + số dòng chờ.
+- [ ] QH-F04 — Thư viện & LibraryPicker
+  Phụ thuộc: QH-U03, QH-B06, QH-F01 | Agent: coder | File: `frontend/src/components/ui/LibraryPicker.tsx`, `frontend/src/pages/library/LibraryPage.tsx`, test kèm | Ước lượng: M
+  Xong khi: tìm không dấu, chọn tệp có sẵn trả `libraryFileId`; tải tệp mới → chọn luôn; trùng → thông báo + chọn tệp cũ; kiểm tra loại/cỡ phía client; ADMIN đổi tên/xóa 2 bước.
+- [ ] QH-F05 — Tab "Quy hoạch" trên hồ sơ
+  Phụ thuộc: QH-U03, QH-B10, QH-F04 | Agent: coder | File: `frontend/src/pages/employees/{Edit,View}.tsx`, mới `frontend/src/pages/employees/planning/{PlanningTab,PlanningEntryModal}.tsx`, test kèm | Ước lượng: M
+  Xong khi: thêm/sửa mục, khóa khi 3/3, combobox chức vụ chỉ chức vụ có cấp, lỗi 400/409 đúng chỗ, `VersionConflictDialog`, trang xem chỉ đọc, mở tệp library qua link tải.
+- [ ] QH-F06 — Trang `/planning`
+  Phụ thuộc: QH-F05 | Agent: coder | File: `frontend/src/pages/planning/PlanningListPage.tsx`, test kèm | Ước lượng: S
   Xong khi: lọc đơn vị/khoa/chức vụ/còn hiệu lực, phân trang, thêm theo Mã CBVC (dùng lại modal), bộ lọc trên URL; rỗng/lỗi theo mẫu.
-- [ ] QH-F06 — Tiêu chuẩn chức vụ & Nguồn tiêu chí (ADMIN)
-  Phụ thuộc: QH-U01, QH-B04, QH-B06, QH-F01 | Agent: coder | File: `frontend/src/pages/admin/position-standards/{PositionStandardsPage,StandardForm,CriteriaSourcesTab,ExperienceSourceForm}.tsx`, test kèm | Ước lượng: M
-  Xong khi: khai báo đủ 4 tiêu chí; radio chứng chỉ đúng kiểu chọn; mục chưa xếp bậc không chọn được; nguồn kinh nghiệm chỉ cho chọn trường đúng kiểu (date/text/catalog); lưu 200 có toast; USER → `/403`.
-- [ ] QH-F07 — Trang Rà soát tiêu chuẩn quy hoạch
-  Phụ thuộc: QH-U03, QH-B09, QH-F01 | Agent: coder | File: `frontend/src/pages/appointment/{ReviewPage,ReviewTable,CriteriaCell}.tsx`, test kèm | Ước lượng: M
-  Xong khi: 2 tab đúng dữ liệu mock A–M; tham số trên URL; banner cảnh báo dòng chưa nhận diện có link `/planning/unmatched`; xuất Excel; cảnh báo `standardConfigured=false`; rỗng/lỗi mạng có thử lại; Mã CBVC mở hồ sơ.
-- [ ] QH-F08 — Trang "Chức vụ chưa nhận diện"
-  Phụ thuộc: QH-U03, QH-B05, QH-F02 | Agent: coder | File: `frontend/src/pages/planning/UnmatchedPage.tsx`, test kèm | Ước lượng: S
-  Xong khi: 2 chế độ xem, tìm, phân trang, tham số URL; ADMIN "Gán vào chức vụ…" → tạo alias → chuỗi biến khỏi danh sách sau khi tải lại; USER không thấy nút gán; link mở hồ sơ; 409 chưa cấu hình nguồn → hướng dẫn liên hệ ADMIN.
-- [ ] QH-F09 — Hướng dẫn ADMIN, E2E smoke, kiểm thử cuối
-  Phụ thuộc: QH-F05, QH-F06, QH-F07, QH-F08, QH-B10 | Agent: coder | File: `docs/ADMIN-GUIDE.md`, `frontend/e2e/planning.spec.ts` | Ước lượng: S
-  Xong khi: ADMIN-GUIDE có mục cấp bậc, tên gọi khác, tiêu chuẩn, nguồn tiêu chí/kinh nghiệm, cách ghi "Chức vụ" trong Quá trình công tác để được nhận diện, thư viện, quy hoạch, rà soát; E2E: ADMIN đặt cấp + tiêu chuẩn → USER thêm Quá trình công tác + quy hoạch kèm tệp library → rà soát thấy đúng tab; `npm test` 2 workspace + ESLint sạch.
+- [ ] QH-F07 — Tiêu chuẩn chức vụ & Nguồn tiêu chí
+  Phụ thuộc: QH-U02, QH-B07, QH-B09, QH-F01 | Agent: coder | File: `frontend/src/pages/admin/position-standards/{PositionStandardsPage,StandardForm,CriteriaSourcesTab,ExperienceSourceForm}.tsx`, test kèm | Ước lượng: M
+  Xong khi: khai báo 4 tiêu chí; radio chứng chỉ đúng kiểu chọn; mục chưa xếp bậc không chọn được; nguồn kinh nghiệm chỉ cho chọn trường đúng kiểu (date / lookup POSITION / catalog); USER → `/403`.
+- [ ] QH-F08 — Trang Rà soát
+  Phụ thuộc: QH-U04, QH-B12, QH-F01 | Agent: coder | File: `frontend/src/pages/appointment/{ReviewPage,ReviewTable,CriteriaCell}.tsx`, test kèm | Ước lượng: M
+  Xong khi: 2 tab đúng mock A–N; tham số URL; banner dòng chờ có link `/planning/pending`; xuất Excel; cảnh báo chưa có tiêu chuẩn; rỗng/lỗi có thử lại; Mã CBVC mở hồ sơ.
+- [ ] QH-F09 — Trang "Chuẩn hóa chức vụ cũ"
+  Phụ thuộc: QH-U04, QH-B08, QH-F01 | Agent: coder | File: `frontend/src/pages/planning/PendingWorkHistoryPage.tsx`, test kèm | Ước lượng: S
+  Xong khi: 2 chế độ xem, tìm, phân trang; ADMIN gán hàng loạt (xác nhận nêu số dòng; 409 → tải lại + thông báo); USER chỉ xem; khi 0 dòng hiện "Đã chuẩn hóa xong" + gợi ý ADMIN xóa trường "Chức vụ (ghi cũ)".
+- [ ] QH-F10 — Hướng dẫn ADMIN, E2E, kiểm thử cuối
+  Phụ thuộc: QH-F02, QH-F03, QH-F06, QH-F07, QH-F08, QH-F09, QH-B03, QH-B13 | Agent: coder | File: `docs/ADMIN-GUIDE.md`, `frontend/e2e/planning.spec.ts` | Ước lượng: S
+  Xong khi: ADMIN-GUIDE có: kiểu trường "Danh mục hệ thống", mục "Không", chuyển đổi QTCT (dry-run trước nâng cấp, đọc trạng thái, chuẩn hóa, xóa trường ghi cũ), nhập Excel QTCT bằng mã chức vụ/chức danh, cấp bậc, tiêu chuẩn, nguồn, thư viện, quy hoạch, rà soát; E2E: ADMIN đặt cấp + tiêu chuẩn → USER thêm QTCT (chọn chức vụ) + quy hoạch kèm tệp → rà soát đúng tab; `npm test` 2 workspace + ESLint sạch.
 
 ### 6.4 Thứ tự & phụ thuộc
-QH-B01 → (QH-B02, QH-B03, QH-B04 song song) → QH-B05, QH-B06, QH-B07 → QH-B08 → QH-B09 → QH-B10. QH-U01–U03 song song backend. Frontend: QH-F01 → QH-F02, QH-F03 → QH-F04 → QH-F05; QH-F06; QH-F07; QH-F08 → QH-F09. Không có phụ thuộc vòng.
+QH-B01 → (QH-B02, QH-B04, QH-B06) → (QH-B03, QH-B07, QH-B05) → (QH-B08, QH-B09, QH-B10) → QH-B11 → QH-B12 → QH-B13. QH-U01–U04 song song backend. Frontend: QH-F01 → (QH-F02, QH-F03, QH-F04, QH-F07, QH-F09); QH-F04 → QH-F05 → QH-F06; QH-F08; tất cả → QH-F10. **Phát hành:** QH-B05 (chuyển đổi) chỉ đưa vào bản cài khi QH-B02, QH-B03, QH-F02 xong — nếu không, người dùng sẽ thấy trường kiểu mới mà form/nhập Excel chưa hỗ trợ. Không có phụ thuộc vòng.
 
 ### 6.5 Ánh xạ story → task
-QH-US1: B01, B02, U01, F02 · QH-US2: B03, U02, F03 · QH-US3: B04, B06, U01, F06 · QH-US4: B01, B07, U02, F04, F05 · QH-US5: B05, U01, U03, F02, F08 · QH-US6: B08, B09, B10, U03, F07, F09.
+QH-US1: B01, B04, U01, F03 · QH-US2: B01, B02, B03, U01, F02 · QH-US3: B05, B08, U01, U04, F03, F09 · QH-US4: B06, U03, F04 · QH-US5: B07, B09, U02, F07 · QH-US6: B10, U03, F05, F06 · QH-US7: B11, B12, B13, U04, F08, F10.
 
 ---
 
 ## 7. Test chính (tester ghi `docs/REVIEW.md`)
-1. Tối đa 3: tuần tự, đồng thời, khôi phục từ thùng rác khi đủ 3.
-2. Rà soát: ma trận 4 tiêu chí × 4 trạng thái; bộ A–M; người ở cả 2 nhóm; LEFT/hết nhiệm kỳ với 2 cờ; "Chưa đủ dữ liệu" không gộp vào "Không đạt".
-3. Nhận diện chức vụ: biến thể dấu/hoa/khoảng trắng/mã; alias; trùng nhiều chức vụ; chuỗi trống bị bỏ qua; thêm alias có hiệu lực ngay; alias trùng → 409.
-4. Kinh nghiệm: chồng lấn, `den_ngay` trống, loại Nghỉ việc, sai ngày, r' có khoảng trống, chức vụ thấp nhất, chỉ có chức vụ hiện tại (0 năm → PASS, > 0 năm → NO_DATA); ADMIN đổi ánh xạ trường → kết quả đổi theo.
-5. Library: trùng SHA-256, path traversal, sai chữ ký, > 10 MB, chặn xóa khi đang dùng, không bị job dọn, có trong sao lưu.
-6. Phân quyền: USER 403 trên API cấu hình/alias/xóa; 401; thiếu CSRF 403; cổng ghi đóng → 503.
-7. Toàn vẹn: xóa chức năng/trường nguồn → 409; ẩn chức vụ/khoa → mục cũ vẫn hiện tên; audit đủ CREATE/UPDATE/DELETE/RESTORE.
-8. Hiệu năng theo Đ9; hồi quy test cũ (lookups, chức năng động, nhập Excel, sao lưu/khôi phục).
+1. Kiểu `lookup`: tạo trường, validate (sai loại, ẩn/xóa, giữ nguyên), tìm, lọc, thống kê, xuất, impact khi xóa mục; nhập Excel bằng mã (hoa/thường, tên → lỗi, bắt buộc trống).
+2. Chuyển đổi: 4 dòng mẫu + G10; bản ghi đã xóa mềm; key trùng; `NOT_NEEDED`/`SKIPPED`/`FAILED` + ROLLBACK; idempotent; FK sau dựng lại `function_fields`; sao lưu trước nâng cấp tồn tại; dry-run không ghi.
+3. Gán hàng loạt: lệch số 409, audit/version, quyền, cổng ghi.
+4. Mục "Không": không xóa/ẩn/gán cấp; không chọn làm chức vụ quy hoạch; không tính r' và kinh nghiệm.
+5. Tối đa 3: tuần tự, đồng thời, khôi phục.
+6. Rà soát: ma trận 4 tiêu chí × 4 trạng thái; bộ A–N; dòng chờ → NO_DATA không phải FAIL; LEFT/hết nhiệm kỳ.
+7. Library: trùng SHA-256, path traversal, chữ ký, cỡ, chặn xóa khi dùng, sao lưu, job dọn.
+8. Phân quyền 401/403, CSRF, cổng ghi 503; hồi quy toàn bộ test cũ (chức năng động, nhập Excel, sao lưu/khôi phục); hiệu năng Đ9.
 
 ## 8. Rủi ro
 | Rủi ro | Ảnh hưởng | Giảm thiểu |
 |--------|-----------|-----------|
-| `chuc_vu` văn bản tự do ghi rất đa dạng | Nhiều người "Chưa đủ dữ liệu" ở tiêu chí kinh nghiệm | Alias do ADMIN khai báo; trang "Chức vụ chưa nhận diện" nhóm theo chuỗi để xử lý hàng loạt; alias mặc định phổ biến; hướng dẫn ghi chuẩn trong ADMIN-GUIDE; đề xuất 4.3. |
-| Alias khai báo sai | Tính kinh nghiệm sai mà không cảnh báo | Alias có audit; xem được chuỗi → chức vụ trong modal chức vụ; xóa alias 2 bước. |
-| Dòng Quá trình công tác thiếu/sai ngày, ghi "Nghỉ việc" nhưng là loại khác | Thiếu/thừa kinh nghiệm | Đếm dòng sai ngày vào cảnh báo; loại bị loại cấu hình được (G1, G6). |
-| ADMIN đổi/xóa chức năng, trường nguồn | Tiêu chí sai/mất | Chặn xóa (409); ánh xạ trường cấu hình được; nguồn hỏng → `NO_DATA`. |
-| Dữ liệu LLCT/chứng chỉ chưa nhập | Đa số "Chưa đủ dữ liệu" | Trạng thái riêng + lý do; dùng nhập Excel chức năng động có sẵn. |
-| Người dùng mong thả tệp thẳng vào thư mục library | Không thấy tệp | Nêu ở 1.3 và ADMIN-GUIDE; quét thư mục để giai đoạn sau. |
-| Khôi phục DB không kéo theo tệp library mới hơn | Tệp mất/thừa | Sao lưu đã chép `uploads`; tệp mất → 404 "Tệp không còn trên máy chủ". |
-| Đọc JSON `data` khi rà soát/đối soát | Chậm, khó chuyển PostgreSQL | Nạp theo lô, xử lý trong bộ nhớ, đo ở QH-B05/B10; hàm đặc thù trong `dialect.ts`. |
-| Migration trên DB đang chạy | Lỗi nâng cấp | Sao lưu trước migrate (`migrate-safely.ts`); test migrate DB có dữ liệu. |
+| Dựng lại bảng `function_fields` trong SQLite | Mất FK/index, hỏng DB khi nâng cấp | Sao lưu tự động trước migrate (`migrate-safely.ts`); `defer_foreign_keys` + `foreign_key_check` trong test; test trên bản sao DB `seed:large`. |
+| Nhiều dòng cũ không khớp | Rà soát nhiều "Chưa đủ dữ liệu" | Dry-run trước nâng cấp; tên gọi phổ biến G10; gán hàng loạt theo chuỗi; không gán "Không" (tránh FAIL sai). |
+| ADMIN đã sửa/xóa trường `chuc_vu` | Chuyển đổi bị bỏ qua | Trạng thái `SKIPPED` + lý do ở `/admin/system`; hướng dẫn tạo trường lookup và cấu hình nguồn thủ công. |
+| Tệp Excel QTCT cũ (chức vụ ghi chữ) | Lỗi dòng khi nhập | Thông báo trong ADMIN-GUIDE; tải biểu mẫu mới; sheet "Danh mục" có mã. |
+| Phát hành chuyển đổi trước khi frontend hỗ trợ `lookup` | Form QTCT lỗi | Ràng buộc phát hành ở 6.4. |
+| Gán hàng loạt sai chức vụ | Dữ liệu sai hàng loạt | Hộp xác nhận nêu số dòng; audit từng bản ghi; `chuc_vu_ghi_cu` vẫn giữ để đối chiếu và sửa lại. |
+| Dữ liệu LLCT/chứng chỉ chưa nhập | Nhiều "Chưa đủ dữ liệu" | Lý do rõ; nhập Excel chức năng động có sẵn. |
+| Đọc JSON `data` khi rà soát/impact | Chậm, khó chuyển PostgreSQL | Nạp theo lô; hàm đặc thù trong `dialect.ts`; đo ở QH-B13. |
+| Khôi phục DB không kéo theo tệp library mới hơn | Tệp mất/thừa | Sao lưu đã chép `uploads`; tệp mất → 404 như hiện có. |
