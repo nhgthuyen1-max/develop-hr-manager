@@ -1,6 +1,6 @@
 import { apiFetch } from './client';
 import { downloadBlob, type DownloadedFile } from './download';
-import type { PositionStandard } from './positionStandards';
+import type { StandardGroup } from './positionStandards';
 
 export type CriterionStatus = 'PASS' | 'FAIL' | 'NO_DATA' | 'NOT_REQUIRED';
 export type OverallStatus = 'QUALIFIED' | 'NOT_QUALIFIED' | 'INSUFFICIENT_DATA';
@@ -41,7 +41,8 @@ export interface ReviewPerson {
 export interface ReviewResult {
   position: { id: number; code: string; name: string; rankLevel: number };
   department: { id: number; name: string };
-  standard: PositionStandard;
+  /** Nhóm tiêu chuẩn áp dụng cho khoa/phòng đang rà soát. */
+  standard: StandardGroup;
   standardConfigured: boolean;
   qualified: { sameDepartment: ReviewPerson[]; equivalentElsewhere: ReviewPerson[] };
   notQualified: ReviewPerson[];
