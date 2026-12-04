@@ -1713,3 +1713,144 @@ Ghi chú cuối trang: "Mục trong Thùng rác được giữ lại để khôi
 - **17.3 Trang "Nguồn dữ liệu tiêu chí"** (`/admin/criteria-sources`, chỉ ADMIN, thay tab "Nguồn tiêu chí"): tiêu đề trang h1 "Nguồn dữ liệu tiêu chí"; 3 thẻ (Trình độ chuyên môn, Lý luận chính trị, Kinh nghiệm giữ chức vụ) giữ nguyên nội dung 15.8b; dòng mô tả nói rõ chứng chỉ quản lý lấy từ chức năng cùng tên. Trang "Tiêu chuẩn chức vụ" không còn tab; link "Nguồn tiêu chí" trong banner thiếu nguồn và hộp xóa 409 đổi thành "Nguồn dữ liệu tiêu chí"/"Mở Nguồn dữ liệu tiêu chí".
 - **17.4 Sidebar (sửa 16.4).** Phân hệ 2 còn: Thêm chức vụ quy hoạch, Tiêu chuẩn chức vụ (ADMIN), Rà soát tiêu chuẩn, Chuẩn hóa chức vụ cũ (khi có dòng chờ). Phân hệ 3 (ADMIN): Chức năng, Danh mục, **Nguồn dữ liệu tiêu chí** (icon `Database`), **Thư viện tệp**, Tài khoản, Nhật ký, Thùng rác, Hệ thống. USER không thấy Thư viện tệp trong menu (route `/library` không đổi).
 
+
+---
+
+## 18. Đợt 3 (2026-12-04) — CS3-U01: 2 trình độ, chuyên ngành, nhóm khoa/phòng
+
+> Nguồn: `docs/PLAN-QUY-HOACH.md` mục 11 (CS3-US1..US3, mặc định CS3-Q1..Q8). Phục vụ CS3-F01..F04. **Mục này THAY THẾ:** khối "Trình độ chuyên môn" ở 15.8a (ô `minProItemId` đơn); dòng "Trình độ chuyên môn" trong vùng "Tiêu chuẩn áp dụng" ở 15.13; trong 16.2/17.1 chỉ đổi body PUT và URL lưu (khối Chứng chỉ giữ nguyên, nay thuộc từng nhóm); danh sách chức vụ trái ở 15.8a thêm chip nhóm. Khi mâu thuẫn, theo mục 18. Dùng lại Combobox, Checkbox, Input, Chip, Banner, Modal, `ConfirmDeleteDialog`, `VersionConflictDialog`, `UnsavedChangesGuard`, `DepartmentCombobox`, Toast; chỉ thêm 1 thành phần mới `MultiCombobox`.
+
+### 18.1 Luồng
+- ADMIN: Tiêu chuẩn chức vụ → chọn chức vụ → (nhóm mặc định) sửa tiêu chí → Lưu. Cần tiêu chuẩn riêng: [+ Thêm nhóm khoa/phòng] → đặt tên, chọn khoa/phòng → sửa tiêu chí (đã sao chép từ nhóm mặc định) → Lưu.
+- Trình độ: chọn PA1 → (tùy chọn) tick "Thêm trình độ thay thế" → chọn PA2 → chọn chuyên ngành mỗi PA → Lưu.
+- Rà soát: Rà soát tiêu chuẩn → mở "Tiêu chuẩn áp dụng" → xem "Nhóm tiêu chuẩn: …" → ADMIN bấm "Sửa tiêu chuẩn" → vào đúng nhóm.
+
+### 18.2 Panel chức vụ: nhóm khoa/phòng (`StandardGroups`, `GroupDepartmentsField`)
+
+```
+Danh sách chức vụ (trái)         Panel phải: Phó trưởng khoa  [Cấp 3]
+┌────────────────────────┐       Nhóm tiêu chuẩn
+│ Trưởng khoa  Đã khai báo│       [ Các khoa/phòng còn lại ][ Khối Cận lâm sàng (4) ][ + Thêm nhóm khoa/phòng ]
+│ Phó trưởng khoa         │        ^ tab đang chọn                                      secondary, KHÔNG phải primary
+│   Đã khai báo [+2 nhóm] │       ─────────────────────────────────────────────────────────────
+│ Điều dưỡng trưởng       │       Tên nhóm *        [ Khối Cận lâm sàng              ]  (nhóm mặc định: chỉ đọc + chú thích)
+│   Chưa khai báo         │       Khoa/phòng *      [ Chọn khoa/phòng…            ▾ ]  (MultiCombobox, chia theo đơn vị)
+└────────────────────────┘        chip: [Khoa Xét nghiệm ✕] [Khoa CĐHA ✕] [Khoa Dược (đã ẩn) ✕]
+                                  ─────────────────────────────────────────────────────────────
+                                  1. Trình độ chuyên môn  (18.3)   2. Lý luận chính trị
+                                  3. Chứng chỉ quản lý             4. Kinh nghiệm cấp liền kề   Ghi chú
+                                  [Xóa nhóm] (danger, chỉ nhóm tự đặt)      [Hủy thay đổi] [Lưu tiêu chuẩn]
+```
+
+- **Tab nhóm** dùng `Tabs` có sẵn (`role=tablist`): tab đầu luôn là "Các khoa/phòng còn lại" (mặc định, có nhãn nhỏ "Mặc định", không xóa/đổi tên), sau đó nhóm tự đặt kèm số khoa/phòng "(N)". Quá 5 tab thì cuộn ngang. Nhóm đang chọn lưu trên URL `?positionId=&groupId=` (`default` cho nhóm mặc định); `groupId` lạ → về `default` + toast "Không tìm thấy nhóm".
+- **Nhóm mặc định chưa lưu**: tab vẫn hiện, form trống, chú thích "Nhóm này áp dụng cho mọi khoa/phòng chưa thuộc nhóm nào. Chưa khai báo thì mọi tiêu chí là 'Không yêu cầu'." Nút [+ Thêm nhóm khoa/phòng] vẫn dùng được.
+- **Danh sách chức vụ trái:** "Đã khai báo" khi nhóm mặc định đã lưu; thêm chip `+N nhóm` (màu trung tính, kèm chữ) khi có nhóm tự đặt. Chức vụ chưa có nhóm mặc định mà đã có nhóm tự đặt vẫn hiện "Chưa khai báo" + chip, kèm banner vàng ở panel: "Chưa khai báo nhóm 'Các khoa/phòng còn lại', nên các khoa/phòng ngoài nhóm tự đặt chưa được xét tiêu chuẩn."
+- **Thêm nhóm:** bấm [+ Thêm nhóm khoa/phòng] → tab mới "Nhóm mới" (chưa lưu), tiêu chí **sao chép từ nhóm mặc định** (không có thì trống), focus vào "Tên nhóm". Có thay đổi chưa lưu → `UnsavedChangesGuard` hỏi trước khi đổi tab/chức vụ ("Bạn có thay đổi chưa lưu"). Tối đa 30 nhóm tự đặt: đạt 30 thì nút `disabled` + chú thích "Tối đa 30 nhóm cho mỗi chức vụ".
+- **Chọn khoa/phòng** (`MultiCombobox` bọc `DepartmentCombobox`): tìm không dấu, nhóm theo đơn vị (tiêu đề nhóm không chọn được); tick từng khoa. Khoa thuộc **nhóm khác** bị `aria-disabled` kèm chú thích "thuộc nhóm Khối Lâm sàng" (không tự chuyển, CS3-Q5). Khoa đang ẩn/đã xóa mềm **đã có** trong nhóm: chip kèm "(đã ẩn)" / "(đã xóa)", bỏ được nhưng không thêm lại được; trong danh sách chọn không hiện khoa ẩn/xóa.
+- **Xóa nhóm** (chỉ nhóm tự đặt) mở `ConfirmDeleteDialog` (nhãn nút "Xóa nhóm", danger): tiêu đề "Xóa nhóm 'Khối Cận lâm sàng'?"; nội dung "4 khoa/phòng sẽ dùng tiêu chuẩn nhóm 'Các khoa/phòng còn lại'." (nhóm 0 khoa: "Nhóm này chưa có khoa/phòng nào."). Xong → toast "Đã xóa nhóm 'Khối Cận lâm sàng'", chuyển về tab mặc định. Lệch version → `VersionConflictDialog`.
+
+**Trạng thái nhóm/panel**
+
+| Trạng thái | Hiển thị |
+|-----------|----------|
+| Đang tải | Skeleton tab + form; `aria-busy` |
+| Rỗng (chức vụ chưa có nhóm tự đặt) | Chỉ có tab mặc định + nút thêm; chú thích "Chưa có nhóm riêng. Mọi khoa/phòng dùng nhóm 'Các khoa/phòng còn lại'." |
+| Lỗi tải | `ErrorState` + [Thử lại] (như 15.8a) |
+| Thành công | Toast "Đã lưu tiêu chuẩn nhóm '<tên>' của <chức vụ>" |
+| Không quyền | USER mở `/admin/position-standards` → `/403`; cổng ghi 503 → banner + [Thử lại] (5.4); 403 → toast quyền (5.2) |
+
+**Lỗi nhóm (hiện dưới ô, icon + chữ, `aria-describedby`, `aria-invalid`)**
+
+| Phản hồi | Hiển thị |
+|----------|----------|
+| Tên trống / > 100 ký tự (400 `name`) | "Nhập tên nhóm (tối đa 100 ký tự)" |
+| Tên trùng nhóm khác (400 `name`) | "Đã có nhóm tên này trong chức vụ. Hãy đặt tên khác." |
+| Chưa chọn khoa/phòng (client, không gửi request; 400 `departmentIds`) | "Chọn ít nhất 1 khoa/phòng" |
+| Khoa đã ẩn/xóa thêm mới (400 `departmentIds`) | "Khoa/phòng không còn dùng được, hãy bỏ khỏi nhóm" (chip đó viền đỏ) |
+| **409 `DEPARTMENT_IN_OTHER_GROUP`** | Dưới ô khoa/phòng: "Khoa 'Khoa Xét nghiệm' vừa được thêm vào nhóm 'Khối Lâm sàng' (người khác vừa lưu). Hãy bỏ khoa này khỏi danh sách rồi lưu lại." Không ghi gì; giữ dữ liệu đang nhập; nạp lại danh sách nhóm để khóa khoa đó; focus về ô khoa/phòng |
+| Quá 30 nhóm (400) | Banner đỏ "Tối đa 30 nhóm cho mỗi chức vụ" |
+| Sửa/xóa nhóm mặc định (400) | Không xảy ra qua UI (ô tên chỉ đọc, ẩn nút xóa); nếu có: toast "Không thể đổi tên hoặc xóa nhóm mặc định" |
+| 404 nhóm | Toast "Nhóm không còn tồn tại", làm mới, về tab mặc định |
+| 409 `VERSION_CONFLICT` / 409 `POSITION_NO_RANK` | `VersionConflictDialog` như hiện nay / banner "Chức vụ chưa xếp cấp, hãy xếp cấp trước khi đặt tiêu chuẩn" |
+
+### 18.3 Khối "Trình độ chuyên môn" (thay 15.8a mục 1) — `ProOptions` trong `StandardForm`
+
+```
+Trình độ chuyên môn                                     (fieldset + legend)
+  Trình độ tối thiểu *         [ Thạc sĩ                      ▾ ✕]
+  Chuyên ngành                 [ Chọn chuyên ngành…           ▾ ]      (MultiCombobox)
+     [Quản lý bệnh viện ✕] [Y tế công cộng ✕]                 [Bỏ hết]
+  ☑ Thêm trình độ thay thế (chỉ cần đạt 1 trong 2)
+  ┌ Trình độ thay thế ───────────────────────────────────────────┐
+  │ Trình độ tối thiểu *      [ CKII                    ▾ ✕]     │
+  │ Chuyên ngành              [ Chọn chuyên ngành…      ▾ ]      │
+  │    [Nội khoa ✕]                                     [Bỏ hết] │
+  └──────────────────────────────────────────────────────────────┘
+  Chú thích: "Có cả hai trình độ thì chỉ cần đạt một. Chỉ có dữ liệu của một trình độ thì phải đạt trình độ đó."
+```
+
+- **Ô trình độ**: `Combobox` như cũ (chỉ mục đã xếp bậc). Nhãn "Trình độ tối thiểu" (PA1), "Trình độ thay thế – trình độ tối thiểu" (PA2). Mục đã chọn ở PA1 bị loại khỏi danh sách PA2 và ngược lại.
+- **Checkbox "Thêm trình độ thay thế…"**: `disabled` khi PA1 trống, gợi ý (`aria-describedby`, chữ phụ): "Chọn trình độ thứ nhất trước". Tick → hiện khung PA2, focus vào ô trình độ PA2. Bỏ tick → ẩn PA2 và **xóa** lựa chọn PA2 (trình độ + chuyên ngành), không hỏi lại (đã có `UnsavedChangesGuard`).
+- **Chuyên ngành** (`MultiCombobox`): tìm không dấu, mục đã chọn hiện chip có ✕, nút **[Bỏ hết]** (variant link, chỉ hiện khi có chip). Để trống = "Không yêu cầu chuyên ngành" (placeholder/chú thích dưới ô). **Khóa** (`disabled`) khi PA tương ứng chưa chọn trình độ, kèm chú thích "Chọn trình độ trước" (CS3-Q3). Chuyên ngành không phụ thuộc trình độ đã chọn (một danh mục chung, tối đa 50 mục/PA; quá 50 → chặn chọn thêm, chú thích "Tối đa 50 chuyên ngành").
+- Nguồn chuyên ngành lấy từ `GET /api/position-standards/major-source`, nạp 1 lần cho cả trang.
+
+**Trạng thái ô chuyên ngành** (mỗi PA hiện độc lập; ô khóa, banner vàng nhỏ ngay dưới ô; các tiêu chí khác vẫn lưu được)
+
+| `status` / tình huống | Hiển thị |
+|----------------------|----------|
+| Đang tải nguồn | Skeleton ô + `aria-busy` |
+| `OK` | Bình thường |
+| `NO_PRO_SOURCE` | "Chưa đặt nguồn Trình độ chuyên môn" + link **[Cấu hình nguồn]** → `/admin/criteria-sources` |
+| `NO_MAJOR_FIELD` | `Chưa có danh mục "Chuyên ngành" trong chức năng "<tên chức năng nguồn>".` + link **[Tạo ở Chức năng]** → `/admin/functions/<functionId>` |
+| `OK` nhưng `items` rỗng | "Danh mục Chuyên ngành chưa có mục nào." + link **[Mở chức năng]** → `/admin/functions/<functionId>` |
+| Lỗi tải nguồn | Banner đỏ nhỏ "Không tải được danh mục Chuyên ngành" + [Thử lại] |
+| Đã lưu chuyên ngành nhưng nguồn mất (3 trạng thái trên) | Chip **chỉ đọc** "Mục #<id>" (không mở danh sách), nút [Bỏ hết] vẫn dùng được; banner như dòng tương ứng. Một mục không còn trong `items` (nguồn còn) cũng hiện "Mục #<id>" có ✕ |
+| Mục đang ẩn (`isActive=false`) đã có trong PA | Chip kèm "(đã ẩn)", bỏ được; không hiện trong danh sách chọn mới |
+
+**Lỗi (client chặn gửi, focus vào ô lỗi, `aria-invalid`)**
+
+| Tình huống | Hiển thị |
+|-----------|----------|
+| Tick mà PA2 trống | Dưới ô PA2: "Chọn trình độ thứ hai hoặc bỏ tick" |
+| Xóa PA1 khi đang tick | Dưới ô PA1: "Chọn trình độ thứ nhất hoặc bỏ tick trình độ thứ hai" |
+| 400 `proOptions` (hơn 2 PA) | Dưới fieldset: "Chỉ được đặt tối đa 2 trình độ" |
+| 400 `proOptions.1` (PA2 giống PA1) | Dưới khung PA2: "Trình độ thay thế đang trùng trình độ thứ nhất. Hãy đổi trình độ hoặc chuyên ngành." |
+| 400 `proOptions.<i>.minItemId` | Dưới ô PA tương ứng: "Trình độ này chưa được xếp bậc. Hãy xếp bậc ở Nguồn dữ liệu tiêu chí." + link |
+| 400 `proOptions.<i>.majorItemIds` | Dưới ô chuyên ngành: "Chuyên ngành không còn trong danh mục (trùng, đã xóa hoặc đã ẩn). Hãy bỏ khỏi danh sách và chọn lại." |
+
+- **[Hủy thay đổi]** khôi phục cả PA2 (kể cả tick/bỏ tick) và chuyên ngành về bản đã lưu. Body PUT/POST: `{…, proOptions:[{minItemId, majorItemIds[]}], minPoliticalItemId, certAnyItemIds, certAllItemIds, requireLowerExperience, minLowerYears, note, version}` (+ `name`, `departmentIds` cho nhóm tự đặt); **không** gửi `minProItemId`. Lưu: nhóm mặc định `PUT …/groups/default`, nhóm tự đặt `POST …/groups` (mới) hoặc `PUT …/groups/:groupId`. Một vùng một nút primary: **[Lưu tiêu chuẩn]**.
+
+### 18.4 `MultiCombobox` (mới, `components/ui/MultiCombobox.tsx`)
+Props: `label`, `options[{value, label, group?, disabled?, hint?}]`, `value[]`, `onChange`, `placeholder`, `disabled`, `error`, `max?`, `loading?`, `readOnlyChips?`, `onClearAll`, `emptyMessage`. Biến thể: chọn khoa/phòng (có `group`, `disabled`+`hint`), chọn chuyên ngành (không group).
+- Bên dưới là `Combobox` (tìm không dấu), danh sách nhiều lựa chọn giữ mở sau mỗi lần chọn; chip hiển thị dưới ô; ô tìm có ô trống placeholder khi chưa chọn.
+- **Bàn phím:** Tab vào ô tìm; ↓/↑ di chuyển mục; Enter hoặc Space chọn/bỏ mục; Esc đóng danh sách (không xóa chọn); Backspace khi ô tìm rỗng bỏ chip cuối (đọc "Đã bỏ <tên>"); Tab sang chip, Delete/Backspace trên chip xóa; mỗi chip là nút `aria-label="Bỏ <tên>"`.
+- **A11y:** `role="combobox"` + `aria-expanded`, `aria-controls`, `aria-activedescendant`; danh sách `role="listbox"` `aria-multiselectable="true"`, mục `role="option"` `aria-selected`; mục khóa `aria-disabled="true"` đọc cả `hint`; vùng chip `role="list"` kèm `aria-label="Đã chọn: N"`; `aria-live="polite"` thông báo "Đã chọn <tên>, tổng N" / "Đã bỏ <tên>". Nhãn `<label htmlFor>`; lỗi `aria-describedby` + `aria-invalid`. Chip có chữ (không chỉ màu) cho "(đã ẩn)/(đã xóa)".
+- **Rỗng/lỗi:** `emptyMessage` thay danh sách khi không có mục ("Không tìm thấy" khi lọc ra rỗng); `loading` = skeleton; `error` = viền `danger` + dòng chữ icon.
+
+### 18.5 Trang Rà soát (thay 15.13 vùng "Tiêu chuẩn áp dụng")
+
+```
+▸ Tiêu chuẩn áp dụng
+   Nhóm tiêu chuẩn: Khối Cận lâm sàng                         [Sửa tiêu chuẩn]  (chỉ ADMIN, link phụ)
+   Trình độ chuyên môn: tối thiểu Thạc sĩ (chuyên ngành: QLBV, YTCC) hoặc tối thiểu CKII (chuyên ngành: Nội khoa)
+   Lý luận chính trị: …   Chứng chỉ quản lý: …   Kinh nghiệm cấp liền kề: …
+```
+- Dòng đầu luôn là "Nhóm tiêu chuẩn: <tên>" (nhóm mặc định hiện "Các khoa/phòng còn lại"). Link "Sửa tiêu chuẩn" → `/admin/position-standards?positionId=&groupId=`; USER không thấy.
+- Trình độ: 1 PA → "tối thiểu <trình độ>"; PA không chọn chuyên ngành thì **không** hiện phần ngoặc; 2 PA nối bằng chữ in thường " hoặc "; không có PA → "Không yêu cầu". Tên chuyên ngành từ danh mục; mục mất nguồn hiện "Mục #<id>".
+- `standardConfigured=false` (nhóm mặc định chưa khai báo): "Nhóm tiêu chuẩn: chưa khai báo" + mọi tiêu chí "Không yêu cầu" + ADMIN có link "Khai báo tiêu chuẩn".
+- `warnings[]` của PA (vd "PA1: Thạc sĩ chưa nhập chuyên ngành") hiện trong ô tiêu chí "Trình độ chuyên môn" dưới lý do chính: chữ phụ có icon cảnh báo (không chỉ màu), nhãn "Lưu ý:". Lý do `FAIL`/`NO_DATA` hiện nguyên văn từ backend. Các trạng thái tải/rỗng/lỗi/không quyền của trang Rà soát giữ như 15.13.
+
+### 18.6 Responsive và a11y chung
+- **≥ 1024:** như wireframe, panel phải cuộn riêng. **640–1023:** danh sách chức vụ thu thành `Select` phía trên panel; tab nhóm cuộn ngang. **< 640:** danh sách chức vụ thành `Select`; tab nhóm thành `Select` "Nhóm tiêu chuẩn" + nút [+ Thêm nhóm khoa/phòng] rộng 100%; ô chọn nhiều rộng 100%, danh sách chọn mở dạng bottom sheet cao ≤ 70vh, mục cao ≥ 44px; khung PA2 xếp dọc; [Lưu tiêu chuẩn] dính đáy, [Xóa nhóm] tách [Lưu] ≥ 8px; hộp thoại toàn màn hình.
+- Tab nhóm: ←/→ đổi tab, `aria-selected`; focus ring rõ; chip và lỗi dùng icon + chữ; tương phản ≥ 4.5:1 cho chữ phụ/gợi ý; sau Lưu thành công focus về tiêu đề panel; sau Xóa nhóm focus về tab mặc định.
+
+### 18.7 Microcopy mới (bổ sung vào 11/15.16)
+| Ngữ cảnh | Văn bản |
+|----------|---------|
+| Tab/nhóm | "Các khoa/phòng còn lại" · "Nhóm tiêu chuẩn" · "+ Thêm nhóm khoa/phòng" · "Tên nhóm" · "Khoa/phòng" · chip "+N nhóm" · "thuộc nhóm <tên>" |
+| Nút | "Xóa nhóm" · "Bỏ hết" · "Lưu tiêu chuẩn" · "Hủy thay đổi" · "Sửa tiêu chuẩn" |
+| Checkbox | "Thêm trình độ thay thế (chỉ cần đạt 1 trong 2)" · gợi ý "Chọn trình độ thứ nhất trước" |
+| Nhãn | "Trình độ tối thiểu" · "Chuyên ngành" · "Chọn chuyên ngành…" · "Không yêu cầu chuyên ngành" · "Chọn trình độ trước" |
+| Hộp xóa | "Xóa nhóm '<tên>'?" / "N khoa/phòng sẽ dùng tiêu chuẩn nhóm 'Các khoa/phòng còn lại'." |
+| Rà soát | "Nhóm tiêu chuẩn: <tên>" · "tối thiểu Thạc sĩ (chuyên ngành: …) hoặc tối thiểu CKII (chuyên ngành: …)" · "Lưu ý: <warning>" |
+| Lỗi 400/409 | Theo các bảng 18.2 và 18.3 (dùng nguyên văn) |
