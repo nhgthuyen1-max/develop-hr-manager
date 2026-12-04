@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { Pencil, Plus, Trash2, TriangleAlert } from 'lucide-react';
 import type { FunctionDefinition } from '../../api/functions';
 import { recordsKey, useRecords, type RecordDto } from '../../api/records';
 import { useIsAdmin } from '../../auth/AuthProvider';
@@ -8,8 +8,10 @@ import { Button } from '../../components/ui/Button';
 import { ConfirmDeleteDialog } from '../../components/ui/ConfirmDeleteDialog';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { Table, type TableColumn } from '../../components/ui/Table';
+import { useToast } from '../../components/ui/Toast';
 import { FieldDisplay } from './FieldDisplay';
 import { catalogFor } from './FieldInput';
+import { countPendingPosition, isPendingPositionRecord, legacyText, positionFieldOf } from './pendingPosition';
 import { RecordFormModal } from './RecordFormModal';
 
 const SKELETON_ROWS = 3;
@@ -19,16 +21,32 @@ interface RecordTabProps {
   definition: FunctionDefinition;
   /** Trang xem hồ sơ: không có nút thêm/sửa/xóa. */
   readOnly?: boolean;
+  /** Đường dẫn sâu `?recordId=`: tự mở hộp Sửa bản ghi này khi dữ liệu đã tải (không có → thông báo). */
+  openRecordId?: number;
 }
 
 /** Nội dung một tab chức năng: bảng bản ghi (cột = trường `showInList`) + thêm/sửa/xóa. */
-export function RecordTab({ employeeId, definition, readOnly = false }: RecordTabProps) {
+export function RecordTab({ employeeId, definition, readOnly = false, openRecordId }: RecordTabProps) {
   const isAdmin = useIsAdmin();
+  const toast = useToast();
   const queryClient = useQueryClient();
   const records = useRecords(employeeId, definition.id);
   const [editing, setEditing] = useState<RecordDto | 'new' | null>(null);
   const [deleting, setDeleting] = useState<RecordDto | null>(null);
 
+  const openedFor = useRef<number | null>(null);
+  useEffect(() => {
+    if (openRecordId === undefined || !records.isSuccess || openedFor.current === openRecordId) return;
+    openedFor.current = openRecordId;
+    const target = records.data.find((row) => row.id === openRecordId);
+    if (!target) toast.error('Không tìm thấy bản ghi, có thể đã bị xóa');
+    else if (!readOnly && definition.isActive) setEditing(target);
+    // chỉ chạy khi dữ liệu tải xong lần đầu.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openRecordId, records.isSuccess]);
+
+  const positionField = positionFieldOf(definition);
+  const pendingCount = countPendingPosition(definition, records.data ?? []);
   const canWrite = !readOnly && definition.isActive;
   const canDelete = !readOnly && isAdmin;
   const listFields = useMemo(() => definition.fields.filter((field) => field.showInList), [definition.fields]);
@@ -38,7 +56,18 @@ export function RecordTab({ employeeId, definition, readOnly = false }: RecordTa
       key: field.key,
       header: field.label,
       align: field.type === 'number' ? 'right' : 'left',
-      cell: (row) => <FieldDisplay field={field} catalog={catalogFor(definition.catalogs, field)} value={row.data[field.key]} compact />,
+      cell: (row) =>
+        field === positionField && isPendingPositionRecord(definition, row) ? (
+          <span>
+            <span className="inline-flex items-center gap-1 rounded border border-warn-500 bg-warn-50 px-1.5 text-xs text-warn-800">
+              <TriangleAlert className="h-3 w-3" aria-hidden="true" />
+              Chưa chọn chức vụ
+            </span>
+            {legacyText(definition, row.data) && <span className="block text-xs text-ink-600">Ghi cũ: {legacyText(definition, row.data)}</span>}
+          </span>
+        ) : (
+          <FieldDisplay field={field} catalog={catalogFor(definition.catalogs, field)} value={row.data[field.key]} compact />
+        ),
     }));
     if (canWrite || canDelete) {
       result.push({
@@ -64,7 +93,7 @@ export function RecordTab({ employeeId, definition, readOnly = false }: RecordTa
       });
     }
     return result;
-  }, [listFields, definition.catalogs, definition.name, canWrite, canDelete]);
+  }, [listFields, definition, positionField, canWrite, canDelete]);
 
   const addButton = canWrite ? (
     <Button variant="primary" icon={<Plus className="h-4 w-4" aria-hidden="true" />} onClick={() => setEditing('new')}>
@@ -74,6 +103,12 @@ export function RecordTab({ employeeId, definition, readOnly = false }: RecordTa
 
   return (
     <div className="flex flex-col gap-3">
+      {pendingCount > 0 && (
+        <p role="status" className="flex items-start gap-2 rounded border border-warn-500 bg-warn-50 p-3 text-warn-800">
+          <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          {pendingCount} dòng chưa chọn chức vụ.{readOnly ? '' : ' Bấm Sửa để chọn — '}rà soát tiêu chuẩn chưa tính được các dòng này.
+        </p>
+      )}
       <div className="flex min-h-9 flex-wrap items-center justify-between gap-2">
         {!definition.isActive && !readOnly ? <p className="text-ink-600">Chức năng đang tắt, chỉ xem</p> : <span />}
         {addButton}

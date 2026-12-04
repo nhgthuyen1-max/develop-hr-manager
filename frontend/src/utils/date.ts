@@ -58,3 +58,6 @@ export function formatDateTimeVN(iso: string): string {
   const parts = Object.fromEntries(dateTimeParts.formatToParts(date).map((part) => [part.type, part.value]));
   return `${parts.day}/${parts.month}/${parts.year} ${parts.hour}:${parts.minute}`;
 }
+
+/** Năm hiện tại theo giờ Việt Nam (so với năm kết thúc nhiệm kỳ quy hoạch). */
+export const currentYearVN = (): number => Number(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric' }).format(new Date()));

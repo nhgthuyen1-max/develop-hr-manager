@@ -321,7 +321,7 @@ Quy ước như PLAN.md mục 6 (1 phiên/task; backend kèm test, `npm test -w 
 - [x] QH-F04 — Thư viện & LibraryPicker
   Phụ thuộc: QH-U03, QH-B06, QH-F01 | Agent: coder | File: `frontend/src/components/ui/LibraryPicker.tsx`, `frontend/src/pages/library/LibraryPage.tsx`, test kèm | Ước lượng: M
   Xong khi: tìm không dấu, chọn tệp có sẵn trả `libraryFileId`; tải tệp mới → chọn luôn; trùng → thông báo + chọn tệp cũ; kiểm tra loại/cỡ phía client; ADMIN đổi tên/xóa 2 bước.
-- [ ] QH-F05 — Tab "Quy hoạch" trên hồ sơ
+- [x] QH-F05 — Tab "Quy hoạch" trên hồ sơ
   Phụ thuộc: QH-U03, QH-B10, QH-F04 | Agent: coder | File: `frontend/src/pages/employees/{Edit,View}.tsx`, mới `frontend/src/pages/employees/planning/{PlanningTab,PlanningEntryModal}.tsx`, test kèm | Ước lượng: M
   Xong khi: thêm/sửa mục, khóa khi 3/3, combobox chức vụ chỉ chức vụ có cấp, lỗi 400/409 đúng chỗ, `VersionConflictDialog`, trang xem chỉ đọc, mở tệp library qua link tải.
 - [ ] QH-F06 — Trang `/planning`

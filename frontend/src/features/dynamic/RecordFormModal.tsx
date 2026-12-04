@@ -12,6 +12,7 @@ import { useToast } from '../../components/ui/Toast';
 import { VersionConflictDialog } from '../../components/ui/VersionConflictDialog';
 import { buildZod, toFormValues, toRecordData, type RecordFormValues } from './buildZod';
 import { catalogFor, FieldInput } from './FieldInput';
+import { isPendingPositionRecord, legacyText, positionFieldOf } from './pendingPosition';
 
 const LARGE_FORM_FIELDS = 8;
 const VERSION_CONFLICT = 'VERSION_CONFLICT';
@@ -43,6 +44,8 @@ export function RecordFormModal({ employeeId, definition, record, onClose }: Rec
     reValidateMode: 'onChange',
   });
 
+  const positionField = positionFieldOf(definition);
+  const legacyNote = current && isPendingPositionRecord(definition, current) ? legacyText(definition, current.data) : '';
   const editing = current !== undefined;
   const title = `${editing ? 'Sửa' : 'Thêm'} ${definition.name}`;
   const knownKeys = useMemo(() => new Set(fields.map((field) => field.key)), [fields]);
@@ -147,6 +150,9 @@ export function RecordFormModal({ employeeId, definition, record, onClose }: Rec
               name={field.key}
               render={({ field: controlled, fieldState }) => (
                 <div className={field.type === 'text' && field.options.multiline ? 'sm:col-span-2' : undefined}>
+                  {legacyNote && field === positionField && (
+                    <p className="mb-1 rounded bg-primary-50 p-2 text-sm text-ink-600">Ghi cũ: «{legacyNote}». Hãy chọn chức vụ tương ứng trong danh mục.</p>
+                  )}
                   <FieldInput
                     id={`record-${field.key}`}
                     field={field}

@@ -45,6 +45,10 @@ export const fetchEmployeePlanning = async (employeeId: number): Promise<Plannin
 export const useEmployeePlanning = (employeeId: number, enabled = true) =>
   useQuery({ queryKey: employeePlanningKey(employeeId), queryFn: () => fetchEmployeePlanning(employeeId), enabled });
 
+/** Số mục quy hoạch đã tải (chỉ đọc cache, không tự gọi API) — hiện ở nhãn tab "Quy hoạch (n/3)". */
+export const useLoadedPlanningCount = (employeeId: number): number | undefined =>
+  useQuery({ queryKey: employeePlanningKey(employeeId), queryFn: () => fetchEmployeePlanning(employeeId), enabled: false }).data?.length;
+
 export const createPlanningEntry = (employeeId: number, input: PlanningEntryInput): Promise<PlanningEntry> =>
   apiFetch<PlanningEntry>(`/employees/${employeeId}/planning-entries`, { method: 'POST', body: input });
 
