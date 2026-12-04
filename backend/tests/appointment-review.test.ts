@@ -471,7 +471,7 @@ describe('QH-US7 API rà soát: bộ A–N', () => {
     expect(res.status, res.text).toBe(200);
     expect(res.body).toMatchObject({
       position: { id: w.pos.TRUONG, code: 'TRUONG', rankLevel: 3 }, department: { id: w.deptD, name: 'Khoa D' }, standardConfigured: true,
-      standard: { positionId: w.pos.TRUONG, minLowerYears: 2 },
+      standard: { id: expect.any(Number), isDefault: true, name: 'Các khoa/phòng còn lại', minLowerYears: 2, configured: true },
     });
     expect(codes(res.body.qualified.sameDepartment)).toEqual(['A', 'H', 'O']);
     expect(codes(res.body.qualified.equivalentElsewhere)).toEqual(['B']);

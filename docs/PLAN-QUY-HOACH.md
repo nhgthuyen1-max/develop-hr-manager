@@ -645,7 +645,7 @@ Code tham chiếu bảng cũ phải sửa: `lib/purge-helpers.ts` (`countStandar
 - [x] CS3-B04 — Hàm thuần rà soát Trình độ chuyên môn 2 PA + chuyên ngành
   Phụ thuộc: CS3-B01 (kiểu dữ liệu) | Agent: coder | File: `backend/src/modules/appointment/review.ts`, `backend/tests/appointment-review.test.ts` | Ước lượng: S
   Xong khi: test đúng toàn bộ 9 dòng bảng ví dụ 11.4 và các biên (a)–(c), cả trạng thái và câu lý do/cảnh báo; test cũ về chuyên môn vẫn xanh mà không phải sửa câu chữ.
-- [ ] CS3-B05 — Loader chọn nhóm theo khoa/phòng, dữ kiện văn bằng, xuất Excel, hiệu năng
+- [x] CS3-B05 — Loader chọn nhóm theo khoa/phòng, dữ kiện văn bằng, xuất Excel, hiệu năng
   Phụ thuộc: CS3-B03, CS3-B04 | Agent: coder | File: `backend/src/modules/appointment/{loader,export}.ts`, `backend/tests/{appointment-review,appointment-export,qa-planning}.test.ts` | Ước lượng: M
   Xong khi: test API: D thuộc nhóm tự đặt → dùng tiêu chí của nhóm đó; D không thuộc nhóm nào → dùng nhóm mặc định; mặc định chưa khai báo → `standardConfigured=false`; ứng viên khoa khác được xét theo nhóm của D (CS3-Q4); `standard` trả `GroupDto`; trình độ và chuyên ngành ghép trên cùng bản ghi (dòng 4 ở 11.4); nguồn chuyên ngành mất → `NO_DATA`; Excel có sheet "Tiêu chuẩn áp dụng" và lý do mới; kết quả `seed:demo` trước/sau migration như nhau; `npm run perf:planning -w backend` p95 ≤ 500 ms, xuất ≤ 3 s.
 - [ ] CS3-U01 — UI-SPEC mục 18 (cần xong trước CS3-F02..F04)
