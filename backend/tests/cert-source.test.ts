@@ -14,7 +14,7 @@ const post = async (path: string, body: object) => {
   return res.body;
 };
 const find = () => getDb().transaction().execute((tx) => findCertSource(tx));
-const base = { minProItemId: null, minPoliticalItemId: null, certAllItemIds: [], requireLowerExperience: false, minLowerYears: 0 };
+const base = { proOptions: [], minPoliticalItemId: null, certAllItemIds: [], requireLowerExperience: false, minLowerYears: 0 };
 
 beforeAll(async () => {
   ctx = await createTestContext();

@@ -16,9 +16,12 @@ const post = async (path: string, body: object) => {
 };
 const putStandard = (agent: typeof admin.agent, positionId: number, over: Record<string, unknown> = {}) =>
   agent.put(`/api/position-standards/${positionId}`).send({
-    minProItemId: s.pro[0], minPoliticalItemId: s.pol[0], certAnyItemIds: [s.cert[0], s.cert[1]], certAllItemIds: [],
+    proOptions: [{ minItemId: s.pro[0], majorItemIds: [] }], minPoliticalItemId: s.pol[0], certAnyItemIds: [s.cert[0], s.cert[1]], certAllItemIds: [],
     requireLowerExperience: true, minLowerYears: 2.5, note: 'Ghi chú', ...over,
   });
+
+/** Nhóm mặc định trong phản hồi của PUT/GET chức vụ. */
+const defaultOf = (body: { groups: { isDefault: boolean }[] }) => body.groups[0] as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 /** Tạo chức năng có 1 trường catalog với `count` mục và đặt làm nguồn `criterion`; chỉ xếp bậc `count - 1` mục đầu. Chứng chỉ không có nguồn riêng: chỉ tạo chức năng "Chứng chỉ quản lý". */
 async function setupSource(criterion: string, count: number): Promise<{ items: number[]; unranked: number }> {
@@ -64,10 +67,18 @@ describe('QH-US5 tiêu chuẩn chức vụ', () => {
     expect(data.find((d) => d.positionId === s.ranked)?.configured).toBe(false);
   });
 
+  it('GET chức vụ trả nhóm mặc định đứng đầu (chưa lưu: id null, tên cố định)', async () => {
+    const res = await user.agent.get(`/api/position-standards/${s.ranked}`);
+    expect(res.body.groups).toHaveLength(1);
+    expect(res.body.groups[0]).toMatchObject({ id: null, isDefault: true, name: 'Các khoa/phòng còn lại', departments: [], proOptions: [], configured: false, version: 0 });
+    expect(res.body).not.toHaveProperty('minProItemId');
+  });
+
   it('GET chức vụ chưa khai báo: mặc định, version 0; 404 và 409', async () => {
     const res = await user.agent.get(`/api/position-standards/${s.ranked}`);
     expect(res.status).toBe(200);
-    expect(res.body).toMatchObject({ configured: false, certAnyItemIds: [], certAllItemIds: [], minProItemId: null, requireLowerExperience: false, minLowerYears: 0, version: 0 });
+    expect(res.body).toMatchObject({ configured: false, positionId: s.ranked });
+    expect(defaultOf(res.body)).toMatchObject({ certAnyItemIds: [], certAllItemIds: [], proOptions: [], requireLowerExperience: false, minLowerYears: 0, version: 0 });
     expect((await user.agent.get('/api/position-standards/999999')).status).toBe(404);
     expect((await user.agent.get(`/api/position-standards/${s.noRank}`)).status).toBe(409);
     expect((await user.agent.get('/api/position-standards/abc')).status).toBe(400);
@@ -76,35 +87,40 @@ describe('QH-US5 tiêu chuẩn chức vụ', () => {
   it('PUT hợp lệ: 200, GET và danh sách phản ánh, version tăng, audit', async () => {
     const res = await putStandard(admin.agent, s.ranked);
     expect(res.status, res.text).toBe(200);
-    expect(res.body).toMatchObject({ configured: true, minProItemId: s.pro[0], minPoliticalItemId: s.pol[0], requireLowerExperience: true, minLowerYears: 2.5, note: 'Ghi chú', version: 1 });
-    expect(res.body.certAnyItemIds).toEqual([s.cert[0], s.cert[1]]);
-    expect(res.body.certAllItemIds).toEqual([]);
-    expect(res.body).not.toHaveProperty('certMode');
-    const again = await putStandard(admin.agent, s.ranked, { certAnyItemIds: [s.cert[0]], certAllItemIds: [s.cert[2]], minProItemId: null, version: 1 });
+    expect(res.body.configured).toBe(true);
+    expect(defaultOf(res.body)).toMatchObject({
+      isDefault: true, configured: true, proOptions: [{ minItemId: s.pro[0], majorItemIds: [] }], minPoliticalItemId: s.pol[0],
+      requireLowerExperience: true, minLowerYears: 2.5, note: 'Ghi chú', version: 1,
+    });
+    expect(defaultOf(res.body).id).toEqual(expect.any(Number));
+    expect(defaultOf(res.body).certAnyItemIds).toEqual([s.cert[0], s.cert[1]]);
+    expect(defaultOf(res.body).certAllItemIds).toEqual([]);
+    expect(defaultOf(res.body)).not.toHaveProperty('certMode');
+    const again = await putStandard(admin.agent, s.ranked, { certAnyItemIds: [s.cert[0]], certAllItemIds: [s.cert[2]], proOptions: [], version: 1 });
     expect(again.status, again.text).toBe(200);
-    expect(again.body).toMatchObject({ certAnyItemIds: [s.cert[0]], certAllItemIds: [s.cert[2]], minProItemId: null, version: 2 });
+    expect(defaultOf(again.body)).toMatchObject({ certAnyItemIds: [s.cert[0]], certAllItemIds: [s.cert[2]], proOptions: [], version: 2 });
     const list = (await user.agent.get('/api/position-standards')).body.data as { positionId: number; configured: boolean }[];
     expect(list.find((d) => d.positionId === s.ranked)?.configured).toBe(true);
     const logs = await getDb().selectFrom('audit_logs').select('action').where('entity', '=', 'positionStandard').where('entity_id', '=', s.ranked).orderBy('id').execute();
     expect(logs.map((l) => l.action)).toEqual(['CREATE', 'UPDATE']);
     const last = await getDb().selectFrom('audit_logs').select(['before', 'after']).where('entity', '=', 'positionStandard').where('entity_id', '=', s.ranked).orderBy('id', 'desc').executeTakeFirstOrThrow();
-    expect(JSON.parse(last.after as string)).toMatchObject({ certAnyItemIds: [s.cert[0]], certAllItemIds: [s.cert[2]] });
-    expect(JSON.parse(last.before as string)).toMatchObject({ certAnyItemIds: [s.cert[0], s.cert[1]], certAllItemIds: [] });
+    expect(JSON.parse(last.after as string)).toMatchObject({ groupName: 'Các khoa/phòng còn lại', isDefault: true, certAnyItemIds: [s.cert[0]], certAllItemIds: [s.cert[2]] });
+    expect(JSON.parse(last.before as string)).toMatchObject({ groupName: 'Các khoa/phòng còn lại', isDefault: true, certAnyItemIds: [s.cert[0], s.cert[1]], certAllItemIds: [] });
   });
 
   it('PUT 2 mảng rỗng xóa chứng chỉ cũ (không yêu cầu)', async () => {
     const res = await putStandard(admin.agent, s.ranked, { certAnyItemIds: [], certAllItemIds: [] });
     expect(res.status, res.text).toBe(200);
-    expect(res.body).toMatchObject({ certAnyItemIds: [], certAllItemIds: [] });
+    expect(defaultOf(res.body)).toMatchObject({ certAnyItemIds: [], certAllItemIds: [] });
   });
 
   it('PUT chứng chỉ chưa xếp bậc vẫn lưu được, cả 2 nhóm cùng lúc', async () => {
     const res = await putStandard(admin.agent, s.ranked, { certAnyItemIds: [s.certUnranked, s.cert[0]], certAllItemIds: [s.cert[1], s.cert[2]] });
     expect(res.status, res.text).toBe(200);
-    expect(res.body.certAnyItemIds.sort()).toEqual([s.cert[0], s.certUnranked].sort());
-    expect(res.body.certAllItemIds).toEqual([s.cert[1], s.cert[2]]);
+    expect(defaultOf(res.body).certAnyItemIds.sort()).toEqual([s.cert[0], s.certUnranked].sort());
+    expect(defaultOf(res.body).certAllItemIds).toEqual([s.cert[1], s.cert[2]]);
     const only2 = await putStandard(admin.agent, s.ranked, { certAnyItemIds: [], certAllItemIds: [s.certUnranked] });
-    expect(only2.body).toMatchObject({ certAnyItemIds: [], certAllItemIds: [s.certUnranked] });
+    expect(defaultOf(only2.body)).toMatchObject({ certAnyItemIds: [], certAllItemIds: [s.certUnranked] });
   });
 
   it('PUT version cũ → 409', async () => {
@@ -136,7 +152,8 @@ describe('QH-US5 tiêu chuẩn chức vụ', () => {
     expect(await fieldOf({ certAnyItemIds: ['x'] })).toEqual(['certAnyItemIds.0']);
   });
 
-  it('PUT trường cũ certMode/certItemIds → 400', async () => {
+  it('PUT trường cũ minProItemId/certMode/certItemIds → 400', async () => {
+    expect((await putStandard(admin.agent, s.ranked, { minProItemId: s.pro[0] })).status).toBe(400);
     expect((await putStandard(admin.agent, s.ranked, { certMode: 'ANY' })).status).toBe(400);
     expect((await putStandard(admin.agent, s.ranked, { certItemIds: [s.cert[0]] })).status).toBe(400);
   });
@@ -158,8 +175,10 @@ describe('QH-US5 tiêu chuẩn chức vụ', () => {
   });
 
   it('PUT mục chưa xếp bậc / không tồn tại / sai nguồn → 400', async () => {
-    expect((await putStandard(admin.agent, s.ranked, { minProItemId: s.unranked })).status).toBe(400);
-    expect((await putStandard(admin.agent, s.ranked, { minProItemId: 999999 })).status).toBe(400);
+    const unranked = await putStandard(admin.agent, s.ranked, { proOptions: [{ minItemId: s.unranked, majorItemIds: [] }] });
+    expect(unranked.status).toBe(400);
+    expect(unranked.body.error.details).toHaveProperty(['proOptions.0.minItemId']);
+    expect((await putStandard(admin.agent, s.ranked, { proOptions: [{ minItemId: 999999 }] })).status).toBe(400);
     expect((await putStandard(admin.agent, s.ranked, { minPoliticalItemId: s.pro[0] })).status).toBe(400);
     expect((await putStandard(admin.agent, s.ranked, { certAnyItemIds: [s.cert[0], s.pro[0]] })).status).toBe(400);
   });

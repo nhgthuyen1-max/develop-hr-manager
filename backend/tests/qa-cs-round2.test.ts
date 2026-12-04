@@ -12,7 +12,7 @@ const post = async (path: string, body: object) => {
   expect(res.status, res.text).toBe(201);
   return res.body;
 };
-const base = { minProItemId: null, minPoliticalItemId: null, requireLowerExperience: false, minLowerYears: 0 };
+const base = { proOptions: [], minPoliticalItemId: null, requireLowerExperience: false, minLowerYears: 0 };
 
 beforeAll(async () => {
   ctx = await createTestContext();
@@ -32,8 +32,8 @@ describe('QA CS: biên 2 nhóm chứng chỉ', () => {
   it('3 + 3 khác nhau (đúng giới hạn) lưu được', async () => {
     const res = await admin.agent.put(`/api/position-standards/${position}`).send({ ...base, certAnyItemIds: certs.slice(0, 3), certAllItemIds: certs.slice(3, 6) });
     expect(res.status, res.text).toBe(200);
-    expect(res.body.certAnyItemIds).toHaveLength(3);
-    expect(res.body.certAllItemIds).toHaveLength(3);
+    expect(res.body.groups[0].certAnyItemIds).toHaveLength(3);
+    expect(res.body.groups[0].certAllItemIds).toHaveLength(3);
   });
   it('null / kiểu sai cho nhóm → 400', async () => {
     for (const bad of [null, 'a', 5, {}]) {

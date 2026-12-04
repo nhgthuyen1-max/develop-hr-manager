@@ -639,7 +639,7 @@ Code tham chiếu bảng cũ phải sửa: `lib/purge-helpers.ts` (`countStandar
 - [x] CS3-B02 — Nguồn chuyên ngành + `GET /position-standards/major-source`
   Phụ thuộc: CS3-B01 | Agent: coder | File: `backend/src/modules/planning/major-source.ts`, `backend/src/modules/position-standards/{routes,service}.ts`, `backend/tests/major-source.test.ts` | Ước lượng: S
   Xong khi: test đủ 3 trạng thái (`NO_PRO_SOURCE`; `NO_MAJOR_FIELD` khi chỉ có trường văn bản `chuyen_nganh` như bản seed; `OK` khi có danh mục tên "Chuyên ngành", kể cả viết khác dấu hoặc hoa thường); có trường theo nhãn nhưng không có danh mục đúng tên → vẫn tìm ra; không chọn trường PRO hay trường catalog khác; `items` gồm cả mục đang ẩn, không gồm mục đã xóa, sắp theo tên; USER đọc được.
-- [ ] CS3-B03 — Service/schemas/routes cho nhóm, PA và chuyên ngành; version; nhật ký
+- [x] CS3-B03 — Service/schemas/routes cho nhóm, PA và chuyên ngành; version; nhật ký
   Phụ thuộc: CS3-B02 | Agent: coder | File: `backend/src/modules/position-standards/{schemas,service,routes}.ts`, `backend/tests/position-standards.test.ts` | Ước lượng: L
   Xong khi: test đủ các tiêu chí API trong CS3-US1, US2, US3: tạo/sửa/xóa nhóm 200/201; tên trùng (so không dấu) → 400; khoa trùng nhóm khác → 409 `DEPARTMENT_IN_OTHER_GROUP`, không ghi gì; khoa ẩn/xóa thêm mới → 400, đã có thì giữ được; quá 30 nhóm → 400; nhóm mặc định không xóa/đổi tên được; mọi trường hợp 400 của `proOptions`/`majorItemIds`; lệch version → 409; USER 403; cổng ghi 503; bí danh `PUT /:positionId` hoạt động; nhật ký CREATE/UPDATE/DELETE có đủ trường ở 11.3.
 - [ ] CS3-B04 — Hàm thuần rà soát Trình độ chuyên môn 2 PA + chuyên ngành
