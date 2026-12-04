@@ -269,9 +269,10 @@ Quy ước như PLAN.md mục 6 (1 phiên/task; backend kèm test, `npm test -w 
   Phụ thuộc: QH-B02 | Agent: coder | File: `backend/src/modules/planning/{criteria,routes}.ts`, `backend/src/modules/functions/entity.ts`, `backend/tests/criteria-sources.test.ts` | Ước lượng: M
   Xong khi: test QH-US5 phần nguồn (`position` phải `lookup` POSITION; các lỗi 400; xóa nguồn 409; USER 403; audit).
   Ghi chú: `ranks` = `[{catalogItemId, rankValue}]` (thay toàn bộ); `GET /planning/criteria-sources[/:criterion]` trả `null` cho nguồn chưa đặt; chặn xóa ở `onDelete` của `function`/`field` (kể cả trường trong `fieldMap`).
-- [ ] QH-B08 — Danh sách dòng chờ & gán hàng loạt
+- [x] QH-B08 — Danh sách dòng chờ & gán hàng loạt
   Phụ thuộc: QH-B05 | Agent: coder | File: `backend/src/modules/planning/{pending,routes}.ts`, `backend/tests/work-history-pending.test.ts` | Ước lượng: M
   Xong khi: test QH-US3 phần chuẩn hóa (`view=text|row`, 409 lệch `expectedCount`, 400 chức vụ ẩn, 403, 503 khi cổng đóng, `version` + 1, audit từng bản ghi, chuỗi biến khỏi danh sách).
+  Ghi chú: `view=text` trả `{text, sample[≤3 biến thể], rowCount, employeeCount}` (lọc `q` theo chuỗi, không lọc khoa/phòng để `expectedCount` luôn khớp với `bulk-assign`); `view=row` bắt buộc `text` (rỗng = nhóm không có ghi cũ), lọc `departmentId`, `q` (mã/họ tên). Chưa chuyển đổi `DONE` → 409; lệch số dòng → 409 `PENDING_COUNT_MISMATCH`.
 - [ ] QH-B09 — Tiêu chuẩn chức vụ
   Phụ thuộc: QH-B04, QH-B07 | Agent: coder | File: `backend/src/modules/position-standards/{routes,service,schemas}.ts`, `backend/src/app.ts`, `backend/tests/position-standards.test.ts` | Ước lượng: S
   Xong khi: test QH-US5 phần tiêu chuẩn; GET danh sách mọi chức vụ có cấp kèm cờ đã khai báo.
