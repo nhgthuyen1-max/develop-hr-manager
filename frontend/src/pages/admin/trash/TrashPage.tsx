@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Trash2 } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { fetchTrash, restoreTrashItem, type TrashItem } from '../../../api/trash';
@@ -8,6 +9,7 @@ import { Button } from '../../../components/ui/Button';
 import { EmptyState } from '../../../components/ui/EmptyState';
 import { Modal } from '../../../components/ui/Modal';
 import { Pagination } from '../../../components/ui/Pagination';
+import { PurgeDialog } from '../../../components/ui/PurgeDialog';
 import { Select } from '../../../components/ui/Select';
 import { Table, type TableColumn } from '../../../components/ui/Table';
 import { useToast } from '../../../components/ui/Toast';
@@ -63,12 +65,13 @@ function RestoreDialog({ item, onClose, onRestored }: { item: TrashItem; onClose
   );
 }
 
-/** `/admin/trash`: mục đã xóa mềm, lọc theo loại, khôi phục. */
+/** `/admin/trash`: mục đã xóa mềm, lọc theo loại, khôi phục hoặc xóa vĩnh viễn (UI-SPEC 16.5). */
 export function TrashPage() {
   const toast = useToast();
   const queryClient = useQueryClient();
   const [params, setParams] = useSearchParams();
   const [restoring, setRestoring] = useState<TrashItem | null>(null);
+  const [purging, setPurging] = useState<TrashItem | null>(null);
   const entity = params.get('entity') ?? '';
   const page = Math.max(1, Number(params.get('page')) || 1);
   const pageSize = Math.max(1, Number(params.get('pageSize')) || 50);
@@ -89,7 +92,18 @@ export function TrashPage() {
     { key: 'label', header: 'Tên', cell: (row) => row.label },
     { key: 'deletedAt', header: 'Xóa lúc', nowrap: true, cell: (row) => formatDateTimeVN(row.deletedAt) },
     { key: 'deletedBy', header: 'Xóa bởi', cell: (row) => row.deletedByName ?? '—' },
-    { key: 'actions', header: 'Thao tác', cell: (row) => <Button size="sm" aria-label={`Khôi phục ${row.label}`} onClick={() => setRestoring(row)}>Khôi phục</Button> },
+    {
+      key: 'actions',
+      header: 'Thao tác',
+      cell: (row) => (
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <Button size="sm" aria-label={`Khôi phục ${row.label}`} onClick={() => setRestoring(row)}>Khôi phục</Button>
+          <Button size="sm" variant="danger" icon={<Trash2 className="h-4 w-4" aria-hidden="true" />} aria-label={`Xóa vĩnh viễn ${row.label}`} onClick={() => setPurging(row)}>
+            Xóa vĩnh viễn
+          </Button>
+        </div>
+      ),
+    },
   ];
 
   return (
@@ -108,7 +122,14 @@ export function TrashPage() {
       {trash.data && trash.data.total > 0 && (
         <Pagination page={page} pageSize={pageSize} total={trash.data.total} onChange={(nextPage, nextSize) => change({ page: String(nextPage), pageSize: String(nextSize) })} />
       )}
-      <p className="mt-3 text-sm text-ink-600">Mục trong Thùng rác được giữ lại để khôi phục.</p>
+      <p className="mt-3 text-sm text-ink-600">Mục trong Thùng rác được giữ lại để khôi phục, cho đến khi ADMIN xóa vĩnh viễn.</p>
+      {purging && (
+        <PurgeDialog
+          item={purging}
+          onClose={() => setPurging(null)}
+          onDone={() => void queryClient.invalidateQueries({ queryKey: ['trash'] })}
+        />
+      )}
       {restoring && (
         <RestoreDialog
           item={restoring}

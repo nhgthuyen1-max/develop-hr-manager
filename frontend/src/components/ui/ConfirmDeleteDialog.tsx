@@ -24,7 +24,7 @@ export const EXPIRED_MESSAGE = 'Phiên xác nhận đã hết hạn hoặc khôn
 
 type Phase = 'loading' | 'step1' | 'step2' | 'submitting';
 
-const formatCountdown = (seconds: number): string =>
+export const formatCountdown = (seconds: number): string =>
   `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
 
 /**

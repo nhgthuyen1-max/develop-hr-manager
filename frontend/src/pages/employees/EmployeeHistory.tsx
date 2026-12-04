@@ -13,6 +13,7 @@ export const ACTION_LABEL: Record<AuditAction, string> = {
   UPDATE: 'Sửa',
   DELETE: 'Xóa',
   RESTORE: 'Khôi phục',
+  PURGE: 'Xóa vĩnh viễn',
   IMPORT: 'Nhập Excel',
   IMPORT_ROLLBACK: 'Hoàn tác nhập Excel',
   LOGIN_FAILED: 'Đăng nhập sai',

@@ -1,7 +1,7 @@
 import { apiFetch } from './client';
 import type { Page } from './employees';
 
-export type AuditAction = 'CREATE' | 'UPDATE' | 'DELETE' | 'RESTORE' | 'LOGIN_FAILED' | 'BACKUP' | 'IMPORT' | 'IMPORT_ROLLBACK';
+export type AuditAction = 'CREATE' | 'UPDATE' | 'DELETE' | 'RESTORE' | 'LOGIN_FAILED' | 'BACKUP' | 'IMPORT' | 'IMPORT_ROLLBACK' | 'PURGE';
 
 export interface AuditRow {
   id: number;
