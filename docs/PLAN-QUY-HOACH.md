@@ -295,16 +295,16 @@ Quy ước như PLAN.md mục 6 (1 phiên/task; backend kèm test, `npm test -w 
   Số liệu đo (máy phát triển, SQLite, 3.000 nhân sự, 6.000 mục quy hoạch, 33.020 dòng QTCT): rà soát 80 cặp (chức vụ có cấp × khoa/phòng), tuần tự: p95 88 ms (p50 68, max 98; cặp đông nhất 1.088 ứng viên, 70 ms) so với ngưỡng 500 ms — ĐẠT; xuất Excel cặp đông nhất 175 ms (44 KB) so với 3 s — ĐẠT; chuyển đổi 30.000 dòng 851 ms so với 15 s — ĐẠT. Tham khảo (không có ngưỡng): 10 kết nối song song cùng cặp đông nhất p50 463 ms, p97,5 2.277 ms, 15,8 req/s (tiến trình Node đơn luồng, truy vấn nặng CPU xếp hàng).
 
 ### 6.2 [UI-DESIGN] (ui-ux-designer → mục mới trong `docs/UI-SPEC.md`)
-- [ ] QH-U01 — Kiểu trường "Danh mục hệ thống" & Danh mục chức vụ
+- [x] QH-U01 — Kiểu trường "Danh mục hệ thống" & Danh mục chức vụ
   Phụ thuộc: — | Agent: ui-ux-designer | File: `docs/UI-SPEC.md` | Ước lượng: S
   Xong khi: FieldModal có kiểu "Danh mục hệ thống" + chọn loại danh mục; quy tắc hiển thị/nhập/lọc trong mục 8.5 (Combobox, "(đã ẩn)"); cột "Cấp bậc" (chỉ nhóm Chức vụ), chip "Mục hệ thống" và nút bị khóa cho `KHONG`; trạng thái chuyển đổi ở `/admin/system`.
-- [ ] QH-U02 — Tiêu chuẩn chức vụ & Nguồn tiêu chí (ADMIN)
+- [x] QH-U02 — Tiêu chuẩn chức vụ & Nguồn tiêu chí (ADMIN)
   Phụ thuộc: — | Agent: ui-ux-designer | File: `docs/UI-SPEC.md` | Ước lượng: S
   Xong khi: `/admin/position-standards` (bảng theo cấp, panel 4 tiêu chí, 3 radio chứng chỉ + chọn nhiều/chọn 1); tab "Nguồn tiêu chí" (3 nguồn danh mục + xếp bậc; nguồn kinh nghiệm 4 combobox lọc theo kiểu + chọn nhiều loại bị loại); microcopy 400/409.
-- [ ] QH-U03 — Thư viện, LibraryPicker, tab "Quy hoạch", trang `/planning`
+- [x] QH-U03 — Thư viện, LibraryPicker, tab "Quy hoạch", trang `/planning`
   Phụ thuộc: — | Agent: ui-ux-designer | File: `docs/UI-SPEC.md` | Ước lượng: M
   Xong khi: LibraryPicker 2 tab ("Chọn từ thư viện" mặc định, "Tải tệp mới") + thông báo trùng; trang `/library`; tab hồ sơ "Quy hoạch" gồm chức vụ hiện tại (chỉ đọc) + bảng quy hoạch (đếm "2/3", nút Thêm tắt khi đủ kèm giải thích) + modal mục quy hoạch; trang `/planning` (lọc, thêm theo Mã CBVC); xóa 2 bước cho ADMIN; trạng thái rỗng/lỗi/tải.
-- [ ] QH-U04 — Rà soát, "Chuẩn hóa chức vụ cũ", nhóm menu
+- [x] QH-U04 — Rà soát, "Chuẩn hóa chức vụ cũ", nhóm menu
   Phụ thuộc: — | Agent: ui-ux-designer | File: `docs/UI-SPEC.md` | Ước lượng: M
   Xong khi: sidebar "QUY HOẠCH – BỔ NHIỆM" (Quy hoạch, Rà soát tiêu chuẩn, Thư viện tệp, "Chuẩn hóa chức vụ cũ" có số dòng chờ, ẩn khi 0) + chỗ chừa nhánh 2; `/appointment/review`: chọn chức vụ (hiện cấp) + khoa/phòng, 2 ô tùy chọn, "Rà soát", "Xuất Excel", banner "N dòng Quá trình công tác chưa chọn chức vụ"; tab 1 hai nhóm có số lượng; tab 2 cột từng tiêu chí (biểu tượng + chữ, không chỉ màu) + lý do; cảnh báo chưa khai báo tiêu chuẩn; `/planning/pending`: chế độ "Theo ghi cũ" (chuỗi, số dòng, số người, ADMIN "Gán chức vụ…" có hộp xác nhận nêu số dòng) và "Theo dòng" (link mở tab Quá trình công tác trên hồ sơ).
 
