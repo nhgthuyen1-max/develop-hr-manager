@@ -447,10 +447,10 @@ QH-US1: B01, B04, U01, F03 · QH-US2: B01, B02, B03, U01, F02 · QH-US3: B05, B0
 
 ### 9.6 Danh sách task
 
-- [ ] CS-B01 — Migration 006 + tiêu chuẩn 2 nhóm (DTO, validate, bỏ yêu cầu xếp bậc chứng chỉ)
+- [x] CS-B01 — Migration 006 + tiêu chuẩn 2 nhóm (DTO, validate, bỏ yêu cầu xếp bậc chứng chỉ)
   Phụ thuộc: — | Agent: coder | File: `backend/src/db/migrations/{006_cert_groups_purge,index}.ts`, `backend/src/db/schema.ts`, `backend/src/modules/position-standards/{schemas,service}.ts`, `backend/src/db/seed/{planning-defaults,planning-sample}.ts`, `backend/tests/{position-standards,planning-migration,backup-migrate}.test.ts` | Ước lượng: M
   Xong khi: test migration đạt (ANY→ANY, SPECIFIC→ALL, NONE rỗng, hơn 3 mục giữ đủ, `version` giữ nguyên, CHECK `PURGE` nhận, `foreign_key_check` rỗng, chạy 2 lần không lỗi, trỏ nguồn theo CS-Q1 cho 3 trường hợp: có/không có danh mục "Chứng chỉ", đã có tiêu chuẩn dùng chứng chỉ); PUT trả 200/400/403 đúng mọi trường hợp ở CS-US1; chứng chỉ chưa xếp bậc vẫn lưu được; audit tiêu chuẩn ghi 2 mảng; `seed:demo` tạo tiêu chuẩn theo kiểu mới.
-- [ ] CS-B02 — Rà soát và xuất Excel theo 2 nhóm
+- [x] CS-B02 — Rà soát và xuất Excel theo 2 nhóm
   Phụ thuộc: CS-B01 | Agent: coder | File: `backend/src/modules/appointment/{review,loader,export}.ts`, `backend/tests/{appointment-review,appointment-export,qa-planning}.test.ts` | Ước lượng: S
   Xong khi: hàm thuần đúng toàn bộ bảng ví dụ CS-US1 (PASS, FAIL nhóm 1, FAIL nhóm 2, FAIL cả hai có ghép lý do, NO_DATA, NOT_REQUIRED, chỉ bật 1 nhóm); tên chứng chỉ lấy từ danh mục, không cần bậc; test cũ được cập nhật và xanh; `npm run perf:planning -w backend` có p95 ≤ 500 ms.
 - [ ] CS-B03 — Nguồn MGMT_CERT không cần xếp bậc + chặn đổi nguồn đang dùng

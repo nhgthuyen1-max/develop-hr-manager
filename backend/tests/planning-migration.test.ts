@@ -9,6 +9,7 @@ import { migration001Core } from '../src/db/migrations/001_core';
 import { migration002Functions } from '../src/db/migrations/002_functions';
 import { migration003Import } from '../src/db/migrations/003_import';
 import { migration004ListPerformance } from '../src/db/migrations/004_list_performance';
+import { migration005Planning } from '../src/db/migrations/005_planning';
 import { seedBase } from '../src/db/seed/base';
 
 let tmpDir: string;
@@ -65,7 +66,7 @@ describe('QH-B01 migration 005_planning', () => {
     await insertLegacyData();
     const legacyFields = "function_id = (SELECT id FROM functions WHERE code = 'qua_trinh_cong_tac')";
     const before = { fields: count('function_fields', legacyFields), rfv: count('record_filter_values') };
-    expect(await migrateToLatest(getDb())).toEqual(['005_planning']);
+    expect(await migrateToLatest(getDb())).toEqual(['005_planning', '006_cert_groups_purge']);
     expect(await migrateToLatest(getDb())).toEqual([]);
 
     expect({ fields: count('function_fields', legacyFields), rfv: count('record_filter_values') }).toEqual(before);
@@ -179,3 +180,138 @@ async function insertLegacyDataOn005() {
     .returning('id').executeTakeFirstOrThrow();
   return { unitId: unit.id, deptId: dept.id, employeeId: employee.id };
 }
+
+// ---------------------------------------------------------------- 006_cert_groups_purge
+
+/** Dựng DB ở phiên bản 005 (tiêu chuẩn chứng chỉ kiểu cũ `cert_mode`) từ DB 004 có dữ liệu, để 005 nạp chức năng mặc định. */
+async function migrateTo005(): Promise<void> {
+  await migrateTo004();
+  await insertLegacyData();
+  const migrator = new Migrator({
+    db: getDb() as never,
+    provider: {
+      getMigrations: async () => ({
+        '001_core': migration001Core, '002_functions': migration002Functions, '003_import': migration003Import,
+        '004_list_performance': migration004ListPerformance, '005_planning': migration005Planning,
+      }),
+    },
+  });
+  expect((await migrator.migrateToLatest()).error).toBeUndefined();
+}
+
+interface Legacy { positions: number[]; certItems: number[]; certFn: number; certField: number }
+
+/** Tiêu chuẩn cũ: ANY[x,y], SPECIFIC[z], NONE, ANY 4 mục (version 7). */
+async function insertLegacyStandards(withCerts = true): Promise<Legacy> {
+  const sqlite = getSqlite();
+  const fn = sqlite.prepare("SELECT id FROM functions WHERE code = 'chung_chi_boi_duong'").get() as { id: number };
+  const field = sqlite.prepare('SELECT id, options FROM function_fields WHERE function_id = ? AND type = ?').get(fn.id, 'catalog') as { id: number; options: string };
+  const catalogId = (JSON.parse(field.options) as { catalogId: number }).catalogId;
+  const insertItem = sqlite.prepare("INSERT INTO function_catalog_items (catalog_id, code, name) VALUES (?, ?, ?)");
+  const certItems = ['X', 'Y', 'Z', 'W'].map((c) => Number(insertItem.run(catalogId, `T_${c}`, `Chứng chỉ ${c}`).lastInsertRowid));
+  const insertPosition = sqlite.prepare("INSERT INTO lookup_items (type, code, name, rank_level) VALUES ('POSITION', ?, ?, 2)");
+  const positions = ['P1', 'P2', 'P3', 'P4'].map((c) => Number(insertPosition.run(c, c).lastInsertRowid));
+  const insertStandard = sqlite.prepare('INSERT INTO position_standards (position_id, cert_mode, min_lower_years, note, version) VALUES (?, ?, ?, ?, ?)');
+  insertStandard.run(positions[0], 'ANY', 2, 'ghi chú', 3);
+  insertStandard.run(positions[1], 'SPECIFIC', 1, null, 1);
+  insertStandard.run(positions[2], 'NONE', 0, null, 5);
+  insertStandard.run(positions[3], 'ANY', 0, null, 7);
+  if (withCerts) {
+    const insertCert = sqlite.prepare('INSERT INTO position_standard_certs (position_id, catalog_item_id) VALUES (?, ?)');
+    for (const [p, items] of [[0, [0, 1]], [1, [2]], [3, [0, 1, 2, 3]]] as const) for (const i of items) insertCert.run(positions[p], certItems[i]);
+  }
+  return { positions, certItems, certFn: fn.id, certField: field.id };
+}
+
+const certsOf = (positionId: number, group: string): number[] =>
+  (getSqlite().prepare('SELECT catalog_item_id AS id FROM position_standard_certs WHERE position_id = ? AND cert_group = ? ORDER BY catalog_item_id').all(positionId, group) as { id: number }[]).map((r) => r.id);
+
+describe('CS-B01 migration 006_cert_groups_purge', () => {
+  it('chuyển cert_mode sang 2 nhóm, giữ version/tiêu chí khác, chạy lại không đổi', async () => {
+    await migrateTo005();
+    const legacy = await insertLegacyStandards();
+    const { positions: [p1, p2, p3, p4], certItems: [x, y, z, w] } = legacy;
+    expect(await migrateToLatest(getDb())).toEqual(['006_cert_groups_purge']);
+    expect(await migrateToLatest(getDb())).toEqual([]);
+
+    expect(certsOf(p1, 'ANY')).toEqual([x, y]);
+    expect(certsOf(p1, 'ALL')).toEqual([]);
+    expect(certsOf(p2, 'ALL')).toEqual([z]);
+    expect(certsOf(p2, 'ANY')).toEqual([]);
+    expect(count('position_standard_certs', `position_id = ${p3}`)).toBe(0);
+    expect(certsOf(p4, 'ANY')).toEqual([x, y, z, w]);
+    expect(count('position_standards')).toBe(4);
+    const rows = getSqlite().prepare('SELECT position_id, version, min_lower_years, note FROM position_standards ORDER BY position_id').all();
+    expect(rows).toEqual([
+      { position_id: p1, version: 3, min_lower_years: 2, note: 'ghi chú' }, { position_id: p2, version: 1, min_lower_years: 1, note: null },
+      { position_id: p3, version: 5, min_lower_years: 0, note: null }, { position_id: p4, version: 7, min_lower_years: 0, note: null },
+    ]);
+    const columns = (getSqlite().prepare('PRAGMA table_info(position_standards)').all() as { name: string }[]).map((c) => c.name);
+    expect(columns).not.toContain('cert_mode');
+    expect(getSqlite().prepare('PRAGMA foreign_key_check').all()).toEqual([]);
+    expect(() => getSqlite().prepare("INSERT INTO position_standard_certs (position_id, cert_group, catalog_item_id) VALUES (?, 'XXX', ?)").run(p3, x)).toThrow(/CHECK/);
+    expect(() => getSqlite().prepare("INSERT INTO position_standard_certs (position_id, cert_group, catalog_item_id) VALUES (?, 'ANY', ?)").run(p1, x)).toThrow(/UNIQUE|PRIMARY/);
+  });
+
+  it('audit_logs: giữ dòng, id, import_job_id, index; CHECK nhận PURGE', async () => {
+    await migrateTo005();
+    const sqlite = getSqlite();
+    const insert = sqlite.prepare("INSERT INTO audit_logs (user_id, action, entity, entity_id, before, after) VALUES (NULL, ?, 'x', ?, 'b', 'a')");
+    for (const [i, action] of ['CREATE', 'UPDATE', 'IMPORT_ROLLBACK'].entries()) insert.run(action, i);
+    expect(() => insert.run('PURGE', 9)).toThrow(/CHECK/);
+    const before = sqlite.prepare('SELECT * FROM audit_logs ORDER BY id').all();
+    await migrateToLatest(getDb());
+    expect(sqlite.prepare('SELECT * FROM audit_logs ORDER BY id').all()).toEqual(before);
+    const indexes = (sqlite.prepare("SELECT name FROM sqlite_master WHERE type='index' AND tbl_name='audit_logs'").all() as { name: string }[]).map((i) => i.name);
+    expect(indexes).toEqual(expect.arrayContaining(['ix_audit_entity', 'ix_audit_employee', 'ix_audit_created_at', 'ix_audit_import_job']));
+    insert.run('PURGE', 9);
+    expect(() => insert.run('KHAC', 9)).toThrow(/CHECK/);
+    const next = sqlite.prepare('SELECT MAX(id) AS id FROM audit_logs').get() as { id: number };
+    expect(next.id).toBe(4);
+    expect(sqlite.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
+  });
+
+  describe('CS-Q1 trỏ nguồn MGMT_CERT sang "Trình độ chuyên môn"', () => {
+    /** Tạo chức năng "Trình độ chuyên môn" với `catalogNames` (mỗi danh mục một trường catalog). */
+    function addProFunction(catalogNames: string[]): { fnId: number; fieldIds: number[] } {
+      const sqlite = getSqlite();
+      const fnId = Number(sqlite.prepare("INSERT INTO functions (code, name) VALUES ('trinh_do_chuyen_mon', 'Trình độ chuyên môn')").run().lastInsertRowid);
+      const fieldIds = catalogNames.map((name, i) => {
+        const catalogId = Number(sqlite.prepare('INSERT INTO function_catalogs (function_id, name) VALUES (?, ?)').run(fnId, name).lastInsertRowid);
+        return Number(sqlite.prepare("INSERT INTO function_fields (function_id, key, label, type, options) VALUES (?, ?, ?, 'catalog', ?)")
+          .run(fnId, `f${i}`, name, JSON.stringify({ catalogId })).lastInsertRowid);
+      });
+      return { fnId, fieldIds };
+    }
+    const certSource = () => getSqlite().prepare("SELECT function_id, field_id FROM criteria_sources WHERE criterion = 'MGMT_CERT'").get() as { function_id: number; field_id: number };
+
+    async function setup(catalogNames: string[], withCerts: boolean) {
+      await migrateTo005();
+      const legacy = await insertLegacyStandards(withCerts);
+      const pro = addProFunction(catalogNames);
+      const original = certSource();
+      await migrateToLatest(getDb());
+      return { legacy, pro, original };
+    }
+
+    it('có đúng 1 danh mục "Chứng chỉ" (không dấu/hoa thường) và chưa có tiêu chuẩn dùng chứng chỉ → trỏ sang', async () => {
+      const { pro } = await setup(['Loại bằng', 'CHỨNG CHỈ'], false);
+      expect(certSource()).toEqual({ function_id: pro.fnId, field_id: pro.fieldIds[1] });
+    });
+
+    it('chức năng không có danh mục "Chứng chỉ" → giữ nguyên', async () => {
+      const { original } = await setup(['Loại bằng'], false);
+      expect(certSource()).toEqual(original);
+    });
+
+    it('có 2 trường cùng dùng danh mục "Chứng chỉ" hoặc không có chức năng → giữ nguyên', async () => {
+      const original = (await setup(['Chung chi', 'Chứng chỉ'], false)).original;
+      expect(certSource()).toEqual(original);
+    });
+
+    it('đã có tiêu chuẩn dùng chứng chỉ → giữ nguyên', async () => {
+      const { original } = await setup(['Chứng chỉ'], true);
+      expect(certSource()).toEqual(original);
+    });
+  });
+});

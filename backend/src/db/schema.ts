@@ -15,7 +15,8 @@ export type AuditAction =
   | 'LOGIN_FAILED'
   | 'BACKUP'
   | 'IMPORT'
-  | 'IMPORT_ROLLBACK';
+  | 'IMPORT_ROLLBACK'
+  | 'PURGE';
 
 interface AuditColumns {
   created_at: Timestamp;
@@ -316,13 +317,13 @@ export interface CriteriaItemRanksTable {
   rank_value: number;
 }
 
-export type CertMode = 'NONE' | 'ANY' | 'SPECIFIC';
+/** Nhóm chứng chỉ của tiêu chuẩn: ANY = có ít nhất 1 trong các mục; ALL = phải có đủ mọi mục. */
+export type CertGroup = 'ANY' | 'ALL';
 
 export interface PositionStandardsTable {
   position_id: number;
   min_pro_item_id: number | null;
   min_political_item_id: number | null;
-  cert_mode: ColumnType<CertMode, CertMode | undefined, CertMode>;
   require_lower_experience: Flag;
   min_lower_years: ColumnType<number, number | undefined, number>;
   note: string | null;
@@ -333,6 +334,7 @@ export interface PositionStandardsTable {
 
 export interface PositionStandardCertsTable {
   position_id: number;
+  cert_group: CertGroup;
   catalog_item_id: number;
 }
 

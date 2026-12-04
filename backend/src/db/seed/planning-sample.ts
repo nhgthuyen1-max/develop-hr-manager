@@ -77,8 +77,10 @@ async function loadPositions(): Promise<Position[]> {
 interface Standard {
   pro: string | null;
   political: string | null;
-  certMode: 'NONE' | 'ANY' | 'SPECIFIC';
-  certs: string[];
+  /** Nhóm 1: có ít nhất 1 trong các chứng chỉ. */
+  certsAny: string[];
+  /** Nhóm 2: phải có đủ các chứng chỉ. */
+  certsAll: string[];
   years: number;
 }
 
@@ -87,8 +89,8 @@ function standardForRank(rank: number): Standard {
   return {
     pro: rank >= 2 ? 'DAIHOC' : 'CAODANG',
     political: rank >= 4 ? 'CAO_CAP' : rank >= 3 ? 'TRUNG_CAP' : null,
-    certMode: rank >= 4 ? 'SPECIFIC' : rank >= 3 ? 'ANY' : 'NONE',
-    certs: rank >= 4 ? ['QLNN_CVC'] : rank >= 3 ? ['QLNN_CV', 'QL_BENHVIEN', 'BDLD_PHONG'] : [],
+    certsAny: rank >= 3 && rank < 4 ? ['QLNN_CV', 'QL_BENHVIEN', 'BDLD_PHONG'] : [],
+    certsAll: rank >= 4 ? ['QLNN_CVC'] : [],
     years: rank >= 3 ? 2 : rank >= 2 ? 1 : 0,
   };
 }
@@ -124,20 +126,22 @@ function ensureStandards(positions: Position[], targets: Map<string, Target>): n
   const cert = targets.get(CERT_CODE) as Target;
   const exists = sqlite.prepare('SELECT 1 FROM position_standards WHERE position_id = ?');
   const insert = sqlite.prepare(
-    'INSERT INTO position_standards (position_id, min_pro_item_id, min_political_item_id, cert_mode, require_lower_experience, min_lower_years) VALUES (?, ?, ?, ?, ?, ?)',
+    'INSERT INTO position_standards (position_id, min_pro_item_id, min_political_item_id, require_lower_experience, min_lower_years) VALUES (?, ?, ?, ?, ?)',
   );
-  const insertCert = sqlite.prepare('INSERT INTO position_standard_certs (position_id, catalog_item_id) VALUES (?, ?)');
+  const insertCert = sqlite.prepare('INSERT INTO position_standard_certs (position_id, cert_group, catalog_item_id) VALUES (?, ?, ?)');
   let added = 0;
   for (const position of positions) {
     if (position.rank === null || exists.get(position.id)) continue;
     const std = standardForRank(position.rank);
     insert.run(
       position.id, std.pro ? pro.itemByCode.get(std.pro) ?? null : null, std.political ? political.itemByCode.get(std.political) ?? null : null,
-      std.certMode, std.years > 0 ? 1 : 0, std.years,
+      std.years > 0 ? 1 : 0, std.years,
     );
-    for (const code of std.certs) {
-      const id = cert.itemByCode.get(code);
-      if (id !== undefined) insertCert.run(position.id, id);
+    for (const [group, codes] of [['ANY', std.certsAny], ['ALL', std.certsAll]] as const) {
+      for (const code of codes) {
+        const id = cert.itemByCode.get(code);
+        if (id !== undefined) insertCert.run(position.id, group, id);
+      }
     }
     added += 1;
   }
