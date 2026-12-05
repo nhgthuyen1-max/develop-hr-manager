@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { getDb } from '../../db/connection';
 import { asyncHandler } from '../../lib/async-handler';
-import { createItem, createItemSchema, listFilterSchema, isSystemLookupRow, listItems, updateItem, updateLookupSchema } from '../../lib/code-list';
+import { createLookupSchema, isSystemLookupRow, updateLookupSchema } from '../../lib/code-list';
 import { badRequest, conflict, notFound } from '../../lib/errors';
 import { DbRow, loadRow, requireEntity } from '../../lib/soft-delete';
 import { currentUser, requireAuth } from '../../middleware/auth';
@@ -11,9 +11,8 @@ import { validateBody, validateParams, validateQuery } from '../../middleware/va
 import { deleteBodySchema, executeConfirmedDelete } from '../delete-requests/routes';
 import { registerBuiltInEntities } from '../delete-requests/entities';
 import { listCatalogTypes, requireCatalog } from '../catalogs/service';
-import { LOOKUP_SPEC } from './specs';
+import { createLookupItem, listLookupItems, lookupListQuerySchema, updateLookupItem } from '../catalogs/items-service';
 
-const listQuerySchema = z.object(listFilterSchema);
 const typeParamSchema = z.object({ type: z.string() });
 const itemParamSchema = z.object({
   type: z.string(),
@@ -56,15 +55,10 @@ export function createLookupsRouter(): Router {
     '/:type',
     requireAuth(),
     validateParams(typeParamSchema),
-    validateQuery(listQuerySchema),
+    validateQuery(lookupListQuerySchema),
     asyncHandler(async (req, res) => {
-      const type = await requireType(req.params.type);
-      const query = req.query as z.infer<typeof listQuerySchema>;
-      const data = await listItems(LOOKUP_SPEC, {
-        scope: { type },
-        activeOnly: query.active === 'true',
-        includeDeleted: query.includeDeleted === 'true',
-      });
+      const catalog = await requireCatalog(req.params.type);
+      const data = await listLookupItems(catalog, req.query as z.infer<typeof lookupListQuerySchema>);
       res.json({ data, total: data.length });
     }),
   );
@@ -74,14 +68,10 @@ export function createLookupsRouter(): Router {
     requireAuth(),
     requireAdmin,
     validateParams(typeParamSchema),
-    validateBody(createItemSchema),
+    validateBody(createLookupSchema),
     asyncHandler(async (req, res) => {
-      const type = await requireType(req.params.type);
-      const item = await createItem(LOOKUP_SPEC, currentUser(req).id, req.body, {
-        scope: { type },
-        auditExtra: { type },
-      });
-      res.status(201).json(item);
+      const catalog = await requireCatalog(req.params.type);
+      res.status(201).json(await createLookupItem(currentUser(req).id, catalog, req.body));
     }),
   );
 
@@ -92,13 +82,8 @@ export function createLookupsRouter(): Router {
     validateParams(itemParamSchema),
     validateBody(updateLookupSchema),
     asyncHandler(async (req, res) => {
-      const type = await requireType(req.params.type);
-      const item = await updateItem(LOOKUP_SPEC, currentUser(req).id, Number(req.params.id), req.body, {
-        scope: { type },
-        auditExtra: { type },
-        guard: guardUpdate(type, req.body),
-      });
-      res.json(item);
+      const catalog = await requireCatalog(req.params.type);
+      res.json(await updateLookupItem(currentUser(req).id, catalog, Number(req.params.id), req.body, guardUpdate(catalog.code, req.body)));
     }),
   );
 

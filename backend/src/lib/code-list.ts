@@ -63,6 +63,9 @@ export const rankLevelSchema = z
   .max(20, 'Cấp bậc phải từ 1 đến 20')
   .nullable();
 
+const itemDataSchema = z.record(z.string(), z.unknown(), { error: 'data phải là đối tượng' });
+const versionSchema = z.number({ error: 'version phải là số nguyên' }).int('version phải là số nguyên').positive('version phải là số nguyên');
+
 export const createItemSchema = z.object({
   code: codeSchema,
   name: nameSchema,
@@ -81,8 +84,11 @@ export const updateItemSchema = z
 
 /** Như `updateItemSchema` nhưng thêm `rankLevel` (route danh mục chung kiểm tra loại POSITION). */
 export const updateLookupSchema = z
-  .strictObject({ ...updateFields, rankLevel: rankLevelSchema.optional() }, updateError)
+  .strictObject({ ...updateFields, rankLevel: rankLevelSchema.optional(), data: itemDataSchema.optional(), version: versionSchema.optional() }, updateError)
   .refine(needsOneField, 'Cần ít nhất một trường để cập nhật');
+
+/** Biểu ghi của danh mục động: thêm `data` (giá trị các trường, kiểm tra ở module catalogs/values). */
+export const createLookupSchema = createItemSchema.extend({ data: itemDataSchema.optional() });
 
 export const listFilterSchema = {
   active: z.enum(['true', 'false']).optional(),
@@ -91,6 +97,13 @@ export const listFilterSchema = {
 
 export type CreateItemInput = z.infer<typeof createItemSchema>;
 export type UpdateItemInput = z.infer<typeof updateItemSchema> & { rankLevel?: number | null };
+
+/** Cột bổ sung (ngoài code/name/…) ghi cùng dòng + dữ liệu bổ sung cho nhật ký; do module danh mục động cung cấp. */
+export interface RowExtras {
+  columns: Record<string, string | number>;
+  auditBefore?: AuditData;
+  auditAfter?: AuditData;
+}
 
 export const toItem = (row: DbRow): CodeListItem => {
   const item: CodeListItem = {
@@ -152,6 +165,8 @@ export interface CreateOptions {
   scope?: ScopeValues;
   /** Cột phạm vi bổ sung vào dữ liệu nhật ký (vd `type`, `unitId`). */
   auditExtra?: AuditData;
+  /** Chạy trong transaction trước khi chèn: trả cột bổ sung (vd `data`, `search_text`) và dữ liệu nhật ký. */
+  prepare?: (tx: Tx) => Promise<RowExtras>;
 }
 
 export async function createItem(
@@ -160,16 +175,22 @@ export async function createItem(
   input: CreateItemInput,
   options: CreateOptions = {},
 ): Promise<CodeListItem> {
+  return toItem(await createItemRow(spec, actorId, input, options));
+}
+
+export async function createItemRow(spec: CodeListSpec, actorId: number, input: CreateItemInput, options: CreateOptions = {}): Promise<DbRow> {
   const scope = options.scope ?? {};
   try {
     return await getDb()
       .transaction()
       .execute(async (tx) => {
         await assertCodeFree(tx, spec, scope, input.code);
+        const extras = await options.prepare?.(tx);
         const row = await untyped(tx)
           .insertInto(spec.table)
           .values({
             ...scope,
+            ...extras?.columns,
             code: input.code,
             name: input.name,
             sort_order: input.sortOrder ?? 0,
@@ -184,9 +205,9 @@ export async function createItem(
           action: 'CREATE',
           entity: spec.entity,
           entityId: row.id,
-          after: auditViewOf(row, options.auditExtra),
+          after: auditViewOf(row, { ...options.auditExtra, ...extras?.auditAfter }),
         });
-        return toItem(row);
+        return row;
       });
   } catch (err) {
     // Hai request đồng thời cùng mã: UNIQUE ở DB là chốt chặn cuối.
@@ -195,13 +216,19 @@ export async function createItem(
   }
 }
 
-export async function updateItem(
-  spec: CodeListSpec,
-  actorId: number,
-  id: number,
-  input: UpdateItemInput,
-  options: { scope?: ScopeValues; auditExtra?: AuditData; guard?: (before: DbRow) => void } = {},
-): Promise<CodeListItem> {
+export interface UpdateOptions {
+  scope?: ScopeValues;
+  auditExtra?: AuditData;
+  guard?: (before: DbRow) => void;
+  /** Chạy trong transaction sau `guard`: kiểm tra phiên bản/giá trị và trả cột bổ sung + dữ liệu nhật ký. */
+  prepare?: (tx: Tx, before: DbRow) => Promise<RowExtras>;
+}
+
+export async function updateItem(spec: CodeListSpec, actorId: number, id: number, input: UpdateItemInput, options: UpdateOptions = {}): Promise<CodeListItem> {
+  return toItem(await updateItemRow(spec, actorId, id, input, options));
+}
+
+export async function updateItemRow(spec: CodeListSpec, actorId: number, id: number, input: UpdateItemInput, options: UpdateOptions = {}): Promise<DbRow> {
   return getDb()
     .transaction()
     .execute(async (tx) => {
@@ -211,7 +238,8 @@ export async function updateItem(
       if (rows.length === 0) throw notFound('Không tìm thấy hoặc đã bị xóa');
       const before = rows[0];
       options.guard?.(before);
-      const changes: Record<string, string | number | null> = { updated_at: nowIso(), updated_by: actorId };
+      const extras = await options.prepare?.(tx, before);
+      const changes: Record<string, string | number | null> = { updated_at: nowIso(), updated_by: actorId, ...extras?.columns };
       if (input.name !== undefined) changes.name = input.name;
       if (input.sortOrder !== undefined) changes.sort_order = input.sortOrder;
       if (input.isActive !== undefined) changes.is_active = input.isActive ? 1 : 0;
@@ -227,10 +255,10 @@ export async function updateItem(
         action: 'UPDATE',
         entity: spec.entity,
         entityId: id,
-        before: auditViewOf(before, options.auditExtra),
-        after: auditViewOf(after, options.auditExtra),
+        before: auditViewOf(before, { ...options.auditExtra, ...extras?.auditBefore }),
+        after: auditViewOf(after, { ...options.auditExtra, ...extras?.auditAfter }),
       });
-      return toItem(after);
+      return after;
     });
 }
 
