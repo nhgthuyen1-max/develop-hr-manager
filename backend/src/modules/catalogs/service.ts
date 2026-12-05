@@ -36,6 +36,18 @@ export interface CatalogView {
   fieldCount: number;
 }
 
+export function toCatalogFieldView(f: DbRow): CatalogFieldView {
+  return {
+    id: f.id,
+    key: f.key,
+    label: f.label,
+    type: f.type,
+    sortOrder: f.sort_order,
+    showInList: f.show_in_list === 1,
+    options: JSON.parse(f.options ?? '{}') as Record<string, unknown>,
+  };
+}
+
 const nowIso = (): string => new Date().toISOString();
 
 /** Mã danh mục sinh từ tên: bỏ dấu, in hoa, ký tự lạ → `_`, cắt 50; bắt đầu bằng số thì thêm tiền tố `DM_`. */
@@ -98,15 +110,7 @@ export async function getCatalog(id: number): Promise<CatalogView & { fields: Ca
   if (rows.length === 0) throw notFound('Không tìm thấy danh mục hoặc đã bị xóa');
   const { rows: fieldRows } = await sql<DbRow>`
     SELECT * FROM lookup_catalog_fields WHERE catalog_id = ${id} AND deleted_at IS NULL ORDER BY sort_order, id`.execute(getDb());
-  const fields = fieldRows.map((f) => ({
-    id: f.id,
-    key: f.key,
-    label: f.label,
-    type: f.type,
-    sortOrder: f.sort_order,
-    showInList: f.show_in_list === 1,
-    options: JSON.parse(f.options ?? '{}') as Record<string, unknown>,
-  }));
+  const fields = fieldRows.map(toCatalogFieldView);
   return { ...toView(rows[0]), fields };
 }
 

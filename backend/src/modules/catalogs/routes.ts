@@ -5,7 +5,16 @@ import { currentUser, requireAuth } from '../../middleware/auth';
 import { requireAdmin } from '../../middleware/rbac';
 import { validateBody, validateParams, validateQuery } from '../../middleware/validate';
 import { registerBuiltInEntities } from '../delete-requests/entities';
-import { catalogIdParamSchema, catalogListQuerySchema, createCatalogSchema, updateCatalogSchema } from './schemas';
+import {
+  catalogFieldOrderSchema,
+  catalogIdParamSchema,
+  catalogListQuerySchema,
+  createCatalogFieldSchema,
+  createCatalogSchema,
+  updateCatalogFieldSchema,
+  updateCatalogSchema,
+} from './schemas';
+import { createCatalogField, reorderCatalogFields, updateCatalogField } from './fields-service';
 import { createCatalog, getCatalog, listCatalogs, updateCatalog } from './service';
 
 /** `/api/lookup-catalogs`: đọc cho mọi người dùng đăng nhập, ghi chỉ ADMIN; DELETE đi qua khung xóa 2 bước (routePath). */
@@ -54,5 +63,43 @@ export function createLookupCatalogsRouter(): Router {
     }),
   );
 
+  router.post(
+    '/:id/fields',
+    requireAuth(),
+    requireAdmin,
+    validateParams(catalogIdParamSchema),
+    validateBody(createCatalogFieldSchema),
+    asyncHandler(async (req, res) => {
+      res.status(201).json(await createCatalogField(currentUser(req).id, Number(req.params.id), req.body));
+    }),
+  );
+
+  router.put(
+    '/:id/fields/order',
+    requireAuth(),
+    requireAdmin,
+    validateParams(catalogIdParamSchema),
+    validateBody(catalogFieldOrderSchema),
+    asyncHandler(async (req, res) => {
+      res.json({ data: await reorderCatalogFields(currentUser(req).id, Number(req.params.id), req.body) });
+    }),
+  );
+
+  return router;
+}
+
+/** `/api/lookup-fields/:id`: sửa trường (ADMIN). Xóa trường đi qua khung xóa 2 bước (DM-B07). */
+export function createLookupFieldsRouter(): Router {
+  const router = Router();
+  router.patch(
+    '/:id',
+    requireAuth(),
+    requireAdmin,
+    validateParams(catalogIdParamSchema),
+    validateBody(updateCatalogFieldSchema),
+    asyncHandler(async (req, res) => {
+      res.json(await updateCatalogField(currentUser(req).id, Number(req.params.id), req.body));
+    }),
+  );
   return router;
 }

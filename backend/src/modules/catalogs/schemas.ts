@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { FIELD_KEY_PATTERN } from '../functions/slug';
 
 export const MAX_CATALOGS = 200;
 export const CATALOG_CODE_PATTERN = /^[A-Z][A-Z0-9_]{1,49}$/;
@@ -53,3 +54,57 @@ export const catalogListQuerySchema = z.object({
 export const catalogIdParamSchema = z.object({
   id: z.coerce.number({ error: 'id không hợp lệ' }).int('id không hợp lệ').positive('id không hợp lệ'),
 });
+
+// ---- trường thông tin của danh mục ----
+
+export const MAX_CATALOG_FIELDS = 20;
+export const CATALOG_FIELD_TYPES = ['text', 'number', 'date', 'checkbox', 'lookup', 'lookup_attr'] as const;
+const fieldTypeSchema = z.enum(CATALOG_FIELD_TYPES, { error: 'Kiểu trường không hợp lệ (chỉ nhận văn bản, số, ngày, có/không, liên kết danh mục, thông tin theo liên kết)' });
+const fieldLabelSchema = z.string({ error: 'Nhãn là bắt buộc' }).trim().min(1, 'Nhãn là bắt buộc').max(100, 'Nhãn tối đa 100 ký tự');
+const showInListSchema = z.boolean({ error: 'showInList phải là true/false' });
+
+export const createCatalogFieldSchema = z.object({
+  label: fieldLabelSchema,
+  key: z.string().trim().regex(FIELD_KEY_PATTERN, 'Khóa gồm chữ thường không dấu, số, gạch dưới (tối đa 50 ký tự)').optional(),
+  type: fieldTypeSchema,
+  sortOrder: sortOrderSchema.optional(),
+  showInList: showInListSchema.optional(),
+  options: z.record(z.string(), z.unknown(), { error: 'options phải là đối tượng' }).optional(),
+});
+
+/** `key` không có ở đây nên bị từ chối (strict): khóa bất biến sau khi tạo. */
+export const updateCatalogFieldSchema = z
+  .strictObject(
+    {
+      label: fieldLabelSchema.optional(),
+      type: fieldTypeSchema.optional(),
+      sortOrder: sortOrderSchema.optional(),
+      showInList: showInListSchema.optional(),
+      options: z.record(z.string(), z.unknown(), { error: 'options phải là đối tượng' }).optional(),
+    },
+    { error: 'Không được đổi khóa (key) của trường' },
+  )
+  .refine((v) => Object.keys(v).length > 0, 'Cần ít nhất một trường để cập nhật');
+
+export const catalogFieldOrderSchema = z.object({
+  fieldIds: z
+    .array(z.number({ error: 'Mã trường không hợp lệ' }).int('Mã trường không hợp lệ').positive('Mã trường không hợp lệ'), { error: 'fieldIds phải là danh sách id' })
+    .min(1, 'fieldIds không được rỗng'),
+});
+
+const fieldKeyRef = z.string({ error: 'Phải là khóa trường' }).trim().min(1, 'Phải là khóa trường');
+/** Cấu trúc `options` của kiểu liên kết (kiểm tra ngữ nghĩa theo DB nằm ở fields-service). */
+export const lookupFieldOptionsSchema = z.strictObject(
+  {
+    lookupType: z.string({ error: 'Hãy chọn danh mục đích' }).trim().min(1, 'Hãy chọn danh mục đích'),
+    displayFieldKey: fieldKeyRef.optional(),
+    filter: z.strictObject({ sourceFieldKey: fieldKeyRef, targetFieldKey: fieldKeyRef }, { error: 'filter gồm sourceFieldKey và targetFieldKey' }).optional(),
+  },
+  { error: 'options của trường liên kết chỉ nhận lookupType, displayFieldKey, filter' },
+);
+export const lookupAttrOptionsSchema = z.strictObject(
+  { sourceFieldKey: fieldKeyRef, targetFieldKey: fieldKeyRef },
+  { error: 'options của trường thông tin theo liên kết gồm sourceFieldKey và targetFieldKey' },
+);
+
+export const lookupFieldIdParamSchema = catalogIdParamSchema;
