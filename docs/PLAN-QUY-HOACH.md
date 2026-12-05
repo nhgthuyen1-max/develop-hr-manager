@@ -370,3 +370,316 @@ QH-US1: B01, B04, U01, F03 · QH-US2: B01, B02, B03, U01, F02 · QH-US3: B05, B0
 | Dữ liệu LLCT/chứng chỉ chưa nhập | Nhiều "Chưa đủ dữ liệu" | Lý do rõ; nhập Excel chức năng động có sẵn. |
 | Đọc JSON `data` khi rà soát/impact | Chậm, khó chuyển PostgreSQL | Nạp theo lô; hàm đặc thù trong `dialect.ts`; đo ở QH-B13. |
 | Khôi phục DB không kéo theo tệp library mới hơn | Tệp mất/thừa | Sao lưu đã chép `uploads`; tệp mất → 404 như hiện có. |
+
+---
+
+## 9. Chỉnh sửa đợt 2 (2026-12-04)
+
+> Theo yêu cầu của Thuyen ngày 2026-12-04. Đây là chỉnh sửa vừa: các mục 0–8 giữ nguyên, riêng **Đ8, Đ12, 4.3 "Chứng chỉ", DTO ở QH-B09** được mục này thay thế. Task đánh số `CS-B..` (backend), `CS-U..` (UI-SPEC), `CS-F..` (frontend). Quy ước như mục 6 (backend kèm test; `npm test` xanh mới đánh `[x]`). Trạng thái: **chờ Thuyen duyệt**.
+
+### 9.1 Câu hỏi mở (đã có phương án mặc định để không chặn việc; Thuyen xác nhận hoặc sửa)
+- **CS-Q1 Danh mục "Chứng chỉ" của "Trình độ chuyên môn".** Trong bản cài chuẩn, chức năng "Trình độ chuyên môn" **không có danh mục "Chứng chỉ"**: chỉ có mục `CHUNGCHI` nằm trong danh mục "Loại bằng" (`seed/functions.ts:42`). Nguồn "Chứng chỉ quản lý" (MGMT_CERT) mặc định đang trỏ tới "Chứng chỉ bồi dưỡng › Loại chứng chỉ" (`seed/planning-defaults.ts:13`). **Mặc định:** các ô chọn liệt kê **mọi mục chưa xóa thuộc danh mục của trường nguồn MGMT_CERT** (ADMIN chọn ở tab "Nguồn tiêu chí"). Migration chỉ tự trỏ nguồn sang "Trình độ chuyên môn" khi chức năng này có **đúng 1** trường danh mục dùng danh mục tên "Chứng chỉ" (so khớp không dấu, không phân biệt hoa thường) **và** chưa có tiêu chuẩn nào chọn chứng chỉ; các trường hợp khác giữ nguyên nguồn. Hệ thống không tự tạo trường hay danh mục mới. → Cần Thuyen cho biết: DB thật đã có danh mục và trường "Chứng chỉ" trong "Trình độ chuyên môn" chưa? Nếu chưa có, có muốn hệ thống tạo sẵn không? ⚠ **[LỖI THỜI — Đợt 2b, mục 10]**
+- **CS-Q2** Một chứng chỉ có nằm được ở **cả 2 nhóm** không? Mặc định là **không** (trả 400), vì nhóm "Phải có" đã bao hàm điều kiện đó.
+- **CS-Q3** Danh sách menu mới không nhắc "Thư viện tệp" và "Chuẩn hóa chức vụ cũ". Mặc định đặt 2 mục này ở **cuối phân hệ 2**; "Chuẩn hóa chức vụ cũ" vẫn chỉ hiện khi còn dòng chờ.
+- **CS-Q4** "Tiêu chuẩn chức vụ" chuyển sang phân hệ 2 nhưng vẫn **chỉ ADMIN** thấy và mở được, như hiện nay (route `/admin/position-standards` giữ nguyên).
+- **CS-Q5** Sau khi xóa vĩnh viễn, dữ liệu **vẫn còn trong các bản sao lưu cũ**. Mặc định chấp nhận điều này và ghi rõ trong hộp xác nhận.
+
+### 9.2 Nguyên nhân gốc: chọn "Có 1 trong các chứng chỉ sau" không hiện ô chọn
+1. `frontend/src/pages/admin/position-standards/StandardForm.tsx:88` lấy `certs = rankedItemsOf(sourceOf('MGMT_CERT'), functions)`. Hàm `sourceItems.ts:24` chỉ giữ những mục **đã có bậc** trong `criteria_item_ranks` (`rankOf.has(item.id)`).
+2. Nguồn MGMT_CERT được seed với `ranks: {}` (`backend/src/db/seed/planning-defaults.ts:13`). Ở tab "Nguồn tiêu chí", ADMIN phải tick "Dùng cho tiêu chuẩn" thì mục mới có bậc (UI-SPEC 15.8b, điểm mở M6). Vì vậy trên bản cài thật `certs = []`. Dữ liệu demo không bị lỗi này vì `planning-sample.ts` có seed bậc.
+3. Khi chọn `ANY`, `StandardForm.tsx:226–237` vẽ nhóm checkbox **rỗng**. Thông báo ở dòng 225 chỉ hiện khi **chưa đặt nguồn**, mà `hasSource` lại đúng (nguồn đã có `functionId`). Kết quả: người dùng không thấy ô chọn nào và cũng không có gợi ý. Chế độ `SPECIFIC` cũng bị như vậy (Combobox rỗng). Ở backend, `position-standards/service.ts:110` (`assertRankedItems`) cũng từ chối chứng chỉ chưa xếp bậc.
+4. Cách sửa (thuộc CS-B01 và CS-F01): chứng chỉ **không cần xếp bậc**. Danh sách chọn gồm mọi mục chưa xóa của danh mục nguồn. Khi chưa đặt nguồn hoặc danh mục rỗng, hiện thông báo kèm link. Lưu ý: chế độ "Phải có chứng chỉ" trong code tên là `SPECIFIC`, không phải `ALL`.
+
+### 9.3 Phạm vi
+- **Trong phạm vi:** (a) sửa lỗi 9.2; (b) tiêu chuẩn chứng chỉ gồm 2 nhóm dùng đồng thời, kèm migration, API, rà soát, xuất Excel và test; (c) sắp lại sidebar thành 3 phân hệ; (d) "Xóa vĩnh viễn" trong Thùng rác.
+- **Ngoài phạm vi:** đổi logic các tiêu chí khác (chuyên môn, LLCT, kinh nghiệm); hạn hiệu lực chứng chỉ; xóa vĩnh viễn hàng loạt hoặc nút "Dọn sạch thùng rác"; xóa vĩnh viễn ở ngoài Thùng rác; xóa dữ liệu trong bản sao lưu; đổi route các trang; đổi giới hạn 3 mục quy hoạch/người (đã có ở QH-US6).
+
+### 9.4 User stories & tiêu chí nghiệm thu
+
+**CS-US1 Tiêu chuẩn chứng chỉ 2 nhóm.** Là ADMIN, tôi muốn yêu cầu đồng thời "có 1 trong các chứng chỉ" và "phải có đủ các chứng chỉ" để mô tả đúng tiêu chuẩn bổ nhiệm.
+- Given nguồn MGMT_CERT có danh mục 5 mục và **chưa tick bậc** When tick ô "Có 1 trong các chứng chỉ sau" Then hiện 3 Combobox (ô 1 bắt buộc, ô 2–3 tùy chọn) liệt kê các mục đang hoạt động. Bỏ tick thì ẩn các ô và xóa lựa chọn. Ô "Phải có chứng chỉ" hoạt động giống vậy. Hai checkbox độc lập, bật cùng lúc được; không tick ô nào nghĩa là "Không yêu cầu".
+- Mục đã chọn ở một ô sẽ không còn trong danh sách của các ô khác (cả trong nhóm và giữa 2 nhóm, theo CS-Q2). Tick một nhóm mà không chọn mục nào → hiện lỗi "Chọn ít nhất 1 chứng chỉ" dưới nhóm đó và không gửi request.
+- `PUT /api/position-standards/:positionId {…, certAnyItemIds:[a,b], certAllItemIds:[c]}` → 200, GET trả về đúng như đã lưu. Trả 400 theo trường (`certAnyItemIds`/`certAllItemIds`) khi: nhóm có hơn 3 mục; trùng mục trong nhóm; trùng mục giữa 2 nhóm; mục không thuộc danh mục nguồn hoặc đã xóa; mục đang ẩn mà trước đó chưa có trong tiêu chuẩn; gửi trường cũ `certMode`/`certItemIds`. USER → 403; cổng ghi đóng → 503.
+- Khi chưa đặt nguồn hoặc danh mục rỗng: vẫn tick được, nhưng các ô bị khóa, kèm thông báo và link ("Cấu hình nguồn" hoặc "Mở chức năng"). Không còn trường hợp "không hiện gì".
+- Rà soát: **đạt khi (nhóm 1 tắt HOẶC có ≥ 1 mục) VÀ (nhóm 2 tắt HOẶC có đủ mọi mục)**. Ví dụ tiêu chuẩn {any:[A,B], all:[C,D]}: người có {A,C,D} → `PASS`; {C,D} → `FAIL` "Thiếu 1 trong các chứng chỉ: A, B; đang có: C, D"; {A,C} → `FAIL` "Thiếu chứng chỉ bắt buộc: D; đang có: A, C"; {C} → `FAIL` nêu cả 2 lý do; không có bản ghi nào → `NO_DATA` "Chưa có dữ liệu Chứng chỉ quản lý"; cả 2 nhóm tắt → `NOT_REQUIRED`. Sheet "Chưa đạt" của bản xuất Excel có cùng lý do.
+- Migration: tiêu chuẩn cũ `ANY` [x,y] → nhóm 1 [x,y]; `SPECIFIC` [z] → nhóm 2 [z]; `NONE` → cả 2 nhóm rỗng. Số tiêu chuẩn, `version` và các tiêu chí khác không đổi; chạy lại lần 2 không đổi gì. Kết quả rà soát mọi cặp chức vụ × khoa/phòng của `seed:demo` trước và sau migration phải giống nhau. Tiêu chuẩn cũ `ANY` có hơn 3 chứng chỉ được giữ đủ (rà soát vẫn dùng đủ); form hiện đủ các mục kèm lỗi "Tối đa 3 chứng chỉ" cho đến khi ADMIN bớt.
+
+**CS-US2 Menu 3 phân hệ.** Là người dùng, tôi muốn menu nhóm theo phân hệ để tìm chức năng nhanh hơn.
+- Sidebar có đúng 3 tiêu đề, theo thứ tự:
+  1. "QUẢN LÝ THÔNG TIN NHÂN SỰ": Danh sách nhân sự (`/employees`), Nhập nhân sự từ Excel (`/import`), Thống kê (`/stats`).
+  2. "QUY HOẠCH – TIÊU CHUẨN CHỨC VỤ": Thêm chức vụ quy hoạch (`/planning`), Tiêu chuẩn chức vụ (`/admin/position-standards`, chỉ ADMIN), Rà soát tiêu chuẩn (`/appointment/review`), Thư viện tệp (`/library`), Chuẩn hóa chức vụ cũ (`/planning/pending`, chỉ khi có dòng chờ, kèm chip số). ⚠ **[LỖI THỜI — Đợt 2b, mục 10]**
+  3. "QUẢN TRỊ PHẦN MỀM" (chỉ ADMIN): Chức năng, Danh mục, Tài khoản, Nhật ký, Thùng rác, Hệ thống (sao lưu). ⚠ **[LỖI THỜI — Đợt 2b, mục 10]**
+- USER thấy phân hệ 1 và phân hệ 2 (không có "Tiêu chuẩn chức vụ"), không thấy phân hệ 3. USER mở thẳng `/admin/*` → `/403` như hiện nay. Route không đổi. Mục đang mở được tô sáng đúng (`/planning` không sáng khi ở `/planning/pending`).
+- Trang `/planning` có dòng mô tả "Mỗi nhân sự tối đa 3 chức vụ quy hoạch". Giới hạn 3 đã có ở backend (QH-US6) và không đổi.
+
+**CS-US3 Xóa vĩnh viễn trong Thùng rác.** Là ADMIN, tôi muốn xóa hẳn mục trong Thùng rác để loại bỏ dữ liệu nhập nhầm.
+- Mỗi dòng có nút "Xóa vĩnh viễn" `variant="danger"` cạnh nút "Khôi phục". Nút màu đỏ, có chữ và biểu tượng (không chỉ dựa vào màu), `aria-label` "Xóa vĩnh viễn <tên>".
+- Bước 1: `POST /api/trash/:entity/:id/purge-request` → 200 `{token, confirmText, impact}`; `impact` nêu số bản ghi/tệp sẽ bị xóa theo. Hộp 1 cảnh báo: "Không thể hoàn tác. Dữ liệu chỉ còn trong các bản sao lưu cũ."
+- Bước 2: phải gõ đúng `confirmText` thì nút đỏ "Xóa vĩnh viễn" mới bật → `DELETE /api/trash/:entity/:id {confirmToken, confirmText}` → 200 `{id, purged:true}`; dòng biến mất và có toast.
+- Token sai/hết hạn hoặc gõ sai → 400 (như xóa 2 bước hiện có). Token của xóa mềm không dùng được cho xóa vĩnh viễn và ngược lại. Mục không có trong thùng rác → 404; USER → 403; cổng ghi đóng → 503; thiếu CSRF → 403.
+- Nếu còn dữ liệu khác tham chiếu tới mục (kể cả dữ liệu đang nằm trong thùng rác) → 409 kèm lý do, ví dụ "Mục danh mục đang được 12 bản ghi dùng". Khi đó không xóa gì (ROLLBACK).
+- Nhật ký ghi 1 dòng `action='PURGE'` (before = dữ liệu của mục, after = số dòng con bị xóa theo); bộ lọc Nhật ký có lựa chọn "Xóa vĩnh viễn". Tệp trên đĩa chỉ bị xóa **sau khi** transaction thành công; nếu xóa tệp lỗi thì chỉ ghi log `warn`, không báo lỗi cho người dùng. Sau mỗi lần xóa, `PRAGMA foreign_key_check` phải rỗng.
+
+### 9.5 Thiết kế ngắn
+
+**Migration `006_cert_groups_purge`** (thêm cuối `backend/src/db/migrations/index.ts`; `migrateSafely` tự sao lưu trước; dựng lại bảng theo cách của 005: `PRAGMA defer_foreign_keys=ON`, sau đó `foreign_key_check` phải rỗng):
+
+| Bảng | Thay đổi |
+|------|----------|
+| `position_standard_certs` | Dựng lại, thêm `cert_group TEXT NOT NULL CHECK (cert_group IN ('ANY','ALL'))`, PK (`position_id`,`cert_group`,`catalog_item_id`). Chép dữ liệu: `cert_mode='ANY'` → `ANY`, `'SPECIFIC'` → `ALL`; dòng thuộc `NONE` (nếu có) bỏ qua. |
+| `position_standards` | Dựng lại, bỏ cột `cert_mode` (nhóm bật ⇔ có ≥ 1 dòng trong nhóm); giữ `version`, `updated_*`. |
+| `audit_logs` | Dựng lại để CHECK `action` có thêm `'PURGE'` (giữ `id`, 3 index, cột `import_job_id`). |
+| `criteria_sources` (MGMT_CERT) | Trỏ lại theo CS-Q1, chỉ khi đủ điều kiện. Các dòng `criteria_item_ranks` của MGMT_CERT giữ nguyên nhưng không còn được đọc. | ⚠ **[LỖI THỜI — Đợt 2b, mục 10]**
+
+**API thay đổi**
+
+| Endpoint | Thay đổi |
+|----------|----------|
+| `GET /api/position-standards`, `GET/PUT /api/position-standards/:positionId` | Bỏ `certMode`, `certItemIds`. Thêm `certAnyItemIds: number[]` và `certAllItemIds: number[]` (rỗng = nhóm tắt; mỗi nhóm ≤ 3, không trùng). |
+| `GET /api/appointment/review`, `/review/export` | `standard` theo DTO mới; lý do chứng chỉ theo CS-US1. |
+| `PUT /api/planning/criteria-sources/MGMT_CERT` | Không bắt buộc `ranks` (bỏ qua nếu gửi). Đổi `fieldId` khi tiêu chuẩn đang chọn chứng chỉ thuộc danh mục cũ → 409 `SOURCE_IN_USE` kèm số chức vụ bị ảnh hưởng. | ⚠ **[LỖI THỜI — Đợt 2b, mục 10]**
+| `POST /api/trash/:entity/:id/purge-request`, `DELETE /api/trash/:entity/:id` | Mới; ADMIN; token có phạm vi `purge:<entity>`; `confirmText` giống `def.confirmText(row)` của xóa mềm. |
+| `GET /api/audit?action=PURGE` | Nhận giá trị mới. |
+
+**Quy tắc xóa vĩnh viễn theo loại** (thêm hook `purge?(tx, row) → {children, files[]}` vào `SoftDeleteEntity`, cài cho đủ 11 loại trong `TRASH_ENTITY_LABEL`):
+- **Xóa theo dữ liệu con "sở hữu":** `employee` → bản ghi chức năng (+ `record_filter_values`, tệp đính kèm), mục quy hoạch, `staff_code_history`, ảnh; `record` → `record_filter_values`, tệp đính kèm; `function` → trường, danh mục, mục danh mục, bản ghi (+ chỉ mục, tệp), `import_jobs.function_id` đặt NULL; `catalog` → các mục của nó; `field` → `record_filter_values` của trường (giá trị trong JSON `data` giữ nguyên và không hiển thị nữa); `planningEntry` → chỉ dòng đó (tệp thư viện giữ lại).
+- **Chặn bằng 409** khi còn tham chiếu (tính cả dòng đã xóa mềm): `lookup`/`unit`/`department` đang được nhân sự, mục quy hoạch, tiêu chuẩn hoặc bản ghi lookup dùng; `catalogItem`/`catalog` có mục đang nằm trong dữ liệu bản ghi, `criteria_item_ranks` hoặc tiêu chuẩn; `field`/`function` là nguồn tiêu chí; `catalog` còn được trường dùng; `libraryFile` đang được mục quy hoạch tham chiếu; mục hệ thống `KHONG`.
+
+### 9.6 Danh sách task
+
+- [x] CS-B01 — Migration 006 + tiêu chuẩn 2 nhóm (DTO, validate, bỏ yêu cầu xếp bậc chứng chỉ)
+  Phụ thuộc: — | Agent: coder | File: `backend/src/db/migrations/{006_cert_groups_purge,index}.ts`, `backend/src/db/schema.ts`, `backend/src/modules/position-standards/{schemas,service}.ts`, `backend/src/db/seed/{planning-defaults,planning-sample}.ts`, `backend/tests/{position-standards,planning-migration,backup-migrate}.test.ts` | Ước lượng: M
+  Xong khi: test migration đạt (ANY→ANY, SPECIFIC→ALL, NONE rỗng, hơn 3 mục giữ đủ, `version` giữ nguyên, CHECK `PURGE` nhận, `foreign_key_check` rỗng, chạy 2 lần không lỗi, trỏ nguồn theo CS-Q1 cho 3 trường hợp: có/không có danh mục "Chứng chỉ", đã có tiêu chuẩn dùng chứng chỉ); PUT trả 200/400/403 đúng mọi trường hợp ở CS-US1; chứng chỉ chưa xếp bậc vẫn lưu được; audit tiêu chuẩn ghi 2 mảng; `seed:demo` tạo tiêu chuẩn theo kiểu mới.
+- [x] CS-B02 — Rà soát và xuất Excel theo 2 nhóm
+  Phụ thuộc: CS-B01 | Agent: coder | File: `backend/src/modules/appointment/{review,loader,export}.ts`, `backend/tests/{appointment-review,appointment-export,qa-planning}.test.ts` | Ước lượng: S
+  Xong khi: hàm thuần đúng toàn bộ bảng ví dụ CS-US1 (PASS, FAIL nhóm 1, FAIL nhóm 2, FAIL cả hai có ghép lý do, NO_DATA, NOT_REQUIRED, chỉ bật 1 nhóm); tên chứng chỉ lấy từ danh mục, không cần bậc; test cũ được cập nhật và xanh; `npm run perf:planning -w backend` có p95 ≤ 500 ms.
+- [x] CS-B03 — Nguồn MGMT_CERT không cần xếp bậc + chặn đổi nguồn đang dùng ⚠ **[LỖI THỜI — Đợt 2b, mục 10]**
+  Phụ thuộc: CS-B01 | Agent: coder | File: `backend/src/modules/planning/criteria.ts`, `backend/tests/criteria-sources.test.ts` | Ước lượng: S
+  Xong khi: PUT MGMT_CERT không có `ranks` → 200; đổi `fieldId` khi tiêu chuẩn đang dùng chứng chỉ của danh mục cũ → 409 `SOURCE_IN_USE` (nêu số chức vụ), không đổi gì; PRO/POLITICAL hoạt động như cũ.
+- [x] CS-B04 — Xóa vĩnh viễn từ Thùng rác
+  Phụ thuộc: CS-B01 (CHECK `PURGE`) | Agent: coder | File: `backend/src/lib/soft-delete.ts`, `backend/src/modules/trash/routes.ts`, `backend/src/modules/{employees,records,functions,lookups,units,departments,library,planning}/entity.ts`, `backend/src/modules/audit/routes.ts`, `backend/src/db/schema.ts` (`AuditAction`), `backend/tests/trash-purge.test.ts` | Ước lượng: L
+  Xong khi: CS-US3 đạt cả 2 bước, token có phạm vi riêng (dùng token xóa mềm → 400), 404/403/503/CSRF; mỗi loại có 1 test xóa thành công kiểm tra DB không còn dòng con và tệp trên đĩa đã bị xóa; mỗi quy tắc chặn có test 409 và dữ liệu không đổi; audit `PURGE` có đủ dữ liệu, lọc được `?action=PURGE`; sau mỗi test `foreign_key_check` rỗng; test thùng rác và xóa 2 bước cũ vẫn xanh.
+- [ ] CS-U01 — Cập nhật UI-SPEC
+  Phụ thuộc: — | Agent: ui-ux-designer | File: `docs/UI-SPEC.md` (15.3 sidebar, 15.8a chứng chỉ, 15.8b thẻ MGMT_CERT, mục Thùng rác + microcopy 15.16) | Ước lượng: S
+  Xong khi: có wireframe 2 checkbox × 3 Combobox với các trạng thái rỗng/khóa/lỗi/hơn 3 mục cũ; sidebar 3 phân hệ theo vai trò ADMIN/USER; thẻ MGMT_CERT bỏ cột "Dùng cho tiêu chuẩn" (điểm mở M6 đóng); hộp xóa vĩnh viễn 2 bước (danger + biểu tượng + chữ cảnh báo); microcopy cho 400/409 (`SOURCE_IN_USE`, chặn xóa vĩnh viễn); sửa ghi chú "Không có xóa cứng" ở mục Thùng rác.
+- [x] CS-F01 — API client + form tiêu chuẩn 2 nhóm (gồm sửa lỗi 9.2)
+  Phụ thuộc: CS-B01, CS-U01 | Agent: coder | File: `frontend/src/api/positionStandards.ts`, `frontend/src/pages/admin/position-standards/{StandardForm.tsx,sourceItems.ts,position-standards.test.tsx}` | Ước lượng: M
+  Xong khi: có test hồi quy lỗi 9.2 (nguồn chưa xếp bậc mục nào, tick nhóm thì 3 ô vẫn hiện và chọn được); mục đã chọn biến khỏi các ô khác; bỏ tick thì xóa lựa chọn; tick mà không chọn → lỗi và không gọi API; lỗi 400 từ backend hiện dưới đúng nhóm; danh mục rỗng/chưa có nguồn → thông báo kèm link; dữ liệu cũ 4 chứng chỉ hiện đủ kèm lỗi "Tối đa 3"; payload gửi đúng 2 mảng; "Hủy thay đổi" khôi phục cả 2 nhóm.
+- [x] CS-F02 — Thẻ nguồn MGMT_CERT + hiển thị tiêu chuẩn ở Rà soát ⚠ **[LỖI THỜI — Đợt 2b, mục 10]**
+  Phụ thuộc: CS-B02, CS-B03, CS-F01 | Agent: coder | File: `frontend/src/pages/admin/position-standards/CriteriaSourcesTab.tsx`, `frontend/src/pages/appointment/ReviewPage.tsx`, `frontend/src/api/appointment.ts`, test kèm | Ước lượng: S
+  Xong khi: thẻ "Chứng chỉ quản lý" không còn cột "Dùng cho tiêu chuẩn" và hiện danh sách mục ở chế độ chỉ xem; lỗi 409 `SOURCE_IN_USE` hiện trong thẻ; vùng "Tiêu chuẩn áp dụng" hiện "1 trong: A, B; phải có: C" / "Không yêu cầu"; test rà soát cũ được cập nhật và xanh.
+- [x] CS-F03 — Sidebar 3 phân hệ
+  Phụ thuộc: CS-U01 | Agent: coder | File: `frontend/src/components/layout/{Sidebar.tsx,Sidebar.test.tsx}`, `frontend/src/pages/planning/PlanningListPage.tsx` (dòng mô tả), các test/E2E đang tìm theo nhãn menu cũ | Ước lượng: S
+  Xong khi: test ADMIN và USER đúng CS-US2 (tiêu đề, thứ tự, nhãn, ẩn theo vai trò, tô sáng đúng mục, chip dòng chờ); `npm test -w frontend` xanh.
+- [x] CS-F04 — Nút "Xóa vĩnh viễn" trong Thùng rác
+  Phụ thuộc: CS-B04, CS-U01 | Agent: coder | File: `frontend/src/api/trash.ts`, `frontend/src/pages/admin/trash/{TrashPage.tsx,trash.test.tsx}`, `frontend/src/components/ui/ConfirmDeleteDialog.tsx` (thêm chế độ `purge` hoặc tách `PurgeDialog.tsx`), trang Nhật ký (nhãn hành động "Xóa vĩnh viễn") | Ước lượng: M
+  Xong khi: test: mỗi dòng có nút đỏ kèm nhãn; bước 1 hiện impact và cảnh báo; nút bước 2 chỉ bật khi gõ khớp; thành công thì dòng biến mất và có toast; 409 hiện lý do trong hộp; token hết hạn → thông báo làm lại; USER không vào được trang (như cũ).
+- [x] CS-F05 — Hướng dẫn, E2E, kiểm thử cuối
+  Phụ thuộc: CS-B02, CS-B03, CS-B04, CS-F02, CS-F03, CS-F04 | Agent: coder | File: `docs/ADMIN-GUIDE.md` (tiêu chuẩn chứng chỉ 2 nhóm, nguồn chứng chỉ, menu mới, xóa vĩnh viễn; sửa câu "Hệ thống không có xóa vĩnh viễn qua giao diện"), `frontend/e2e/planning.spec.ts` | Ước lượng: S
+  Xong khi: E2E: ADMIN tick 2 nhóm và lưu → rà soát ra đúng PASS/FAIL; ADMIN xóa mềm → xóa vĩnh viễn → mục không còn trong thùng rác và Nhật ký có "Xóa vĩnh viễn"; `npm test` cả 2 workspace, ESLint và `tsc` sạch. Sau đó Điều phối viên đóng gói lại bản Windows theo CLAUDE.md (`npm ci && npm run release:exe` → `release/hr-manager-<ver>-win-x64.zip`, commit và chép vào `/mnt/project-files/hr-manager/release/`).
+
+**Thứ tự:** CS-B01 → (CS-B02, CS-B03, CS-B04). CS-U01 chạy song song backend. CS-F01 (cần CS-B01, CS-U01) → CS-F02 (cần CS-B02, CS-B03); CS-F03 (cần CS-U01); CS-F04 (cần CS-B04, CS-U01); tất cả → CS-F05. Không có phụ thuộc vòng.
+**Ánh xạ:** Lỗi 9.2: CS-B01, CS-F01 · CS-US1: CS-B01, CS-B02, CS-B03, CS-U01, CS-F01, CS-F02, CS-F05 · CS-US2: CS-U01, CS-F03, CS-F05 · CS-US3: CS-B01, CS-B04, CS-U01, CS-F04, CS-F05.
+
+### 9.7 Rủi ro
+| Rủi ro | Ảnh hưởng | Giảm thiểu |
+|--------|-----------|-----------|
+| Dựng lại `audit_logs` khi bảng lớn | Nâng cấp chậm hoặc hỏng | Sao lưu tự động trước migrate; đo trên bản sao DB `seed:large` (mục tiêu ≤ 15 s); test giữ đủ số dòng và index. |
+| Xóa vĩnh viễn nhầm | Mất dữ liệu | 2 bước + gõ lại mã + cảnh báo đỏ + audit `PURGE`; chỉ ADMIN; còn tham chiếu thì chặn; khôi phục được từ bản sao lưu. |
+| Đổi nguồn chứng chỉ khi đã có tiêu chuẩn | Tiêu chuẩn trỏ sai danh mục | 409 `SOURCE_IN_USE`; migration chỉ tự trỏ khi chưa có tiêu chuẩn nào dùng chứng chỉ (CS-Q1). |
+| Tiêu chuẩn cũ `ANY` có hơn 3 chứng chỉ | Không lưu lại được nếu không sửa | Giữ đủ dữ liệu, form báo rõ lỗi "Tối đa 3"; rà soát vẫn dùng đủ. |
+
+---
+
+## 10. Đợt 2b — Bỏ nguồn "Chứng chỉ quản lý", đưa Thư viện tệp xuống Quản trị (2026-12-04)
+
+> Theo yêu cầu của Thuyen: "bỏ phần Nguồn tiêu chí đi vì chứng chỉ quản lý sẽ lấy trong chức năng 'Chứng chỉ quản lý'; thư viện tệp đưa xuống phần 'Quản trị'". Mục này **thay thế** các chỗ đánh dấu ⚠ ở mục 9 (CS-Q1, sidebar CS-US2, migration 006 trỏ nguồn, API `criteria-sources/MGMT_CERT`, CS-B03, CS-F02). Mọi chỗ khác của mục 9 giữ nguyên.
+
+### 10.1 Thay đổi
+- **Chứng chỉ quản lý không còn nguồn cấu hình.** Danh sách chứng chỉ (form Tiêu chuẩn chức vụ, kiểm tra khi lưu, rà soát, xuất Excel) lấy từ **chức năng có tên "Chứng chỉ quản lý"** (so khớp không dấu, không phân biệt hoa/thường, chức năng chưa xóa). Mã nguồn: `backend/src/modules/planning/cert-source.ts` (`findCertSource`).
+  - **Trường nguồn:** trường kiểu Danh mục riêng (catalog) chưa xóa của chức năng đó, có tên chứa "chứng chỉ"; nếu không có thì trường catalog đầu tiên (theo `sort_order`, `id`). Mục chứng chỉ = mọi mục chưa xóa của danh mục của trường đó; không cần xếp bậc.
+  - **Chưa có chức năng:** form báo `Chưa có chức năng "Chứng chỉ quản lý"` kèm link **Tạo ở Chức năng** (`/admin/functions`); PUT chọn chứng chỉ trả 400 theo trường `certAnyItemIds`/`certAllItemIds`; rà soát tiêu chí chứng chỉ trả `NO_DATA` khi tiêu chuẩn có yêu cầu chứng chỉ.
+  - **Mới:** `GET /api/position-standards/cert-source` (mọi vai trò) → `{functionId, fieldId, items[]}`. **Bỏ:** `GET/PUT /api/planning/criteria-sources/MGMT_CERT` (nay 404) và lỗi 409 `SOURCE_IN_USE`. Bản seed đổi tên chức năng `chung_chi_boi_duong` thành "Chứng chỉ quản lý" (giữ mã).
+- **Migration `007_cert_from_function`** (không dựng lại bảng): nếu nguồn MGMT_CERT cũ trỏ tới chức năng seed `chung_chi_boi_duong` và chưa có chức năng nào (kể cả đã xóa mềm) tên "Chứng chỉ quản lý" thì **đổi tên** chức năng đó; sau đó xóa dòng `criteria_sources` và `criteria_item_ranks` của MGMT_CERT. Tiêu chuẩn chức vụ, mục danh mục và bản ghi giữ nguyên. Nếu nguồn cũ trỏ chức năng khác (ví dụ migration 006 đã trỏ sang "Trình độ chuyên môn") thì không đổi tên; cần ADMIN tạo/đổi tên chức năng "Chứng chỉ quản lý" và tiêu chuẩn đã chọn chứng chỉ từ danh mục khác sẽ không khớp dữ liệu.
+- **Nguồn PRO/POLITICAL/EXPERIENCE vẫn cần** (PRO/POLITICAL phải xếp bậc; EXPERIENCE cần ánh xạ 5 trường) nên **không bỏ được hẳn**. Giữ lại thành trang riêng `/admin/criteria-sources` "Nguồn dữ liệu tiêu chí" (3 thẻ: Trình độ chuyên môn, Lý luận chính trị, Kinh nghiệm giữ chức vụ) trong phân hệ **Quản trị phần mềm**; trang Tiêu chuẩn chức vụ không còn tab. **Cần hỏi Thuyen** xác nhận cách này (xem 10.2).
+- **Sidebar:** "Thư viện tệp" chuyển sang phân hệ 3 (nay: Chức năng, Danh mục, Nguồn dữ liệu tiêu chí, Thư viện tệp, Tài khoản, Nhật ký, Thùng rác, Hệ thống). Route `/library` giữ nguyên và vẫn mở được cho USER.
+
+### 10.2 Câu hỏi mở cho Thuyen
+- **Đ2b-Q1** Giữ trang "Nguồn dữ liệu tiêu chí" cho PRO/POLITICAL/Kinh nghiệm (mặc định) hay muốn bỏ hẳn? Bỏ hẳn sẽ mất xếp bậc trình độ và nguồn kinh nghiệm, tức mất khả năng rà soát các tiêu chí đó.
+- **Đ2b-Q2** Do Thư viện tệp nằm ở phân hệ chỉ ADMIN thấy, **USER không còn thấy mục này trong menu** (vẫn dùng được khi chọn tệp quyết định quy hoạch, và vẫn vào được bằng đường dẫn `/library`). Có muốn chặn hẳn USER vào `/library` không?
+- **Đ2b-Q3** Bản cài cũ đã dùng chức năng khác (không phải bản seed) làm nguồn chứng chỉ: cần ADMIN đổi tên/tạo chức năng "Chứng chỉ quản lý" (không tự đổi tên chức năng do người dùng tạo).
+- **Đ2b-Q4** Xóa/ẩn chức năng "Chứng chỉ quản lý" không còn bị chặn (trước đây chặn vì là nguồn); xóa mềm làm danh sách chứng chỉ trống, các tiêu chuẩn đã chọn giữ nguyên dữ liệu.
+
+---
+
+## 11. Đợt 3 (2026-12-04) — Tiêu chuẩn chức vụ: 2 trình độ, chuyên ngành, nhóm khoa/phòng
+
+> Theo yêu cầu của Thuyen ngày 2026-12-04. Chỉnh sửa vừa: mục 0–10 giữ nguyên, riêng các chỗ sau được mục này **thay thế**: "tiêu chuẩn theo khoa/phòng" trong 1.2 Ngoài phạm vi; Đ8 "1 bộ / chức vụ"; 4.3 bước 2 và bước 5 "Chuyên môn"; DTO tiêu chuẩn ở QH-B09/CS-B01. Task: `CS3-B..` backend, `CS3-U..` UI-SPEC, `CS3-F..` frontend, `CS3-T..` kiểm thử. Quy ước như mục 6. Trạng thái: **chờ Thuyen duyệt**.
+> Thuật ngữ: **PA** = phương án trình độ chuyên môn (1 trình độ tối thiểu + tập chuyên ngành). **Nhóm** = nhóm khoa/phòng trong 1 chức vụ; **nhóm mặc định** = "Các khoa/phòng còn lại".
+
+### 11.1 Câu hỏi mở (đã chọn mặc định để không chặn việc; Thuyen xác nhận hoặc sửa)
+- **CS3-Q1 "Có dữ liệu" và cách ghép 2 trình độ.** Mặc định theo 11.4: có PA đạt → Đạt; nếu không, có PA trượt khi đủ dữ liệu → **Không đạt**; còn lại → Chưa đủ dữ liệu. Ví dụ: người có Thạc sĩ nhưng **chưa nhập chuyên ngành**, đồng thời không đạt PA2 → "Không đạt", kèm cảnh báo "PA1: Thạc sĩ chưa nhập chuyên ngành". Ảnh hưởng thực tế nhỏ: cả "Không đạt" và "Chưa đủ dữ liệu" đều nằm trong danh sách "Chưa đạt", chỉ khác nhãn.
+- **CS3-Q2 Danh mục "Chuyên ngành".** Danh mục này phải nằm trong **chức năng đang là nguồn Trình độ chuyên môn** (bản seed: "Trình độ chuyên môn"), và được dùng qua 1 trường kiểu **Danh mục riêng**. Lý do: trình độ và chuyên ngành phải lấy từ cùng 1 bản ghi văn bằng. Trường `chuyen_nganh` hiện là **văn bản** và đã có dữ liệu nên không đổi kiểu được (409 `FIELD_TYPE_LOCKED`, `functions/fields-service.ts:159`). Vì vậy Thuyen cần tạo danh mục "Chuyên ngành" và 1 trường Danh mục mới (vd "Chuyên ngành (DM)"), rồi nhập lại dữ liệu (tay hoặc Excel). **Mặc định: không tự chuyển văn bản sang danh mục.** Thuyen có muốn công cụ chuyển một lần (khớp tên không dấu) ở đợt sau không?
+- **CS3-Q3** Chỉ yêu cầu chuyên ngành mà không yêu cầu trình độ: mặc định **không cho**. Muốn chọn chuyên ngành thì PA phải có trình độ; có thể chọn trình độ thấp nhất.
+- **CS3-Q4** Ứng viên "cấp tương đương tại khoa/phòng khác" được xét theo **tiêu chuẩn của nhóm chứa khoa/phòng D đang rà soát** (tức vị trí cần bổ nhiệm), không theo khoa/phòng ghi trên dòng quy hoạch của họ. Với ứng viên quy hoạch P tại D, hai cách này cho cùng kết quả.
+- **CS3-Q5** Muốn chuyển khoa/phòng sang nhóm khác: mặc định phải **bỏ khỏi nhóm cũ trước**. Trong ô chọn, khoa đó bị khóa kèm chú thích "thuộc nhóm X". Hệ thống không tự chuyển.
+- **CS3-Q6** Nhóm đặt **riêng cho từng chức vụ**, không dùng chung giữa các chức vụ ("mẫu nhóm" để ở đợt sau). Khi tạo nhóm mới, tiêu chí được **sao chép từ nhóm mặc định** để sửa tiếp.
+- **CS3-Q7** Mỗi nhóm có đủ **4 tiêu chí riêng** (chuyên môn, LLCT, chứng chỉ, kinh nghiệm), không chỉ riêng tiêu chí trình độ.
+- **CS3-Q8** Một văn bằng chỉ có **1 chuyên ngành** (trường Danh mục chọn 1 giá trị). Người có 2 chuyên ngành thì nhập 2 bản ghi.
+
+### 11.2 Phạm vi
+- **Trong phạm vi:** (a) mỗi nhóm có 1–2 PA trình độ (ô tick hiện PA2); (b) chọn nhiều chuyên ngành cho mỗi PA, tự tìm nguồn danh mục "Chuyên ngành", xử lý êm khi chưa có; (c) nhóm khoa/phòng theo chức vụ và nhóm mặc định luôn có; migration, API, rà soát, xuất Excel, trang Rà soát, version, nhật ký, chặn xóa vĩnh viễn, seed demo, ADMIN-GUIDE.
+- **Ngoài phạm vi:** chuyển dữ liệu chuyên ngành dạng văn bản sang danh mục (CS3-Q2); mẫu nhóm dùng chung giữa các chức vụ; hơn 2 PA; chuyên ngành cho LLCT hoặc chứng chỉ; chia nhóm theo đơn vị (unit); đổi thuật toán LLCT, chứng chỉ, kinh nghiệm; nhập/xuất Excel cho tiêu chuẩn; chuyển khoa giữa 2 nhóm trong 1 thao tác.
+
+### 11.3 User stories & tiêu chí nghiệm thu
+
+**CS3-US1 Hai trình độ tối thiểu.** Là ADMIN, tôi muốn đặt 2 trình độ thay thế nhau (vd Thạc sĩ hoặc CKII) để không loại nhầm người có văn bằng tương đương.
+- Ngay dưới "Trình độ chuyên môn tối thiểu" có checkbox "Thêm trình độ thay thế (chỉ cần đạt 1 trong 2)". Khi PA1 trống, checkbox bị khóa và có gợi ý "Chọn trình độ thứ nhất trước". Tick → hiện PA2 (Combobox trình độ, bắt buộc, kèm ô chuyên ngành). Bỏ tick → ẩn PA2 và xóa lựa chọn của PA2. Tick mà PA2 trống → lỗi "Chọn trình độ thứ hai hoặc bỏ tick", không gửi request. Xóa PA1 trong khi đang tick → lỗi "Chọn trình độ thứ nhất hoặc bỏ tick trình độ thứ hai", không gửi request.
+- API: `proOptions` có 0–2 phần tử. Trả 400 theo trường khi: hơn 2 phần tử (`proOptions`); PA2 giống hệt PA1, tức cùng trình độ và cùng tập chuyên ngành (`proOptions.1`); trình độ chưa xếp bậc (`proOptions.<i>.minItemId`); gửi trường cũ `minProItemId` (do `.strict()`).
+- Rà soát đúng toàn bộ bảng ví dụ 11.4. Nếu tiêu chuẩn chỉ có 1 PA và không chọn chuyên ngành thì kết quả và câu lý do **giống hệt hiện nay** (test cũ vẫn xanh).
+- Trang Rà soát hiện "tối thiểu Thạc sĩ (chuyên ngành: QLBV, YTCC) **hoặc** tối thiểu CKII (chuyên ngành: Nội khoa)". PA không chọn chuyên ngành thì không hiện phần ngoặc.
+
+**CS3-US2 Chuyên ngành.** Là ADMIN, tôi muốn yêu cầu văn bằng thuộc một số chuyên ngành để tiêu chuẩn sát với vị trí.
+- Mỗi PA có ô chọn nhiều "Chuyên ngành": tìm theo tên không dấu (như ô chứng chỉ), mục đã chọn hiện thành chip có nút bỏ, có nút "Bỏ hết". Để trống nghĩa là không yêu cầu chuyên ngành. Ô bị khóa khi PA chưa chọn trình độ.
+- Ô chuyên ngành có 3 trạng thái rỗng, form vẫn lưu được các tiêu chí khác (với chuyên ngành rỗng):
+  1. Chưa đặt nguồn Trình độ chuyên môn → "Chưa đặt nguồn Trình độ chuyên môn" + link **Cấu hình nguồn** (`/admin/criteria-sources`).
+  2. Chức năng nguồn chưa có danh mục "Chuyên ngành" → `Chưa có danh mục "Chuyên ngành" trong chức năng "<tên chức năng nguồn>".` + link **Tạo ở Chức năng** (`/admin/functions/<id>`).
+  3. Danh mục rỗng → "Danh mục Chuyên ngành chưa có mục nào." + link **Mở chức năng**.
+- Tiêu chuẩn đã lưu chuyên ngành nhưng sau đó nguồn bị mất: form hiện các chip "Mục #<id>" ở chế độ chỉ đọc, nút "Bỏ hết" vẫn dùng được. Rà soát PA đó trả `NO_DATA` "Chưa có danh mục Chuyên ngành".
+- API `majorItemIds`: tối đa 50 mục mỗi PA. Trả 400 theo trường `proOptions.<i>.majorItemIds` khi: trùng mục; mục không thuộc danh mục nguồn hoặc đã xóa; mục đang ẩn mà trước đó chưa có trong PA; chưa có nguồn mà vẫn gửi mục.
+- `GET /api/position-standards/major-source` (mọi vai trò) → `{status: 'OK'|'NO_PRO_SOURCE'|'NO_MAJOR_FIELD', functionId, functionName, fieldId, catalogId, items[{id, code, name, isActive}]}`. `items` gồm mọi mục chưa xóa (kể cả đang ẩn), sắp theo tên tiếng Việt.
+
+**CS3-US3 Tiêu chuẩn theo nhóm khoa/phòng.** Là ADMIN, tôi muốn đặt tiêu chuẩn riêng cho 1 nhóm khoa/phòng (vd "Phó trưởng khoa" của khối Cận lâm sàng) để phản ánh yêu cầu chuyên môn khác nhau.
+- Khi chọn 1 chức vụ, panel bên phải liệt kê các nhóm: nhóm mặc định "Các khoa/phòng còn lại" đứng đầu, luôn có, không xóa và không đổi tên được; sau đó là các nhóm tự đặt (tên, số khoa/phòng). Có nút "+ Thêm nhóm khoa/phòng". Nhóm đang chọn lưu trên URL `?positionId=&groupId=` (`groupId=default` cho nhóm mặc định).
+- Nhóm mới gồm: tên (bắt buộc, 1–100 ký tự, không trùng tên nhóm khác trong cùng chức vụ, so không dấu); ≥ 1 khoa/phòng (ô chọn nhiều, tìm không dấu, chia theo đơn vị; khoa đã thuộc nhóm khác bị khóa kèm "thuộc nhóm X"); tiêu chí sao chép từ nhóm mặc định. Mỗi chức vụ có tối đa 30 nhóm tự đặt.
+- Mỗi khoa/phòng chỉ thuộc **tối đa 1 nhóm tự đặt trong cùng chức vụ** (DB chốt bằng UNIQUE). Khoa không thuộc nhóm nào dùng nhóm mặc định. Hai ADMIN cùng thêm 1 khoa vào 2 nhóm khác nhau → 1 người thành công, người kia nhận 409 `DEPARTMENT_IN_OTHER_GROUP`, lỗi hiện dưới ô khoa/phòng và nêu tên khoa cùng tên nhóm.
+- Xóa nhóm tự đặt: hộp xác nhận nêu "N khoa/phòng sẽ dùng tiêu chuẩn nhóm 'Các khoa/phòng còn lại'" → các khoa đó về nhóm mặc định. Xóa hoặc đổi tên nhóm mặc định → 400.
+- Rà soát P tại D dùng nhóm tự đặt chứa D; nếu không có thì dùng nhóm mặc định; nhóm mặc định chưa khai báo → `standardConfigured=false`, mọi tiêu chí `NOT_REQUIRED` như cũ (kể cả khi chức vụ có nhóm tự đặt khác). Trang Rà soát hiện "Nhóm tiêu chuẩn: <tên>", ADMIN có thêm link "Sửa tiêu chuẩn" tới đúng nhóm. File Excel thêm sheet "Tiêu chuẩn áp dụng".
+- Version: mỗi nhóm có `version` riêng. Lệch version khi sửa hoặc xóa → 409 `VERSION_CONFLICT`, form mở `VersionConflictDialog` như hiện nay. Có thay đổi chưa lưu mà chuyển nhóm hoặc chuyển chức vụ → hộp "Bạn có thay đổi chưa lưu" như hiện nay.
+- Nhật ký: entity `positionStandard`, `entityId` = positionId; `before`/`after` có thêm `groupId`, `groupName`, `isDefault`, `departmentIds`, `proOptions`. Hành động: `CREATE` (tạo nhóm, hoặc lưu nhóm mặc định lần đầu), `UPDATE`, `DELETE` (xóa nhóm tự đặt).
+- Danh sách chức vụ bên trái: "Đã khai báo" ⇔ nhóm mặc định đã lưu; có thêm chip "+N nhóm" khi chức vụ có nhóm tự đặt.
+- Khoa/phòng đang ẩn hoặc đã xóa mềm vẫn được giữ trong nhóm (chip "(đã ẩn)"/"(đã xóa)") nhưng không thêm mới được (400). Xóa vĩnh viễn khoa/phòng đang thuộc nhóm → 409 "đang thuộc nhóm tiêu chuẩn của N chức vụ". Xóa vĩnh viễn chức vụ đang có nhóm → 409 như hiện nay (đếm theo nhóm).
+- Quyền: các GET dùng được với mọi vai trò; ghi chỉ ADMIN (USER → 403); cổng ghi đóng → 503; thiếu CSRF → 403; nhóm không thuộc chức vụ → 404.
+- Migration: mỗi dòng `position_standards` cũ → 1 nhóm mặc định, giữ nguyên tiêu chí, `version`, `updated_*`; `min_pro_item_id` → PA1 không có chuyên ngành; chứng chỉ chuyển theo nhóm. Kết quả rà soát mọi cặp chức vụ × khoa/phòng của `seed:demo` trước và sau migration giống hệt nhau (so JSON, chỉ bỏ qua trường `standard`). Chạy lại lần 2 không đổi gì; `foreign_key_check` rỗng.
+
+### 11.4 Quy tắc rà soát Trình độ chuyên môn (thay 4.3 bước 5 "Chuyên môn")
+**Dữ liệu.** Mỗi bản ghi chưa xóa của chức năng nguồn PRO thuộc nhân sự là 1 **văn bằng** = {trình độ = giá trị trường nguồn PRO (seed: `loai_bang`); chuyên ngành = giá trị trường Chuyên ngành (Danh mục), có thể trống}. Bậc lấy từ `criteria_item_ranks` (seed: Trung cấp 1 < Cao đẳng 2 < Đại học 3 < CKI = Thạc sĩ 4 < CKII = Tiến sĩ 5; "Chứng chỉ" không có bậc).
+
+**Định nghĩa.**
+- Văn bằng **có trình độ** ⇔ trình độ của nó đã được xếp bậc.
+- PA i = (trình độ tối thiểu Lᵢ, bậc rᵢ; tập chuyên ngành Mᵢ, rỗng = không yêu cầu). Văn bằng **đáp ứng PA i** ⇔ bậc ≥ rᵢ **và** (Mᵢ rỗng **hoặc** chuyên ngành ∈ Mᵢ). Cả 2 điều kiện phải đúng trên **cùng 1 văn bằng**. So khớp chuyên ngành theo id, nên mục đã bị ẩn hoặc xóa mềm vẫn khớp.
+- Kết quả PA i, xét theo thứ tự: (1) nguồn PRO hỏng → `NO_DATA` "Chưa cấu hình nguồn dữ liệu"; Lᵢ mất bậc → `NO_DATA` như cũ. (2) Mᵢ ≠ ∅ và nguồn chuyên ngành không dùng được → `NO_DATA` "Chưa có danh mục Chuyên ngành". (3) Có văn bằng đáp ứng → `PASS`. (4) Không có văn bằng nào có trình độ → `NO_DATA` "Chưa có dữ liệu Trình độ chuyên môn". (5) Mᵢ ≠ ∅ và có văn bằng bậc ≥ rᵢ nhưng chuyên ngành trống → `NO_DATA` "<trình độ> chưa nhập chuyên ngành". (6) Còn lại → `FAIL`.
+- **"Nhân sự có dữ liệu của trình độ i"** ⇔ kết quả PA i khác `NO_DATA`.
+
+**Ghép kết quả.** Không có PA nào → `NOT_REQUIRED`. Có 1 PA → lấy kết quả PA đó. Có 2 PA: có PA `PASS` → `PASS`; nếu không, có PA `FAIL` → `FAIL` (lý do ghép "PA1: …; PA2: …"; lý do của PA `NO_DATA` chuyển vào `warnings[]`); nếu không → `NO_DATA` (ghép lý do, bỏ câu trùng). Cách ghép này đúng yêu cầu của Thuyen: có dữ liệu của cả 2 trình độ thì chỉ cần đạt 1; chỉ có dữ liệu của 1 trình độ thì phải đạt trình độ đó. Hiểu "có dữ liệu" theo tiêu chuẩn (đã nhập 2 trình độ) hay theo hồ sơ nhân sự đều cho cùng kết quả `PASS`; hai cách chỉ khác nhau ở chỗ ra `FAIL` hay `NO_DATA`, đã chốt ở CS3-Q1.
+
+**Câu lý do `FAIL`.** Mᵢ rỗng: "Trình độ chuyên môn: <trình độ cao nhất>, yêu cầu tối thiểu <Lᵢ>" (như cũ). Mᵢ ≠ ∅: "Chưa có bằng từ <Lᵢ> trở lên thuộc chuyên ngành <M…>; đang có: <trình độ – chuyên ngành>, …". Văn bằng chưa có chuyên ngành hiện "<trình độ> – chưa nhập chuyên ngành". Liệt kê tối đa 5 văn bằng, nhiều hơn thì thêm "…".
+
+**Ví dụ.** Tiêu chuẩn: PA1 = từ Thạc sĩ, chuyên ngành {Quản lý bệnh viện (QLBV), Y tế công cộng (YTCC)}; PA2 = từ CKII, chuyên ngành {Nội khoa}.
+
+| # | Văn bằng của nhân sự | PA1 | PA2 | Kết quả |
+|---|----------------------|-----|-----|---------|
+| 1 | Thạc sĩ – QLBV | PASS | FAIL | **PASS** |
+| 2 | CKII – Nội khoa | FAIL | PASS | **PASS** |
+| 3 | Tiến sĩ – QLBV | PASS (bậc 5 ≥ 4) | FAIL | **PASS** |
+| 4 | Thạc sĩ – Kinh tế y tế; Đại học – QLBV | FAIL (không có văn bằng nào đạt cả 2 điều kiện) | FAIL | **FAIL**, lý do của 2 PA |
+| 5 | Thạc sĩ (chưa nhập chuyên ngành) | NO_DATA | FAIL (bậc 4 < 5) | **FAIL** + cảnh báo "PA1: Thạc sĩ chưa nhập chuyên ngành" |
+| 6 | CKII (chưa nhập chuyên ngành) | NO_DATA | NO_DATA | **NO_DATA** |
+| 7 | Không có bản ghi, hoặc chỉ có "Chứng chỉ" (không bậc) | NO_DATA | NO_DATA | **NO_DATA** "Chưa có dữ liệu Trình độ chuyên môn" |
+| 8 | Đại học – QLBV | FAIL | FAIL | **FAIL** |
+| 9 | Thạc sĩ – QLBV (bản ghi 1); CKII – trống (bản ghi 2) | PASS | NO_DATA | **PASS** |
+
+Trường hợp biên: (a) chỉ có PA1 = từ Đại học, không chọn chuyên ngành → giống hệt hiện nay (hồi quy). (b) PA1 = từ Đại học, không chọn chuyên ngành, và PA2 = từ Thạc sĩ {QLBV}: PA2 không mở rộng thêm ai nhưng vẫn cho lưu. (c) Trường Chuyên ngành bị xóa sau khi đã lưu tiêu chuẩn → các PA có chọn chuyên ngành trả `NO_DATA` "Chưa có danh mục Chuyên ngành"; PA không chọn chuyên ngành không bị ảnh hưởng.
+
+### 11.5 Thiết kế ngắn
+
+**Migration `008_standard_groups`** (thêm cuối `backend/src/db/migrations/index.ts`; `migrateSafely` tự sao lưu trước; dựng bảng theo cách của 006: `PRAGMA defer_foreign_keys=ON`, sau đó `foreign_key_check` phải rỗng):
+
+| Bảng | Nội dung |
+|------|----------|
+| `position_standard_groups` (mới, thay `position_standards`) | `id` PK, `position_id` → `lookup_items`, `is_default` 0/1, `name`, `sort_order`, `min_political_item_id?`, `require_lower_experience`, `min_lower_years`, `note?`, `version`, `updated_at`, `updated_by`. UNIQUE (`position_id`) WHERE `is_default=1`; UNIQUE (`position_id`,`name`). Tên nhóm mặc định là hằng số "Các khoa/phòng còn lại". |
+| `position_standard_group_departments` (mới) | `group_id` → nhóm, `position_id` (lưu thêm để chốt UNIQUE; service bảo đảm bằng `position_id` của nhóm), `department_id` → `departments`. PK (`group_id`,`department_id`); **UNIQUE (`position_id`,`department_id`)**. Chỉ nhóm tự đặt mới có dòng ở bảng này. |
+| `position_standard_pro_options` (mới) | `group_id`, `slot` CHECK IN (1,2), `min_item_id` → `function_catalog_items`. PK (`group_id`,`slot`). Có slot 2 thì phải có slot 1 (service kiểm tra, có test). |
+| `position_standard_pro_majors` (mới) | `group_id`, `slot`, `catalog_item_id` → `function_catalog_items`. PK 3 cột; FK (`group_id`,`slot`) → `pro_options`. |
+| `position_standard_certs` | Dựng lại: thay `position_id` bằng `group_id`; PK (`group_id`,`cert_group`,`catalog_item_id`). |
+| `position_standards` | Chép sang nhóm mặc định (11.3) rồi xóa bảng. |
+
+Code tham chiếu bảng cũ phải sửa: `lib/purge-helpers.ts` (`countStandardsUsing` đếm LLCT, PA, chuyên ngành, chứng chỉ), `modules/lookups/entity.ts:20` (đếm nhóm), `modules/departments/entity.ts` (chặn xóa vĩnh viễn và nêu impact khi khoa thuộc nhóm), `db/seed/planning-sample.ts`, `db/schema.ts`.
+
+**Nguồn chuyên ngành** — `backend/src/modules/planning/major-source.ts`, hàm `findMajorSource(tx)` (cách làm như `cert-source.ts`):
+- Lấy chức năng và trường của **nguồn PRO** (`criteria_sources` PRO; chức năng và trường chưa xóa). Không có → `NO_PRO_SOURCE`.
+- Trong chức năng đó, xét các trường kiểu `catalog` chưa xóa, khác trường PRO, có `catalogId`. Ưu tiên (1) danh mục có tên chuẩn hóa (`normalize`) đúng bằng "chuyen nganh"; (2) trường có nhãn chuẩn hóa chứa "chuyen nganh". Có nhiều ứng viên thì chọn theo `sort_order`, `id`. Không có → `NO_MAJOR_FIELD`. **Không** lấy trường catalog đầu tiên làm dự phòng, để tránh chọn nhầm "Loại bằng".
+
+**API**
+
+| Endpoint | Nội dung |
+|----------|----------|
+| `GET /position-standards` | Mỗi chức vụ có cấp: `{positionId, code, name, rankLevel, isActive, configured, groups: GroupDto[]}` (nhóm mặc định đứng đầu, sau đó theo `sort_order`, tên). |
+| `GET /position-standards/:positionId` | 1 chức vụ, cùng cấu trúc. |
+| `PUT /position-standards/:positionId/groups/default` | Tạo hoặc sửa nhóm mặc định. Body = tiêu chí + `version` (0 hoặc bỏ trống khi chưa có). |
+| `POST /position-standards/:positionId/groups` | Tạo nhóm tự đặt `{name, departmentIds, …tiêu chí}` → 201. |
+| `PUT /position-standards/:positionId/groups/:groupId` | Sửa `{name, departmentIds, …tiêu chí, version}`. |
+| `DELETE /position-standards/:positionId/groups/:groupId` | Body `{version}` → 200 `{id, deleted:true}`. Gọi với nhóm mặc định → 400. |
+| `PUT /position-standards/:positionId` | Giữ lại làm bí danh của `/groups/default`, dùng body mới (để test/E2E cũ ít phải sửa). |
+| `GET /position-standards/major-source` | Như CS3-US2. |
+| `GET /appointment/review`, `/review/export` | `standard` = `GroupDto` của nhóm áp dụng. Frontend lấy cấp từ `position.rankLevel`. |
+
+- `GroupDto` = `{id|null (null = nhóm mặc định chưa lưu), isDefault, name, departments:[{id, name, unitName, isActive, deleted}], proOptions:[{minItemId, majorItemIds[]}], minPoliticalItemId, certAnyItemIds, certAllItemIds, requireLowerExperience, minLowerYears, note, configured, version, updatedAt}`.
+- Tiêu chí trong body: thay `minProItemId` bằng `proOptions`. Các quy tắc chứng chỉ, LLCT, kinh nghiệm giữ như mục 9/10.
+- Lỗi: 400 theo trường (`name`, `departmentIds`, `proOptions`, `proOptions.<i>.minItemId`, `proOptions.<i>.majorItemIds`, các trường cũ); 404; 409 `VERSION_CONFLICT`, `DEPARTMENT_IN_OTHER_GROUP`, `POSITION_NO_RANK`.
+
+**Rà soát (`loader.ts`)**: tìm nhóm bằng 1 truy vấn qua `group_departments` (`position_id=P AND department_id=D`), không có thì dùng nhóm mặc định. Trong `CandidateFacts`, thay `proItemIds` bằng `proRecords: {levelItemId, majorItemId}[]`, đọc từ cùng bản ghi theo khóa trường PRO và khóa trường Chuyên ngành. Nạp thêm tên chuyên ngành bằng `addMissingNames`. `StandardRule` thay `minProItemId` bằng `proOptions`.
+**Excel**: thêm sheet "Tiêu chuẩn áp dụng" gồm các dòng Chức vụ, Khoa/phòng, Nhóm tiêu chuẩn và 4 tiêu chí (câu chữ như trang Rà soát). Sheet "Chưa đạt" giữ nguyên cột, dùng lý do mới. Tên tệp không đổi.
+
+### 11.6 Danh sách task
+
+- [x] CS3-B01 — Migration 008, kiểu Kysely, seed demo, sửa chỗ tham chiếu bảng cũ
+  Phụ thuộc: — | Agent: coder | File: `backend/src/db/migrations/{008_standard_groups,index}.ts`, `backend/src/db/schema.ts`, `backend/src/db/seed/planning-sample.ts`, `backend/src/lib/purge-helpers.ts`, `backend/src/modules/{lookups,departments}/entity.ts`, `backend/tests/{planning-migration,backup-migrate,trash-purge}.test.ts` | Ước lượng: M
+  Xong khi: test migration đạt: tiêu chuẩn cũ → nhóm mặc định (giữ `version`, `updated_*`, LLCT, kinh nghiệm, ghi chú; `min_pro_item_id` → PA1; chứng chỉ ANY/ALL theo nhóm); chức vụ chưa có tiêu chuẩn không sinh nhóm; UNIQUE khoa/chức vụ và UNIQUE nhóm mặc định chặn đúng; `foreign_key_check` rỗng; chạy 2 lần không lỗi. `seed:demo` tạo 1 nhóm tự đặt cho "Phó trưởng khoa" (2 khoa) có tiêu chuẩn 2 PA. Xóa vĩnh viễn khoa/phòng, mục danh mục, chức vụ đang được nhóm dùng → 409 kèm số đếm đúng.
+- [x] CS3-B02 — Nguồn chuyên ngành + `GET /position-standards/major-source`
+  Phụ thuộc: CS3-B01 | Agent: coder | File: `backend/src/modules/planning/major-source.ts`, `backend/src/modules/position-standards/{routes,service}.ts`, `backend/tests/major-source.test.ts` | Ước lượng: S
+  Xong khi: test đủ 3 trạng thái (`NO_PRO_SOURCE`; `NO_MAJOR_FIELD` khi chỉ có trường văn bản `chuyen_nganh` như bản seed; `OK` khi có danh mục tên "Chuyên ngành", kể cả viết khác dấu hoặc hoa thường); có trường theo nhãn nhưng không có danh mục đúng tên → vẫn tìm ra; không chọn trường PRO hay trường catalog khác; `items` gồm cả mục đang ẩn, không gồm mục đã xóa, sắp theo tên; USER đọc được.
+- [x] CS3-B03 — Service/schemas/routes cho nhóm, PA và chuyên ngành; version; nhật ký
+  Phụ thuộc: CS3-B02 | Agent: coder | File: `backend/src/modules/position-standards/{schemas,service,routes}.ts`, `backend/tests/position-standards.test.ts` | Ước lượng: L
+  Xong khi: test đủ các tiêu chí API trong CS3-US1, US2, US3: tạo/sửa/xóa nhóm 200/201; tên trùng (so không dấu) → 400; khoa trùng nhóm khác → 409 `DEPARTMENT_IN_OTHER_GROUP`, không ghi gì; khoa ẩn/xóa thêm mới → 400, đã có thì giữ được; quá 30 nhóm → 400; nhóm mặc định không xóa/đổi tên được; mọi trường hợp 400 của `proOptions`/`majorItemIds`; lệch version → 409; USER 403; cổng ghi 503; bí danh `PUT /:positionId` hoạt động; nhật ký CREATE/UPDATE/DELETE có đủ trường ở 11.3.
+- [x] CS3-B04 — Hàm thuần rà soát Trình độ chuyên môn 2 PA + chuyên ngành
+  Phụ thuộc: CS3-B01 (kiểu dữ liệu) | Agent: coder | File: `backend/src/modules/appointment/review.ts`, `backend/tests/appointment-review.test.ts` | Ước lượng: S
+  Xong khi: test đúng toàn bộ 9 dòng bảng ví dụ 11.4 và các biên (a)–(c), cả trạng thái và câu lý do/cảnh báo; test cũ về chuyên môn vẫn xanh mà không phải sửa câu chữ.
+- [x] CS3-B05 — Loader chọn nhóm theo khoa/phòng, dữ kiện văn bằng, xuất Excel, hiệu năng
+  Phụ thuộc: CS3-B03, CS3-B04 | Agent: coder | File: `backend/src/modules/appointment/{loader,export}.ts`, `backend/tests/{appointment-review,appointment-export,qa-planning}.test.ts` | Ước lượng: M
+  Xong khi: test API: D thuộc nhóm tự đặt → dùng tiêu chí của nhóm đó; D không thuộc nhóm nào → dùng nhóm mặc định; mặc định chưa khai báo → `standardConfigured=false`; ứng viên khoa khác được xét theo nhóm của D (CS3-Q4); `standard` trả `GroupDto`; trình độ và chuyên ngành ghép trên cùng bản ghi (dòng 4 ở 11.4); nguồn chuyên ngành mất → `NO_DATA`; Excel có sheet "Tiêu chuẩn áp dụng" và lý do mới; kết quả `seed:demo` trước/sau migration như nhau; `npm run perf:planning -w backend` p95 ≤ 500 ms, xuất ≤ 3 s.
+- [x] CS3-U01 — UI-SPEC mục 18 (cần xong trước CS3-F02..F04)
+  Phụ thuộc: — | Agent: ui-ux-designer | File: `docs/UI-SPEC.md` (mục mới 18; ghi rõ chỗ thay 15.8a "Trình độ", 15.13 "Tiêu chuẩn áp dụng", 16.2/17.1) | Ước lượng: M
+  Xong khi: có wireframe cho: danh sách nhóm trong panel chức vụ (mặc định + tự đặt, chip "+N nhóm" ở danh sách trái); form nhóm (tên, ô chọn nhiều khoa/phòng chia theo đơn vị, khoa bị khóa "thuộc nhóm X", chip đã ẩn/đã xóa); khối Trình độ (PA1, checkbox, PA2, ô chuyên ngành chọn nhiều có chip và "Bỏ hết") với các trạng thái khóa/rỗng 1–3/lỗi/mục mất nguồn; hộp xóa nhóm; dòng "Nhóm tiêu chuẩn" ở trang Rà soát; microcopy cho mọi lỗi 400/409 mới; hành vi bàn phím và nhãn a11y của ô chọn nhiều.
+- [x] CS3-F01 — API client + thành phần chọn nhiều có tìm kiếm
+  Phụ thuộc: CS3-B03, CS3-U01 | Agent: coder | File: `frontend/src/api/{positionStandards,appointment}.ts`, mới `frontend/src/components/ui/MultiCombobox.tsx` + `MultiCombobox.test.tsx` | Ước lượng: M
+  Xong khi: kiểu dữ liệu khớp 11.5; hook `useMajorSource` và các hàm tạo/sửa/xóa nhóm; `MultiCombobox`: tìm không dấu (`utils/normalize`), chip, bỏ từng chip, "Bỏ hết", mục bị khóa có lý do, mục đã ẩn chỉ hiện khi đã chọn, dùng được bằng bàn phím, danh sách 500 mục vẫn hiển thị (giới hạn 50 kết quả mỗi lần lọc); test thành phần xanh.
+- [x] CS3-F02 — Khối Trình độ chuyên môn: 2 PA + chuyên ngành
+  Phụ thuộc: CS3-F01, CS3-B02 | Agent: coder | File: `frontend/src/pages/admin/position-standards/{StandardForm.tsx, mới ProOptions.tsx, position-standards.test.tsx}` | Ước lượng: M
+  Xong khi: test theo CS3-US1/US2: checkbox khóa khi PA1 trống; tick thì hiện PA2, bỏ tick thì xóa PA2; 2 lỗi chặn gửi; chuyên ngành khóa khi PA chưa có trình độ; đủ 3 trạng thái rỗng kèm link đúng; mục mất nguồn hiện "Mục #id"; lỗi 400 `proOptions.*` hiện đúng ô; payload đúng `proOptions`; "Hủy thay đổi" khôi phục cả PA2 và chuyên ngành.
+- [x] CS3-F03 — Nhóm khoa/phòng trên trang Tiêu chuẩn chức vụ
+  Phụ thuộc: CS3-F02 | Agent: coder | File: `frontend/src/pages/admin/position-standards/{PositionStandardsPage.tsx, mới StandardGroups.tsx, mới GroupDepartmentsField.tsx, position-standards.test.tsx}` | Ước lượng: L
+  Xong khi: test: nhóm mặc định đứng đầu, không có nút xóa/đổi tên; tạo nhóm (tiêu chí sao chép từ mặc định) → nhóm hiện trong danh sách và URL có `groupId`; khoa thuộc nhóm khác bị khóa; 409 `DEPARTMENT_IN_OTHER_GROUP` hiện dưới ô khoa; xóa nhóm có xác nhận nêu số khoa; chuyển nhóm khi còn thay đổi chưa lưu → hộp cảnh báo; 409 version → `VersionConflictDialog`; chip "+N nhóm" ở danh sách trái; USER vào trang → `/403` như cũ.
+- [x] CS3-F04 — Trang Rà soát: nhóm áp dụng và tiêu chuẩn mới
+  Phụ thuộc: CS3-B05, CS3-F01 | Agent: coder | File: `frontend/src/pages/appointment/{ReviewPage,CriteriaCell}.tsx`, `frontend/src/pages/appointment/review.test.tsx`, `frontend/src/qa-planning.test.tsx` | Ước lượng: S
+  Xong khi: "Tiêu chuẩn áp dụng" hiện "Nhóm tiêu chuẩn: <tên>" và câu chữ PA theo CS3-US1; ADMIN thấy link sửa tới `?positionId=&groupId=`, USER không thấy; cảnh báo PA (`warnings`) hiện trong ô tiêu chí; cấp lấy từ `position.rankLevel`; test cũ được cập nhật và xanh.
+- [x] CS3-F05 — Hướng dẫn ADMIN + E2E
+  Phụ thuộc: CS3-F03, CS3-F04 | Agent: coder | File: `docs/ADMIN-GUIDE.md`, `frontend/e2e/planning.spec.ts` | Ước lượng: S
+  Xong khi: ADMIN-GUIDE có: cách tạo danh mục và trường "Chuyên ngành" (kèm lưu ý trường văn bản cũ không đổi kiểu được, CS3-Q2), 2 trình độ và quy tắc ghép (bảng 11.4 rút gọn), nhóm khoa/phòng; E2E: ADMIN tạo nhóm cho "Phó trưởng khoa" với PA khác nhóm mặc định → rà soát 1 khoa trong nhóm và 1 khoa ngoài nhóm ra kết quả khác nhau đúng như mong đợi.
+- [ ] CS3-T01 — Kiểm thử và review
+  Phụ thuộc: CS3-B01..B05, CS3-F01..F05 | Agent: tester | File: `docs/REVIEW.md` | Ước lượng: S
+  Xong khi: `npm test` cả 2 workspace, ESLint và `tsc` sạch; đối chiếu từng tiêu chí 11.3 và bảng 11.4; thử nâng cấp trên bản sao DB thật hoặc `seed:large` (thời gian migrate ≤ 15 s, rà soát trước/sau như nhau); kiểm tra quyền 401/403, CSRF, cổng ghi; ghi `docs/REVIEW.md`. Sau khi đạt, Điều phối viên đóng gói bản Windows theo CLAUDE.md (`npm ci && npm run release:exe`, commit zip và chép vào `/mnt/project-files/hr-manager/release/`).
+
+**Thứ tự:** CS3-B01 → CS3-B02 → CS3-B03; CS3-B04 làm sau CS3-B01; (CS3-B03, CS3-B04) → CS3-B05. CS3-U01 chạy song song backend. CS3-F01 (cần CS3-B03, CS3-U01) → CS3-F02 → CS3-F03; CS3-F04 (cần CS3-B05, CS3-F01); (CS3-F03, CS3-F04) → CS3-F05 → CS3-T01. Không có phụ thuộc vòng.
+**Ánh xạ:** CS3-US1: B01, B03, B04, B05, U01, F01, F02, F04, F05, T01 · CS3-US2: B02, B03, B04, B05, U01, F01, F02, F05, T01 · CS3-US3: B01, B03, B05, U01, F01, F03, F04, F05, T01.
+
+### 11.7 Rủi ro
+| Rủi ro | Ảnh hưởng | Giảm thiểu |
+|--------|-----------|-----------|
+| Dữ liệu chuyên ngành hiện là văn bản tự do | Đặt yêu cầu chuyên ngành thì gần như mọi người ra "Chưa đủ dữ liệu" hoặc trượt | Ô chuyên ngành để trống thì không yêu cầu (mặc định); ADMIN-GUIDE hướng dẫn tạo trường Danh mục và nhập lại; công cụ chuyển đổi để đợt sau (CS3-Q2). |
+| Bỏ bảng `position_standards` | Code hoặc test cũ còn trỏ bảng cũ | CS3-B01 liệt kê và sửa mọi chỗ (grep `position_standards`); test migration + bộ test cũ phải xanh; sao lưu tự động trước migrate. |
+| Hai ADMIN sửa nhóm cùng lúc | Ghi đè, hoặc 1 khoa nằm ở 2 nhóm | `version` theo nhóm; UNIQUE (`position_id`,`department_id`) trong DB → 409. |
+| Tìm sai trường "Chuyên ngành" | Tiêu chuẩn so với nhầm dữ liệu | Không dùng trường catalog đầu tiên làm dự phòng; chỉ khớp tên danh mục hoặc nhãn "chuyên ngành"; form hiện tên chức năng/trường đang dùng. |
+| Khoa bị xóa mềm hoặc ẩn vẫn nằm trong nhóm | Người dùng khó hiểu | Hiện chip "(đã ẩn)"/"(đã xóa)"; không thêm mới được; khôi phục khoa thì khoa về đúng nhóm. |
+| Kết quả "Không đạt" cho người mới thiếu dữ liệu chuyên ngành (CS3-Q1) | Gắn nhãn chưa đúng | Có cảnh báo nêu rõ phần thiếu; cả 2 nhãn đều nằm trong danh sách "Chưa đạt"; đổi thứ tự ưu tiên chỉ cần sửa 1 hàm thuần nếu Thuyen muốn. |
+| Thêm truy vấn chọn nhóm và nạp tên chuyên ngành | Rà soát chậm hơn | Chỉ thêm 1 truy vấn theo khóa có index; đo bằng `perf:planning` ở CS3-B05. |

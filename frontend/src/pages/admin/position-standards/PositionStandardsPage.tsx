@@ -4,39 +4,33 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Check, Circle } from 'lucide-react';
 import { useFunctions } from '../../../api/functions';
 import { useCriteriaSources } from '../../../api/planning';
-import { POSITION_STANDARDS_QUERY_KEY, usePositionStandards, type PositionStandard } from '../../../api/positionStandards';
+import { POSITION_STANDARDS_QUERY_KEY, useCertSource, useMajorSource, usePositionStandards, type PositionStandard } from '../../../api/positionStandards';
 import { PageHeader } from '../../../components/layout/PageHeader';
 import { Button } from '../../../components/ui/Button';
 import { Checkbox } from '../../../components/ui/Checkbox';
 import { EmptyState, ErrorState, Skeleton } from '../../../components/ui/EmptyState';
 import { Input } from '../../../components/ui/Input';
 import { Modal } from '../../../components/ui/Modal';
-import { panelId, tabId, Tabs } from '../../../components/ui/Tabs';
 import { useUnsavedChangesGuard } from '../../../components/ui/UnsavedChangesGuard';
 import { cn } from '../../../utils/cn';
 import { normalizeText } from '../../../utils/normalize';
-import { CriteriaSourcesTab } from './CriteriaSourcesTab';
-import { StandardForm } from './StandardForm';
+import { StandardGroups } from './StandardGroups';
 
-const TAB_ITEMS = [
-  { key: 'standards', label: 'Tiêu chuẩn chức vụ' },
-  { key: 'sources', label: 'Nguồn tiêu chí' },
-];
-const ID_PREFIX = 'ps';
+const CRITERIA_FOR_STANDARDS = ['PRO', 'POLITICAL'] as const;
 
-const CRITERIA_FOR_STANDARDS = ['PRO', 'POLITICAL', 'MGMT_CERT'] as const;
-
-/** Tab "Tiêu chuẩn chức vụ": danh sách chức vụ có cấp (trái) + panel khai báo (phải). */
-function StandardsTab({ onDirtyChange, bypass }: { onDirtyChange: (dirty: boolean) => void; bypass: (action: () => void) => void }) {
+/** Danh sách chức vụ có cấp (trái) + panel khai báo (phải). */
+function StandardsPanel({ onDirtyChange, bypass }: { onDirtyChange: (dirty: boolean) => void; bypass: (action: () => void) => void }) {
   const [params, setParams] = useSearchParams();
   const queryClient = useQueryClient();
   const standards = usePositionStandards();
   const sources = useCriteriaSources();
   const functions = useFunctions();
+  const certSource = useCertSource();
+  const majorSource = useMajorSource();
   const [search, setSearch] = useState('');
   const [onlyMissing, setOnlyMissing] = useState(false);
   const [dirty, setDirty] = useState(false);
-  const [wanted, setWanted] = useState<number | null>(null);
+  const [pending, setPending] = useState<(() => void) | null>(null);
   const [resetKey, setResetKey] = useState(0);
 
   const list = useMemo(() => standards.data ?? [], [standards.data]);
@@ -64,25 +58,38 @@ function StandardsTab({ onDirtyChange, bypass }: { onDirtyChange: (dirty: boolea
   };
   useEffect(() => () => onDirtyChange(false), [onDirtyChange]);
 
-  const select = (positionId: number) => {
-    if (positionId === selectedId) return;
-    if (dirty) return setWanted(positionId);
+  const setUrl = (change: (next: URLSearchParams) => void) => {
     const next = new URLSearchParams(params);
-    next.set('positionId', String(positionId));
+    change(next);
     setParams(next, { replace: true });
   };
-  const confirmSwitch = () => {
-    if (wanted === null) return;
-    markDirty(false);
-    const next = new URLSearchParams(params);
-    next.set('positionId', String(wanted));
-    bypass(() => setParams(next, { replace: true }));
-    setWanted(null);
+  /** Chạy `action` ngay; có thay đổi chưa lưu thì hỏi xác nhận trước. */
+  const requestChange = (action: () => void) => {
+    if (dirty) setPending(() => action);
+    else action();
   };
+  const select = (positionId: number) => {
+    if (positionId === selectedId) return;
+    requestChange(() => setUrl((next) => {
+      next.set('positionId', String(positionId));
+      next.delete('groupId');
+    }));
+  };
+  const confirmSwitch = () => {
+    if (pending === null) return;
+    const action = pending;
+    markDirty(false);
+    bypass(action);
+    setPending(null);
+  };
+  const navigateGroup = (key: string) => bypass(() => setUrl((next) => next.set('groupId', key)));
 
-  const reloadStandards = async () => {
+  const refreshStandards = async () => {
     await queryClient.invalidateQueries({ queryKey: POSITION_STANDARDS_QUERY_KEY });
     await standards.refetch();
+  };
+  const reloadStandards = async () => {
+    await refreshStandards();
     setResetKey((key) => key + 1);
     markDirty(false);
   };
@@ -114,7 +121,7 @@ function StandardsTab({ onDirtyChange, bypass }: { onDirtyChange: (dirty: boolea
       {missingSources.length > 0 && (
         <p role="status" className="rounded border border-warn-500 bg-warn-50 p-3 text-warn-800">
           Chưa chọn nguồn dữ liệu cho một số tiêu chí — cấu hình ở tab{' '}
-          <Link className="underline" to="/admin/position-standards?tab=sources">Nguồn tiêu chí</Link>.
+          <Link className="underline" to="/admin/criteria-sources">Nguồn dữ liệu tiêu chí</Link>.
         </p>
       )}
       <div className="grid gap-4 lg:grid-cols-[360px_1fr]">
@@ -148,6 +155,7 @@ function StandardsTab({ onDirtyChange, bypass }: { onDirtyChange: (dirty: boolea
                     {item.name}
                     {!item.isActive && ' (đã ẩn)'} <span className="text-xs text-ink-500">{item.code}</span>
                   </span>
+                  {item.groups.length > 1 && <span className="whitespace-nowrap rounded border border-line px-1.5 text-xs text-ink-600">+{item.groups.length - 1} nhóm</span>}
                   <span className="inline-flex items-center gap-1 whitespace-nowrap text-sm text-ink-600">
                     {item.configured ? <Check className="h-4 w-4 text-success-700" aria-hidden="true" /> : <Circle className="h-4 w-4" aria-hidden="true" />}
                     {item.configured ? 'Đã khai báo' : 'Chưa khai báo'}
@@ -158,66 +166,64 @@ function StandardsTab({ onDirtyChange, bypass }: { onDirtyChange: (dirty: boolea
           </ul>
         </section>
         <div>
-          {sources.isError || functions.isError ? (
-            <ErrorState title="Không tải được nguồn tiêu chí" error={sources.error ?? functions.error} onRetry={() => { void sources.refetch(); void functions.refetch(); }} />
-          ) : !sources.data || !functions.data ? (
+          {sources.isError || functions.isError || certSource.isError ? (
+            <ErrorState
+              title="Không tải được nguồn tiêu chí"
+              error={sources.error ?? functions.error ?? certSource.error}
+              onRetry={() => { void sources.refetch(); void functions.refetch(); void certSource.refetch(); }}
+            />
+          ) : !sources.data || !functions.data || !certSource.data ? (
             <Skeleton className="h-64 w-full" />
           ) : selected ? (
-            <StandardForm
-              key={`${selected.positionId}-${selected.version}-${resetKey}`}
+            <StandardGroups
               standard={selected}
+              groupParam={params.get('groupId')}
+              requestChange={requestChange}
+              navigateGroup={navigateGroup}
+              resetKey={resetKey}
               positions={positions}
               sources={sources.data}
               functions={functions.data}
+              certSource={certSource.data}
+              major={{ data: majorSource.data, loading: majorSource.isPending, failed: majorSource.isError, onRetry: () => void majorSource.refetch() }}
               onDirtyChange={markDirty}
-              onReloadRequested={reloadStandards}
+              onReload={reloadStandards}
+              onRefresh={refreshStandards}
             />
           ) : (
             <EmptyState title="Chọn một chức vụ ở danh sách" />
           )}
         </div>
       </div>
-      {wanted !== null && (
+      {pending !== null && (
         <Modal
           title="Bạn có thay đổi chưa lưu"
           size="sm"
           role="alertdialog"
-          onClose={() => setWanted(null)}
+          onClose={() => setPending(null)}
           footer={
             <>
               <Button className="text-danger-700" onClick={confirmSwitch}>Bỏ thay đổi</Button>
-              <Button variant="primary" onClick={() => setWanted(null)}>Ở lại</Button>
+              <Button variant="primary" onClick={() => setPending(null)}>Ở lại</Button>
             </>
           }
         >
-          <p>Bạn có thay đổi chưa lưu cho chức vụ đang chọn. Chuyển sang chức vụ khác và bỏ thay đổi?</p>
+          <p>Bạn có thay đổi chưa lưu cho chức vụ hoặc nhóm đang chọn. Chuyển đi và bỏ thay đổi?</p>
         </Modal>
       )}
     </div>
   );
 }
 
-/** `/admin/position-standards` (UI-SPEC 15.8): 2 tab, tab lưu trong URL (`?tab=sources`). Chỉ ADMIN (bọc bởi RequireAdmin). */
+/** `/admin/position-standards`: khai báo tiêu chuẩn từng chức vụ. Chỉ ADMIN (bọc bởi RequireAdmin). */
 export function PositionStandardsPage() {
-  const [params, setParams] = useSearchParams();
-  const tab = params.get('tab') === 'sources' ? 'sources' : 'standards';
   const [dirty, setDirty] = useState(false);
   const guard = useUnsavedChangesGuard(dirty);
-
-  const changeTab = (key: string) => {
-    const next = new URLSearchParams(params);
-    if (key === 'sources') next.set('tab', 'sources');
-    else next.delete('tab');
-    setParams(next);
-  };
 
   return (
     <>
       <PageHeader title="Tiêu chuẩn chức vụ" />
-      <Tabs label="Tiêu chuẩn chức vụ" items={TAB_ITEMS} value={tab} idPrefix={ID_PREFIX} onChange={changeTab} />
-      <div role="tabpanel" id={panelId(ID_PREFIX, tab)} aria-labelledby={tabId(ID_PREFIX, tab)} className="pt-4">
-        {tab === 'standards' ? <StandardsTab onDirtyChange={setDirty} bypass={guard.bypass} /> : <CriteriaSourcesTab />}
-      </div>
+      <StandardsPanel onDirtyChange={setDirty} bypass={guard.bypass} />
       {guard.dialog}
     </>
   );

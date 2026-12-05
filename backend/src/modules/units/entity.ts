@@ -1,6 +1,7 @@
 import { sql } from 'kysely';
 import { auditViewOf, countEmployeesUsing } from '../../lib/code-list';
 import { conflict } from '../../lib/errors';
+import { blockIfUsed, countOf, newOutcome } from '../../lib/purge-helpers';
 import { registerSoftDeleteEntity, Tx } from '../../lib/soft-delete';
 
 async function countDepartments(tx: Tx, unitId: number): Promise<number> {
@@ -26,6 +27,12 @@ export function registerUnitEntity(): void {
       if (departments > 0) {
         throw conflict(`Đơn vị còn ${departments} khoa/phòng chưa xóa, hãy xóa các khoa/phòng trước`);
       }
+    },
+    purge: async (tx, row) => {
+      const departments = await countOf(tx, sql<{ n: number }>`SELECT COUNT(*) AS n FROM departments WHERE unit_id = ${row.id}`);
+      const employees = await countOf(tx, sql<{ n: number }>`SELECT COUNT(*) AS n FROM employees WHERE unit_id = ${row.id}`);
+      blockIfUsed(`Đơn vị "${row.name}"`, [[departments, 'khoa/phòng (kể cả đã xóa)'], [employees, 'hồ sơ nhân sự']]);
+      return newOutcome();
     },
     auditView: (row) => auditViewOf(row),
   });

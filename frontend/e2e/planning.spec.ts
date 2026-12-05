@@ -1,7 +1,8 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { ADMIN, DEPARTMENT, USER } from './support/accounts';
+import { ADMIN, DEPARTMENT, UNIT, USER } from './support/accounts';
 import { createEmployee, expectSavedEmployee, pickOption } from './support/employees';
 import { login } from './support/session';
+import { confirmTwoStepDelete } from './support/ui';
 
 // Kịch bản Quy hoạch – Bổ nhiệm (QH-F10): ADMIN đặt cấp + nguồn + tiêu chuẩn → USER nhập QTCT (chọn chức vụ)
 // và quy hoạch kèm tệp → Rà soát phân đúng tab. Dùng dữ liệu mặc định của seed (Trưởng khoa = cấp 3, Phó trưởng khoa = cấp 2).
@@ -10,6 +11,8 @@ const PEOPLE = {
   notQualified: { staffCode: 'QH002', fullName: 'Lê Văn Thiếu' },
 };
 const DECISION_FILE = { name: 'qd-quy-hoach.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n') };
+const OTHER_DEPARTMENT = { code: 'KNGOAI', name: 'Khoa Ngoại E2E' };
+const GROUP_NAME = 'Nhóm Nội E2E';
 const THIS_YEAR = new Date().getFullYear();
 
 let adminContext: BrowserContext;
@@ -91,7 +94,11 @@ test('ADMIN đặt cấp bậc cho chức vụ "Nhân viên" ở Danh mục', as
 });
 
 test('ADMIN đặt nguồn Kinh nghiệm và khai báo tiêu chuẩn Trưởng khoa', async () => {
-  await admin.goto('/admin/position-standards?tab=sources');
+  await admin.goto('/admin/criteria-sources');
+  const menu = admin.getByRole('navigation', { name: 'Menu chính' });
+  await expect(menu.getByRole('link', { name: 'Nguồn dữ liệu tiêu chí' })).toHaveAttribute('aria-current', 'page');
+  await expect(menu.getByRole('link', { name: 'Thư viện tệp' })).toBeVisible();
+  await expect(admin.getByRole('region', { name: /Chứng chỉ quản lý/ })).toHaveCount(0);
   const experience = admin.getByRole('region', { name: /Kinh nghiệm giữ chức vụ/ });
   await pickOptionIn(experience, 'Chức năng', 'Quá trình công tác');
   await pickOptionIn(experience, 'Ngày bắt đầu', 'Từ ngày');
@@ -100,14 +107,14 @@ test('ADMIN đặt nguồn Kinh nghiệm và khai báo tiêu chuẩn Trưởng k
   await experience.getByRole('button', { name: /Lưu nguồn Kinh nghiệm/ }).click();
   await expect(admin.getByText('Đã lưu nguồn Kinh nghiệm giữ chức vụ')).toBeVisible();
 
-  await admin.getByRole('tab', { name: 'Tiêu chuẩn chức vụ' }).click();
+  await admin.goto('/admin/position-standards');
   await admin.getByRole('option', { name: /Trưởng khoa/ }).first().click();
   const form = admin.getByRole('form', { name: 'Tiêu chuẩn Trưởng khoa' });
   await pickOptionIn(form, 'Trình độ chuyên môn tối thiểu', 'Đại học');
   await form.getByRole('switch', { name: 'Yêu cầu' }).click();
   await form.getByRole('textbox', { name: /^Tối thiểu/ }).fill('2');
   await form.getByRole('button', { name: 'Lưu tiêu chuẩn' }).click();
-  await expect(admin.getByText('Đã lưu tiêu chuẩn chức vụ Trưởng khoa')).toBeVisible();
+  await expect(admin.getByText("Đã lưu tiêu chuẩn nhóm 'Các khoa/phòng còn lại' của Trưởng khoa")).toBeVisible();
 });
 
 test('USER tạo 2 nhân sự; người thứ nhất có QTCT (chọn chức vụ) + bằng Đại học + quy hoạch kèm tệp', async () => {
@@ -158,6 +165,103 @@ test('trang Quy hoạch liệt kê 2 mục; Rà soát đặt đúng người và
   const download = user.waitForEvent('download');
   await user.getByRole('button', { name: 'Xuất Excel' }).click();
   expect((await download).suggestedFilename()).toMatch(/^ra-soat-.*\.xlsx$/);
+});
+
+test('ADMIN khai báo chứng chỉ 2 nhóm cho Trưởng khoa; lưu, tải lại vẫn đủ, Rà soát hiện tiêu chuẩn mới', async () => {
+  await admin.goto('/admin/position-standards');
+  await admin.getByRole('option', { name: /Trưởng khoa/ }).first().click();
+  const form = admin.getByRole('form', { name: 'Tiêu chuẩn Trưởng khoa' });
+  await form.getByRole('checkbox', { name: 'Có 1 trong các chứng chỉ sau' }).check();
+  await pickOptionIn(form, 'Chứng chỉ 1 – nhóm Có 1 trong các chứng chỉ sau', 'QLNN ngạch chuyên viên');
+  await form.getByRole('checkbox', { name: 'Phải có đủ các chứng chỉ sau' }).check();
+  await pickOptionIn(form, 'Chứng chỉ 1 – nhóm Phải có đủ các chứng chỉ sau', 'Quản lý bệnh viện');
+  await form.getByRole('button', { name: 'Lưu tiêu chuẩn' }).click();
+  await expect(admin.getByText("Đã lưu tiêu chuẩn nhóm 'Các khoa/phòng còn lại' của Trưởng khoa")).toBeVisible();
+
+  await admin.reload();
+  await admin.getByRole('option', { name: /Trưởng khoa/ }).first().click();
+  const saved = admin.getByRole('form', { name: 'Tiêu chuẩn Trưởng khoa' });
+  await expect(saved.getByRole('combobox', { name: /Chứng chỉ 1 – nhóm Có 1 trong/ })).toHaveValue(/QLNN ngạch chuyên viên/);
+  await expect(saved.getByRole('combobox', { name: /Chứng chỉ 1 – nhóm Phải có đủ/ })).toHaveValue(/Quản lý bệnh viện/);
+
+  await admin.goto('/appointment/review');
+  await admin.getByRole('combobox', { name: 'Chức vụ' }).click();
+  await admin.getByRole('option', { name: /^TRUONGKHOATrưởng khoa/ }).click();
+  await pickOption(admin, 'Khoa/phòng', DEPARTMENT.name);
+  await admin.getByRole('button', { name: 'Rà soát' }).click();
+  await admin.getByText('Tiêu chuẩn áp dụng').click();
+  await expect(admin.getByText(/1 trong: QLNN ngạch chuyên viên; phải có: Quản lý bệnh viện/)).toBeVisible();
+});
+
+test('ADMIN tạo nhóm khoa/phòng cho Trưởng khoa (bỏ chứng chỉ): khoa trong nhóm và khoa ngoài nhóm ra kết quả rà soát khác nhau', async () => {
+  const headers = { 'X-Requested-With': 'hr-manager' };
+  const units = (await (await admin.request.get('/api/units')).json()) as { data: { id: number; code: string }[] };
+  const unitId = units.data.find((unit) => unit.code === UNIT.code)?.id;
+  const created = await admin.request.post('/api/departments', { data: { code: OTHER_DEPARTMENT.code, name: OTHER_DEPARTMENT.name, unitId }, headers });
+  expect(created.ok()).toBe(true);
+
+  await admin.goto('/admin/position-standards');
+  await admin.getByRole('option', { name: /Trưởng khoa/ }).first().click();
+  await admin.getByRole('button', { name: '+ Thêm nhóm khoa/phòng' }).click();
+  const form = admin.getByRole('form', { name: 'Tiêu chuẩn Trưởng khoa' });
+  await form.getByRole('textbox', { name: /^Tên nhóm/ }).fill(GROUP_NAME);
+  await form.getByRole('combobox', { name: /^Khoa\/phòng/ }).click();
+  await admin.getByRole('option', { name: new RegExp(DEPARTMENT.name) }).click();
+  await admin.keyboard.press('Escape');
+  await expect(form.getByRole('checkbox', { name: 'Có 1 trong các chứng chỉ sau' })).toBeChecked();
+  await form.getByRole('checkbox', { name: 'Có 1 trong các chứng chỉ sau' }).uncheck();
+  await form.getByRole('checkbox', { name: 'Phải có đủ các chứng chỉ sau' }).uncheck();
+  await form.getByRole('button', { name: 'Lưu tiêu chuẩn' }).click();
+  await expect(admin.getByText(`Đã lưu tiêu chuẩn nhóm '${GROUP_NAME}' của Trưởng khoa`)).toBeVisible();
+  await expect(admin.getByRole('tab', { name: `${GROUP_NAME} (1)` })).toHaveAttribute('aria-selected', 'true');
+
+  const review = async (department: string) => {
+    await admin.goto('/appointment/review');
+    await admin.getByRole('combobox', { name: 'Chức vụ' }).click();
+    await admin.getByRole('option', { name: /^TRUONGKHOATrưởng khoa/ }).click();
+    await pickOption(admin, 'Khoa/phòng', department);
+    await admin.getByRole('button', { name: 'Rà soát' }).click();
+    await expect(admin.getByRole('heading', { name: new RegExp(`Kết quả cho: Trưởng khoa .* tại ${department}`) })).toBeVisible();
+    await admin.getByText('Tiêu chuẩn áp dụng').click();
+  };
+
+  await review(DEPARTMENT.name);
+  await expect(admin.getByText(`Nhóm tiêu chuẩn: ${GROUP_NAME}`)).toBeVisible();
+  await expect(admin.getByRole('listitem').filter({ hasText: /^Chứng chỉ quản lý: Không yêu cầu$/ }).first()).toBeVisible();
+  await expect(admin.getByRole('link', { name: 'Sửa tiêu chuẩn' })).toHaveAttribute('href', /groupId=\d+/);
+  await expect(admin.getByRole('table', { name: 'Quy hoạch tại chính khoa/phòng' }).getByText(PEOPLE.qualified.staffCode)).toBeVisible();
+
+  await review(OTHER_DEPARTMENT.name);
+  await expect(admin.getByText('Nhóm tiêu chuẩn: Các khoa/phòng còn lại')).toBeVisible();
+  await expect(admin.getByRole('listitem').filter({ hasText: /^Chứng chỉ quản lý: 1 trong: QLNN ngạch chuyên viên; phải có: Quản lý bệnh viện$/ })).toBeVisible();
+});
+
+test('ADMIN xóa mềm hồ sơ rồi xóa vĩnh viễn trong Thùng rác; Nhật ký có "Xóa vĩnh viễn"', async () => {
+  const person = { staffCode: 'XV001', fullName: 'Phạm Xóa Vĩnh' };
+  const label = `${person.staffCode} — ${person.fullName}`;
+  await createEmployee(admin, person);
+  await expectSavedEmployee(admin, person);
+  await admin.goto(admin.url().replace(/\/edit$/, ''));
+  await admin.getByRole('button', { name: 'Thêm' }).click();
+  await admin.getByRole('menuitem', { name: 'Xóa hồ sơ' }).click();
+  await confirmTwoStepDelete(admin);
+
+  await admin.goto('/admin/trash');
+  await admin.getByRole('button', { name: `Xóa vĩnh viễn ${label}` }).click();
+  const step1 = admin.getByRole('alertdialog');
+  await expect(step1.getByText('Không thể hoàn tác.')).toBeVisible();
+  await step1.getByRole('button', { name: 'Tiếp tục' }).click();
+  const step2 = admin.getByRole('alertdialog');
+  const confirm = step2.getByRole('button', { name: 'Xóa vĩnh viễn' });
+  await expect(confirm).toBeDisabled();
+  await step2.getByLabel('Nhập lại để xác nhận').fill((await step2.locator('code').first().innerText()).trim());
+  await confirm.click();
+  await expect(admin.getByText(`Đã xóa vĩnh viễn ${label}`)).toBeVisible();
+  await expect(admin.getByRole('button', { name: `Xóa vĩnh viễn ${label}` })).toHaveCount(0);
+
+  await admin.goto('/admin/audit');
+  await admin.getByLabel('Hành động').selectOption('PURGE');
+  await expect(admin.getByRole('table').getByText('Xóa vĩnh viễn').first()).toBeVisible();
 });
 
 test('USER không vào được Tiêu chuẩn chức vụ (403) và không thấy mục quản trị này', async () => {

@@ -1,5 +1,6 @@
 import { sql } from 'kysely';
 import { conflict } from '../../lib/errors';
+import { newOutcome } from '../../lib/purge-helpers';
 import { registerSoftDeleteEntity, type Tx } from '../../lib/soft-delete';
 
 export const PLANNING_MAX_ENTRIES = 3;
@@ -58,6 +59,7 @@ export function registerPlanningEntryEntity(): void {
       const info = rows[0];
       return `Mục quy hoạch "${info.position}" tại "${info.department}" của ${info.full_name} (Mã CBVC ${info.staff_code}) sẽ bị ẩn; tệp đính kèm trong thư viện được giữ nguyên`;
     },
+    purge: async () => newOutcome(), // chỉ xóa chính dòng này; tệp thư viện được giữ lại
     canRestore: assertRestorable,
     auditView: planningAuditView,
     employeeId: (row) => row.employee_id,

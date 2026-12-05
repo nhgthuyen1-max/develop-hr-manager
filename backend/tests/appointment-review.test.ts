@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getDb } from '../src/db/connection';
 import {
   dayNumber, evaluateCandidate, lowerAdjacentRank, mergedDays,
-  type CandidateFacts, type ExperienceRow, type PositionInfo, type ReviewRules, type StandardRule,
+  type CandidateFacts, type ExperienceRow, type PositionInfo, type ProRecord, type ReviewRules, type StandardRule,
 } from '../src/modules/appointment/review';
 import { createTestContext, TestContext } from './helpers';
 
@@ -13,6 +13,8 @@ const PRO_HIGH = 12;
 const POL_MIN = 21;
 const CERT_A = 31;
 const CERT_B = 32;
+const CERT_C = 33;
+const CERT_D = 34;
 const NOT_PRO = 100;
 const POS_NONE = 1;
 const POS_NO_RANK = 2;
@@ -27,22 +29,25 @@ const POSITIONS = new Map<number, PositionInfo>([
   [POS_HEAD, { name: 'Trưởng khoa', rankLevel: 3 }],
 ]);
 const catalog = (pairs: [number, number][]) => ({ usable: true, ranks: new Map(pairs) });
-const STANDARD: StandardRule = { minProItemId: PRO_MIN, minPoliticalItemId: POL_MIN, certMode: 'ANY', certItemIds: [CERT_A, CERT_B], requireLowerExperience: true, minLowerYears: 2 };
+const STANDARD: StandardRule = { proOptions: [{ minItemId: PRO_MIN, majorItemIds: [] }], minPoliticalItemId: POL_MIN, certAnyItemIds: [CERT_A, CERT_B], certAllItemIds: [], requireLowerExperience: true, minLowerYears: 2 };
 const rules = (over: Partial<ReviewRules> = {}, standard: Partial<StandardRule> = {}): ReviewRules => ({
   rankLevel: 3,
   today: '2026-06-01',
   standard: { ...STANDARD, ...standard },
   pro: catalog([[PRO_MIN, 2], [PRO_HIGH, 3], [10, 1]]),
+  major: { usable: false },
   political: catalog([[POL_MIN, 2]]),
   cert: catalog([[CERT_A, 1], [CERT_B, 1]]),
   experience: { usable: true, excludedTypeItemIds: new Set([900]) },
-  itemNames: new Map([[PRO_MIN, 'Đại học'], [PRO_HIGH, 'Thạc sĩ'], [10, 'Cao đẳng'], [POL_MIN, 'Trung cấp'], [CERT_A, 'QLNN'], [CERT_B, 'Quản lý bệnh viện']]),
+  itemNames: new Map([[PRO_MIN, 'Đại học'], [PRO_HIGH, 'Thạc sĩ'], [10, 'Cao đẳng'], [POL_MIN, 'Trung cấp'], [CERT_A, 'QLNN'], [CERT_B, 'Quản lý bệnh viện'], [CERT_C, 'C'], [CERT_D, 'D']]),
   positions: POSITIONS,
   ...over,
 });
 const row = (positionId: number | null, from: string | null, to: string | null, typeItemId: number | null = null): ExperienceRow => ({ positionId, from, to, typeItemId });
+/** Văn bằng chỉ có trình độ (chưa nhập chuyên ngành). */
+const pro = (...levelItemIds: number[]): ProRecord[] => levelItemIds.map((levelItemId) => ({ levelItemId, majorItemId: null }));
 const facts = (experienceRows: ExperienceRow[], over: Partial<CandidateFacts> = {}): CandidateFacts => ({
-  proItemIds: [PRO_MIN], politicalItemIds: [POL_MIN], certItemIds: [CERT_A], currentPositionId: null, experienceRows, ...over,
+  proRecords: pro(PRO_MIN), politicalItemIds: [POL_MIN], certItemIds: [CERT_A], currentPositionId: null, experienceRows, ...over,
 });
 const experienceOf = (f: CandidateFacts, r: ReviewRules = rules()) => evaluateCandidate(f, r).criteria.find((c) => c.key === 'EXPERIENCE')!;
 
@@ -74,20 +79,111 @@ describe('review.ts: chuyên môn / lý luận chính trị', () => {
     evaluateCandidate(facts([row(POS_DEPUTY, '2020-01-01', null)], f), r).criteria.find((c) => c.key === key)!;
 
   it('đạt khi bậc cao nhất >= tối thiểu; bỏ qua mục chưa xếp bậc', () => {
-    expect(crit({ proItemIds: [PRO_HIGH] }).status).toBe('PASS');
-    expect(crit({ proItemIds: [NOT_PRO, PRO_MIN] }).status).toBe('PASS');
+    expect(crit({ proRecords: pro(PRO_HIGH) }).status).toBe('PASS');
+    expect(crit({ proRecords: pro(NOT_PRO, PRO_MIN) }).status).toBe('PASS');
   });
   it('FAIL nêu mục cao nhất và yêu cầu tối thiểu', () => {
-    expect(crit({ proItemIds: [10] })).toMatchObject({ status: 'FAIL', reason: 'Trình độ chuyên môn: Cao đẳng, yêu cầu tối thiểu Đại học' });
+    expect(crit({ proRecords: pro(10) })).toMatchObject({ status: 'FAIL', reason: 'Trình độ chuyên môn: Cao đẳng, yêu cầu tối thiểu Đại học' });
   });
   it('không có bản ghi mang mục đã xếp bậc → NO_DATA', () => {
     expect(crit({ politicalItemIds: [] }, rules(), 'POLITICAL')).toMatchObject({ status: 'NO_DATA', reason: 'Chưa có dữ liệu Lý luận chính trị' });
-    expect(crit({ proItemIds: [NOT_PRO] }).status).toBe('NO_DATA');
+    expect(crit({ proRecords: pro(NOT_PRO) }).status).toBe('NO_DATA');
   });
   it('không đặt mức tối thiểu → NOT_REQUIRED; nguồn hỏng → NO_DATA; mục tối thiểu mất bậc → NO_DATA', () => {
-    expect(crit({}, rules({}, { minProItemId: null })).status).toBe('NOT_REQUIRED');
+    expect(crit({}, rules({}, { proOptions: [] })).status).toBe('NOT_REQUIRED');
     expect(crit({}, rules({ pro: { usable: false, ranks: new Map() } }))).toMatchObject({ status: 'NO_DATA', reason: 'Chưa cấu hình nguồn dữ liệu' });
     expect(crit({}, rules({ pro: catalog([[10, 1]]) })).status).toBe('NO_DATA');
+  });
+});
+
+describe('review.ts: Trình độ chuyên môn 2 phương án + chuyên ngành (CS3-B04, bảng 11.4)', () => {
+  const [DH, THS, CKII, TS, CHUNGCHI] = [51, 52, 53, 54, 55];
+  const [QLBV, YTCC, NOI, KTYT] = [201, 202, 203, 204];
+  const names = new Map([[DH, 'Đại học'], [THS, 'Thạc sĩ'], [CKII, 'CKII'], [TS, 'Tiến sĩ'], [CHUNGCHI, 'Chứng chỉ'], [QLBV, 'QLBV'], [YTCC, 'YTCC'], [NOI, 'Nội khoa'], [KTYT, 'Kinh tế y tế']]);
+  const ranked = catalog([[DH, 3], [THS, 4], [CKII, 5], [TS, 5]]);
+  const PA1 = { minItemId: THS, majorItemIds: [QLBV, YTCC] };
+  const PA2 = { minItemId: CKII, majorItemIds: [NOI] };
+  const noExperience = { requireLowerExperience: false, minLowerYears: 0, certAnyItemIds: [], certAllItemIds: [], minPoliticalItemId: null };
+  const evalPro = (proRecords: ProRecord[], proOptions: StandardRule['proOptions'], over: Partial<ReviewRules> = {}) =>
+    evaluateCandidate(facts([], { proRecords }), rules({ pro: ranked, major: { usable: true }, itemNames: names, ...over }, { ...noExperience, proOptions }))
+      .criteria.find((c) => c.key === 'PRO')!;
+  const degree = (levelItemId: number, majorItemId: number | null = null): ProRecord => ({ levelItemId, majorItemId });
+  const both = [PA1, PA2];
+
+  it('1. Thạc sĩ – QLBV → PASS', () => {
+    expect(evalPro([degree(THS, QLBV)], both)).toMatchObject({ status: 'PASS', reason: null, warnings: [] });
+  });
+  it('2. CKII – Nội khoa → PASS', () => {
+    expect(evalPro([degree(CKII, NOI)], both).status).toBe('PASS');
+  });
+  it('3. Tiến sĩ – QLBV → PASS (bậc 5 ≥ 4)', () => {
+    expect(evalPro([degree(TS, QLBV)], both).status).toBe('PASS');
+  });
+  it('4. Thạc sĩ – Kinh tế y tế; Đại học – QLBV → FAIL: mỗi điều kiện phải đúng trên cùng 1 văn bằng, lý do của 2 PA', () => {
+    const c = evalPro([degree(THS, KTYT), degree(DH, QLBV)], both);
+    expect(c.status).toBe('FAIL');
+    expect(c.reason).toBe(
+      'PA1: Chưa có bằng từ Thạc sĩ trở lên thuộc chuyên ngành QLBV, YTCC; đang có: Thạc sĩ – Kinh tế y tế, Đại học – QLBV; '
+      + 'PA2: Chưa có bằng từ CKII trở lên thuộc chuyên ngành Nội khoa; đang có: Thạc sĩ – Kinh tế y tế, Đại học – QLBV',
+    );
+    expect(c.warnings).toEqual([]);
+  });
+  it('5. Thạc sĩ chưa nhập chuyên ngành → FAIL (PA2 trượt) kèm cảnh báo PA1', () => {
+    const c = evalPro([degree(THS)], both);
+    expect(c.status).toBe('FAIL');
+    expect(c.reason).toBe('Chưa có bằng từ CKII trở lên thuộc chuyên ngành Nội khoa; đang có: Thạc sĩ – chưa nhập chuyên ngành');
+    expect(c.warnings).toEqual(['PA1: Thạc sĩ chưa nhập chuyên ngành']);
+  });
+  it('6. CKII chưa nhập chuyên ngành → NO_DATA, lý do trùng chỉ nêu 1 lần', () => {
+    expect(evalPro([degree(CKII)], both)).toMatchObject({ status: 'NO_DATA', reason: 'CKII chưa nhập chuyên ngành', warnings: [] });
+  });
+  it('7. không có bản ghi, hoặc chỉ có "Chứng chỉ" (không bậc) → NO_DATA "Chưa có dữ liệu Trình độ chuyên môn"', () => {
+    expect(evalPro([], both)).toMatchObject({ status: 'NO_DATA', reason: 'Chưa có dữ liệu Trình độ chuyên môn' });
+    expect(evalPro([degree(CHUNGCHI, QLBV)], both)).toMatchObject({ status: 'NO_DATA', reason: 'Chưa có dữ liệu Trình độ chuyên môn' });
+  });
+  it('8. Đại học – QLBV → FAIL', () => {
+    expect(evalPro([degree(DH, QLBV)], both).status).toBe('FAIL');
+  });
+  it('9. Thạc sĩ – QLBV và CKII – trống (2 bản ghi) → PASS dù PA2 NO_DATA', () => {
+    expect(evalPro([degree(THS, QLBV), degree(CKII)], both)).toMatchObject({ status: 'PASS', warnings: [] });
+  });
+
+  it('PA không chọn chuyên ngành: kết quả và câu lý do giống hệt cách cũ (biên a)', () => {
+    const single = [{ minItemId: DH, majorItemIds: [] }];
+    expect(evalPro([degree(DH), degree(THS, QLBV)], single).status).toBe('PASS');
+    expect(evalPro([degree(THS)], single).status).toBe('PASS');
+    expect(evalPro([], single)).toMatchObject({ status: 'NO_DATA', reason: 'Chưa có dữ liệu Trình độ chuyên môn' });
+    expect(evalPro([degree(DH)], [{ minItemId: THS, majorItemIds: [] }])).toMatchObject({ status: 'FAIL', reason: 'Trình độ chuyên môn: Đại học, yêu cầu tối thiểu Thạc sĩ' });
+    expect(evalPro([], [])).toMatchObject({ status: 'NOT_REQUIRED', reason: null });
+  });
+  it('1 PA có chuyên ngành: không có tiền tố PA, đủ 3 nhánh PASS/FAIL/NO_DATA', () => {
+    const one = [PA1];
+    expect(evalPro([degree(THS, YTCC)], one).status).toBe('PASS');
+    expect(evalPro([degree(THS, NOI)], one)).toMatchObject({ status: 'FAIL', reason: 'Chưa có bằng từ Thạc sĩ trở lên thuộc chuyên ngành QLBV, YTCC; đang có: Thạc sĩ – Nội khoa' });
+    expect(evalPro([degree(THS)], one)).toMatchObject({ status: 'NO_DATA', reason: 'Thạc sĩ chưa nhập chuyên ngành' });
+  });
+  it('biên b: PA1 từ Đại học không chuyên ngành + PA2 từ Thạc sĩ {QLBV}: PA2 không mở rộng thêm ai, vẫn tính được', () => {
+    const opts = [{ minItemId: DH, majorItemIds: [] }, { minItemId: THS, majorItemIds: [QLBV] }];
+    expect(evalPro([degree(DH)], opts).status).toBe('PASS');
+    expect(evalPro([degree(CKII, NOI)], opts).status).toBe('PASS');
+    expect(evalPro([degree(CHUNGCHI)], opts).status).toBe('NO_DATA');
+  });
+  it('biên c: nguồn chuyên ngành mất → PA có chuyên ngành NO_DATA "Chưa có danh mục Chuyên ngành", PA không chuyên ngành không bị ảnh hưởng', () => {
+    const lost = { major: { usable: false } };
+    expect(evalPro([degree(THS, QLBV)], [PA1], lost)).toMatchObject({ status: 'NO_DATA', reason: 'Chưa có danh mục Chuyên ngành' });
+    expect(evalPro([degree(THS, QLBV)], [PA1, { minItemId: DH, majorItemIds: [] }], lost).status).toBe('PASS');
+    expect(evalPro([degree(THS, QLBV)], both, lost)).toMatchObject({ status: 'NO_DATA', reason: 'Chưa có danh mục Chuyên ngành' });
+    expect(evalPro([degree(DH)], [{ minItemId: THS, majorItemIds: [] }, PA2], lost)).toMatchObject({ status: 'FAIL', warnings: ['PA2: Chưa có danh mục Chuyên ngành'] });
+  });
+  it('nguồn PRO hỏng hoặc trình độ tối thiểu mất bậc → NO_DATA như cũ', () => {
+    expect(evalPro([degree(THS, QLBV)], both, { pro: { usable: false, ranks: new Map() } })).toMatchObject({ status: 'NO_DATA', reason: 'Chưa cấu hình nguồn dữ liệu' });
+    expect(evalPro([degree(THS, QLBV)], [PA1], { pro: catalog([[DH, 3]]) })).toMatchObject({ status: 'NO_DATA', reason: 'Mục tối thiểu của Trình độ chuyên môn chưa được xếp bậc' });
+  });
+  it('liệt kê tối đa 5 văn bằng rồi thêm "…"; chuyên ngành mục đã mất tên hiện #id', () => {
+    const many = Array.from({ length: 6 }, (_, i) => degree(THS, i === 0 ? 999 : KTYT));
+    const c = evalPro(many, [{ minItemId: CKII, majorItemIds: [NOI] }]);
+    expect(c.status).toBe('FAIL');
+    expect(c.reason).toBe(`Chưa có bằng từ CKII trở lên thuộc chuyên ngành Nội khoa; đang có: Thạc sĩ – #999, ${Array(4).fill('Thạc sĩ – Kinh tế y tế').join(', ')}, …`);
   });
 });
 
@@ -95,19 +191,45 @@ describe('review.ts: chứng chỉ', () => {
   const cert = (certItemIds: number[], standard: Partial<StandardRule>, r: ReviewRules = rules({}, standard)) =>
     evaluateCandidate(facts([row(POS_DEPUTY, '2020-01-01', null)], { certItemIds }), r).criteria.find((c) => c.key === 'MGMT_CERT')!;
 
-  it('NONE → NOT_REQUIRED', () => {
-    expect(cert([], { certMode: 'NONE', certItemIds: [] }).status).toBe('NOT_REQUIRED');
+  const names = new Map([[CERT_A, 'A'], [CERT_B, 'B'], [CERT_C, 'C'], [CERT_D, 'D']]);
+  const both = { certAnyItemIds: [CERT_A, CERT_B], certAllItemIds: [CERT_C, CERT_D] };
+  const bothRules = () => rules({ itemNames: names }, both);
+
+  it('cả 2 nhóm tắt → NOT_REQUIRED', () => {
+    expect(cert([], { certAnyItemIds: [], certAllItemIds: [] }).status).toBe('NOT_REQUIRED');
   });
-  it('ANY: có 1 trong danh sách → PASS; có chứng chỉ khác → FAIL kèm đang có; không có gì → NO_DATA', () => {
+  it('chỉ nhóm 1: có 1 trong danh sách → PASS; chứng chỉ khác → FAIL kèm đang có; không có gì → NO_DATA', () => {
     expect(cert([CERT_B], {}).status).toBe('PASS');
-    const other = rules({ itemNames: new Map([[CERT_A, 'QLNN'], [CERT_B, 'Quản lý bệnh viện'], [33, 'Khác']]) });
-    expect(cert([33], {}, other)).toMatchObject({ status: 'FAIL', reason: 'Thiếu chứng chỉ: QLNN hoặc Quản lý bệnh viện; đang có: Khác' });
+    const other = rules({ itemNames: new Map([[CERT_A, 'QLNN'], [CERT_B, 'Quản lý bệnh viện'], [CERT_C, 'Khác']]) });
+    expect(cert([CERT_C], {}, other)).toMatchObject({ status: 'FAIL', reason: 'Thiếu 1 trong các chứng chỉ: QLNN, Quản lý bệnh viện; đang có: Khác' });
     expect(cert([], {}).status).toBe('NO_DATA');
   });
-  it('SPECIFIC: phải có đúng chứng chỉ', () => {
-    const std = { certMode: 'SPECIFIC' as const, certItemIds: [CERT_A] };
-    expect(cert([CERT_A], std).status).toBe('PASS');
-    expect(cert([CERT_B], std)).toMatchObject({ status: 'FAIL', reason: 'Thiếu chứng chỉ: QLNN; đang có: Quản lý bệnh viện' });
+  it('chỉ nhóm 2: phải có đủ mọi chứng chỉ', () => {
+    const std = { certAnyItemIds: [], certAllItemIds: [CERT_A, CERT_B] };
+    expect(cert([CERT_A, CERT_B], std).status).toBe('PASS');
+    expect(cert([CERT_B], std)).toMatchObject({ status: 'FAIL', reason: 'Thiếu chứng chỉ bắt buộc: QLNN; đang có: Quản lý bệnh viện' });
+  });
+  it('2 nhóm: PASS khi đủ cả hai', () => {
+    expect(cert([CERT_A, CERT_C, CERT_D], both, bothRules()).status).toBe('PASS');
+    expect(cert([CERT_B, CERT_D, CERT_C, 99], both, bothRules()).status).toBe('PASS');
+  });
+  it('2 nhóm: FAIL nhóm 1', () => {
+    expect(cert([CERT_C, CERT_D], both, bothRules())).toMatchObject({ status: 'FAIL', reason: 'Thiếu 1 trong các chứng chỉ: A, B; đang có: C, D' });
+  });
+  it('2 nhóm: FAIL nhóm 2 chỉ nêu mục còn thiếu', () => {
+    expect(cert([CERT_A, CERT_C], both, bothRules())).toMatchObject({ status: 'FAIL', reason: 'Thiếu chứng chỉ bắt buộc: D; đang có: A, C' });
+  });
+  it('2 nhóm: FAIL cả hai thì ghép lý do', () => {
+    expect(cert([CERT_C], both, bothRules())).toMatchObject({
+      status: 'FAIL', reason: 'Thiếu 1 trong các chứng chỉ: A, B; thiếu chứng chỉ bắt buộc: D; đang có: C',
+    });
+  });
+  it('2 nhóm: không có bản ghi nào → NO_DATA', () => {
+    expect(cert([], both, bothRules())).toMatchObject({ status: 'NO_DATA', reason: 'Chưa có dữ liệu Chứng chỉ quản lý' });
+  });
+  it('tên chứng chỉ lấy từ danh mục, không cần có bậc', () => {
+    const unranked = rules({ itemNames: names, cert: { usable: true, ranks: new Map() } }, both);
+    expect(cert([CERT_C], both, unranked).reason).toContain('A, B');
   });
   it('nguồn hỏng → NO_DATA', () => {
     expect(cert([CERT_A], {}, rules({ cert: { usable: false, ranks: new Map() } })).status).toBe('NO_DATA');
@@ -182,7 +304,7 @@ describe('review.ts: kinh nghiệm cấp liền kề', () => {
 
 describe('review.ts: kết luận', () => {
   it('FAIL thắng NO_DATA; NO_DATA thắng đạt', () => {
-    const failAndNoData = evaluateCandidate(facts([row(null, null, null)], { proItemIds: [10] }), rules());
+    const failAndNoData = evaluateCandidate(facts([row(null, null, null)], { proRecords: pro(10) }), rules());
     expect(failAndNoData.overall).toBe('NOT_QUALIFIED');
     expect(evaluateCandidate(facts([row(POS_DEPUTY, '2020-01-01', null)], { politicalItemIds: [] }), rules()).overall).toBe('INSUFFICIENT_DATA');
     expect(evaluateCandidate(facts([row(POS_DEPUTY, '2020-01-01', null)]), rules()).overall).toBe('QUALIFIED');
@@ -279,7 +401,8 @@ beforeAll(async () => {
     TRPHONG: await position('TRPHONG', 'Trưởng phòng', 3),
     CAP4: await position('CAP4', 'Phó giám đốc', 4),
   };
-  const hrFn = (await post('/api/functions', { name: 'Hồ sơ nguồn' })).id;
+  // Tên chức năng này là nguồn chứng chỉ; trường "Chứng chỉ" được chọn nhờ tên chứa "chứng chỉ" (không phải trường đầu tiên).
+  const hrFn = (await post('/api/functions', { name: 'chứng chỉ QUẢN LÝ' })).id;
   const qtctFn = (await post('/api/functions', { name: 'Công tác nguồn' })).id;
   const item: Record<string, number> = {};
   const catalogField = async (fnId: number, label: string, items: string[]) => {
@@ -300,13 +423,12 @@ beforeAll(async () => {
     put(`/api/planning/criteria-sources/${criterion}`, { functionId: fnId, fieldId: field.id, ranks: ranks.map(([c, r]) => ({ catalogItemId: item[c], rankValue: r })) });
   await rankSource('PRO', hrFn, pro.field, [['CD', 1], ['DH', 2]]);
   await rankSource('POLITICAL', hrFn, pol.field, [['SC', 1], ['TC', 2]]);
-  await rankSource('MGMT_CERT', hrFn, cert.field, [['C1', 1], ['C2', 1]]);
   await put('/api/planning/criteria-sources/EXPERIENCE', {
     functionId: qtctFn,
     fieldMap: { fromFieldId: from.id, toFieldId: to.id, positionFieldId: position_.id, typeFieldId: type.field.id, excludedTypeItemIds: [item.NGHIVIEC] },
   });
   await put(`/api/position-standards/${pos.TRUONG}`, {
-    minProItemId: item.DH, minPoliticalItemId: item.TC, certMode: 'ANY', certItemIds: [item.C1], requireLowerExperience: true, minLowerYears: 2,
+    proOptions: [{ minItemId: item.DH, majorItemIds: [] }], minPoliticalItemId: item.TC, certAnyItemIds: [item.C1], certAllItemIds: [], requireLowerExperience: true, minLowerYears: 2,
   });
   w = {
     unitId, deptD: await dept('D'), deptE: await dept('E'), typeId, hrFn, qtctFn, pos, item,
@@ -349,7 +471,7 @@ describe('QH-US7 API rà soát: bộ A–N', () => {
     expect(res.status, res.text).toBe(200);
     expect(res.body).toMatchObject({
       position: { id: w.pos.TRUONG, code: 'TRUONG', rankLevel: 3 }, department: { id: w.deptD, name: 'Khoa D' }, standardConfigured: true,
-      standard: { positionId: w.pos.TRUONG, minLowerYears: 2 },
+      standard: { id: expect.any(Number), isDefault: true, name: 'Các khoa/phòng còn lại', minLowerYears: 2, configured: true },
     });
     expect(codes(res.body.qualified.sameDepartment)).toEqual(['A', 'H', 'O']);
     expect(codes(res.body.qualified.equivalentElsewhere)).toEqual(['B']);

@@ -15,7 +15,8 @@ export type AuditAction =
   | 'LOGIN_FAILED'
   | 'BACKUP'
   | 'IMPORT'
-  | 'IMPORT_ROLLBACK';
+  | 'IMPORT_ROLLBACK'
+  | 'PURGE';
 
 interface AuditColumns {
   created_at: Timestamp;
@@ -298,7 +299,8 @@ export interface LibraryFilesTable extends AuditColumns {
   version: ColumnType<number, number | undefined, number>;
 }
 
-export type CriterionCode = 'PRO' | 'POLITICAL' | 'MGMT_CERT' | 'EXPERIENCE';
+/** Nguồn tiêu chí cấu hình được. Chứng chỉ quản lý lấy từ chức năng cùng tên (không còn nguồn riêng, 007). */
+export type CriterionCode = 'PRO' | 'POLITICAL' | 'EXPERIENCE';
 
 export interface CriteriaSourcesTable {
   criterion: CriterionCode;
@@ -316,13 +318,16 @@ export interface CriteriaItemRanksTable {
   rank_value: number;
 }
 
-export type CertMode = 'NONE' | 'ANY' | 'SPECIFIC';
+/** Nhóm chứng chỉ của tiêu chuẩn: ANY = có ít nhất 1 trong các mục; ALL = phải có đủ mọi mục. */
+export type CertGroup = 'ANY' | 'ALL';
 
-export interface PositionStandardsTable {
+export interface PositionStandardGroupsTable {
+  id: Generated<number>;
   position_id: number;
-  min_pro_item_id: number | null;
+  is_default: Flag;
+  name: string;
+  sort_order: ColumnType<number, number | undefined, number>;
   min_political_item_id: number | null;
-  cert_mode: ColumnType<CertMode, CertMode | undefined, CertMode>;
   require_lower_experience: Flag;
   min_lower_years: ColumnType<number, number | undefined, number>;
   note: string | null;
@@ -331,8 +336,29 @@ export interface PositionStandardsTable {
   updated_by: number | null;
 }
 
-export interface PositionStandardCertsTable {
+/** Khoa/phòng của nhóm tự đặt; `position_id` lưu thêm để UNIQUE (chức vụ, khoa/phòng) chốt ở DB. */
+export interface PositionStandardGroupDepartmentsTable {
+  group_id: number;
   position_id: number;
+  department_id: number;
+}
+
+/** Phương án trình độ chuyên môn của nhóm: slot 1 hoặc 2. */
+export interface PositionStandardProOptionsTable {
+  group_id: number;
+  slot: number;
+  min_item_id: number;
+}
+
+export interface PositionStandardProMajorsTable {
+  group_id: number;
+  slot: number;
+  catalog_item_id: number;
+}
+
+export interface PositionStandardCertsTable {
+  group_id: number;
+  cert_group: CertGroup;
   catalog_item_id: number;
 }
 
@@ -372,7 +398,10 @@ export interface Database {
   library_files: LibraryFilesTable;
   criteria_sources: CriteriaSourcesTable;
   criteria_item_ranks: CriteriaItemRanksTable;
-  position_standards: PositionStandardsTable;
+  position_standard_groups: PositionStandardGroupsTable;
+  position_standard_group_departments: PositionStandardGroupDepartmentsTable;
+  position_standard_pro_options: PositionStandardProOptionsTable;
+  position_standard_pro_majors: PositionStandardProMajorsTable;
   position_standard_certs: PositionStandardCertsTable;
   planning_entries: PlanningEntriesTable;
 }

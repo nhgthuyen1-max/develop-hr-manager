@@ -140,7 +140,7 @@ describe('guard', () => {
     expect(router.state.location.pathname).toBe('/employees');
   });
 
-  it('USER vào /admin/users → /403; sidebar không có nhóm QUẢN TRỊ', async () => {
+  it('USER vào /admin/users → /403; sidebar không có phân hệ QUẢN TRỊ PHẦN MỀM', async () => {
     mockApi({ 'GET /auth/me': jsonResponse(200, { user: normalUser }), 'GET /health': health });
     const { router } = renderApp('/admin/users');
 
@@ -149,19 +149,19 @@ describe('guard', () => {
 
     await userEvent.setup().click(screen.getByRole('link', { name: 'Về danh sách nhân sự' }));
     const nav = await screen.findByRole('navigation', { name: 'Menu chính' });
-    expect(within(nav).queryByText('QUẢN TRỊ')).not.toBeInTheDocument();
+    expect(within(nav).queryByText('QUẢN TRỊ PHẦN MỀM')).not.toBeInTheDocument();
     expect(within(nav).queryByRole('link', { name: 'Tài khoản' })).not.toBeInTheDocument();
-    expect(within(nav).getByRole('link', { name: 'Nhân sự' })).toHaveAttribute('aria-current', 'page');
+    expect(within(nav).getByRole('link', { name: 'Danh sách nhân sự' })).toHaveAttribute('aria-current', 'page');
   });
 
-  it('ADMIN vào được /admin/users và thấy nhóm QUẢN TRỊ', async () => {
+  it('ADMIN vào được /admin/users và thấy phân hệ QUẢN TRỊ PHẦN MỀM', async () => {
     mockApi({ 'GET /auth/me': jsonResponse(200, { user: adminUser }), 'GET /health': health });
     renderApp('/admin/users');
 
     expect(await screen.findByRole('heading', { name: 'Tài khoản' })).toBeInTheDocument();
     const nav = screen.getByRole('navigation', { name: 'Menu chính' });
-    expect(within(nav).getByText('QUẢN TRỊ')).toBeInTheDocument();
-    expect(within(nav).getAllByRole('link')).toHaveLength(13);
+    expect(within(nav).getByText('QUẢN TRỊ PHẦN MỀM')).toBeInTheDocument();
+    expect(within(nav).getAllByRole('link')).toHaveLength(14);
     expect(await screen.findByText('Phiên bản 0.1.0')).toBeInTheDocument();
   });
 

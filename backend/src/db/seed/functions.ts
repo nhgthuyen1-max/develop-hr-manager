@@ -161,7 +161,7 @@ export const PLANNING_FUNCTIONS: FunctionSpec[] = [
     ],
   },
   {
-    code: 'chung_chi_boi_duong', name: 'Chứng chỉ bồi dưỡng', description: 'Chứng chỉ quản lý, bồi dưỡng',
+    code: 'chung_chi_boi_duong', name: 'Chứng chỉ quản lý', description: 'Chứng chỉ quản lý, bồi dưỡng',
     catalogs: [{
       name: 'Loại chứng chỉ',
       items: [['QLNN_CV', 'QLNN ngạch chuyên viên'], ['QLNN_CVC', 'QLNN ngạch chuyên viên chính'], ['QL_BENHVIEN', 'Quản lý bệnh viện'], ['BDLD_PHONG', 'Bồi dưỡng lãnh đạo cấp phòng'], ['KHAC', 'Khác']],

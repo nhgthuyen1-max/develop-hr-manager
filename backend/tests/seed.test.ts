@@ -64,7 +64,7 @@ describe('B18 seed cơ bản', () => {
     expect(count('functions')).toBe(11);
     const definitions = await listDefinitions({ includeInactive: true });
     expect(definitions.map((d) => d.name)).toEqual([
-      'Trình độ chuyên môn', 'Quá trình công tác', 'Khen thưởng', 'Kỷ luật', 'Tài sản', 'Thu nhập', 'Gia đình', 'Đảng/Đoàn', 'Tập tin đính kèm', 'Lý luận chính trị', 'Chứng chỉ bồi dưỡng',
+      'Trình độ chuyên môn', 'Quá trình công tác', 'Khen thưởng', 'Kỷ luật', 'Tài sản', 'Thu nhập', 'Gia đình', 'Đảng/Đoàn', 'Tập tin đính kèm', 'Lý luận chính trị', 'Chứng chỉ quản lý',
     ]);
     const byCode = new Map(definitions.map((d) => [d.code, d]));
     const degree = byCode.get('trinh_do_chuyen_mon')!;
@@ -163,7 +163,13 @@ describe('B18 dữ liệu mẫu', () => {
     expect(result.standardsAdded).toBeGreaterThan(0);
     const perPerson = getSqlite().prepare('SELECT MAX(n) AS m FROM (SELECT COUNT(*) AS n FROM planning_entries GROUP BY employee_id)').get() as { m: number };
     expect(perPerson.m).toBeLessThanOrEqual(3);
-    expect(count('position_standards')).toBeGreaterThan(0);
+    expect(count('position_standard_groups', 'is_default = 1')).toBeGreaterThan(0);
+    const demoGroup = getSqlite().prepare(
+      `SELECT g.id, (SELECT code FROM lookup_items WHERE id = g.position_id) AS position_code FROM position_standard_groups g WHERE g.is_default = 0`).all() as { id: number; position_code: string }[];
+    expect(demoGroup).toHaveLength(1);
+    expect(demoGroup[0].position_code).toBe('PHOTRUONGKHOA');
+    expect(count('position_standard_group_departments', `group_id = ${demoGroup[0].id}`)).toBe(2);
+    expect(count('position_standard_pro_options', `group_id = ${demoGroup[0].id}`)).toBe(2);
     expect(count('criteria_sources', "criterion = 'EXPERIENCE'")).toBe(1);
     const withPosition = count(
       'function_records',

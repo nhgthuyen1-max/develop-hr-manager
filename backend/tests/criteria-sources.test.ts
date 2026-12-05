@@ -51,11 +51,11 @@ afterAll(async () => {
 });
 
 describe('QH-US5 nguồn tiêu chí: đọc', () => {
-  it('mọi vai trò đọc được 4 nguồn; nguồn chưa đặt trả null', async () => {
+  it('mọi vai trò đọc được 3 nguồn (không còn MGMT_CERT); nguồn chưa đặt trả null', async () => {
     const res = await user.agent.get('/api/planning/criteria-sources');
     expect(res.status).toBe(200);
     const byCode = Object.fromEntries(res.body.data.map((c: { criterion: string }) => [c.criterion, c]));
-    expect(Object.keys(byCode).sort()).toEqual(['EXPERIENCE', 'MGMT_CERT', 'POLITICAL', 'PRO']);
+    expect(Object.keys(byCode).sort()).toEqual(['EXPERIENCE', 'POLITICAL', 'PRO']);
     expect(byCode.EXPERIENCE).toMatchObject({ functionId: null, fieldId: null, ranks: [] });
     expect(byCode.EXPERIENCE.fieldMap).toBeNull();
     expect((await user.agent.get('/api/planning/criteria-sources/PRO')).status).toBe(200);
@@ -63,17 +63,17 @@ describe('QH-US5 nguồn tiêu chí: đọc', () => {
   });
 });
 
-describe('QH-US5 nguồn danh mục (PRO/POLITICAL/MGMT_CERT)', () => {
+describe('QH-US5 nguồn danh mục (PRO/POLITICAL)', () => {
   const body = (over: Record<string, unknown> = {}) => ({
     functionId: s.fnId, fieldId: s.catField, ranks: [{ catalogItemId: s.items[0], rankValue: 1 }, { catalogItemId: s.items[1], rankValue: 2 }], ...over,
   });
 
   it('hợp lệ → 200, thay toàn bộ bậc, audit', async () => {
-    const res = await put(admin.agent, 'MGMT_CERT', body());
+    const res = await put(admin.agent, 'PRO', body());
     expect(res.status, res.text).toBe(200);
-    expect(res.body).toMatchObject({ criterion: 'MGMT_CERT', functionId: s.fnId, fieldId: s.catField });
+    expect(res.body).toMatchObject({ criterion: 'PRO', functionId: s.fnId, fieldId: s.catField });
     expect(res.body.ranks).toEqual([{ catalogItemId: s.items[0], rankValue: 1 }, { catalogItemId: s.items[1], rankValue: 2 }]);
-    const again = await put(admin.agent, 'MGMT_CERT', body({ ranks: [{ catalogItemId: s.items[2], rankValue: 5 }] }));
+    const again = await put(admin.agent, 'PRO', body({ ranks: [{ catalogItemId: s.items[2], rankValue: 5 }] }));
     expect(again.body.ranks).toEqual([{ catalogItemId: s.items[2], rankValue: 5 }]);
     const logs = await getDb().selectFrom('audit_logs').select('action').where('entity', '=', 'criteriaSource').execute();
     expect(logs.length).toBeGreaterThanOrEqual(2);
@@ -138,9 +138,17 @@ describe('QH-US5 nguồn kinh nghiệm', () => {
   });
 });
 
+describe('Đợt 2b: chứng chỉ quản lý không còn nguồn cấu hình', () => {
+  it('MGMT_CERT không đọc/ghi được qua API (404); PRO/POLITICAL vẫn bắt buộc ranks', async () => {
+    expect((await user.agent.get('/api/planning/criteria-sources/MGMT_CERT')).status).toBe(404);
+    expect((await put(admin.agent, 'MGMT_CERT', { functionId: s.fnId, fieldId: s.catField })).status).toBe(404);
+    expect((await put(admin.agent, 'PRO', { functionId: s.fnId, fieldId: s.catField })).status).toBe(400);
+    expect((await put(admin.agent, 'POLITICAL', { functionId: s.fnId, fieldId: s.catField })).status).toBe(400);
+  });
+});
+
 describe('QH-US5 chặn xóa nguồn', () => {
   it('xóa trường là nguồn PRO / trường trong fieldMap → 409; trường không dùng xóa được', async () => {
-    expect((await put(admin.agent, 'MGMT_CERT', { functionId: s.fnId, fieldId: s.catField, ranks: [] })).status).toBe(200);
     const blockedCat = await remove('field', s.catField);
     expect(blockedCat.status).toBe(409);
     expect(blockedCat.body.error.message).toContain('nguồn tiêu chí');

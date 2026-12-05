@@ -1,19 +1,23 @@
 import { sql } from 'kysely';
 import { getDb } from '../../db/connection';
-import type { CriterionCode } from '../../db/schema';
 import { notFound } from '../../lib/errors';
 import { todayVN } from '../../lib/age';
 import { normalize } from '../../lib/normalize';
 import type { Tx } from '../../lib/soft-delete';
 import type { RecordData } from '../records/dynamic-validator';
-import { getStandard, type PositionStandardDto } from '../position-standards/service';
+import { findGroupFor, getStandard, type GroupDto } from '../position-standards/service';
+import { findCertSource } from '../planning/cert-source';
+import { findMajorSource } from '../planning/major-source';
 import type { ExperienceFieldMap } from '../planning/criteria';
 import {
   evaluateCandidate, type CandidateFacts, type CandidateVerdict, type CatalogSourceState, type CriterionResult,
-  type ExperienceRow, type ExperienceSourceState, type OverallStatus, type PositionInfo, type ReviewRules, type StandardRule,
+  type ExperienceRow, type ExperienceSourceState, type OverallStatus, type PositionInfo, type ProRecord, type ReviewRules, type StandardRule,
 } from './review';
 
 const BATCH_SIZE = 500;
+
+/** Tiêu chí lấy giá trị từ danh mục riêng của bản ghi chức năng. */
+type CatalogCriterion = 'PRO' | 'POLITICAL' | 'MGMT_CERT';
 
 export interface ReviewOptions {
   positionId: number;
@@ -49,7 +53,8 @@ export interface ReviewPersonDto {
 export interface ReviewResult {
   position: { id: number; code: string; name: string; rankLevel: number };
   department: { id: number; name: string };
-  standard: PositionStandardDto;
+  /** Nhóm tiêu chuẩn áp dụng cho khoa/phòng được rà soát (nhóm tự đặt chứa khoa/phòng, nếu không có thì nhóm mặc định). */
+  standard: GroupDto;
   standardConfigured: boolean;
   qualified: { sameDepartment: ReviewPersonDto[]; equivalentElsewhere: ReviewPersonDto[] };
   notQualified: ReviewPersonDto[];
@@ -73,8 +78,10 @@ interface FieldRef { id: number; key: string; function_id: number; type: string;
 
 /** Nguồn tiêu chí đã giải quyết: trường (khóa JSON) cần đọc trong từng chức năng. */
 interface ResolvedSources {
-  rules: Pick<ReviewRules, 'pro' | 'political' | 'cert' | 'experience'>;
-  catalogKeys: Partial<Record<CriterionCode, { functionId: number; key: string }>>;
+  rules: Pick<ReviewRules, 'pro' | 'major' | 'political' | 'cert' | 'experience'>;
+  catalogKeys: Partial<Record<CatalogCriterion, { functionId: number; key: string }>>;
+  /** Khóa trường Chuyên ngành trong bản ghi của chức năng PRO; null khi nguồn chuyên ngành không dùng được. */
+  majorKey: string | null;
   experience: { functionId: number; map: ExperienceFieldMap; keys: { from: string; to: string; position: string; type: string | null } } | null;
 }
 
@@ -105,7 +112,7 @@ const isLiveField = (f: FieldRef | undefined, functionId: number, type: string, 
   return lookupType === undefined || (JSON.parse(f.options || '{}') as { lookupType?: string }).lookupType === lookupType;
 };
 
-/** Giải quyết 4 nguồn tiêu chí; nguồn chưa đặt hoặc hỏng → `usable=false` (tiêu chí tương ứng thành NO_DATA, không làm hỏng cả rà soát). */
+/** Giải quyết 4 nguồn tiêu chí (chứng chỉ lấy từ chức năng "Chứng chỉ quản lý", xem `findCertSource`); nguồn chưa đặt hoặc hỏng → `usable=false` (tiêu chí tương ứng thành NO_DATA, không làm hỏng cả rà soát). */
 async function resolveSources(tx: Tx): Promise<ResolvedSources> {
   const sources = await tx.selectFrom('criteria_sources').selectAll().execute();
   const ranks = await tx.selectFrom('criteria_item_ranks').selectAll().execute();
@@ -117,9 +124,9 @@ async function resolveSources(tx: Tx): Promise<ResolvedSources> {
   const fields = await loadFields(tx, fieldIds);
   const liveFunctions = await liveFunctionIds(tx, sources.map((s) => s.function_id));
 
-  const rules: ResolvedSources['rules'] = { pro: unusable(), political: unusable(), cert: unusable(), experience: { usable: false, excludedTypeItemIds: new Set() } };
-  const out: ResolvedSources = { rules, catalogKeys: {}, experience: null };
-  const slot = { PRO: 'pro', POLITICAL: 'political', MGMT_CERT: 'cert' } as const;
+  const rules: ResolvedSources['rules'] = { pro: unusable(), major: { usable: false }, political: unusable(), cert: unusable(), experience: { usable: false, excludedTypeItemIds: new Set() } };
+  const out: ResolvedSources = { rules, catalogKeys: {}, majorKey: null, experience: null };
+  const slot = { PRO: 'pro', POLITICAL: 'political' } as const;
 
   sources.forEach((s, i) => {
     if (!liveFunctions.has(s.function_id)) return;
@@ -140,15 +147,34 @@ async function resolveSources(tx: Tx): Promise<ResolvedSources> {
     rules[slot[s.criterion]] = { usable: true, ranks: new Map(ranks.filter((r) => r.criterion === s.criterion).map((r) => [r.catalog_item_id, r.rank_value])) };
     out.catalogKeys[s.criterion] = { functionId: s.function_id, key: field.key };
   });
+  const major = await findMajorSource(tx);
+  if (major.status === 'OK' && out.catalogKeys.PRO?.functionId === major.functionId) {
+    rules.major = { usable: true };
+    out.majorKey = major.fieldKey;
+  }
+  const cert = await findCertSource(tx);
+  if (cert) {
+    rules.cert = { usable: true, ranks: new Map() };
+    out.catalogKeys.MGMT_CERT = { functionId: cert.functionId, key: cert.fieldKey };
+  }
   return out;
 }
 
-async function loadItemNames(tx: Tx, standard: PositionStandardDto, rules: ResolvedSources['rules']): Promise<Map<number, string>> {
-  const ids = new Set<number>([...(standard.minProItemId ? [standard.minProItemId] : []), ...(standard.minPoliticalItemId ? [standard.minPoliticalItemId] : []), ...standard.certItemIds]);
+async function loadItemNames(tx: Tx, standard: GroupDto, rules: ResolvedSources['rules']): Promise<Map<number, string>> {
+  const proIds = standard.proOptions.flatMap((o) => [o.minItemId, ...o.majorItemIds]);
+  const ids = new Set<number>([...proIds, ...(standard.minPoliticalItemId ? [standard.minPoliticalItemId] : []), ...standard.certAnyItemIds, ...standard.certAllItemIds]);
   for (const source of [rules.pro, rules.political, rules.cert]) for (const id of source.ranks.keys()) ids.add(id);
   if (ids.size === 0) return new Map();
   const rows = await tx.selectFrom('function_catalog_items').select(['id', 'name']).where('id', 'in', [...ids]).execute();
   return new Map(rows.map((r) => [r.id, r.name]));
+}
+
+/** Chứng chỉ và chuyên ngành không có bậc nên tên của mục nhân sự đang có phải được nạp riêng. */
+async function addMissingNames(tx: Tx, names: Map<number, string>, itemIds: number[]): Promise<void> {
+  const missing = [...new Set(itemIds)].filter((id) => !names.has(id));
+  if (missing.length === 0) return;
+  const rows = await tx.selectFrom('function_catalog_items').select(['id', 'name']).where('id', 'in', missing).execute();
+  for (const row of rows) names.set(row.id, row.name);
 }
 
 async function loadCandidateRows(tx: Tx, opts: ReviewOptions, rankLevel: number, year: number): Promise<CandidateRow[]> {
@@ -206,11 +232,21 @@ async function loadSourceRecords(tx: Tx, employeeIds: number[], functionIds: num
   return byFunction;
 }
 
-function catalogValues(sources: ResolvedSources, records: RecordsByFunction, criterion: CriterionCode, employeeId: number): number[] {
+function catalogValues(sources: ResolvedSources, records: RecordsByFunction, criterion: CatalogCriterion, employeeId: number): number[] {
   const ref = sources.catalogKeys[criterion];
   if (!ref) return [];
   const list = records.get(ref.functionId)?.get(employeeId) ?? [];
   return list.map((d) => idValue(d[ref.key])).filter((v): v is number => v !== null);
+}
+
+/** Văn bằng của nhân sự: trình độ và chuyên ngành đọc từ cùng 1 bản ghi nguồn PRO. */
+function proRecords(sources: ResolvedSources, records: RecordsByFunction, employeeId: number): ProRecord[] {
+  const ref = sources.catalogKeys.PRO;
+  if (!ref) return [];
+  const { majorKey } = sources;
+  return (records.get(ref.functionId)?.get(employeeId) ?? []).map((d) => ({
+    levelItemId: idValue(d[ref.key]), majorItemId: majorKey === null ? null : idValue(d[majorKey]),
+  }));
 }
 
 function experienceRows(sources: ResolvedSources, records: RecordsByFunction, employeeId: number): ExperienceRow[] {
@@ -224,8 +260,8 @@ function experienceRows(sources: ResolvedSources, records: RecordsByFunction, em
   }));
 }
 
-const toStandardRule = (s: PositionStandardDto): StandardRule => ({
-  minProItemId: s.minProItemId, minPoliticalItemId: s.minPoliticalItemId, certMode: s.certMode, certItemIds: s.certItemIds,
+const toStandardRule = (s: GroupDto): StandardRule => ({
+  proOptions: s.proOptions.map((o) => ({ minItemId: o.minItemId, majorItemIds: o.majorItemIds })), minPoliticalItemId: s.minPoliticalItemId, certAnyItemIds: s.certAnyItemIds, certAllItemIds: s.certAllItemIds,
   requireLowerExperience: s.requireLowerExperience, minLowerYears: s.minLowerYears,
 });
 
@@ -240,34 +276,38 @@ const sortPeople = (people: ReviewPersonDto[]): ReviewPersonDto[] =>
 
 /** Rà soát: chức vụ không có cấp → 409 (POSITION_NO_RANK), chức vụ/khoa-phòng không có → 404. */
 export async function reviewPlanning(opts: ReviewOptions): Promise<ReviewResult> {
-  const standard = await getStandard(opts.positionId);
+  const position = await getStandard(opts.positionId);
   const today = todayVN();
   const year = Number(today.slice(0, 4));
   return getDb().transaction().execute(async (tx) => {
     const department = await tx.selectFrom('departments').select(['id', 'name']).where('id', '=', opts.departmentId).where('deleted_at', 'is', null).executeTakeFirst();
     if (!department) throw notFound('Không tìm thấy khoa/phòng');
+    const standard = await findGroupFor(tx, opts.positionId, opts.departmentId);
     const positions = await loadPositions(tx);
     const sources = await resolveSources(tx);
+    const itemNames = await loadItemNames(tx, standard, sources.rules);
     const rules: ReviewRules = {
-      rankLevel: standard.rankLevel, today, standard: standard.configured ? toStandardRule(standard) : null, ...sources.rules,
-      itemNames: await loadItemNames(tx, standard, sources.rules), positions,
+      rankLevel: position.rankLevel, today, standard: standard.configured ? toStandardRule(standard) : null, ...sources.rules,
+      itemNames, positions,
     };
-    const candidates = groupCandidates(await loadCandidateRows(tx, opts, standard.rankLevel, year), opts);
+    const candidates = groupCandidates(await loadCandidateRows(tx, opts, position.rankLevel, year), opts);
     const functionIds = [...new Set([...Object.values(sources.catalogKeys).map((k) => k.functionId), ...(sources.experience ? [sources.experience.functionId] : [])])];
     const records = await loadSourceRecords(tx, candidates.map((c) => c.row.employee_id), functionIds);
 
     const result: ReviewResult = {
-      position: { id: standard.positionId, code: standard.code, name: standard.name, rankLevel: standard.rankLevel },
+      position: { id: position.positionId, code: position.code, name: position.name, rankLevel: position.rankLevel },
       department, standard, standardConfigured: standard.configured,
       qualified: { sameDepartment: [], equivalentElsewhere: [] }, notQualified: [], warnings: { pendingRows: 0, invalidRows: 0 },
     };
-    for (const c of candidates) {
-      const id = c.row.employee_id;
-      const facts: CandidateFacts = {
-        proItemIds: catalogValues(sources, records, 'PRO', id), politicalItemIds: catalogValues(sources, records, 'POLITICAL', id),
-        certItemIds: catalogValues(sources, records, 'MGMT_CERT', id), currentPositionId: c.row.current_position_id,
-        experienceRows: experienceRows(sources, records, id),
-      };
+    const factsOf = (employeeId: number, currentPositionId: number | null): CandidateFacts => ({
+      proRecords: proRecords(sources, records, employeeId), politicalItemIds: catalogValues(sources, records, 'POLITICAL', employeeId),
+      certItemIds: catalogValues(sources, records, 'MGMT_CERT', employeeId), currentPositionId,
+      experienceRows: experienceRows(sources, records, employeeId),
+    });
+    const candidateFacts = candidates.map((c) => factsOf(c.row.employee_id, c.row.current_position_id));
+    await addMissingNames(tx, itemNames, candidateFacts.flatMap((f) => [...f.certItemIds, ...f.proRecords.flatMap((r) => (r.majorItemId === null ? [] : [r.majorItemId]))]));
+    for (const [index, c] of candidates.entries()) {
+      const facts = candidateFacts[index];
       const verdict = evaluateCandidate(facts, rules);
       result.warnings.pendingRows += verdict.pendingRows;
       result.warnings.invalidRows += verdict.invalidRows;

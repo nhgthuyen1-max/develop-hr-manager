@@ -5,7 +5,7 @@ import { audit, AuditData } from '../../lib/audit';
 import { badRequest, conflict, notFound } from '../../lib/errors';
 import type { Tx } from '../../lib/soft-delete';
 
-export const CATALOG_CRITERIA = ['PRO', 'POLITICAL', 'MGMT_CERT'] as const;
+export const CATALOG_CRITERIA = ['PRO', 'POLITICAL'] as const;
 export const CRITERION_CODES: readonly CriterionCode[] = [...CATALOG_CRITERIA, 'EXPERIENCE'];
 const MAX_RANK = 20;
 
@@ -101,18 +101,23 @@ async function saveSource(tx: Tx, actorId: number, criterion: CriterionCode, val
   return before;
 }
 
+async function replaceRanks(tx: Tx, criterion: CriterionCode, ranks: { catalogItemId: number; rankValue: number }[]): Promise<void> {
+  await tx.deleteFrom('criteria_item_ranks').where('criterion', '=', criterion).execute();
+  if (ranks.length > 0) {
+    await tx.insertInto('criteria_item_ranks').values(ranks.map((r) => ({ criterion, catalog_item_id: r.catalogItemId, rank_value: r.rankValue }))).execute();
+  }
+}
+
 export async function setCatalogSource(actorId: number, criterion: CriterionCode, input: z.infer<typeof catalogSourceSchema>): Promise<CriterionSourceDto> {
   return getDb().transaction().execute(async (tx) => {
     await liveFunction(tx, input.functionId);
     const options = await checkedField(tx, input.functionId, input.fieldId, 'fieldId', 'catalog', 'trường danh mục riêng (catalog)');
-    const itemIds = input.ranks.map((r) => r.catalogItemId);
+    const ranks = input.ranks;
+    const itemIds = ranks.map((r) => r.catalogItemId);
     if (new Set(itemIds).size !== itemIds.length) throw badRequest('Một mục chỉ được xếp bậc một lần', { ranks: 'Mục bị trùng trong danh sách bậc' });
     await assertItemsInCatalog(tx, options.catalogId as number, itemIds, 'ranks');
     const before = await saveSource(tx, actorId, criterion, { functionId: input.functionId, fieldId: input.fieldId, fieldMap: null });
-    await tx.deleteFrom('criteria_item_ranks').where('criterion', '=', criterion).execute();
-    if (input.ranks.length > 0) {
-      await tx.insertInto('criteria_item_ranks').values(input.ranks.map((r) => ({ criterion, catalog_item_id: r.catalogItemId, rank_value: r.rankValue }))).execute();
-    }
+    await replaceRanks(tx, criterion, ranks);
     const after = await loadSource(tx, criterion);
     await audit(tx, { userId: actorId, action: before.functionId === null ? 'CREATE' : 'UPDATE', entity: 'criteriaSource', entityId: null, before: before.functionId === null ? null : auditView(before), after: auditView(after) });
     return after;
@@ -159,7 +164,7 @@ function mappedFieldIds(fieldMap: string | null): number[] {
   return [map.fromFieldId, map.toFieldId, map.positionFieldId, ...(map.typeFieldId ? [map.typeFieldId] : [])];
 }
 
-const CRITERION_LABELS: Record<CriterionCode, string> = { PRO: 'Trình độ chuyên môn', POLITICAL: 'Lý luận chính trị', MGMT_CERT: 'Chứng chỉ quản lý', EXPERIENCE: 'Kinh nghiệm' };
+const CRITERION_LABELS: Record<CriterionCode, string> = { PRO: 'Trình độ chuyên môn', POLITICAL: 'Lý luận chính trị', EXPERIENCE: 'Kinh nghiệm' };
 
 export function parseCriterion(raw: string): CriterionCode {
   if (!(CRITERION_CODES as readonly string[]).includes(raw)) throw notFound('Không có tiêu chí này');

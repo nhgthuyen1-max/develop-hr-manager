@@ -15,6 +15,8 @@ export interface AuditEntry {
   importJobId?: number | null;
   before?: AuditData | null;
   after?: AuditData | null;
+  /** UPDATE: các khóa luôn được giữ trong before/after dù không đổi (để nhận diện đối tượng, vd nhóm tiêu chuẩn). */
+  alwaysKeys?: string[];
 }
 
 const sameValue = (a: unknown, b: unknown): boolean => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
@@ -45,8 +47,12 @@ export async function audit(db: AuditExecutor, entry: AuditEntry): Promise<boole
   if (entry.action === 'UPDATE' && before && after) {
     const diff = changedFields(before, after);
     if (Object.keys(diff.after).length === 0) return false;
-    before = diff.before;
-    after = diff.after;
+    const keep = (changed: AuditData, source: AuditData): AuditData => ({
+      ...Object.fromEntries((entry.alwaysKeys ?? []).map((k) => [k, source[k] ?? null])),
+      ...changed,
+    });
+    before = keep(diff.before, entry.before as AuditData);
+    after = keep(diff.after, entry.after as AuditData);
   }
   await db
     .insertInto('audit_logs')

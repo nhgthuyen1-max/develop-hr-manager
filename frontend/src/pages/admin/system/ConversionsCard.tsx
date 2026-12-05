@@ -28,7 +28,7 @@ const STATUS: Record<ConversionStatus, { label: string; icon: LucideIcon; tone: 
 };
 
 const SKIPPED_NOTE =
-  'Rà soát sẽ báo "Chưa cấu hình nguồn kinh nghiệm" cho tới khi ADMIN tạo trường Chức vụ kiểu Danh mục hệ thống và cấu hình nguồn (mục Tiêu chuẩn chức vụ › Nguồn tiêu chí).';
+  'Rà soát sẽ báo "Chưa cấu hình nguồn kinh nghiệm" cho tới khi ADMIN tạo trường Chức vụ kiểu Danh mục hệ thống và cấu hình nguồn (Quản trị › Nguồn dữ liệu tiêu chí).';
 const FAILED_NOTE =
   'Chuyển đổi chưa thành công; dữ liệu cũ không bị đổi, hệ thống vẫn chạy bình thường và sẽ thử lại khi khởi động lại dịch vụ. Hãy báo bộ phận IT (xem nhật ký máy chủ).';
 

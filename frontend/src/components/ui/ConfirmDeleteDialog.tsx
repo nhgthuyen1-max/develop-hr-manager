@@ -24,7 +24,7 @@ export const EXPIRED_MESSAGE = 'Phiên xác nhận đã hết hạn hoặc khôn
 
 type Phase = 'loading' | 'step1' | 'step2' | 'submitting';
 
-const formatCountdown = (seconds: number): string =>
+export const formatCountdown = (seconds: number): string =>
   `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
 
 /**
@@ -129,8 +129,8 @@ export function ConfirmDeleteDialog({ target, title, onClose, onDeleted }: Confi
           <div className="space-y-2">
             {error && <p role="alert" className="text-danger-700">{error.message}</p>}
             {error?.criterion && (
-              <Link className="text-primary-700 hover:underline" to="/admin/position-standards?tab=sources" onClick={onClose}>
-                Mở Nguồn tiêu chí
+              <Link className="text-primary-700 hover:underline" to="/admin/criteria-sources" onClick={onClose}>
+                Mở Nguồn dữ liệu tiêu chí
               </Link>
             )}
             {request && !error && (

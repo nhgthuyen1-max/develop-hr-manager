@@ -4,6 +4,9 @@ import { migration002Functions } from './002_functions';
 import { migration003Import } from './003_import';
 import { migration004ListPerformance } from './004_list_performance';
 import { migration005Planning } from './005_planning';
+import { migration006CertGroupsPurge } from './006_cert_groups_purge';
+import { migration007CertFromFunction } from './007_cert_from_function';
+import { migration008StandardGroups } from './008_standard_groups';
 
 /** Tên migration tăng dần theo thứ tự chữ cái; thêm migration mới vào cuối. */
 const migrations: Record<string, Migration> = {
@@ -12,6 +15,9 @@ const migrations: Record<string, Migration> = {
   '003_import': migration003Import,
   '004_list_performance': migration004ListPerformance,
   '005_planning': migration005Planning,
+  '006_cert_groups_purge': migration006CertGroupsPurge,
+  '007_cert_from_function': migration007CertFromFunction,
+  '008_standard_groups': migration008StandardGroups,
 };
 
 const provider: MigrationProvider = {

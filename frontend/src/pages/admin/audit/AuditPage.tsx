@@ -99,7 +99,7 @@ export function AuditPage() {
   const columns: TableColumn<AuditRow>[] = [
     { key: 'time', header: 'Thời điểm', nowrap: true, cell: (row) => formatDateTimeVN(row.createdAt) },
     { key: 'user', header: 'Người', cell: (row) => row.userFullName ?? row.username ?? (row.userId === null && row.action === 'BACKUP' ? 'Hệ thống' : '(không xác định)') },
-    { key: 'action', header: 'Hành động', cell: (row) => ACTION_LABEL[row.action] ?? row.action },
+    { key: 'action', header: 'Hành động', cell: (row) => (row.action === 'PURGE' ? <span className="rounded-full border border-danger-700 bg-danger-50 px-2 text-sm font-semibold text-danger-700">{ACTION_LABEL.PURGE}</span> : ACTION_LABEL[row.action] ?? row.action) },
     { key: 'entity', header: 'Đối tượng', cell: (row) => ENTITY_LABEL[row.entity] ?? row.entity },
     { key: 'employee', header: 'Nhân sự', cell: (row) => (row.staffCode ? <StaffLabel staffCode={row.staffCode} fullName={row.employeeName ?? ''} link /> : '—') },
     { key: 'summary', header: 'Tóm tắt', cell: summarize },

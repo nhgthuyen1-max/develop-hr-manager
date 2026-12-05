@@ -13,22 +13,32 @@ const setup = (user: { role: 'ADMIN' | 'USER' } & Record<string, unknown>, pendi
 
 const nav = async () => screen.findByRole('navigation', { name: 'Menu chính' });
 
-describe('sidebar nhóm QUY HOẠCH – BỔ NHIỆM', () => {
-  it('USER thấy nhóm Quy hoạch (3 mục) nhưng không thấy QUẢN TRỊ / Tiêu chuẩn chức vụ', async () => {
+const HEADINGS = ['QUẢN LÝ THÔNG TIN NHÂN SỰ', 'QUY HOẠCH – TIÊU CHUẨN CHỨC VỤ', 'QUẢN TRỊ PHẦN MỀM'];
+const linksOf = (menu: HTMLElement, heading: string) =>
+  within(within(menu).getByRole('heading', { name: heading }).closest('section') as HTMLElement).getAllByRole('link').map((link) => link.textContent);
+
+describe('sidebar 3 phân hệ', () => {
+  it('USER thấy phân hệ 1 và 2 (không có Tiêu chuẩn chức vụ), không thấy phân hệ 3', async () => {
     setup(normalUser, errorResponse(409, 'CONFLICT', 'Chưa chuyển đổi'));
     renderApp('/planning');
     const menu = await nav();
-    expect(within(menu).getByText('QUY HOẠCH – BỔ NHIỆM')).toBeInTheDocument();
-    for (const name of ['Quy hoạch', 'Rà soát tiêu chuẩn', 'Thư viện tệp']) expect(within(menu).getByRole('link', { name })).toBeInTheDocument();
+    expect(within(menu).getAllByRole('heading').map((h) => h.textContent)).toEqual(HEADINGS.slice(0, 2));
+    expect(linksOf(menu, HEADINGS[0])).toEqual(['Danh sách nhân sự', 'Nhập nhân sự từ Excel', 'Thống kê']);
+    expect(linksOf(menu, HEADINGS[1])).toEqual(['Thêm chức vụ quy hoạch', 'Rà soát tiêu chuẩn']);
+    expect(within(menu).queryByRole('link', { name: 'Thư viện tệp' })).not.toBeInTheDocument();
     expect(within(menu).queryByRole('link', { name: /Tiêu chuẩn chức vụ/ })).not.toBeInTheDocument();
-    expect(within(menu).queryByText('QUẢN TRỊ')).not.toBeInTheDocument();
   });
 
-  it('ADMIN thấy thêm "Tiêu chuẩn chức vụ" trong QUẢN TRỊ', async () => {
-    setup(adminUser, errorResponse(409, 'CONFLICT', 'Chưa chuyển đổi'));
+  it('ADMIN thấy đủ 3 phân hệ đúng thứ tự; Tiêu chuẩn chức vụ nằm ở phân hệ 2 và sáng khi đang mở', async () => {
+    setup(adminUser, jsonResponse(200, { data: [group], total: 12, page: 1, pageSize: 1 }));
     renderApp('/admin/position-standards');
     const menu = await nav();
+    expect(within(menu).getAllByRole('heading').map((h) => h.textContent)).toEqual(HEADINGS);
+    await within(menu).findByRole('link', { name: /Chuẩn hóa chức vụ cũ/ });
+    expect(linksOf(menu, HEADINGS[1])).toEqual(['Thêm chức vụ quy hoạch', 'Tiêu chuẩn chức vụ', 'Rà soát tiêu chuẩn', 'Chuẩn hóa chức vụ cũ12']);
+    expect(linksOf(menu, HEADINGS[2])).toEqual(['Chức năng', 'Danh mục', 'Nguồn dữ liệu tiêu chí', 'Thư viện tệp', 'Tài khoản', 'Nhật ký', 'Thùng rác', 'Hệ thống']);
     expect(within(menu).getByRole('link', { name: 'Tiêu chuẩn chức vụ' })).toHaveAttribute('aria-current', 'page');
+    expect(within(menu).getByRole('link', { name: 'Thêm chức vụ quy hoạch' })).not.toHaveAttribute('aria-current');
   });
 
   it('mục "Chuẩn hóa chức vụ cũ" có huy hiệu số chuỗi chờ và không làm sáng mục "Quy hoạch"', async () => {
@@ -38,7 +48,7 @@ describe('sidebar nhóm QUY HOẠCH – BỔ NHIỆM', () => {
     const pending = await within(menu).findByRole('link', { name: /Chuẩn hóa chức vụ cũ/ });
     expect(pending).toHaveAttribute('aria-current', 'page');
     expect(within(pending).getByLabelText('12 chuỗi ghi cũ còn chờ chuẩn hóa')).toHaveTextContent('12');
-    expect(within(menu).getByRole('link', { name: 'Quy hoạch' })).not.toHaveAttribute('aria-current');
+    expect(within(menu).getByRole('link', { name: 'Thêm chức vụ quy hoạch' })).not.toHaveAttribute('aria-current');
   });
 
   it('ẩn mục "Chuẩn hóa chức vụ cũ" khi 0 chuỗi chờ', async () => {
@@ -52,11 +62,11 @@ describe('sidebar nhóm QUY HOẠCH – BỔ NHIỆM', () => {
 
 describe('route khung của Quy hoạch', () => {
   it.each([
-    ['/planning', 'Quy hoạch'],
+    ['/planning', 'Thêm chức vụ quy hoạch'],
     ['/planning/pending', 'Chuẩn hóa chức vụ cũ'],
     ['/appointment/review', 'Rà soát tiêu chuẩn quy hoạch'],
     ['/library', 'Thư viện tệp'],
-  ])('%s mở được cho USER', async (path, title) => {
+  ])('%s mở được cho USER (route không đổi dù menu nằm ở Quản trị)', async (path, title) => {
     setup(normalUser, errorResponse(409, 'CONFLICT', 'Chưa chuyển đổi'));
     renderApp(path);
     expect(await screen.findByRole('heading', { level: 1, name: title })).toBeInTheDocument();
@@ -70,6 +80,18 @@ describe('route khung của Quy hoạch', () => {
 
     setup(normalUser, errorResponse(409, 'CONFLICT', 'x'));
     const { router } = renderApp('/admin/position-standards');
+    expect(await screen.findByRole('heading', { name: 'Không có quyền truy cập' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/403');
+  });
+
+  it('/admin/criteria-sources: ADMIN mở được, USER → /403', async () => {
+    setup(adminUser, errorResponse(409, 'CONFLICT', 'x'));
+    const admin = renderApp('/admin/criteria-sources');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Nguồn dữ liệu tiêu chí' })).toBeInTheDocument();
+    admin.unmount();
+
+    setup(normalUser, errorResponse(409, 'CONFLICT', 'x'));
+    const { router } = renderApp('/admin/criteria-sources');
     expect(await screen.findByRole('heading', { name: 'Không có quyền truy cập' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/403');
   });

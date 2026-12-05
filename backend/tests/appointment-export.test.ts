@@ -2,10 +2,11 @@ import ExcelJS from 'exceljs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getDb } from '../src/db/connection';
 import {
-  buildReviewWorkbook, NOT_QUALIFIED_SHEET, QUALIFIED_SHEET, reviewExportFileName,
+  buildReviewWorkbook, NOT_QUALIFIED_SHEET, QUALIFIED_SHEET, reviewExportFileName, STANDARD_SHEET,
 } from '../src/modules/appointment/export';
 import type { ReviewPersonDto, ReviewResult } from '../src/modules/appointment/loader';
 import type { CriterionResult } from '../src/modules/appointment/review';
+import { emptyDefaultGroup, type GroupDto } from '../src/modules/position-standards/groups-store';
 import { createTestContext, TestContext } from './helpers';
 
 const crit = (key: CriterionResult['key'], status: CriterionResult['status'], reason: string | null = null, warnings: string[] = []): CriterionResult =>
@@ -17,9 +18,14 @@ const person = (code: string, over: Partial<ReviewPersonDto> = {}): ReviewPerson
   criteria: [crit('PRO', 'PASS'), crit('POLITICAL', 'PASS'), crit('MGMT_CERT', 'NOT_REQUIRED'), crit('EXPERIENCE', 'PASS', null, ['Có 1 dòng chờ'])],
   ...over,
 });
+const customGroup: GroupDto = {
+  ...emptyDefaultGroup(), id: 7, isDefault: false, name: 'Cận lâm sàng', configured: true, version: 3, minPoliticalItemId: 8, certAnyItemIds: [5, 9], certAllItemIds: [6],
+  proOptions: [{ minItemId: 1, majorItemIds: [3, 4] }, { minItemId: 2, majorItemIds: [] }], requireLowerExperience: true, minLowerYears: 2.5,
+};
+const itemNames = new Map([[1, 'Thạc sĩ'], [2, 'CKII'], [3, 'QLBV'], [4, 'YTCC'], [5, 'QLNN'], [6, 'QLBV-CC'], [8, 'Trung cấp'], [9, 'Khác']]);
 const result = (over: Partial<ReviewResult> = {}): ReviewResult => ({
   position: { id: 1, code: 'TRUONG', name: 'Trưởng khoa', rankLevel: 3 }, department: { id: 1, name: 'Khoa D' },
-  standard: {} as ReviewResult['standard'], standardConfigured: true,
+  standard: customGroup, standardConfigured: true,
   qualified: { sameDepartment: [], equivalentElsewhere: [] }, notQualified: [], warnings: { pendingRows: 0, invalidRows: 0 }, ...over,
 });
 const rowsOf = (sheet: ExcelJS.Worksheet): string[][] => {
@@ -42,7 +48,7 @@ describe('QH-B12 buildReviewWorkbook (hàm thuần)', () => {
         criteria: [crit('PRO', 'FAIL', 'Trình độ chuyên môn: Cao đẳng, yêu cầu tối thiểu Đại học'), crit('POLITICAL', 'NO_DATA', 'Chưa có dữ liệu Lý luận chính trị'), crit('MGMT_CERT', 'PASS'), crit('EXPERIENCE', 'PASS')],
       })],
     })));
-    expect(wb.worksheets.map((s) => s.name)).toEqual([QUALIFIED_SHEET, NOT_QUALIFIED_SHEET]);
+    expect(wb.worksheets.map((s) => s.name)).toEqual([QUALIFIED_SHEET, NOT_QUALIFIED_SHEET, STANDARD_SHEET]);
     const [h1, a, b] = rowsOf(wb.getWorksheet(QUALIFIED_SHEET)!);
     expect(h1).toEqual(['Nhóm', 'Mã CBVC', 'Họ và tên', 'Khoa/phòng', 'Quy hoạch', 'Cảnh báo']);
     expect(a.slice(0, 3)).toEqual(['Quy hoạch tại chính khoa/phòng', 'NV1', 'Người NV1']);
@@ -55,9 +61,27 @@ describe('QH-B12 buildReviewWorkbook (hàm thuần)', () => {
     expect(n[9]).toBe('Trình độ chuyên môn: Cao đẳng, yêu cầu tối thiểu Đại học; Chưa có dữ liệu Lý luận chính trị');
   });
 
-  it('rỗng: chỉ có dòng tiêu đề ở cả 2 sheet', async () => {
+  it('rỗng: chỉ có dòng tiêu đề ở 2 sheet danh sách', async () => {
     const wb = await reload(buildReviewWorkbook(result()));
     for (const name of [QUALIFIED_SHEET, NOT_QUALIFIED_SHEET]) expect(rowsOf(wb.getWorksheet(name)!)).toHaveLength(1);
+  });
+
+  it('sheet "Tiêu chuẩn áp dụng": chức vụ, khoa/phòng, nhóm, 4 tiêu chí với tên mục (câu chữ như trang Rà soát)', async () => {
+    const wb = await reload(buildReviewWorkbook(result(), itemNames));
+    expect(rowsOf(wb.getWorksheet(STANDARD_SHEET)!)).toEqual([
+      ['Mục', 'Nội dung'], ['Chức vụ', 'Trưởng khoa'], ['Khoa/phòng', 'Khoa D'], ['Nhóm tiêu chuẩn', 'Cận lâm sàng'],
+      ['Trình độ chuyên môn', 'tối thiểu Thạc sĩ (chuyên ngành: QLBV, YTCC) hoặc tối thiểu CKII'],
+      ['Lý luận chính trị', 'tối thiểu Trung cấp'],
+      ['Chứng chỉ quản lý', 'ít nhất 1 trong: QLNN, Khác; đủ: QLBV-CC'],
+      ['Kinh nghiệm cấp liền kề', 'từ 2,5 năm giữ chức vụ cấp liền kề'],
+    ]);
+  });
+
+  it('sheet "Tiêu chuẩn áp dụng" khi nhóm mặc định chưa khai báo: mọi tiêu chí "Không yêu cầu"', async () => {
+    const wb = await reload(buildReviewWorkbook(result({ standard: emptyDefaultGroup(), standardConfigured: false })));
+    const rows = rowsOf(wb.getWorksheet(STANDARD_SHEET)!);
+    expect(rows[3]).toEqual(['Nhóm tiêu chuẩn', 'Các khoa/phòng còn lại (chưa khai báo tiêu chuẩn)']);
+    expect(rows.slice(4).map((r) => r[1])).toEqual(Array(4).fill('Không yêu cầu'));
   });
 
   it('chống công thức: ô bắt đầu = + - @ được thêm dấu nháy', async () => {
@@ -103,7 +127,7 @@ describe('QH-B12 API /api/appointment/review/export', () => {
     res.on('end', () => cb(null, Buffer.concat(chunks)));
   });
 
-  it('200: tên tệp, loại nội dung, 2 sheet chỉ có tiêu đề khi không có ai', async () => {
+  it('200: tên tệp, loại nội dung, 2 sheet danh sách chỉ có tiêu đề khi không có ai, thêm sheet tiêu chuẩn', async () => {
     const res = await download(exportUrl());
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toContain('spreadsheetml');
@@ -111,8 +135,9 @@ describe('QH-B12 API /api/appointment/review/export', () => {
     expect(res.headers['cache-control']).toBe('no-store');
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(res.body as Buffer);
-    expect(wb.worksheets.map((s) => s.name)).toEqual([QUALIFIED_SHEET, NOT_QUALIFIED_SHEET]);
-    for (const s of wb.worksheets) expect(rowsOf(s)).toHaveLength(1);
+    expect(wb.worksheets.map((s) => s.name)).toEqual([QUALIFIED_SHEET, NOT_QUALIFIED_SHEET, STANDARD_SHEET]);
+    for (const s of wb.worksheets.slice(0, 2)) expect(rowsOf(s)).toHaveLength(1);
+    expect(rowsOf(wb.getWorksheet(STANDARD_SHEET)!).slice(1, 4)).toEqual([['Chức vụ', 'Trưởng khoa'], ['Khoa/phòng', 'Khoa D'], ['Nhóm tiêu chuẩn', 'Các khoa/phòng còn lại (chưa khai báo tiêu chuẩn)']]);
   });
 
   it('có dữ liệu: tên chứa công thức được thêm dấu nháy', async () => {

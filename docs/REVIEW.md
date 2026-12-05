@@ -430,3 +430,173 @@ Không bug nào chạm giới hạn 3 lần kiểm nên KHÔNG có `docs/BLOCKED
 
 **Kết luận cuối: PASS** (không còn Critical/High; QH-F-M1, L1, L2, L9 đã đóng; L3..L8 còn mở mức Low).
 
+
+---
+
+# Đợt 2 (CS-B01..B04, CS-F01..F05; commit 0aef081..8aa8f62) — kiểm lần 1/3
+
+Phạm vi: chứng chỉ 2 nhóm (ANY/ALL, ≤ 3 mỗi nhóm), migration 006, nguồn MGMT_CERT không xếp bậc, sidebar 3 phân hệ, xóa vĩnh viễn ở Thùng rác. Đối chiếu `docs/PLAN-QUY-HOACH.md` mục 9 và `docs/UI-SPEC.md` mục 16.
+
+## CS-R1. Kết quả chạy thật (Node 22)
+| Lệnh | Kết quả |
+|------|---------|
+| `npm run typecheck` | Sạch (backend + frontend) |
+| `npm run lint` | Sạch |
+| `npm test -w backend` | 42 tệp, 691 test xanh |
+| `npm test -w frontend` | 36 tệp, 424 test xanh |
+| `npm run test:e2e` | 17/17 xanh (gồm: chứng chỉ 2 nhóm lưu/tải lại/Rà soát; xóa mềm rồi xóa vĩnh viễn + Nhật ký PURGE; USER không vào được Tiêu chuẩn chức vụ) |
+| Test QA mới `backend/tests/qa-cs-round2.test.ts` | 3/3 xanh: 3+3 khác nhau đúng giới hạn lưu được; `null`/chuỗi/số/đối tượng cho nhóm → 400; số thực/âm/0 trong nhóm → 400 |
+
+## CS-R2. Migration 006 thử trên DB cũ thật
+Dựng DB bằng mã commit 0322079 (`seed demo`, tức DB trước đợt 2, đã có 8 tiêu chuẩn, 8 dòng chứng chỉ ở chế độ SPECIFIC/ANY/NONE) cộng 2 dòng `audit_logs`, rồi chạy `cli migrate` bằng mã HEAD:
+- Bản sao lưu "premigrate" được tạo tự động; migration 006 chạy thành công.
+- `SPECIFIC` → nhóm ALL (CV 1, 2: mục 72); `ANY` → nhóm ANY (CV 3, 5: mục 71, 73, 74); `NONE` không còn dòng chứng chỉ. Cả 8 tiêu chuẩn còn nguyên, `version` giữ.
+- `audit_logs` giữ 2 dòng, đủ 4 index, `foreign_key_check` rỗng, `integrity_check = ok`.
+- Nguồn MGMT_CERT giữ nguyên vì DB đã có tiêu chuẩn chọn chứng chỉ (đúng CS-Q1). Test `planning-migration.test.ts` còn phủ trường hợp chưa có chứng chỉ (trỏ lại sang "Trình độ chuyên môn").
+Kết luận: ĐẠT.
+
+## CS-R3. Đối chiếu trọng tâm
+| Hạng mục | Kết quả |
+|----------|---------|
+| (1a) Lỗi gốc ô chọn chứng chỉ không hiện | Gốc: form cũ dùng `rankedItemsOf` (chỉ mục đã xếp bậc) nên danh mục chưa xếp bậc thì rỗng. Nay `allItemsOf` (`sourceItems.ts`) lấy mọi mục chưa xóa của danh mục nguồn; có trạng thái rỗng kèm link. Test frontend + e2e xác nhận. ĐẠT |
+| (1b) 2 nhóm ≤ 3, không trùng trong nhóm và giữa 2 nhóm | Backend `assertCertGroups` (400 theo `certAnyItemIds`/`certAllItemIds`), frontend `certGroupProblem` + loại mục đã chọn khỏi 5 ô còn lại. Trường cũ `certMode`/`certItemIds` bị `.strict()` từ chối. ĐẠT |
+| (1c) Logic rà soát | `review.ts` `evaluateCert`: không nhóm nào → NOT_REQUIRED; đạt ⇔ (ANY rỗng hoặc ≥ 1) VÀ (ALL rỗng hoặc đủ); lý do ghép đủ 2 nhóm trượt. Bảng chân trị đã có test (`appointment-review.test.ts` 105–141). ĐẠT |
+| (2) Sidebar | Đúng 3 phân hệ, nhãn và thứ tự theo UI-SPEC 16.4; USER không thấy "Tiêu chuẩn chức vụ" và không có phân hệ 3; chip "Chuẩn hóa chức vụ cũ" theo điều kiện; `/planning` có `end`. Test `Sidebar.test.tsx` + e2e USER. ĐẠT |
+| (3) Xóa vĩnh viễn | 2 bước (`purge-request` rồi `DELETE`), token riêng `purge:<entity>` (token xóa mềm không dùng lẫn, đã có test), 409 ở hộp 1 ẩn "Tiếp tục", nút `variant="danger"` có icon + chữ, audit `PURGE` (migration 006 mở CHECK), tệp trên đĩa chỉ xóa SAU khi transaction thành công (lỗi xóa tệp chỉ ghi log), preview chạy thử rồi ROLLBACK (không đổi dữ liệu, không ghi nhật ký), chặn 409 khi còn tham chiếu kể cả mục đã xóa mềm, FK còn sót được đổi thành 409, 404 khi chưa ở trong thùng rác, USER 403/chưa đăng nhập 401/thiếu CSRF 403/cổng ghi đóng 503. 11 loại thực thể có `purge`. ĐẠT |
+| (4) Hồi quy | Toàn bộ test xanh, không `it.fails`/skip mới |
+| Bảo mật | Không SQL ghép chuỗi từ người dùng (tên bảng lấy từ registry; `sql.table`); xác nhận bằng token + gõ lại mã; không có xóa hàng loạt |
+
+## CS-R4. Danh sách phát hiện
+Không có Critical/High/Medium. "Lần kiểm" = số lần đã kiểm bug đó (tối đa 3).
+
+| ID | Mức | Vị trí | Vấn đề | Cách tái hiện | Gợi ý sửa | Lần kiểm |
+|----|-----|--------|--------|---------------|-----------|----------|
+| CS-L1 | Low | `backend/src/modules/position-standards/service.ts` (`assertCertGroups`, `assertCertItems`) và `frontend/.../CertGroups.tsx` (hiện nguyên văn `fields[key]`) | Câu lỗi 400 lệch microcopy UI-SPEC 16.2/16.7: backend trả "Chứng chỉ bị trùng trong nhóm" / "Chứng chỉ không được nằm ở cả 2 nhóm" / "Chứng chỉ phải thuộc danh mục nguồn và chưa bị xóa"; spec yêu cầu "Mỗi chứng chỉ chỉ chọn một lần, và không chọn ở cả hai nhóm" và "Chứng chỉ không còn trong danh mục nguồn, hãy chọn lại". UI chặn trùng nên chỉ thấy khi dữ liệu đổi giữa chừng | PUT `{certAnyItemIds:[a], certAllItemIds:[a]}` | Đổi chuỗi ở backend cho đúng spec (test hiện tại chỉ kiểm tên trường nên không vỡ) | 1/3 |
+| CS-L2 | Low | `backend/src/modules/position-standards/schemas.ts:9` (`.default([])`) | Bỏ hẳn `certAnyItemIds`/`certAllItemIds` khỏi body PUT vẫn trả 200 và XÓA chứng chỉ đang có (client cũ hoặc script quên trường sẽ mất dữ liệu âm thầm). `certMode` cũ thì bị chặn (`.strict()`), nhưng body không có cả `certMode` lẫn nhóm mới lại qua | PUT body chỉ có `minProItemId, minPoliticalItemId, requireLowerExperience, minLowerYears` lên chức vụ đã có chứng chỉ → `certAny/AllItemIds` về `[]` | Bỏ `.default([])` (bắt buộc truyền, UI-SPEC 16.2 đã liệt kê hai trường trong body PUT); sửa các test đang dựa vào mặc định | 1/3 |
+| CS-L3 | Low | `backend/src/lib/soft-delete.ts` `previewPurge` | Bước 1 (`purge-request`) chạy thật toàn bộ xóa rồi ROLLBACK: với hồ sơ có hàng nghìn bản ghi sẽ giữ khóa ghi SQLite và chặn vòng lặp sự kiện lâu hơn cần thiết chỉ để đếm. Đúng chức năng, không mất dữ liệu | Thùng rác có hồ sơ rất nhiều bản ghi, bấm "Xóa vĩnh viễn", đo thời gian bước 1 | Chấp nhận được cho LAN; nếu chậm thì đếm bằng `SELECT COUNT(*)` thay vì xóa thử | 1/3 |
+
+Ghi chú không tính lỗi: (1) DB đã chuyển đổi bằng bản cũ vẫn dùng `show_in_list` cũ (đã nêu ở QH-F-7); (2) chưa kiểm hiển thị thật ở trình duyệt/tương phản màu và responsive < 640 của hộp xóa vĩnh viễn (jsdom không đo); e2e chỉ chạy Chromium.
+
+## CS-R5. Kết luận đợt 2
+Không có bug nào chạm giới hạn 3 lần kiểm, nên KHÔNG có `docs/BLOCKED-*.md`.
+
+**PASS** (không còn Critical/High; CS-L1..L3 mức Low, không chặn).
+
+
+---
+
+# Đợt 2b (commit 7d34d82) — kiểm lần 1/3
+
+Phạm vi: nguồn chứng chỉ lấy từ chức năng "Chứng chỉ quản lý" (`cert-source.ts`, `GET /api/position-standards/cert-source`, migration 007), bỏ thẻ/nguồn MGMT_CERT, trang `/admin/criteria-sources` (PRO/POLITICAL/Kinh nghiệm), sidebar (Thư viện tệp ở phân hệ 3), phân quyền, form chứng chỉ khi chưa có chức năng / danh mục rỗng. Đối chiếu `docs/PLAN-QUY-HOACH.md` mục 10 và `docs/UI-SPEC.md` mục 17.
+
+## 2b-R1. Kết quả chạy thật (Node 22.23)
+| Lệnh | Kết quả |
+|------|---------|
+| `npm run typecheck` | Sạch (backend + frontend) |
+| `npm run lint` | Sạch |
+| `npm test -w backend` | 46 tệp, 704 test xanh (gồm tệp QA mới) |
+| `npm test -w frontend` | 36 tệp, 423 test xanh |
+| `npm run test:e2e` (chạy sau thay đổi cuối, build lại) | 17/17 xanh |
+| Test QA mới `backend/tests/qa-cert-source-2b.test.ts` | 3/3 xanh: chưa đăng nhập 401; GET/PUT `criteria-sources/MGMT_CERT` 404; tên không dấu/hoa thường ("CHUNG CHI quan LY") khớp; mục xóa mềm không hiện; xóa mềm chức năng → `{null,null,[]}`, khôi phục → có lại; tên gần giống ("Chứng chỉ quản lý 2") không nhận nhầm |
+
+## 2b-R2. Migration 007 thử trên DB cũ thật
+Dựng DB bằng mã commit 364f7c3 (`seed demo`: 8 tiêu chuẩn, 8 dòng chứng chỉ, nguồn MGMT_CERT trỏ chức năng id 11 `chung_chi_boi_duong` tên "Chứng chỉ bồi dưỡng", 5 dòng xếp bậc MGMT_CERT), rồi `cli migrate` bằng mã HEAD:
+- Tự sao lưu "premigrate"; chạy `007_cert_from_function`; chạy lại báo "đã ở phiên bản mới nhất".
+- Chức năng 11 đổi tên thành "Chứng chỉ quản lý" (giữ mã); `criteria_sources` còn PRO/POLITICAL/EXPERIENCE; `criteria_item_ranks` còn POLITICAL 4, PRO 7 (MGMT_CERT bị xóa); `position_standards` 8 và `position_standard_certs` 8 giữ nguyên.
+- `foreign_key_check` rỗng, `integrity_check = ok`. `seed demo` chạy lại sau migrate không tạo trùng chức năng.
+- `getCertSource()` trên DB đã migrate trả 5 mục (QLNN..., Khác); `getStandard` vẫn trả đúng nhóm ANY [71,73,74] / ALL [72].
+Kết luận: ĐẠT. Các nhánh khác (nguồn trỏ chức năng khác, đã có tên trùng, tên đã xóa mềm) do `planning-migration.test.ts` phủ (xanh).
+
+## 2b-R3. Đối chiếu trọng tâm
+| Hạng mục | Kết quả |
+|----------|---------|
+| Nguồn chứng chỉ từ chức năng | `findCertSource` chọn chức năng chưa xóa theo `normalize(name)`; ưu tiên trường catalog có nhãn chứa "chứng chỉ", sau đó trường đầu theo `sort_order,id`. Dùng nhất quán ở form (`getCertSource`), kiểm tra khi lưu (`assertCertItems`) và rà soát (`resolveSources`). Chưa có chức năng → PUT 400 theo `certAnyItemIds`/`certAllItemIds`. ĐẠT |
+| `GET /cert-source` | Đứng trước `/:positionId` nên không bị bắt nhầm; mọi vai trò đọc được, chưa đăng nhập 401. ĐẠT |
+| Bỏ MGMT_CERT | `CriterionCode` chỉ còn PRO/POLITICAL/EXPERIENCE; `GET/PUT criteria-sources/MGMT_CERT` 404; hết `SOURCE_IN_USE`; seed không tạo nguồn MGMT_CERT. ĐẠT |
+| Trang `/admin/criteria-sources` | h1 "Nguồn dữ liệu tiêu chí", 3 thẻ, mô tả nói chứng chỉ lấy từ chức năng cùng tên; trang Tiêu chuẩn chức vụ không còn tab; link cũ `?tab=sources` không còn trong mã. ĐẠT |
+| Sidebar / phân quyền | Phân hệ 3 (ADMIN): Chức năng, Danh mục, Nguồn dữ liệu tiêu chí, Thư viện tệp, Tài khoản, Nhật ký, Thùng rác, Hệ thống; USER không thấy Thư viện tệp nhưng `/library` vẫn mở được (theo Đ2b-Q2); `/admin/criteria-sources` nằm trong `RequireAdmin` (USER → /403, có test). ĐẠT |
+| Form chứng chỉ | Chưa có chức năng → banner + link "Tạo ở Chức năng" (`/admin/functions`); danh mục rỗng → câu đúng spec 17.1 + link "Mở chức năng" (`/admin/functions/<id>`); ô khóa. Có test frontend. ĐẠT |
+| Hồi quy | Toàn bộ test xanh, không `it.fails`/skip mới |
+
+## 2b-R4. Danh sách phát hiện
+Không có Critical/High/Medium. "Lần kiểm" = số lần đã kiểm bug đó (tối đa 3).
+
+| ID | Mức | Vị trí | Vấn đề | Cách tái hiện | Gợi ý sửa | Lần kiểm |
+|----|-----|--------|--------|---------------|-----------|----------|
+| 2B-L1 | Low | `backend/src/db/migrations/007_cert_from_function.ts:17-24` (`renameSeedCertFunction`) | Chú thích/ADMIN-GUIDE nói chỉ đổi tên khi chức năng seed "chưa đổi tên", nhưng mã chỉ kiểm `code = chung_chi_boi_duong`, không kiểm tên hiện tại; nếu ADMIN đã tự đổi tên (ví dụ "Chứng chỉ ABC") mà nguồn MGMT_CERT còn trỏ tới đó thì migration vẫn ghi đè tên | DB cũ: đổi tên chức năng mã `chung_chi_boi_duong` thành tên khác rồi `cli migrate` | Thêm điều kiện `normalize(name) === normalize('Chứng chỉ bồi dưỡng')` hoặc sửa chú thích/tài liệu cho khớp hành vi (đổi tên có chủ đích vì nguồn trỏ đúng chức năng đó) | 1/3 |
+| 2B-L2 | Low | `backend/src/modules/planning/cert-source.ts:21-30` | `findCertSource` không kiểm tra danh mục (`function_catalogs.deleted_at`) của trường nguồn; nếu danh mục bị xóa mềm mà trường vẫn còn (hiện bị chặn bởi luồng xóa nên chỉ xảy ra khi dữ liệu lệch), vẫn trả `catalogId` và danh sách mục có thể gồm mục của danh mục đã xóa | Khó tái hiện qua API (xóa danh mục đang được trường dùng bị chặn); chỉ xảy ra khi sửa trực tiếp DB | Join `function_catalogs` chưa xóa, hoặc bỏ qua trường có danh mục đã xóa | 1/3 |
+| 2B-L3 | Low | `frontend/src/api/positionStandards.ts` (`CERT_SOURCE_QUERY_KEY`) cùng `App.tsx:13` (`staleTime: 60_000`) | Khóa query cert-source không bị invalidate khi ADMIN thêm/sửa mục danh mục của chức năng "Chứng chỉ quản lý"; mở lại trang Tiêu chuẩn chức vụ trong vòng 60 giây có thể chưa thấy mục mới/đổi tên (hết sau 60 giây hoặc khi tải lại trang). Chỉ lệch ngắn hạn, không mất dữ liệu | Mở Tiêu chuẩn chức vụ, sang Chức năng thêm mục chứng chỉ, quay lại ngay | Invalidate `CERT_SOURCE_QUERY_KEY` ở các mutation danh mục/chức năng, hoặc đặt `staleTime: 0` cho query này | 1/3 |
+
+Ghi chú không tính lỗi: (1) CS-L1..L3 của đợt 2 vẫn như cũ (Low); (2) chưa kiểm hiển thị thật ở trình duyệt/responsive của trang `/admin/criteria-sources` (jsdom không đo; e2e chỉ Chromium); (3) xóa/ẩn chức năng "Chứng chỉ quản lý" không còn bị chặn (Đ2b-Q4, theo thiết kế): các tiêu chuẩn đã chọn giữ dữ liệu, rà soát trả NO_DATA đúng như PLAN; (4) bản cài cũ dùng chức năng không phải bản seed làm nguồn cần ADMIN tự đổi tên (Đ2b-Q3, đã ghi ADMIN-GUIDE).
+
+## 2b-R5. Kết luận đợt 2b
+Không bug nào chạm giới hạn 3 lần kiểm, nên KHÔNG có `docs/BLOCKED-*.md`.
+
+**PASS** (không còn Critical/High/Medium; 2B-L1..L3 mức Low, không chặn).
+
+
+---
+
+# Đợt 3 (commit cde95dd..HEAD, CS3-T01) — kiểm lần 1/3
+
+Phạm vi: tiêu chuẩn chức vụ 2 phương án trình độ (PA) + chuyên ngành + nhóm khoa/phòng; migration 008; rà soát, Excel, nhật ký, version; giao diện. Đối chiếu `docs/PLAN-QUY-HOACH.md` mục 11 và `docs/UI-SPEC.md` mục 18.
+
+## 3-R1. Kết quả chạy thật (Node 22.23)
+| Lệnh | Kết quả |
+|------|---------|
+| `npm run typecheck` | Sạch (backend + frontend) |
+| `npm run lint` | Sạch |
+| `npm test -w backend` (sau khi thêm test QA) | 50 tệp, 763 test xanh |
+| `npm test -w frontend` | 37 tệp, 455 test xanh |
+| `npm run test:e2e` (build lại, chạy sau thay đổi cuối; chỉ có tệp test QA mới được thêm, không đổi mã ứng dụng) | 18/18 xanh, gồm "ADMIN tạo nhóm khoa/phòng cho Trưởng khoa..." |
+| `npm run perf:planning -w backend` (3000 nhân sự, 6000 quy hoạch) | Rà soát p95 117 ms (≤ 500), xuất Excel 240 ms (≤ 3000), chuyển đổi 30000 dòng 879 ms; 0 lỗi |
+| Test QA mới `backend/tests/qa-cs3.test.ts` | 9/9 xanh (xem 3-R2, 3-R3) |
+
+## 3-R2. Bảng ví dụ 11.4 chạy bằng test thật
+`qa-cs3.test.ts` dựng DB thật qua API (nguồn PRO có bậc, danh mục Chuyên ngành, tiêu chuẩn PA1 = từ Thạc sĩ {QLBV, YTCC}, PA2 = từ CKII {Nội khoa}), 10 nhân sự, gọi `GET /appointment/review`:
+| Dòng | Kết quả thực tế | Đạt |
+|------|-----------------|-----|
+| 1 Thạc sĩ–QLBV; 2 CKII–Nội khoa; 3 Tiến sĩ–QLBV | PASS, không lý do | Có |
+| 4 Thạc sĩ–Kinh tế y tế + Đại học–QLBV | FAIL, lý do "PA1: Chưa có bằng từ Thạc sĩ trở lên thuộc chuyên ngành ...; đang có: Thạc sĩ – Kinh tế y tế, Đại học – Quản lý bệnh viện; PA2: ..." | Có |
+| 5 Thạc sĩ chưa nhập chuyên ngành | FAIL + warnings `["PA1: Thạc sĩ chưa nhập chuyên ngành"]` | Có |
+| 6 CKII chưa nhập chuyên ngành | NO_DATA "CKII chưa nhập chuyên ngành" (tổng: INSUFFICIENT_DATA) | Có |
+| 7 không bản ghi / chỉ "Chứng chỉ" | NO_DATA "Chưa có dữ liệu Trình độ chuyên môn" | Có |
+| 8 Đại học–QLBV | FAIL | Có |
+| 9 Thạc sĩ–QLBV + CKII–trống | PASS | Có |
+Quy tắc "chỉ 1 PA có dữ liệu thì phải đạt PA đó" (dòng 5, 6) và "đủ dữ liệu cả 2 thì đạt 1 trong 2" (dòng 1–3, 9) đúng yêu cầu của Thuyen. Các biên (a)–(c) và câu lý do 5 văn bằng đã có trong `appointment-review.test.ts` (xanh); rà soát mã `review.ts` `evaluateProOption`/`evaluatePro` khớp 11.4.
+
+## 3-R3. Đối chiếu trọng tâm khác
+| Hạng mục | Kết quả |
+|----------|---------|
+| Chuyên ngành chọn nhiều, 3 trạng thái chưa có danh mục | `major-source.test.ts` (3 trạng thái) và `position-standards.test.tsx` xanh; `ProOptions.tsx` `MajorNotice` hiện đúng 3 thông điệp + link `/admin/criteria-sources`, `/admin/functions/<id>`; form vẫn lưu được khi chuyên ngành rỗng; chip "Mục #id" chỉ đọc khi mất nguồn. ĐẠT |
+| Mỗi khoa chỉ 1 nhóm/chức vụ | Test song song `Promise.all` 2 POST cùng khoa: đúng 1×201 + 1×409 `DEPARTMENT_IN_OTHER_GROUP`, DB còn 1 nhóm và đúng 2 dòng khoa (không ghi dở). ĐẠT |
+| Nhóm mặc định | Không xóa (400), không đổi tên qua `/groups/default` (strict 400), không sửa qua `/groups/:id` (400); tạo nhóm trùng tên mặc định (hoa/không dấu) → 400; nhóm của chức vụ khác → 404 (cả PUT và DELETE). ĐẠT |
+| Rà soát chọn đúng nhóm | Khoa trong nhóm → tiêu chí nhóm, khoa ngoài → mặc định; xóa nhóm thì khoa quay về mặc định; `standardConfigured=false` khi chưa có nhóm mặc định (test coder + QA). ĐẠT |
+| Excel / nhật ký / version | Sheet "Tiêu chuẩn áp dụng" và nhật ký CREATE/UPDATE/DELETE do `appointment-groups.test.ts`, `position-standard-groups.test.ts` phủ (xanh); 2 PUT cùng version song song → 1×200 + 1×409 `VERSION_CONFLICT`. ĐẠT |
+| Chặn xóa vĩnh viễn | Khoa/phòng thuộc nhóm → 409 nêu "nhóm tiêu chuẩn"; chức vụ có nhóm → 409; mục danh mục được dùng làm chuyên ngành → 409; dữ liệu còn nguyên. ĐẠT |
+| Quyền | USER đọc `major-source`, `GET /:positionId` được; ghi nhóm/xóa nhóm → 403. ĐẠT |
+| Biên đầu vào | Tên toàn khoảng trắng/101 ký tự → 400, 100 ký tự → 201; `departmentIds` 0/âm/chữ/không phải mảng, `majorItemIds` chữ/số lẻ, `minItemId` chữ, `proOptions` null/chuỗi, `version` chữ → 400, không 500. ĐẠT (trừ 3-L1) |
+
+## 3-R4. Migration 008 trên DB cũ dựng từ bản trước
+Dựng DB bằng mã commit cde95dd (`seed demo`: 50 nhân sự, 8 tiêu chuẩn), dùng script gọi `reviewPlanning` cho mọi cặp chức vụ × khoa/phòng (80 cặp, 80 cặp đều có tiêu chuẩn, JSON 923 KB, bỏ trường `standard`), sau đó `cli migrate` bằng mã HEAD:
+- Chạy `008_standard_groups`, tự sao lưu; 8 `position_standards` → 8 nhóm mặc định, 8 `pro_options`, 8 `certs` giữ nguyên; bảng cũ `position_standards` biến mất.
+- Kết quả rà soát trước và sau migration giống hệt từng byte (`cmp`: SAME).
+- Chạy migrate lần 2: "CSDL đã ở phiên bản mới nhất", rà soát lần 3 vẫn giống hệt.
+- `foreign_key_check` rỗng, `integrity_check = ok`.
+- `seed:large` (3000 nhân sự, DB 30 MB) bằng mã cũ rồi migrate bằng mã mới: 0,9 s (≤ 15 s).
+Kết luận: ĐẠT.
+
+## 3-R5. Danh sách phát hiện
+Không có Critical/High/Medium. "Lần kiểm" = số lần đã kiểm bug đó (tối đa 3).
+
+| ID | Mức | Vị trí | Vấn đề | Cách tái hiện | Gợi ý sửa | Lần kiểm |
+|----|-----|--------|--------|---------------|-----------|----------|
+| 3-L1 | Low | `backend/src/modules/position-standards/schemas.ts:46` (`departmentIds`, không có `.max`) và `service.ts` `assertDepartments` (`where('id','in',ids)`) | Mảng `departmentIds` không giới hạn độ dài; khoảng 33.000 id duy nhất vượt giới hạn biến SQLite nên trả 500 `INTERNAL_ERROR` thay vì 400. Chỉ ADMIN gọi được, không mất dữ liệu, không sập dịch vụ | ADMIN `POST /api/position-standards/<id>/groups` với `departmentIds` = 1..33000 (body < 1 MB) | Thêm `.max(...)` (ví dụ 500, hoặc bằng số khoa/phòng hiện có) vào `departmentIds`; cân nhắc cùng cách cho `certAnyItemIds`/`certAllItemIds` (đã có từ trước) | 1/3 |
+| 3-L2 | Low | `backend/src/modules/position-standards/service.ts` `saveDefaultGroup` (`validateCriteria` trước kiểm `version`) và `updateGroup` | Khi gửi version cũ kèm tiêu chí nay không hợp lệ (ví dụ mục chuyên ngành đã chọn vừa bị xóa mềm) thì nhận 400 theo trường thay vì 409 `VERSION_CONFLICT`; người dùng thấy lỗi ô nhập thay vì hộp "đã bị người khác sửa". Hiếm, không mất dữ liệu | Đã chạy thật: lưu nhóm mặc định có chuyên ngành A (200), xóa mềm mục A, PUT lại `version: 0` → 400 `VALIDATION_ERROR` (mong đợi 409 `VERSION_CONFLICT`); tương tự khi người khác đã sửa nhóm (version tăng) rồi xóa mềm mục | Kiểm `version` trước `validateCriteria` (đổi thứ tự 2 dòng) | 1/3 |
+
+Ghi chú không tính lỗi: (1) giao diện chưa kiểm trên trình duyệt thật về tương phản/responsive < 640 và thao tác bàn phím `MultiCombobox` (jsdom không đo; e2e chỉ Chromium, chỉ phủ luồng tạo nhóm); (2) UI loại trình độ đã chọn ở PA1 khỏi danh sách PA2 (đúng UI-SPEC 18.3) nên thông báo 400 `proOptions.1` "đang trùng trình độ thứ nhất" thực tế khó gặp trên giao diện, nhưng PA cùng trình độ khác chuyên ngành tương đương gộp chuyên ngành vào 1 PA nên không mất khả năng; (3) nhãn ô PA1 trong mã là "Trình độ chuyên môn tối thiểu", UI-SPEC ghi "Trình độ tối thiểu" (chênh chữ, không ảnh hưởng); (4) chỉ số tham khảo song song 10 kết nối p97,5 2638 ms giữ như đợt trước (không phải tiêu chí).
+
+## 3-R6. Kết luận đợt 3
+Không bug nào chạm giới hạn 3 lần kiểm, nên KHÔNG có `docs/BLOCKED-*.md`.
+
+**PASS** (không còn Critical/High/Medium; 3-L1, 3-L2 mức Low, không chặn). Điều phối viên có thể đóng gói bản Windows theo CLAUDE.md.

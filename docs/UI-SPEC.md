@@ -726,7 +726,7 @@ Tài khoản                                            [+ Thêm tài khoản]* 
 ### 8.15 Thùng rác — `/admin/trash`
 
 - Lọc theo loại (`entity`): Tất cả, Hồ sơ, Bản ghi chức năng, Chức năng, Trường, Danh mục, Mục danh mục, Danh mục chung, Đơn vị, Khoa/phòng (`GET /api/trash?entity=&page=`). Bảng: Loại, Tên/nhãn (`label` từ backend; hồ sơ hiện "Mã CBVC — Họ tên"), Xóa lúc, Xóa bởi (`deletedByName`), [Khôi phục] (secondary — **không** là nút primary).
-- Khôi phục: hộp xác nhận 1 bước nhẹ "Khôi phục <tên>?" → `POST /api/trash/:entity/:id/restore` → 200 `{id, restored:true}` → toast + dòng biến mất. Lỗi 409 hiển thị trong hộp: ví dụ "Đã có trường cùng khóa đang hoạt động", hồ sơ trùng CCCD với hồ sơ đang hoạt động, khoa/phòng cần đơn vị chưa xóa, trường vượt giới hạn 40/8. Không có xóa cứng ở giai đoạn 1 (ghi chú cuối trang: "Mục trong Thùng rác được giữ lại để khôi phục.").
+> **[Cập nhật: ADMIN có Xóa vĩnh viễn, xem 16.5]** - Khôi phục: hộp xác nhận 1 bước nhẹ "Khôi phục <tên>?" → `POST /api/trash/:entity/:id/restore` → 200 `{id, restored:true}` → toast + dòng biến mất. Lỗi 409 hiển thị trong hộp: ví dụ "Đã có trường cùng khóa đang hoạt động", hồ sơ trùng CCCD với hồ sơ đang hoạt động, khoa/phòng cần đơn vị chưa xóa, trường vượt giới hạn 40/8. Không có xóa cứng ở giai đoạn 1 (ghi chú cuối trang: "Mục trong Thùng rác được giữ lại để khôi phục.").
 - *Trạng thái:* rỗng "Thùng rác trống"; lỗi/tải theo mẫu; USER → `/403`. **Responsive:** bảng cuộn ngang.
 
 ### 8.16 Hệ thống: sao lưu & cổng ghi — `/admin/system`
@@ -958,6 +958,8 @@ Chân sidebar hiện "Phiên bản <version>" lấy từ `GET /api/health` (đ�
 
 <!-- PHẦN BỔ SUNG v1.1: nối vào CUỐI docs/UI-SPEC.md (sau mục 14). Mục 1–14 giữ nguyên, trừ các chỗ chỉnh nêu ở 15.2. -->
 
+> **Lưu ý:** mục 16 (Chỉnh sửa đợt 2) thay thế các chỗ mâu thuẫn trong mục 15 và mục 8.15.
+
 ## 15. Bổ sung v1.1 — Cấp bậc, Quy hoạch, Rà soát tiêu chuẩn quy hoạch
 
 > Phiên bản UI-SPEC: **1.1** — Ngày: 2026-12-04 — Người lập: ui-ux-designer
@@ -1150,7 +1152,7 @@ Chức vụ có cấp bậc, từ cấp thấp đến cao. Chức vụ chưa có
 - **Panel tiêu chuẩn (phải)**, 4 tiêu chí (nhãn đúng như rà soát):
   1. **Trình độ chuyên môn tối thiểu** — Combobox, clearable ("Không yêu cầu" khi trống). Chỉ liệt kê mục **đã xếp bậc** ở nguồn PRO, sắp theo bậc tăng; mỗi mục phụ đề "bậc N". Nguồn chưa đặt → ô `disabled` + "Chưa chọn nguồn dữ liệu — cấu hình ở tab Nguồn tiêu chí."
   2. **Lý luận chính trị tối thiểu** — như trên (nguồn POLITICAL).
-  3. **Chứng chỉ quản lý** — `<fieldset><legend>` với **3 radio**: "Không yêu cầu" (`NONE`) · "Có 1 trong các chứng chỉ sau" (`ANY`, hiện **danh sách checkbox** các chứng chỉ đã chọn dùng ở nguồn MGMT_CERT, ≥ 1) · "Phải có chứng chỉ" (`SPECIFIC`, hiện **Combobox chọn đúng 1**). Đổi chế độ giữ lại lựa chọn hợp lệ (ANY→SPECIFIC giữ mục đầu), `NONE` xóa chọn.
+> **[ĐÃ THAY bởi 16.2]**   3. **Chứng chỉ quản lý** — `<fieldset><legend>` với **3 radio**: "Không yêu cầu" (`NONE`) · "Có 1 trong các chứng chỉ sau" (`ANY`, hiện **danh sách checkbox** các chứng chỉ đã chọn dùng ở nguồn MGMT_CERT, ≥ 1) · "Phải có chứng chỉ" (`SPECIFIC`, hiện **Combobox chọn đúng 1**). Đổi chế độ giữ lại lựa chọn hợp lệ (ANY→SPECIFIC giữ mục đầu), `NONE` xóa chọn.
   4. **Kinh nghiệm giữ chức vụ cấp thấp liền kề** — `Switch` "Yêu cầu" (`requireLowerExperience`) + `NumberInput` "Tối thiểu … năm" (0–40, cho 1 chữ số thập phân, hint "0 = chỉ cần đã từng giữ chức vụ đó"). Dòng gợi ý dưới (tính phía client từ danh sách chức vụ): "Cấp liền kề thấp hơn: cấp 2 (Phó trưởng khoa, Phó trưởng phòng). Giữ chức vụ cấp 2 trở lên đều được tính." Nếu không có cấp thấp hơn (cấp thấp nhất): "Chức vụ này đang ở cấp thấp nhất — tiêu chí kinh nghiệm không áp dụng." và Switch `disabled`.
   - "Ghi chú" (`TextArea` 2 dòng, ≤ 500, bộ đếm).
 - **Lưu:** `PUT /api/position-standards/:positionId` body `{minProItemId, minPoliticalItemId, certMode, certItemIds, requireLowerExperience, minLowerYears, note, version}` (gửi `version` từ DTO để phát hiện xung đột; chưa khai báo `version = 0`). Nút primary duy nhất của panel: **[Lưu tiêu chuẩn]**; secondary [Hủy thay đổi]. Có `UnsavedChangesGuard` khi đổi chức vụ ở danh sách hoặc rời trang. Thành công: toast "Đã lưu tiêu chuẩn chức vụ Trưởng khoa", danh sách cập nhật chip.
@@ -1195,7 +1197,7 @@ Dữ liệu: `GET /api/planning/criteria-sources` → `{data:[{criterion,functio
 
 - Combobox "Chức năng": chức năng chưa xóa có ít nhất 1 trường `catalog`. Combobox "Trường": chỉ trường **catalog** của chức năng đã chọn (backend 400 nếu sai: "Trường phải là trường danh mục riêng (catalog)"). Đổi chức năng/trường → bảng mục nạp lại từ danh mục của trường (`catalogs[].items`), **xóa mọi bậc đang nhập** (cảnh báo nhỏ "Đổi trường sẽ xóa các bậc đang nhập").
 - Bảng bậc: `NumberInput` nguyên 1–20 mỗi mục; trống = không gửi (mục không được xếp bậc **không dùng được** làm tiêu chuẩn và không tính khi rà soát). Cho phép trùng bậc (vd ThS = CKI = 4). Mục đã ẩn hiện "(đã ẩn)".
-- **Riêng "Chứng chỉ quản lý"**: không cần so bậc; thay cột Bậc bằng checkbox **"Dùng cho tiêu chuẩn"** (gửi `rankValue: 1` cho mục được tick). Chú thích: "Tick các chứng chỉ có thể dùng làm yêu cầu. Chứng chỉ không tick sẽ không chọn được ở Tiêu chuẩn chức vụ." (xem điểm mở M6).
+> **[ĐÃ THAY bởi 16.3]** - **Riêng "Chứng chỉ quản lý"**: không cần so bậc; thay cột Bậc bằng checkbox **"Dùng cho tiêu chuẩn"** (gửi `rankValue: 1` cho mục được tick). Chú thích: "Tick các chứng chỉ có thể dùng làm yêu cầu. Chứng chỉ không tick sẽ không chọn được ở Tiêu chuẩn chức vụ." (xem điểm mở M6).
 - Lưu: `PUT /api/planning/criteria-sources/<PRO|POLITICAL|MGMT_CERT> {functionId, fieldId, ranks:[{catalogItemId, rankValue}]}` (thay toàn bộ). Lỗi: 400 `functionId` "Chức năng không tồn tại hoặc đã bị xóa"; 400 `fieldId` "Trường không tồn tại hoặc đã bị xóa" / "Trường không thuộc chức năng đã chọn" / "Trường phải là trường danh mục riêng (catalog)"; 400 `ranks` "Mục bị trùng trong danh sách bậc" / "Mục phải thuộc danh mục của trường đã chọn" / "Bậc từ 1 đến 20" → dưới ô/hàng tương ứng.
 - Cảnh báo khi đổi nguồn đã có tiêu chuẩn tham chiếu mục: hộp xác nhận "Đổi nguồn có thể làm các tiêu chuẩn đang dùng mục cũ không còn hợp lệ. Tiếp tục?" (nút primary [Lưu nguồn], secondary [Hủy]) — chỉ hiện khi nguồn đã có `functionId` và giá trị mới khác.
 
@@ -1549,7 +1551,7 @@ Chức vụ *  [ Trưởng khoa — cấp 3  ▾ ]       ← PositionCombobox mo
 3. **M3 — Tệp trùng:** `POST /api/library` trả `{id,duplicate}` không kèm tên; `GET /api/library/:id` không có. Muốn hiện tên tệp có sẵn phải tìm trong danh sách. Đề xuất trả thêm `name` hoặc thêm endpoint đọc 1 tệp.
 4. **M4 — `GET /api/lookups/:type?includeDeleted=true`:** spec dựa vào tham số này để tra tên mục đã xóa khi hiển thị trường `lookup`; cần xác nhận `listFilterSchema` hỗ trợ cho mọi loại (đã thấy ở `departments`).
 5. **M5 — Tên mục trong tiêu chuẩn:** DTO `PositionStandardDto` chỉ có id mục; giao diện tra tên từ `GET /api/functions` (catalogs). Nếu `GET /api/functions` không trả mục đã ẩn thì ô tiêu chuẩn có thể không hiện tên — xem xét thêm tên vào DTO.
-6. **M6 — Nguồn "Chứng chỉ quản lý":** backend bắt `rankValue` 1–20 cho mọi nguồn danh mục. Thiết kế dùng checkbox "Dùng cho tiêu chuẩn" và gửi `rankValue: 1`. Nếu planner muốn xếp bậc chứng chỉ thật thì đổi sang ô số.
+6. **[ĐÃ ĐÓNG — xem 16.3]** **M6 — Nguồn "Chứng chỉ quản lý":** backend bắt `rankValue` 1–20 cho mọi nguồn danh mục. Thiết kế dùng checkbox "Dùng cho tiêu chuẩn" và gửi `rankValue: 1`. Nếu planner muốn xếp bậc chứng chỉ thật thì đổi sang ô số.
 7. **M7 — `confirmText` là số id** cho `libraryFile` và `planningEntry` (backend); người dùng phải gõ lại số id. Đề xuất đổi sang chuỗi dễ nhớ (tên tệp rút gọn / "XOA").
 8. **M8 — Danh sách quy hoạch toàn đơn vị:** DTO có `unitId` nhưng không có tên đơn vị và không có khoa/phòng hiện tại của nhân sự; không có tham số sắp xếp. Spec không hiển thị hai thông tin đó; cần xác nhận chấp nhận được.
 9. **M9 — `warnings.pendingRows/invalidRows`:** là tổng trên mọi ứng viên được xét (kể cả người nhóm 2 không hiện ở tab 2), không theo từng người; banner ghi chú "chỉ tính những người trong kết quả". Số theo từng người nằm trong `criteria[].reason`.
@@ -1558,3 +1560,297 @@ Chức vụ *  [ Trưởng khoa — cấp 3  ▾ ]       ← PositionCombobox mo
 12. **M12 — `activeOnly` mặc định bật** ở `/planning`: chọn theo thói quen "xem ai đang còn quy hoạch"; planner có thể đổi mặc định.
 13. **M13 — Ràng buộc tiêu chí "kinh nghiệm" khi chức vụ ở cấp thấp nhất:** spec ẩn/khóa Switch vì không có cấp liền kề (tính phía client); backend trả `NOT_REQUIRED`. Nên kiểm tra khớp.
 14. **M14 — Tooling:** phần này đang ở `docs/UI-SPEC-v1.1-QUY-HOACH.md` vì agent thiết kế không có công cụ sửa/nối vào tệp lớn; điều phối cần nối vào cuối `docs/UI-SPEC.md` và áp dụng bảng 15.2.
+
+---
+
+## 16. Chỉnh sửa đợt 2 (2026-12-04) — CS-U01
+
+> Nguồn: `docs/PLAN-QUY-HOACH.md` mục 9 (CS-US1..US3, CS-Q1..Q5). Phục vụ CS-F01..F05. **Mục này THAY THẾ** các chỗ nêu ở 16.6; khi mâu thuẫn, theo mục 16. Dùng lại component sẵn có (Combobox, Checkbox, Banner, ConfirmDeleteDialog, Chip, Toast, EmptyState); không thêm thư viện.
+> Mặc định cho câu hỏi mở (chờ Thuyen xác nhận, UI không phụ thuộc): Q1 liệt kê mọi mục chưa xóa của danh mục nguồn MGMT_CERT; Q2 một chứng chỉ chỉ ở 1 nhóm; Q3 "Thư viện tệp" và "Chuẩn hóa chức vụ cũ" ở cuối phân hệ 2; Q4 "Tiêu chuẩn chức vụ" vẫn chỉ ADMIN; Q5 hộp xóa vĩnh viễn nêu dữ liệu còn trong bản sao lưu cũ.
+
+### 16.1 Luồng
+- ADMIN: Tiêu chuẩn chức vụ → chọn chức vụ → tick nhóm chứng chỉ → chọn 1–3 mục mỗi nhóm → Lưu.
+- ADMIN: Thùng rác → [Xóa vĩnh viễn] → hộp 1 (cảnh báo + tác động) → hộp 2 (gõ lại mã) → xóa → toast.
+
+### 16.2 Form "Chứng chỉ quản lý" (thay 15.8a mục 3) — `StandardForm`
+
+```
+Chứng chỉ quản lý                                   (fieldset + legend; 2 checkbox ĐỘC LẬP)
+ ☑ Có 1 trong các chứng chỉ sau            (certAnyItemIds, nhóm "ANY")
+     Chứng chỉ 1 *  [ QLNN chuyên viên chính   ▾ ]
+     Chứng chỉ 2    [ Chọn chứng chỉ…          ▾ ✕]
+     Chứng chỉ 3    [ Chọn chứng chỉ…          ▾ ✕]
+ ☑ Phải có đủ các chứng chỉ sau            (certAllItemIds, nhóm "ALL")
+     Chứng chỉ 1 *  [ Quản lý bệnh viện        ▾ ]
+     Chứng chỉ 2    [ Chọn chứng chỉ…          ▾ ✕]
+     Chứng chỉ 3    [ Chọn chứng chỉ…          ▾ ✕]
+ (không tick ô nào = "Không yêu cầu chứng chỉ")
+```
+
+- **Hai checkbox** bật cùng lúc được. Tick → hiện đúng **3 Combobox** của nhóm (ô 1 bắt buộc, ô 2–3 tùy chọn, clearable). Bỏ tick → ẩn ô và **xóa lựa chọn** của nhóm (nếu nhóm đã có chọn thì không hỏi lại; có `UnsavedChangesGuard` bao form). Không còn radio, không còn danh sách checkbox chứng chỉ, không còn `certMode`.
+- **Không trùng:** mục đã chọn ở một ô bị loại khỏi danh sách của 5 ô còn lại (cả trong nhóm và giữa 2 nhóm). Bỏ chọn thì mục trở lại danh sách.
+- **Danh sách mục:** mọi mục chưa xóa của danh mục nguồn MGMT_CERT, sắp theo tên, **không cần bậc và không hiện "bậc N"**. Mục đã ẩn chỉ hiện nếu đang có sẵn trong tiêu chuẩn này, kèm "(đã ẩn)". ⚠ **[LỖI THỜI — Đợt 2b, mục 17]**
+- Chú thích dưới legend: "Đạt khi thỏa cả hai nhóm đã bật: có ít nhất 1 chứng chỉ ở nhóm 'Có 1 trong…' và có đủ mọi chứng chỉ ở nhóm 'Phải có đủ…'."
+
+**Trạng thái của nhóm (mỗi nhóm độc lập)**
+
+| Trạng thái | Hiển thị |
+|-----------|----------|
+| Bình thường | Như wireframe |
+| Tải nguồn | Combobox skeleton + `aria-busy` |
+| **Rỗng — chưa đặt nguồn** | Vẫn tick được; 3 ô `disabled`; banner vàng trong nhóm: "Chưa chọn nguồn Chứng chỉ quản lý." + link **[Cấu hình nguồn]** → `?tab=sources` | ⚠ **[LỖI THỜI — Đợt 2b, mục 17]**
+| **Rỗng — danh mục không có mục** | Như trên, banner: "Danh mục chứng chỉ chưa có mục nào." + link **[Mở chức năng]** (thiết kế chức năng chứa trường nguồn). Không bao giờ hiện nhóm trống không lời |
+| **Lỗi chưa chọn** (tick mà ô 1 trống, bấm Lưu) | Viền `danger` ô 1 + dòng chữ dưới nhóm có icon: "Chọn ít nhất 1 chứng chỉ"; **không gửi request**; focus về ô 1 |
+| **Trùng** (400 `certAnyItemIds`/`certAllItemIds`) | Dưới nhóm: "Mỗi chứng chỉ chỉ chọn một lần, và không chọn ở cả hai nhóm". Bình thường không xảy ra vì UI đã loại mục trùng; chỉ hiện khi dữ liệu đổi giữa chừng |
+| **Hơn 3 mục (dữ liệu cũ, migration giữ đủ)** | Hiện đủ N ô (N > 3) có dữ liệu; lỗi dưới nhóm: "Tối đa 3 chứng chỉ" và chặn Lưu cho đến khi ADMIN bớt còn ≤ 3. Không tự cắt |
+| Mục không còn hợp lệ (400: ngoài danh mục/đã xóa) | Dưới nhóm: "Chứng chỉ không còn trong danh mục nguồn, hãy chọn lại" + ô đó đánh dấu lỗi |
+| 409 `VERSION_CONFLICT` / 403 / 503 | Như 15.8a |
+
+- Thành công: toast "Đã lưu tiêu chuẩn chức vụ <tên>". Một vùng một nút primary: **[Lưu tiêu chuẩn]** (không đổi).
+- Ô tiêu chí "Trình độ chuyên môn" và "Lý luận chính trị" giữ nguyên (vẫn chỉ liệt kê mục đã xếp bậc).
+- A11y: mỗi nhóm là `<fieldset>` lồng trong fieldset chứng chỉ, mỗi Combobox có `<label>` ("Chứng chỉ 1 – nhóm Có 1 trong các chứng chỉ"), lỗi nối `aria-describedby`, `aria-invalid`. Lỗi có icon + chữ (không chỉ màu).
+- Responsive: ≥ 640 ba ô xếp dọc rộng 100% panel (không xếp ngang để tên dài không bị cắt); < 640 giống nhưng nút Lưu dính đáy (như 15.8a).
+- Ánh xạ lỗi 15.8a dòng `certItemIds` được thay bằng 2 dòng `certAnyItemIds`/`certAllItemIds` với câu chữ ở bảng trên. Body PUT: `{minProItemId, minPoliticalItemId, certAnyItemIds, certAllItemIds, requireLowerExperience, minLowerYears, note, version}`.
+
+### 16.3 Thẻ nguồn "Chứng chỉ quản lý" (thay 15.8b, đóng M6) ⚠ **[LỖI THỜI — Đợt 2b, mục 10]**
+- Thẻ MGMT_CERT chỉ còn: Combobox **Chức năng**, Combobox **Trường** (trường danh mục), nút [Lưu nguồn Chứng chỉ quản lý]. **Bỏ** bảng bậc và cột/checkbox "Dùng cho tiêu chuẩn"; thay bằng dòng xem trước chỉ đọc: "Danh mục có N mục — tất cả dùng được làm yêu cầu chứng chỉ." (N = số mục chưa xóa).
+- Không gửi `ranks`. Hộp xác nhận "Đổi nguồn…" của 15.8b giữ, chỉ cho thẻ PRO/POLITICAL.
+- **409 `SOURCE_IN_USE`** (đổi trường khi tiêu chuẩn đang chọn chứng chỉ của danh mục cũ): khối lỗi đỏ trên thẻ, giữ nguyên giá trị đang chọn cũ: "Chưa đổi được: <K> chức vụ đang dùng chứng chỉ của nguồn hiện tại. Hãy bỏ chứng chỉ khỏi các tiêu chuẩn đó trước." + link **[Mở Tiêu chuẩn chức vụ]**. K lấy từ `message` backend (hiển thị nguyên văn nếu có).
+
+### 16.4 Sidebar 3 phân hệ (thay 4.2 và 15.3) ⚠ **[LỖI THỜI — Đợt 2b, mục 10]**
+
+```
+QUẢN LÝ THÔNG TIN NHÂN SỰ            ← tiêu đề phân hệ (không phải liên kết)
+  Danh sách nhân sự        /employees
+  Nhập nhân sự từ Excel    /import
+  Thống kê                 /stats
+QUY HOẠCH – TIÊU CHUẨN CHỨC VỤ
+  Thêm chức vụ quy hoạch   /planning
+  Tiêu chuẩn chức vụ       /admin/position-standards      (chỉ ADMIN)
+  Rà soát tiêu chuẩn       /appointment/review
+  Thư viện tệp             /library
+  Chuẩn hóa chức vụ cũ [12]/planning/pending               (chỉ khi còn dòng chờ)
+QUẢN TRỊ PHẦN MỀM                                         (chỉ ADMIN)
+  Chức năng · Danh mục · Tài khoản · Nhật ký · Thùng rác · Hệ thống
+```
+
+| Vai trò | Thấy |
+|---------|------|
+| ADMIN | Cả 3 phân hệ; phân hệ 2 đủ 5 mục (mục 5 theo điều kiện chờ); phân hệ 3 đủ 6 mục |
+| USER | Phân hệ 1 và 2 (không có "Tiêu chuẩn chức vụ"); **không** có tiêu đề phân hệ 3. Mở thẳng `/admin/*` → `/403` |
+
+- Tiêu đề phân hệ: chữ hoa, `text-xs`, màu chữ phụ (≥ 4.5:1), là `<h2>`/`role="group"` có `aria-labelledby`; ngăn cách bằng đường kẻ. Route **không đổi**. Mục "Thêm chức vụ quy hoạch" có icon `ListChecks` như "Quy hoạch" cũ.
+- Mục đang mở: `aria-current="page"`; khớp tiền tố, riêng `/planning` **không sáng** khi ở `/planning/pending`.
+- Chip số của "Chuẩn hóa chức vụ cũ" và quy tắc ẩn khi 0/409 giữ như 15.3. Sidebar thu gọn 64px và ngăn kéo < 1024: giữ thứ tự 3 phân hệ, thu gọn chỉ hiện icon + đường kẻ giữa phân hệ.
+- Trang `/planning`: dòng mô tả "Mỗi nhân sự tối đa 3 chức vụ quy hoạch." Tiêu đề trang đổi thành "Thêm chức vụ quy hoạch" (route/`document.title` thêm: "Thêm chức vụ quy hoạch — HR Manager").
+- Trạng thái: sidebar không có trạng thái tải riêng; khi `role` chưa biết thì chưa render phân hệ 2–3 (tránh nhấp nháy).
+
+### 16.5 Thùng rác — "Xóa vĩnh viễn" (thay phần cuối 8.15; chỉ ADMIN)
+
+```
+Loại        │ Tên/nhãn              │ Xóa lúc    │ Xóa bởi │ Hành động
+Hồ sơ       │ CB001 — Nguyễn Văn A  │ 04/12/2026 │ admin   │ [Khôi phục]  [🗑 Xóa vĩnh viễn]
+                                                              secondary     danger (đỏ)
+Ghi chú cuối trang: "Mục trong Thùng rác được giữ lại để khôi phục, cho đến khi ADMIN xóa vĩnh viễn."
+```
+
+- Mỗi dòng: **[Khôi phục]** (secondary) cạnh **[Xóa vĩnh viễn]** `variant="danger"`, có icon `Trash2` + chữ (không chỉ dựa vào màu), `aria-label="Xóa vĩnh viễn <tên>"`. Trên dòng chỉ có 1 hành động nguy hiểm; không có nút primary, không có "Dọn sạch thùng rác"/xóa hàng loạt. Thêm 2 loại vào bộ lọc: "Tệp thư viện", "Mục quy hoạch" (đã có ở 15.2) — mọi 11 loại đều có nút.
+- **Hộp 1 — "Xóa vĩnh viễn '<tên>'?"** (dùng `ConfirmDeleteDialog` chế độ `purge`, 5.6): `POST /api/trash/:entity/:id/purge-request` → `{token, confirmText, impact}`. Icon cảnh báo **đỏ**. Nội dung:
+  - "Tác động: <impact>" (vd "Xóa kèm 1.250 bản ghi chức năng và 3 tệp đính kèm").
+  - Khối cảnh báo đỏ: "**Không thể hoàn tác.** Mục sẽ bị xóa hẳn khỏi hệ thống. Dữ liệu chỉ còn trong các bản sao lưu cũ." (CS-Q5)
+  - [Hủy] (secondary) · [Tiếp tục] (secondary-danger, không dùng primary xanh).
+- **Hộp 2 — "Xác nhận xóa vĩnh viễn":** "Gõ lại `<confirmText>` để xác nhận." (confirmText đúng như xóa mềm: Mã CBVC, mã chức năng, key…; số id cho `libraryFile`/`planningEntry`), ô "Nhập lại để xác nhận" (cho dán), đếm ngược token 5 phút. [Hủy] · **[Xóa vĩnh viễn]** `danger`, `disabled` đến khi khớp CHÍNH XÁC (phân biệt hoa/thường). Esc = hủy, focus bẫy, mở hộp 2 focus vào ô nhập.
+- Gọi `DELETE /api/trash/:entity/:id {confirmToken, confirmText}` → 200 `{id, purged:true}` → đóng hộp, dòng biến mất, toast "Đã xóa vĩnh viễn <tên>".
+- **Lỗi:**
+
+| Phản hồi | Hiển thị |
+|----------|----------|
+| 400 (token sai/hết hạn/đã dùng, gõ sai) | Trong hộp 2: "Phiên xác nhận đã hết hạn hoặc không hợp lệ. Hãy đóng và thực hiện lại." + [Làm lại từ đầu]. Token xóa mềm không dùng được |
+| **409 chặn xóa** (còn dữ liệu tham chiếu, kể cả trong thùng rác) | Ở **hộp 1** (hoặc hộp 2 nếu phát sinh lúc xóa): `message` backend nguyên văn, vd "Mục danh mục đang được 12 bản ghi dùng." + dòng "Không có gì bị xóa." Ẩn [Tiếp tục] / [Xóa vĩnh viễn], chỉ còn [Đóng] |
+| 404 | Toast "Mục không còn trong Thùng rác", làm mới danh sách, đóng hộp |
+| 403 / thiếu CSRF | Toast quyền (5.2); USER không thấy nút, mở `/admin/trash` → `/403` |
+| 503 (cổng ghi đóng) | Giữ hộp 2 mở, banner + nút [Thử lại] (5.4) |
+
+- Trạng thái Thùng rác: tải = skeleton bảng; rỗng = "Thùng rác trống"; lỗi = ErrorState + Thử lại; thành công = toast; không quyền = `/403`. Nút trong lúc gọi API: `disabled` + "Đang kiểm tra…"/"Đang xóa…".
+- Responsive: bảng cuộn ngang; < 640 hai nút xếp dọc, nút "Xóa vĩnh viễn" rộng 100%, tách khỏi "Khôi phục" ≥ 8px để tránh bấm nhầm. Hộp thoại toàn màn hình < 640.
+- Nhật ký (`/admin/audit`): bộ lọc hành động thêm "Xóa vĩnh viễn" (`PURGE`); chip nhãn "Xóa vĩnh viễn" màu `danger` có chữ.
+
+### 16.6 Chỗ cũ bị thay (để coder không theo nhầm)
+| Chỗ cũ | Xử lý |
+|--------|-------|
+| 4.2 và 15.3 sidebar (nhóm "QUY HOẠCH – BỔ NHIỆM", "QUẢN TRỊ (ADMIN)", "Tiêu chuẩn chức vụ" trong QUẢN TRỊ) | Theo 16.4 |
+| 8.15 "Không có xóa cứng ở giai đoạn 1" + ghi chú cuối trang | Theo 16.5 |
+| 15.8a mục 3 (3 radio NONE/ANY/SPECIFIC, `certMode`, `certItemIds`), bảng lỗi `certItemIds`, body PUT | Theo 16.2 |
+| 15.8b thẻ MGMT_CERT (checkbox "Dùng cho tiêu chuẩn", `rankValue: 1`) và M6 | Theo 16.3; M6 đóng |
+| 5.6 chỉ đúng cho **xóa mềm** (nhãn "Xóa khỏi danh sách"); xóa vĩnh viễn dùng nhãn "Xóa vĩnh viễn" | Theo 16.5 |
+
+### 16.7 Microcopy mới (bổ sung vào 11/15.16)
+| Ngữ cảnh | Văn bản |
+|----------|---------|
+| Checkbox 1 / 2 | "Có 1 trong các chứng chỉ sau" / "Phải có đủ các chứng chỉ sau" |
+| Nhãn ô | "Chứng chỉ 1" (bắt buộc *), "Chứng chỉ 2", "Chứng chỉ 3"; placeholder "Chọn chứng chỉ…" |
+| Chưa chọn | "Chọn ít nhất 1 chứng chỉ" |
+| Quá 3 | "Tối đa 3 chứng chỉ" |
+| Trùng | "Mỗi chứng chỉ chỉ chọn một lần, và không chọn ở cả hai nhóm" |
+| Chưa đặt nguồn / danh mục rỗng | "Chưa chọn nguồn Chứng chỉ quản lý." [Cấu hình nguồn] / "Danh mục chứng chỉ chưa có mục nào." [Mở chức năng] |
+| `SOURCE_IN_USE` | "Chưa đổi được: <K> chức vụ đang dùng chứng chỉ của nguồn hiện tại. Hãy bỏ chứng chỉ khỏi các tiêu chuẩn đó trước." |
+| Xem trước nguồn | "Danh mục có N mục — tất cả dùng được làm yêu cầu chứng chỉ." |
+| Nút / tiêu đề | "Xóa vĩnh viễn"; hộp 1 "Xóa vĩnh viễn '<tên>'?"; hộp 2 "Xác nhận xóa vĩnh viễn" |
+| Cảnh báo | "Không thể hoàn tác. Mục sẽ bị xóa hẳn khỏi hệ thống. Dữ liệu chỉ còn trong các bản sao lưu cũ." |
+| Toast | "Đã xóa vĩnh viễn <tên>" |
+| 409 chặn | `message` backend + "Không có gì bị xóa." |
+| Menu | Tiêu đề: "QUẢN LÝ THÔNG TIN NHÂN SỰ", "QUY HOẠCH – TIÊU CHUẨN CHỨC VỤ", "QUẢN TRỊ PHẦN MỀM"; mục: "Danh sách nhân sự", "Nhập nhân sự từ Excel", "Thêm chức vụ quy hoạch", "Tiêu chuẩn chức vụ", "Rà soát tiêu chuẩn" |
+| Lý do rà soát (từ backend, hiển thị nguyên văn) | "Thiếu 1 trong các chứng chỉ: A, B; đang có: C, D" · "Thiếu chứng chỉ bắt buộc: D; đang có: A, C" |
+
+---
+
+## 17. Đợt 2b (2026-12-04) — bỏ nguồn Chứng chỉ quản lý, Thư viện tệp xuống Quản trị
+
+> Nguồn: `docs/PLAN-QUY-HOACH.md` mục 10. **Mục này THAY THẾ** 16.3 (thẻ nguồn MGMT_CERT), 16.4 (vị trí "Thư viện tệp"), các dòng "Rỗng — chưa đặt nguồn" / "Danh sách mục" ở 16.2, và mọi chỗ nhắc tab "Nguồn tiêu chí" / link `?tab=sources`.
+
+- **17.1 Form chứng chỉ (sửa 16.2).** Danh sách mục = mục chưa xóa của chức năng **"Chứng chỉ quản lý"** (không còn cấu hình nguồn). Trạng thái rỗng thay đổi: (a) chưa có chức năng → banner vàng trong nhóm `Chưa có chức năng "Chứng chỉ quản lý".` + link **[Tạo ở Chức năng]** → `/admin/functions`; (b) danh mục rỗng → `Danh mục chứng chỉ của chức năng "Chứng chỉ quản lý" chưa có mục nào.` + link **[Mở chức năng]** → `/admin/functions/<id>`. Các ô vẫn tick được nhưng bị khóa.
+- **17.2 Thẻ MGMT_CERT bị bỏ (thay 16.3).** Không còn thẻ, không còn lỗi `SOURCE_IN_USE`.
+- **17.3 Trang "Nguồn dữ liệu tiêu chí"** (`/admin/criteria-sources`, chỉ ADMIN, thay tab "Nguồn tiêu chí"): tiêu đề trang h1 "Nguồn dữ liệu tiêu chí"; 3 thẻ (Trình độ chuyên môn, Lý luận chính trị, Kinh nghiệm giữ chức vụ) giữ nguyên nội dung 15.8b; dòng mô tả nói rõ chứng chỉ quản lý lấy từ chức năng cùng tên. Trang "Tiêu chuẩn chức vụ" không còn tab; link "Nguồn tiêu chí" trong banner thiếu nguồn và hộp xóa 409 đổi thành "Nguồn dữ liệu tiêu chí"/"Mở Nguồn dữ liệu tiêu chí".
+- **17.4 Sidebar (sửa 16.4).** Phân hệ 2 còn: Thêm chức vụ quy hoạch, Tiêu chuẩn chức vụ (ADMIN), Rà soát tiêu chuẩn, Chuẩn hóa chức vụ cũ (khi có dòng chờ). Phân hệ 3 (ADMIN): Chức năng, Danh mục, **Nguồn dữ liệu tiêu chí** (icon `Database`), **Thư viện tệp**, Tài khoản, Nhật ký, Thùng rác, Hệ thống. USER không thấy Thư viện tệp trong menu (route `/library` không đổi).
+
+
+---
+
+## 18. Đợt 3 (2026-12-04) — CS3-U01: 2 trình độ, chuyên ngành, nhóm khoa/phòng
+
+> Nguồn: `docs/PLAN-QUY-HOACH.md` mục 11 (CS3-US1..US3, mặc định CS3-Q1..Q8). Phục vụ CS3-F01..F04. **Mục này THAY THẾ:** khối "Trình độ chuyên môn" ở 15.8a (ô `minProItemId` đơn); dòng "Trình độ chuyên môn" trong vùng "Tiêu chuẩn áp dụng" ở 15.13; trong 16.2/17.1 chỉ đổi body PUT và URL lưu (khối Chứng chỉ giữ nguyên, nay thuộc từng nhóm); danh sách chức vụ trái ở 15.8a thêm chip nhóm. Khi mâu thuẫn, theo mục 18. Dùng lại Combobox, Checkbox, Input, Chip, Banner, Modal, `ConfirmDeleteDialog`, `VersionConflictDialog`, `UnsavedChangesGuard`, `DepartmentCombobox`, Toast; chỉ thêm 1 thành phần mới `MultiCombobox`.
+
+### 18.1 Luồng
+- ADMIN: Tiêu chuẩn chức vụ → chọn chức vụ → (nhóm mặc định) sửa tiêu chí → Lưu. Cần tiêu chuẩn riêng: [+ Thêm nhóm khoa/phòng] → đặt tên, chọn khoa/phòng → sửa tiêu chí (đã sao chép từ nhóm mặc định) → Lưu.
+- Trình độ: chọn PA1 → (tùy chọn) tick "Thêm trình độ thay thế" → chọn PA2 → chọn chuyên ngành mỗi PA → Lưu.
+- Rà soát: Rà soát tiêu chuẩn → mở "Tiêu chuẩn áp dụng" → xem "Nhóm tiêu chuẩn: …" → ADMIN bấm "Sửa tiêu chuẩn" → vào đúng nhóm.
+
+### 18.2 Panel chức vụ: nhóm khoa/phòng (`StandardGroups`, `GroupDepartmentsField`)
+
+```
+Danh sách chức vụ (trái)         Panel phải: Phó trưởng khoa  [Cấp 3]
+┌────────────────────────┐       Nhóm tiêu chuẩn
+│ Trưởng khoa  Đã khai báo│       [ Các khoa/phòng còn lại ][ Khối Cận lâm sàng (4) ][ + Thêm nhóm khoa/phòng ]
+│ Phó trưởng khoa         │        ^ tab đang chọn                                      secondary, KHÔNG phải primary
+│   Đã khai báo [+2 nhóm] │       ─────────────────────────────────────────────────────────────
+│ Điều dưỡng trưởng       │       Tên nhóm *        [ Khối Cận lâm sàng              ]  (nhóm mặc định: chỉ đọc + chú thích)
+│   Chưa khai báo         │       Khoa/phòng *      [ Chọn khoa/phòng…            ▾ ]  (MultiCombobox, chia theo đơn vị)
+└────────────────────────┘        chip: [Khoa Xét nghiệm ✕] [Khoa CĐHA ✕] [Khoa Dược (đã ẩn) ✕]
+                                  ─────────────────────────────────────────────────────────────
+                                  1. Trình độ chuyên môn  (18.3)   2. Lý luận chính trị
+                                  3. Chứng chỉ quản lý             4. Kinh nghiệm cấp liền kề   Ghi chú
+                                  [Xóa nhóm] (danger, chỉ nhóm tự đặt)      [Hủy thay đổi] [Lưu tiêu chuẩn]
+```
+
+- **Tab nhóm** dùng `Tabs` có sẵn (`role=tablist`): tab đầu luôn là "Các khoa/phòng còn lại" (mặc định, có nhãn nhỏ "Mặc định", không xóa/đổi tên), sau đó nhóm tự đặt kèm số khoa/phòng "(N)". Quá 5 tab thì cuộn ngang. Nhóm đang chọn lưu trên URL `?positionId=&groupId=` (`default` cho nhóm mặc định); `groupId` lạ → về `default` + toast "Không tìm thấy nhóm".
+- **Nhóm mặc định chưa lưu**: tab vẫn hiện, form trống, chú thích "Nhóm này áp dụng cho mọi khoa/phòng chưa thuộc nhóm nào. Chưa khai báo thì mọi tiêu chí là 'Không yêu cầu'." Nút [+ Thêm nhóm khoa/phòng] vẫn dùng được.
+- **Danh sách chức vụ trái:** "Đã khai báo" khi nhóm mặc định đã lưu; thêm chip `+N nhóm` (màu trung tính, kèm chữ) khi có nhóm tự đặt. Chức vụ chưa có nhóm mặc định mà đã có nhóm tự đặt vẫn hiện "Chưa khai báo" + chip, kèm banner vàng ở panel: "Chưa khai báo nhóm 'Các khoa/phòng còn lại', nên các khoa/phòng ngoài nhóm tự đặt chưa được xét tiêu chuẩn."
+- **Thêm nhóm:** bấm [+ Thêm nhóm khoa/phòng] → tab mới "Nhóm mới" (chưa lưu), tiêu chí **sao chép từ nhóm mặc định** (không có thì trống), focus vào "Tên nhóm". Có thay đổi chưa lưu → `UnsavedChangesGuard` hỏi trước khi đổi tab/chức vụ ("Bạn có thay đổi chưa lưu"). Tối đa 30 nhóm tự đặt: đạt 30 thì nút `disabled` + chú thích "Tối đa 30 nhóm cho mỗi chức vụ".
+- **Chọn khoa/phòng** (`MultiCombobox` bọc `DepartmentCombobox`): tìm không dấu, nhóm theo đơn vị (tiêu đề nhóm không chọn được); tick từng khoa. Khoa thuộc **nhóm khác** bị `aria-disabled` kèm chú thích "thuộc nhóm Khối Lâm sàng" (không tự chuyển, CS3-Q5). Khoa đang ẩn/đã xóa mềm **đã có** trong nhóm: chip kèm "(đã ẩn)" / "(đã xóa)", bỏ được nhưng không thêm lại được; trong danh sách chọn không hiện khoa ẩn/xóa.
+- **Xóa nhóm** (chỉ nhóm tự đặt) mở `ConfirmDeleteDialog` (nhãn nút "Xóa nhóm", danger): tiêu đề "Xóa nhóm 'Khối Cận lâm sàng'?"; nội dung "4 khoa/phòng sẽ dùng tiêu chuẩn nhóm 'Các khoa/phòng còn lại'." (nhóm 0 khoa: "Nhóm này chưa có khoa/phòng nào."). Xong → toast "Đã xóa nhóm 'Khối Cận lâm sàng'", chuyển về tab mặc định. Lệch version → `VersionConflictDialog`.
+
+**Trạng thái nhóm/panel**
+
+| Trạng thái | Hiển thị |
+|-----------|----------|
+| Đang tải | Skeleton tab + form; `aria-busy` |
+| Rỗng (chức vụ chưa có nhóm tự đặt) | Chỉ có tab mặc định + nút thêm; chú thích "Chưa có nhóm riêng. Mọi khoa/phòng dùng nhóm 'Các khoa/phòng còn lại'." |
+| Lỗi tải | `ErrorState` + [Thử lại] (như 15.8a) |
+| Thành công | Toast "Đã lưu tiêu chuẩn nhóm '<tên>' của <chức vụ>" |
+| Không quyền | USER mở `/admin/position-standards` → `/403`; cổng ghi 503 → banner + [Thử lại] (5.4); 403 → toast quyền (5.2) |
+
+**Lỗi nhóm (hiện dưới ô, icon + chữ, `aria-describedby`, `aria-invalid`)**
+
+| Phản hồi | Hiển thị |
+|----------|----------|
+| Tên trống / > 100 ký tự (400 `name`) | "Nhập tên nhóm (tối đa 100 ký tự)" |
+| Tên trùng nhóm khác (400 `name`) | "Đã có nhóm tên này trong chức vụ. Hãy đặt tên khác." |
+| Chưa chọn khoa/phòng (client, không gửi request; 400 `departmentIds`) | "Chọn ít nhất 1 khoa/phòng" |
+| Khoa đã ẩn/xóa thêm mới (400 `departmentIds`) | "Khoa/phòng không còn dùng được, hãy bỏ khỏi nhóm" (chip đó viền đỏ) |
+| **409 `DEPARTMENT_IN_OTHER_GROUP`** | Dưới ô khoa/phòng: "Khoa 'Khoa Xét nghiệm' vừa được thêm vào nhóm 'Khối Lâm sàng' (người khác vừa lưu). Hãy bỏ khoa này khỏi danh sách rồi lưu lại." Không ghi gì; giữ dữ liệu đang nhập; nạp lại danh sách nhóm để khóa khoa đó; focus về ô khoa/phòng |
+| Quá 30 nhóm (400) | Banner đỏ "Tối đa 30 nhóm cho mỗi chức vụ" |
+| Sửa/xóa nhóm mặc định (400) | Không xảy ra qua UI (ô tên chỉ đọc, ẩn nút xóa); nếu có: toast "Không thể đổi tên hoặc xóa nhóm mặc định" |
+| 404 nhóm | Toast "Nhóm không còn tồn tại", làm mới, về tab mặc định |
+| 409 `VERSION_CONFLICT` / 409 `POSITION_NO_RANK` | `VersionConflictDialog` như hiện nay / banner "Chức vụ chưa xếp cấp, hãy xếp cấp trước khi đặt tiêu chuẩn" |
+
+### 18.3 Khối "Trình độ chuyên môn" (thay 15.8a mục 1) — `ProOptions` trong `StandardForm`
+
+```
+Trình độ chuyên môn                                     (fieldset + legend)
+  Trình độ tối thiểu *         [ Thạc sĩ                      ▾ ✕]
+  Chuyên ngành                 [ Chọn chuyên ngành…           ▾ ]      (MultiCombobox)
+     [Quản lý bệnh viện ✕] [Y tế công cộng ✕]                 [Bỏ hết]
+  ☑ Thêm trình độ thay thế (chỉ cần đạt 1 trong 2)
+  ┌ Trình độ thay thế ───────────────────────────────────────────┐
+  │ Trình độ tối thiểu *      [ CKII                    ▾ ✕]     │
+  │ Chuyên ngành              [ Chọn chuyên ngành…      ▾ ]      │
+  │    [Nội khoa ✕]                                     [Bỏ hết] │
+  └──────────────────────────────────────────────────────────────┘
+  Chú thích: "Có cả hai trình độ thì chỉ cần đạt một. Chỉ có dữ liệu của một trình độ thì phải đạt trình độ đó."
+```
+
+- **Ô trình độ**: `Combobox` như cũ (chỉ mục đã xếp bậc). Nhãn "Trình độ tối thiểu" (PA1), "Trình độ thay thế – trình độ tối thiểu" (PA2). Mục đã chọn ở PA1 bị loại khỏi danh sách PA2 và ngược lại.
+- **Checkbox "Thêm trình độ thay thế…"**: `disabled` khi PA1 trống, gợi ý (`aria-describedby`, chữ phụ): "Chọn trình độ thứ nhất trước". Tick → hiện khung PA2, focus vào ô trình độ PA2. Bỏ tick → ẩn PA2 và **xóa** lựa chọn PA2 (trình độ + chuyên ngành), không hỏi lại (đã có `UnsavedChangesGuard`).
+- **Chuyên ngành** (`MultiCombobox`): tìm không dấu, mục đã chọn hiện chip có ✕, nút **[Bỏ hết]** (variant link, chỉ hiện khi có chip). Để trống = "Không yêu cầu chuyên ngành" (placeholder/chú thích dưới ô). **Khóa** (`disabled`) khi PA tương ứng chưa chọn trình độ, kèm chú thích "Chọn trình độ trước" (CS3-Q3). Chuyên ngành không phụ thuộc trình độ đã chọn (một danh mục chung, tối đa 50 mục/PA; quá 50 → chặn chọn thêm, chú thích "Tối đa 50 chuyên ngành").
+- Nguồn chuyên ngành lấy từ `GET /api/position-standards/major-source`, nạp 1 lần cho cả trang.
+
+**Trạng thái ô chuyên ngành** (mỗi PA hiện độc lập; ô khóa, banner vàng nhỏ ngay dưới ô; các tiêu chí khác vẫn lưu được)
+
+| `status` / tình huống | Hiển thị |
+|----------------------|----------|
+| Đang tải nguồn | Skeleton ô + `aria-busy` |
+| `OK` | Bình thường |
+| `NO_PRO_SOURCE` | "Chưa đặt nguồn Trình độ chuyên môn" + link **[Cấu hình nguồn]** → `/admin/criteria-sources` |
+| `NO_MAJOR_FIELD` | `Chưa có danh mục "Chuyên ngành" trong chức năng "<tên chức năng nguồn>".` + link **[Tạo ở Chức năng]** → `/admin/functions/<functionId>` |
+| `OK` nhưng `items` rỗng | "Danh mục Chuyên ngành chưa có mục nào." + link **[Mở chức năng]** → `/admin/functions/<functionId>` |
+| Lỗi tải nguồn | Banner đỏ nhỏ "Không tải được danh mục Chuyên ngành" + [Thử lại] |
+| Đã lưu chuyên ngành nhưng nguồn mất (3 trạng thái trên) | Chip **chỉ đọc** "Mục #<id>" (không mở danh sách), nút [Bỏ hết] vẫn dùng được; banner như dòng tương ứng. Một mục không còn trong `items` (nguồn còn) cũng hiện "Mục #<id>" có ✕ |
+| Mục đang ẩn (`isActive=false`) đã có trong PA | Chip kèm "(đã ẩn)", bỏ được; không hiện trong danh sách chọn mới |
+
+**Lỗi (client chặn gửi, focus vào ô lỗi, `aria-invalid`)**
+
+| Tình huống | Hiển thị |
+|-----------|----------|
+| Tick mà PA2 trống | Dưới ô PA2: "Chọn trình độ thứ hai hoặc bỏ tick" |
+| Xóa PA1 khi đang tick | Dưới ô PA1: "Chọn trình độ thứ nhất hoặc bỏ tick trình độ thứ hai" |
+| 400 `proOptions` (hơn 2 PA) | Dưới fieldset: "Chỉ được đặt tối đa 2 trình độ" |
+| 400 `proOptions.1` (PA2 giống PA1) | Dưới khung PA2: "Trình độ thay thế đang trùng trình độ thứ nhất. Hãy đổi trình độ hoặc chuyên ngành." |
+| 400 `proOptions.<i>.minItemId` | Dưới ô PA tương ứng: "Trình độ này chưa được xếp bậc. Hãy xếp bậc ở Nguồn dữ liệu tiêu chí." + link |
+| 400 `proOptions.<i>.majorItemIds` | Dưới ô chuyên ngành: "Chuyên ngành không còn trong danh mục (trùng, đã xóa hoặc đã ẩn). Hãy bỏ khỏi danh sách và chọn lại." |
+
+- **[Hủy thay đổi]** khôi phục cả PA2 (kể cả tick/bỏ tick) và chuyên ngành về bản đã lưu. Body PUT/POST: `{…, proOptions:[{minItemId, majorItemIds[]}], minPoliticalItemId, certAnyItemIds, certAllItemIds, requireLowerExperience, minLowerYears, note, version}` (+ `name`, `departmentIds` cho nhóm tự đặt); **không** gửi `minProItemId`. Lưu: nhóm mặc định `PUT …/groups/default`, nhóm tự đặt `POST …/groups` (mới) hoặc `PUT …/groups/:groupId`. Một vùng một nút primary: **[Lưu tiêu chuẩn]**.
+
+### 18.4 `MultiCombobox` (mới, `components/ui/MultiCombobox.tsx`)
+Props: `label`, `options[{value, label, group?, disabled?, hint?}]`, `value[]`, `onChange`, `placeholder`, `disabled`, `error`, `max?`, `loading?`, `readOnlyChips?`, `onClearAll`, `emptyMessage`. Biến thể: chọn khoa/phòng (có `group`, `disabled`+`hint`), chọn chuyên ngành (không group).
+- Bên dưới là `Combobox` (tìm không dấu), danh sách nhiều lựa chọn giữ mở sau mỗi lần chọn; chip hiển thị dưới ô; ô tìm có ô trống placeholder khi chưa chọn.
+- **Bàn phím:** Tab vào ô tìm; ↓/↑ di chuyển mục; Enter hoặc Space chọn/bỏ mục; Esc đóng danh sách (không xóa chọn); Backspace khi ô tìm rỗng bỏ chip cuối (đọc "Đã bỏ <tên>"); Tab sang chip, Delete/Backspace trên chip xóa; mỗi chip là nút `aria-label="Bỏ <tên>"`.
+- **A11y:** `role="combobox"` + `aria-expanded`, `aria-controls`, `aria-activedescendant`; danh sách `role="listbox"` `aria-multiselectable="true"`, mục `role="option"` `aria-selected`; mục khóa `aria-disabled="true"` đọc cả `hint`; vùng chip `role="list"` kèm `aria-label="Đã chọn: N"`; `aria-live="polite"` thông báo "Đã chọn <tên>, tổng N" / "Đã bỏ <tên>". Nhãn `<label htmlFor>`; lỗi `aria-describedby` + `aria-invalid`. Chip có chữ (không chỉ màu) cho "(đã ẩn)/(đã xóa)".
+- **Rỗng/lỗi:** `emptyMessage` thay danh sách khi không có mục ("Không tìm thấy" khi lọc ra rỗng); `loading` = skeleton; `error` = viền `danger` + dòng chữ icon.
+
+### 18.5 Trang Rà soát (thay 15.13 vùng "Tiêu chuẩn áp dụng")
+
+```
+▸ Tiêu chuẩn áp dụng
+   Nhóm tiêu chuẩn: Khối Cận lâm sàng                         [Sửa tiêu chuẩn]  (chỉ ADMIN, link phụ)
+   Trình độ chuyên môn: tối thiểu Thạc sĩ (chuyên ngành: QLBV, YTCC) hoặc tối thiểu CKII (chuyên ngành: Nội khoa)
+   Lý luận chính trị: …   Chứng chỉ quản lý: …   Kinh nghiệm cấp liền kề: …
+```
+- Dòng đầu luôn là "Nhóm tiêu chuẩn: <tên>" (nhóm mặc định hiện "Các khoa/phòng còn lại"). Link "Sửa tiêu chuẩn" → `/admin/position-standards?positionId=&groupId=`; USER không thấy.
+- Trình độ: 1 PA → "tối thiểu <trình độ>"; PA không chọn chuyên ngành thì **không** hiện phần ngoặc; 2 PA nối bằng chữ in thường " hoặc "; không có PA → "Không yêu cầu". Tên chuyên ngành từ danh mục; mục mất nguồn hiện "Mục #<id>".
+- `standardConfigured=false` (nhóm mặc định chưa khai báo): "Nhóm tiêu chuẩn: chưa khai báo" + mọi tiêu chí "Không yêu cầu" + ADMIN có link "Khai báo tiêu chuẩn".
+- `warnings[]` của PA (vd "PA1: Thạc sĩ chưa nhập chuyên ngành") hiện trong ô tiêu chí "Trình độ chuyên môn" dưới lý do chính: chữ phụ có icon cảnh báo (không chỉ màu), nhãn "Lưu ý:". Lý do `FAIL`/`NO_DATA` hiện nguyên văn từ backend. Các trạng thái tải/rỗng/lỗi/không quyền của trang Rà soát giữ như 15.13.
+
+### 18.6 Responsive và a11y chung
+- **≥ 1024:** như wireframe, panel phải cuộn riêng. **640–1023:** danh sách chức vụ thu thành `Select` phía trên panel; tab nhóm cuộn ngang. **< 640:** danh sách chức vụ thành `Select`; tab nhóm thành `Select` "Nhóm tiêu chuẩn" + nút [+ Thêm nhóm khoa/phòng] rộng 100%; ô chọn nhiều rộng 100%, danh sách chọn mở dạng bottom sheet cao ≤ 70vh, mục cao ≥ 44px; khung PA2 xếp dọc; [Lưu tiêu chuẩn] dính đáy, [Xóa nhóm] tách [Lưu] ≥ 8px; hộp thoại toàn màn hình.
+- Tab nhóm: ←/→ đổi tab, `aria-selected`; focus ring rõ; chip và lỗi dùng icon + chữ; tương phản ≥ 4.5:1 cho chữ phụ/gợi ý; sau Lưu thành công focus về tiêu đề panel; sau Xóa nhóm focus về tab mặc định.
+
+### 18.7 Microcopy mới (bổ sung vào 11/15.16)
+| Ngữ cảnh | Văn bản |
+|----------|---------|
+| Tab/nhóm | "Các khoa/phòng còn lại" · "Nhóm tiêu chuẩn" · "+ Thêm nhóm khoa/phòng" · "Tên nhóm" · "Khoa/phòng" · chip "+N nhóm" · "thuộc nhóm <tên>" |
+| Nút | "Xóa nhóm" · "Bỏ hết" · "Lưu tiêu chuẩn" · "Hủy thay đổi" · "Sửa tiêu chuẩn" |
+| Checkbox | "Thêm trình độ thay thế (chỉ cần đạt 1 trong 2)" · gợi ý "Chọn trình độ thứ nhất trước" |
+| Nhãn | "Trình độ tối thiểu" · "Chuyên ngành" · "Chọn chuyên ngành…" · "Không yêu cầu chuyên ngành" · "Chọn trình độ trước" |
+| Hộp xóa | "Xóa nhóm '<tên>'?" / "N khoa/phòng sẽ dùng tiêu chuẩn nhóm 'Các khoa/phòng còn lại'." |
+| Rà soát | "Nhóm tiêu chuẩn: <tên>" · "tối thiểu Thạc sĩ (chuyên ngành: …) hoặc tối thiểu CKII (chuyên ngành: …)" · "Lưu ý: <warning>" |
+| Lỗi 400/409 | Theo các bảng 18.2 và 18.3 (dùng nguyên văn) |

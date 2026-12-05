@@ -90,7 +90,7 @@ export function createApp({ config, logger, importTestHooks }: AppDeps): Express
   api.use('/appointment', createAppointmentRouter());
   api.use('/audit', createAuditRouter());
   api.use('/delete-requests', createDeleteRequestsRouter());
-  api.use('/trash', createTrashRouter());
+  api.use('/trash', createTrashRouter(config, logger));
   api.use(createDeleteRouter());
   api.use(apiNotFound);
   app.use('/api', api);

@@ -1,6 +1,7 @@
 import { Kysely, sql, Transaction } from 'kysely';
 import type { Database } from '../../db/schema';
 import { conflict } from '../../lib/errors';
+import { blockIfUsed, countOf, newOutcome } from '../../lib/purge-helpers';
 import { registerSoftDeleteEntity } from '../../lib/soft-delete';
 
 /** Số mục quy hoạch (chưa xóa) đang dùng tệp thư viện. */
@@ -30,6 +31,13 @@ export function registerLibraryEntity(): void {
     onDelete: async (tx, row) => {
       const used = await countLibraryFileUsage(tx, row.id);
       if (used > 0) throw conflict(`Tệp đang được ${used} mục quy hoạch sử dụng, không thể xóa`);
+    },
+    purge: async (tx, row) => {
+      const planning = await countOf(tx, sql<{ n: number }>`SELECT COUNT(*) AS n FROM planning_entries WHERE library_file_id = ${row.id}`);
+      blockIfUsed(`Tệp "${libraryDisplayName({ display_name: row.display_name, original_name: row.original_name })}"`, [[planning, 'mục quy hoạch (kể cả đã xóa)']]);
+      const outcome = newOutcome();
+      outcome.files.push({ kind: 'LIBRARY', uuid: row.uuid });
+      return outcome;
     },
     canRestore: async (tx, row) => {
       const { rows } = await sql`

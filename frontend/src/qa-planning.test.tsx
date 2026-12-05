@@ -7,7 +7,7 @@ import type { FunctionDefinition } from './api/functions';
 import type { LibraryItem } from './api/library';
 import type { PendingGroup } from './api/planning';
 import type { PlanningEntry } from './api/planning';
-import type { PositionStandard } from './api/positionStandards';
+import type { PositionStandard, StandardGroup } from './api/positionStandards';
 import { validateLibraryFile } from './api/library';
 import { validateYearRange } from './components/ui/YearRangeInput';
 import { detail, layoutHandlers, referenceHandlers, ref } from './test/fixtures';
@@ -83,12 +83,13 @@ const positions = [
   lookup(2, 'PTK', 'Phó trưởng khoa', { rankLevel: 2 }),
   lookup(3, 'TK', 'Trưởng khoa', { rankLevel: 3 }),
 ];
-const standard: PositionStandard = {
-  positionId: 3, code: 'TK', name: 'Trưởng khoa', rankLevel: 3, isActive: true, configured: true, minProItemId: null, minPoliticalItemId: null,
-  certMode: 'NONE', certItemIds: [], requireLowerExperience: true, minLowerYears: 2, note: null, version: 1, updatedAt: null,
+const group: StandardGroup = {
+  id: 30, isDefault: true, name: 'Các khoa/phòng còn lại', departments: [], proOptions: [], minPoliticalItemId: null, certAnyItemIds: [], certAllItemIds: [],
+  requireLowerExperience: true, minLowerYears: 2, note: null, configured: true, version: 1, updatedAt: null,
 };
+const standard: PositionStandard = { positionId: 3, code: 'TK', name: 'Trưởng khoa', rankLevel: 3, isActive: true, configured: true, groups: [group] };
 const review = (): ReviewResult => ({
-  position: { id: 3, code: 'TK', name: 'Trưởng khoa', rankLevel: 3 }, department: { id: 1, name: 'Khoa Nội' }, standard, standardConfigured: true,
+  position: { id: 3, code: 'TK', name: 'Trưởng khoa', rankLevel: 3 }, department: { id: 1, name: 'Khoa Nội' }, standard: group, standardConfigured: true,
   qualified: { sameDepartment: [person(1, 'CB001')], equivalentElsewhere: [person(3, 'CB003', { departmentId: 2, departmentName: 'Khoa Ngoại' })] },
   notQualified: [person(4, 'CB004', { overall: 'NOT_QUALIFIED', criteria: criteria() })],
   warnings: { pendingRows: 1, invalidRows: 0 },
@@ -154,16 +155,18 @@ describe('QA: axe trên trang mới (không vi phạm)', () => {
     expect(await axe(container, axeOptions)).toHaveNoViolations();
   });
 
-  it('/admin/position-standards (2 tab)', async () => {
-    const std: PositionStandard = { ...standard, configured: false, version: 0, requireLowerExperience: false, minLowerYears: 0 };
+  it('/admin/position-standards và /admin/criteria-sources', async () => {
+    const std: PositionStandard = { ...standard, configured: false, groups: [{ ...group, id: null, configured: false, version: 0, requireLowerExperience: false, minLowerYears: 0 }] };
     mockApi(base({
       'GET /position-standards': jsonResponse(200, { data: [std] }),
-      'GET /planning/criteria-sources': jsonResponse(200, { data: ['PRO', 'POLITICAL', 'MGMT_CERT', 'EXPERIENCE'].map((criterion) => ({ criterion, functionId: null, fieldId: null, ranks: [], fieldMap: null, updatedAt: null })) }),
+      'GET /position-standards/cert-source': jsonResponse(200, { functionId: null, fieldId: null, items: [] }),
+      'GET /position-standards/major-source': jsonResponse(200, { status: 'NO_PRO_SOURCE', functionId: null, functionName: null, fieldId: null, catalogId: null, items: [] }),
+      'GET /planning/criteria-sources': jsonResponse(200, { data: ['PRO', 'POLITICAL', 'EXPERIENCE'].map((criterion) => ({ criterion, functionId: null, fieldId: null, ranks: [], fieldMap: null, updatedAt: null })) }),
     }));
     const { container, router } = renderApp('/admin/position-standards');
     await screen.findByRole('form', { name: 'Tiêu chuẩn Trưởng khoa' });
     expect(await axe(container, axeOptions)).toHaveNoViolations();
-    await router.navigate('/admin/position-standards?tab=sources');
+    await router.navigate('/admin/criteria-sources');
     await screen.findByRole('heading', { name: /Kinh nghiệm giữ chức vụ/ });
     expect(await axe(container, axeOptions)).toHaveNoViolations();
   });
