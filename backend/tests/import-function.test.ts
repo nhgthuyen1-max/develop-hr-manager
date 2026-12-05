@@ -19,6 +19,7 @@ let other: Awaited<ReturnType<TestContext['loginAs']>>;
 let fn: { id: number; code: string };
 let fieldIds: Record<string, number>;
 let itemIds: Record<string, number>;
+let catalogCode: string;
 const emp: Record<string, number> = {};
 
 const KEYS = ['staffCode', 'loai', 'nganh', 'noi', 'nam', 'ngay', 'chinh'];
@@ -46,14 +47,15 @@ beforeAll(async () => {
     return res.body;
   };
   fn = await post('/api/functions', { name: 'Bằng cấp', code: 'bang_cap' });
-  const cat = await post(`/api/functions/${fn.id}/catalogs`, { name: 'Loại bằng' });
+  const cat = await post('/api/lookup-catalogs', { name: 'Loại bằng' });
+  catalogCode = cat.code;
   itemIds = {
-    DAIHOC: (await post(`/api/catalogs/${cat.id}/items`, { code: 'DAIHOC', name: 'Đại học' })).id,
-    THACSI: (await post(`/api/catalogs/${cat.id}/items`, { code: 'THACSI', name: 'Thạc sĩ' })).id,
+    DAIHOC: (await post(`/api/lookups/${cat.code}`, { code: 'DAIHOC', name: 'Đại học' })).id,
+    THACSI: (await post(`/api/lookups/${cat.code}`, { code: 'THACSI', name: 'Thạc sĩ' })).id,
   };
   const field = (body: object) => post(`/api/functions/${fn.id}/fields`, body);
   fieldIds = {
-    loai: (await field({ label: 'Loại bằng', key: 'loai', type: 'catalog', options: { catalogId: cat.id }, required: true, filterable: true })).id,
+    loai: (await field({ label: 'Loại bằng', key: 'loai', type: 'lookup', options: { lookupType: cat.code }, required: true, filterable: true })).id,
     nganh: (await field({ label: 'Chuyên ngành', key: 'nganh', type: 'text', required: true, options: { maxLength: 30 }, filterable: true })).id,
     noi: (await field({ label: 'Nơi đào tạo', key: 'noi', type: 'text' })).id,
     nam: (await field({ label: 'Năm tốt nghiệp', key: 'nam', type: 'number', options: { integer: true, min: 1950, max: 2100 } })).id,
@@ -198,8 +200,8 @@ describe('B16 kiểm tra tệp nhập chức năng (US-18)', () => {
   });
 
   it('mục danh mục đã ẩn → lỗi; Mã CBVC dạng số và ô logic checkbox được nhận', async () => {
-    const hidden = (await admin.agent.post(`/api/catalogs/${(await getDb().selectFrom('function_catalogs').select('id').where('function_id', '=', fn.id).executeTakeFirstOrThrow()).id}/items`).send({ code: 'AN', name: 'Ẩn' })).body;
-    await admin.agent.patch(`/api/catalog-items/${hidden.id}`).send({ isActive: false });
+    const hidden = (await admin.agent.post(`/api/lookups/${catalogCode}`).send({ code: 'AN', name: 'Ẩn' })).body;
+    await admin.agent.patch(`/api/lookups/${catalogCode}/${hidden.id}`).send({ isActive: false });
     const body = await validated([good('CB001', { loai: 'AN' }), good('CB001', { chinh: true })]);
     expect(body.errors).toHaveLength(1);
     expect(body.errors[0]).toMatchObject({ row: 3, key: 'loai' });
@@ -420,11 +422,11 @@ describe('B16 xác nhận nhập an toàn (US-19)', () => {
 
     // (b) Mục danh mục bị ẩn.
     const b = await validated([good('CB001', { loai: 'THACSI', nganh: 'Ẩn mục' })]);
-    await admin.agent.patch(`/api/catalog-items/${itemIds.THACSI}`).send({ isActive: false });
+    await admin.agent.patch(`/api/lookups/${catalogCode}/${itemIds.THACSI}`).send({ isActive: false });
     const hiddenRes = await user.agent.post(`/api/imports/${b.importId}/commit`);
     expect(hiddenRes.status).toBe(409);
     expect(hiddenRes.body.error.code).toBe('IMPORT_DATA_CHANGED');
-    await admin.agent.patch(`/api/catalog-items/${itemIds.THACSI}`).send({ isActive: true });
+    await admin.agent.patch(`/api/lookups/${catalogCode}/${itemIds.THACSI}`).send({ isActive: true });
 
     // (c) Định nghĩa chức năng đổi (thêm trường mới).
     const c = await validated([good('CB001', { nganh: 'Đổi định nghĩa' })]);

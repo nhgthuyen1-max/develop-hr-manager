@@ -67,21 +67,21 @@ beforeAll(async () => {
   w.pos = await newPosition();
   w.posB = await newPosition();
   w.fn = (await post('/api/functions', { name: 'Trình độ chuyên môn' })).id;
-  const lv = (await post(`/api/functions/${w.fn}/catalogs`, { name: 'Loại bằng' })).id;
-  const item = async (cat: number, code: string, name: string) => (await post(`/api/catalogs/${cat}/items`, { code, name })).id;
+  const lv = await post('/api/lookup-catalogs', { name: 'Loại bằng' });
+  const item = async (cat: { code: string }, code: string, name: string) => (await post(`/api/lookups/${cat.code}`, { code, name })).id;
   w.dh = await item(lv, 'DH', 'Đại học');
   w.ths = await item(lv, 'THS', 'Thạc sĩ');
   w.ckii = await item(lv, 'CKII', 'CKII');
   w.ts = await item(lv, 'TS', 'Tiến sĩ');
   w.cc = await item(lv, 'CC', 'Chứng chỉ');
-  const proField = await post(`/api/functions/${w.fn}/fields`, { label: 'Loại bằng', type: 'catalog', options: { catalogId: lv } });
+  const proField = await post(`/api/functions/${w.fn}/fields`, { label: 'Loại bằng', type: 'lookup', options: { lookupType: lv.code } });
   w.proKey = proField.key;
-  const mj = (await post(`/api/functions/${w.fn}/catalogs`, { name: 'Chuyên ngành' })).id;
+  const mj = await post('/api/lookup-catalogs', { name: 'Chuyên ngành' });
   w.qlbv = await item(mj, 'QLBV', 'Quản lý bệnh viện');
   w.ytcc = await item(mj, 'YTCC', 'Y tế công cộng');
   w.kte = await item(mj, 'KTE', 'Kinh tế y tế');
   w.noi = await item(mj, 'NOI', 'Nội khoa');
-  w.majorKey = (await post(`/api/functions/${w.fn}/fields`, { label: 'Chuyên ngành', type: 'catalog', options: { catalogId: mj } })).key;
+  w.majorKey = (await post(`/api/functions/${w.fn}/fields`, { label: 'Chuyên ngành', type: 'lookup', options: { lookupType: mj.code } })).key;
   const src = await admin.agent.put('/api/planning/criteria-sources/PRO').send({
     functionId: w.fn, fieldId: proField.id,
     ranks: [{ catalogItemId: w.dh, rankValue: 3 }, { catalogItemId: w.ths, rankValue: 4 }, { catalogItemId: w.ckii, rankValue: 5 }, { catalogItemId: w.ts, rankValue: 5 }],
@@ -208,7 +208,7 @@ describe('QA nhóm khoa/phòng: ràng buộc và đồng thời', () => {
 });
 
 describe('QA chặn xóa vĩnh viễn', () => {
-  const softDelete = async (table: 'departments' | 'lookup_items' | 'function_catalog_items', id: number) => {
+  const softDelete = async (table: 'departments' | 'lookup_items', id: number) => {
     await getDb().updateTable(table).set({ deleted_at: new Date().toISOString() } as never).where('id', '=', id).execute();
   };
   const tryPurge = async (entity: string, id: number) => {
@@ -229,8 +229,8 @@ describe('QA chặn xóa vĩnh viễn', () => {
     await softDelete('lookup_items', pos);
     const p = await tryPurge('lookup', pos);
     expect(p.status, p.text).toBe(409);
-    await softDelete('function_catalog_items', w.kte);
-    const m = await tryPurge('catalogItem', w.kte);
+    await softDelete('lookup_items', w.kte);
+    const m = await tryPurge('lookup', w.kte);
     expect(m.status, m.text).toBe(409);
     const still = await getDb().selectFrom('position_standard_group_departments').select('department_id').where('department_id', '=', dep).execute();
     expect(still.length).toBe(1);

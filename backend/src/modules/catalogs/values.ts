@@ -218,6 +218,16 @@ function relationErrors(
   }
 }
 
+/** Lỗi lọc phụ thuộc cho dữ liệu đã qua kiểm tra kiểu (dùng cho bản ghi chức năng): theo khóa trường, rỗng nếu hợp lệ. */
+export async function filterRelationErrors(tx: Executor, fields: ValueField[], data: ItemData, existing: ItemData): Promise<Record<string, string>> {
+  const filtered = fields.filter((f) => f.type === 'lookup' && optionsOf(f).filter);
+  if (filtered.length === 0) return {};
+  const ids = fields.filter((f) => f.type === 'lookup').map((f) => asNumber(data[f.key])).filter((id): id is number => id !== null);
+  const errors: Record<string, string> = {};
+  relationErrors(fields, data, existing, await loadItemsByIds(tx, ids), null, null, errors);
+  return errors;
+}
+
 /**
  * Kiểm tra `input` theo trường chưa xóa của danh mục (mục 2.1 kế hoạch): khóa lạ, kiểu, liên kết thuộc danh mục đích và còn dùng được,
  * `lookup_attr` chỉ đọc, trỏ chính nó, lọc phụ thuộc. Trả `data` mới (giữ giá trị cũ của trường đã xóa). Lỗi → 400 theo `data.<key>`.

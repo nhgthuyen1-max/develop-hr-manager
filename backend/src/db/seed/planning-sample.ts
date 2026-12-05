@@ -78,7 +78,7 @@ async function loadTargets(): Promise<Map<string, Target>> {
   const lookupItems = await loadFunctionLookupItems();
   const wanted = new Set([WORK_HISTORY_CODE, PRO_CODE, POLITICAL_CODE, CERT_CODE]);
   const targets = new Map<string, Target>();
-  for (const definition of await listDefinitions({ includeInactive: false })) {
+  for (const definition of await listDefinitions({ includeInactive: false, legacyCatalogs: true })) {
     if (wanted.has(definition.code)) targets.set(definition.code, buildTarget(definition, lookupItems));
   }
   for (const code of wanted) if (!targets.has(code)) throw new Error(`Thiếu chức năng mặc định ${code}; hãy chạy seed cơ bản trước.`);

@@ -78,12 +78,13 @@ function pickKey(requested: string | undefined, label: string, existing: DbRow[]
 
 // ---- kiểm tra options ----
 
-interface OptionsContext {
+export interface OptionsContext {
   tx: Tx;
-  catalog: DbRow;
+  /** Danh mục chứa trường (null khi trường thuộc chức năng động). */
+  ownerCatalogId: number | null;
   /** Khóa của chính trường đang tạo/sửa. */
   selfKey: string;
-  /** Các trường chưa xóa của danh mục (kể cả chính nó khi sửa). */
+  /** Các trường chưa xóa của danh mục/chức năng chứa trường (kể cả chính nó khi sửa). */
   fields: DbRow[];
   /** Bắt buộc danh mục đích đang hoạt động (khi tạo hoặc khi đổi danh mục đích). */
   requireActiveTarget: boolean;
@@ -94,7 +95,7 @@ const fail = (errors: Record<string, string>): never => {
 };
 
 async function targetCatalogFields(ctx: OptionsContext, target: DbRow): Promise<DbRow[]> {
-  return target.id === ctx.catalog.id ? ctx.fields : liveFields(ctx.tx, target.id);
+  return target.id === ctx.ownerCatalogId ? ctx.fields : liveFields(ctx.tx, target.id);
 }
 
 function lookupSiblingOf(ctx: OptionsContext, key: string, path: string): DbRow {
@@ -117,7 +118,7 @@ function assertNoFilterCycle(ctx: OptionsContext, sourceKey: string): void {
   }
 }
 
-async function checkLookupOptions(ctx: OptionsContext, raw: Options): Promise<Options> {
+export async function checkLookupOptions(ctx: OptionsContext, raw: Options): Promise<Options> {
   const parsed = lookupFieldOptionsSchema.safeParse(raw);
   if (!parsed.success) return fail(collectOptionErrors(parsed.error));
   const options = parsed.data;
@@ -144,7 +145,7 @@ async function checkLookupOptions(ctx: OptionsContext, raw: Options): Promise<Op
   return options;
 }
 
-async function checkLookupAttrOptions(ctx: OptionsContext, raw: Options): Promise<Options> {
+export async function checkLookupAttrOptions(ctx: OptionsContext, raw: Options): Promise<Options> {
   const parsed = lookupAttrOptionsSchema.safeParse(raw);
   if (!parsed.success) return fail(collectOptionErrors(parsed.error));
   const options = parsed.data;
@@ -197,12 +198,18 @@ export async function findFieldReferences(tx: Tx, catalog: DbRow, key: string): 
     }
   }
   const { rows: fnFields } = await sql<DbRow>`
-    SELECT ff.label, fn.name AS function_name, ff.options FROM function_fields ff JOIN functions fn ON fn.id = ff.function_id
-    WHERE ff.type = 'lookup' AND ff.deleted_at IS NULL AND json_extract(ff.options, '$.lookupType') = ${catalog.code}`.execute(tx);
+    SELECT ff.function_id, ff.key, ff.type, ff.label, fn.name AS function_name, ff.options FROM function_fields ff
+    JOIN functions fn ON fn.id = ff.function_id AND fn.deleted_at IS NULL
+    WHERE ff.type IN ('lookup', 'lookup_attr') AND ff.deleted_at IS NULL`.execute(tx);
   for (const f of fnFields) {
     const options = parseOptions(f);
     const filter = options.filter as { targetFieldKey?: string } | undefined;
-    if (options.displayFieldKey === key || filter?.targetFieldKey === key) refs.push(`Chức năng ${f.function_name} › ${f.label}`);
+    const where = `Chức năng ${f.function_name} › ${f.label}`;
+    if (f.type === 'lookup' && options.lookupType === catalog.code && (options.displayFieldKey === key || filter?.targetFieldKey === key)) refs.push(where);
+    if (f.type === 'lookup_attr' && options.targetFieldKey === key) {
+      const source = fnFields.find((s) => s.function_id === f.function_id && s.key === options.sourceFieldKey);
+      if (source && parseOptions(source).lookupType === catalog.code) refs.push(`${where} (thông tin theo liên kết)`);
+    }
   }
   return refs;
 }
@@ -230,7 +237,7 @@ export async function createCatalogField(actorId: number, catalogId: number, inp
         const existing = await liveFields(tx, catalogId);
         if (existing.length >= MAX_CATALOG_FIELDS) throw conflict(`Tối đa ${MAX_CATALOG_FIELDS} trường mỗi danh mục`, { label: `Tối đa ${MAX_CATALOG_FIELDS} trường mỗi danh mục` });
         const key = pickKey(input.key, input.label, existing);
-        const options = await validatedOptions({ tx, catalog, selfKey: key, fields: existing, requireActiveTarget: true }, input.type, input.options ?? {});
+        const options = await validatedOptions({ tx, ownerCatalogId: catalog.id, selfKey: key, fields: existing, requireActiveTarget: true }, input.type, input.options ?? {});
         const nextOrder = existing.reduce((max, f) => Math.max(max, f.sort_order), -1) + 1;
         const row = await untyped(tx)
           .insertInto('lookup_catalog_fields')
@@ -283,7 +290,7 @@ export async function updateCatalogField(actorId: number, id: number, input: Upd
         const lookupTypeChanged = !typeChanged && type === 'lookup' && input.options !== undefined && input.options.lookupType !== current.lookupType;
         await assertRetypeAllowed(tx, catalog, before, typeChanged, lookupTypeChanged);
         const fields = await liveFields(tx, catalog.id);
-        options = await validatedOptions({ tx, catalog, selfKey: before.key, fields, requireActiveTarget: typeChanged || lookupTypeChanged }, type, raw);
+        options = await validatedOptions({ tx, ownerCatalogId: catalog.id, selfKey: before.key, fields, requireActiveTarget: typeChanged || lookupTypeChanged }, type, raw);
       }
       const after = await untyped(tx)
         .updateTable('lookup_catalog_fields')

@@ -33,16 +33,16 @@ beforeAll(async () => {
   user = await ctx.loginAs('USER');
   const fnId = (await post('/api/functions', { name: 'Công tác nguồn' })).id;
   const otherFnId = (await post('/api/functions', { name: 'Chức năng khác' })).id;
-  const catId = (await post(`/api/functions/${fnId}/catalogs`, { name: 'Loại' })).id;
+  const catId = await post('/api/lookup-catalogs', { name: 'Loại' });
   const items = [] as number[];
-  for (const code of ['NGHI', 'DI', 'VE']) items.push((await post(`/api/catalogs/${catId}/items`, { code, name: code })).id);
+  for (const code of ['NGHI', 'DI', 'VE']) items.push((await post(`/api/lookups/${catId.code}`, { code, name: code })).id);
   s = {
     fnId, otherFnId, catId, items,
     from: (await field(fnId, 'Từ ngày', 'date')).id,
     to: (await field(fnId, 'Đến ngày', 'date')).id,
     position: (await field(fnId, 'Chức vụ', 'lookup', { lookupType: 'POSITION' })).id,
     text: (await field(fnId, 'Ghi chú', 'text')).id,
-    catField: (await field(fnId, 'Loại', 'catalog', { catalogId: catId })).id,
+    catField: (await field(fnId, 'Loại', 'lookup', { lookupType: catId.code })).id,
     otherDate: (await field(otherFnId, 'Ngày', 'date')).id,
   };
 });

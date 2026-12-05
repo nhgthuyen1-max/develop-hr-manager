@@ -134,7 +134,7 @@ async function loadFunctionLookups(): Promise<Map<number, LookupItemInfo>> {
 async function loadFunctionPlans(lookupIds: Map<string, number[]>): Promise<FunctionPlan[]> {
   const plans: FunctionPlan[] = [];
   const functionLookups = await loadFunctionLookups();
-  for (const definition of await listDefinitions({ includeInactive: false })) {
+  for (const definition of await listDefinitions({ includeInactive: false, legacyCatalogs: true })) {
     if (definition.fields.some((f) => f.type === 'file' && f.required)) continue;
     const items = new Map<number, CatalogItemInfo>();
     const itemIdsByCatalog = new Map<number, number[]>();

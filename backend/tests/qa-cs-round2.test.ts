@@ -18,9 +18,9 @@ beforeAll(async () => {
   ctx = await createTestContext();
   admin = await ctx.loginAs('ADMIN');
   const fnId = (await post('/api/functions', { name: 'Chứng chỉ quản lý' })).id;
-  const catId = (await post(`/api/functions/${fnId}/catalogs`, { name: 'Chứng chỉ' })).id;
-  for (let i = 0; i < 7; i += 1) certs.push((await post(`/api/catalogs/${catId}/items`, { code: `C${i}`, name: `CC ${i}` })).id);
-  await post(`/api/functions/${fnId}/fields`, { label: 'CC', type: 'catalog', options: { catalogId: catId } });
+  const catId = await post('/api/lookup-catalogs', { name: 'Chứng chỉ' });
+  for (let i = 0; i < 7; i += 1) certs.push((await post(`/api/lookups/${catId.code}`, { code: `C${i}`, name: `CC ${i}` })).id);
+  await post(`/api/functions/${fnId}/fields`, { label: 'CC', type: 'lookup', options: { lookupType: catId.code } });
   const { getDb } = await import('../src/db/connection');
   position = (await getDb().insertInto('lookup_items').values({ type: 'POSITION', code: 'QA_P', name: 'QA P', rank_level: 3 }).returning('id').executeTakeFirstOrThrow()).id;
 });

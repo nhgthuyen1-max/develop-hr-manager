@@ -46,11 +46,11 @@ beforeAll(async () => {
   await create('EX3', { fullName: '=HYPERLINK("http://x")' });
 
   fnBang = await post('/api/functions', { name: 'Bằng cấp' });
-  const cat = await post(`/api/functions/${fnBang.id}/catalogs`, { name: 'Loại' });
-  items = { ths: (await post(`/api/catalogs/${cat.id}/items`, { code: 'THS', name: 'Thạc sĩ' })).id };
+  const cat = await post('/api/lookup-catalogs', { name: 'Loại' });
+  items = { ths: (await post(`/api/lookups/${cat.code}`, { code: 'THS', name: 'Thạc sĩ' })).id };
   const field = async (body: object) => (await post(`/api/functions/${fnBang.id}/fields`, body)).id as number;
   fieldIds = {
-    loai: await field({ label: 'Loại bằng', key: 'loai', type: 'catalog', options: { catalogId: cat.id }, filterable: true }),
+    loai: await field({ label: 'Loại bằng', key: 'loai', type: 'lookup', options: { lookupType: cat.code }, filterable: true }),
     nganh: await field({ label: 'Chuyên ngành', key: 'nganh', type: 'text', filterable: true }),
     nam: await field({ label: 'Năm', key: 'nam', type: 'number' }),
     ngay: await field({ label: 'Ngày cấp', key: 'ngay', type: 'date' }),

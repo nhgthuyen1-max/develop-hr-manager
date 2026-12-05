@@ -4,16 +4,13 @@ import { conflict } from '../../lib/errors';
 import { normalize } from '../../lib/normalize';
 import type { DbRow, Tx } from '../../lib/soft-delete';
 
-/** Dòng cùng tên (so sánh không dấu, không phân biệt hoa/thường, kể cả đã xóa mềm) trong `table`. */
+/** Chức năng cùng tên (so sánh không dấu, không phân biệt hoa/thường, kể cả đã xóa mềm). */
 export async function findSameName(
   tx: Tx,
-  table: 'functions' | 'function_catalogs',
   name: string,
-  scope: { column: string; value: number } | null,
   excludeId?: number,
 ): Promise<DbRow | undefined> {
-  const where = scope ? sql`WHERE ${sql.ref(scope.column)} = ${scope.value}` : sql``;
-  const { rows } = await sql<DbRow>`SELECT id, name, deleted_at FROM ${sql.table(table)} ${where}`.execute(tx);
+  const { rows } = await sql<DbRow>`SELECT id, name, deleted_at FROM functions`.execute(tx);
   const wanted = normalize(name);
   return rows.find((r) => r.id !== excludeId && normalize(r.name) === wanted);
 }

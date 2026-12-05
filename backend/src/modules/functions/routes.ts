@@ -1,15 +1,12 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { asyncHandler } from '../../lib/async-handler';
-import { CodeListSpec, createItem, createItemSchema, updateItem, updateItemSchema } from '../../lib/code-list';
-import { forbidden } from '../../lib/errors';
+import { AppError, forbidden } from '../../lib/errors';
 import { currentUser, requireAuth } from '../../middleware/auth';
 import { requireAdmin } from '../../middleware/rbac';
 import { validateBody, validateParams, validateQuery } from '../../middleware/validate';
-import { catalogIdOfItem, createCatalog, renameCatalog, requireLiveCatalog } from './catalogs-service';
 import { createField, reorderFields, updateField } from './fields-service';
 import {
-  catalogNameSchema,
   createFieldSchema,
   createFunctionSchema,
   fieldOrderSchema,
@@ -20,13 +17,17 @@ import {
 import { createFunction, listDefinitions, updateFunction } from './service';
 import { registerFunctionEntities } from './entity';
 
-const CATALOG_ITEM_SPEC: CodeListSpec = { table: 'function_catalog_items', entity: 'catalogItem', uniqueScope: ['catalog_id'] };
 const listQuerySchema = z.object({ includeInactive: z.enum(['true', 'false']).optional() });
 const adminOnly = [requireAuth(), requireAdmin];
 
+/** Danh mục riêng của chức năng đã gộp vào Danh mục (DM-B06): các thao tác ghi trả 410, danh sách luôn rỗng. */
+const catalogsMoved = (): never => {
+  throw new AppError(410, 'CATALOGS_MOVED', 'Danh mục đã chuyển sang Quản trị › Danh mục');
+};
+
 /**
  * Định nghĩa chức năng động. Mount ở gốc `/api` vì gồm nhiều tiền tố
- * (`/functions`, `/fields`, `/catalogs`, `/catalog-items`). Đọc: mọi người dùng đăng nhập; ghi: ADMIN.
+ * (`/functions`, `/fields`, và các đường dẫn danh mục riêng cũ trả 410). Đọc: mọi người dùng đăng nhập; ghi: ADMIN.
  * Xóa đi qua khung xóa an toàn (B05).
  */
 export function createFunctionsRouter(): Router {
@@ -65,32 +66,15 @@ export function createFunctionsRouter(): Router {
     res.json(await updateField(currentUser(req).id, Number(req.params.id), req.body));
   }));
 
-  router.post('/functions/:id/catalogs', ...adminOnly, validateParams(idParamSchema), validateBody(catalogNameSchema), asyncHandler(async (req, res) => {
-    res.status(201).json(await createCatalog(currentUser(req).id, Number(req.params.id), req.body.name));
-  }));
-
-  router.patch('/catalogs/:id', ...adminOnly, validateParams(idParamSchema), validateBody(catalogNameSchema), asyncHandler(async (req, res) => {
-    res.json(await renameCatalog(currentUser(req).id, Number(req.params.id), req.body.name));
-  }));
-
-  router.post('/catalogs/:id/items', ...adminOnly, validateParams(idParamSchema), validateBody(createItemSchema), asyncHandler(async (req, res) => {
-    const catalogId = Number(req.params.id);
-    await requireLiveCatalog(catalogId);
-    const item = await createItem(CATALOG_ITEM_SPEC, currentUser(req).id, req.body, {
-      scope: { catalog_id: catalogId },
-      auditExtra: { catalogId },
-    });
-    res.status(201).json(item);
-  }));
-
-  router.patch('/catalog-items/:id', ...adminOnly, validateParams(idParamSchema), validateBody(updateItemSchema), asyncHandler(async (req, res) => {
-    const id = Number(req.params.id);
-    const catalogId = await catalogIdOfItem(id);
-    res.json(await updateItem(CATALOG_ITEM_SPEC, currentUser(req).id, id, req.body, {
-      scope: { catalog_id: catalogId },
-      auditExtra: { catalogId },
-    }));
-  }));
+  router.get('/functions/:id/catalogs', requireAuth(), validateParams(idParamSchema), (_req, res) => {
+    res.json([]);
+  });
+  for (const [method, path] of [
+    ['post', '/functions/:id/catalogs'], ['patch', '/catalogs/:id'], ['delete', '/catalogs/:id'],
+    ['post', '/catalogs/:id/items'], ['patch', '/catalog-items/:id'], ['delete', '/catalog-items/:id'],
+  ] as const) {
+    router[method](path, ...adminOnly, asyncHandler(async () => catalogsMoved()));
+  }
 
   return router;
 }

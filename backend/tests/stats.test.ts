@@ -136,15 +136,15 @@ describe('B13 thống kê (US-14)', () => {
         return res.body;
       };
       fnId = (await post('/api/functions', { name: 'Bằng cấp' })).id;
-      const cat = await post(`/api/functions/${fnId}/catalogs`, { name: 'Loại' });
+      const cat = await post('/api/lookup-catalogs', { name: 'Loại' });
       items = {
-        ths: (await post(`/api/catalogs/${cat.id}/items`, { code: 'THS', name: 'Thạc sĩ' })).id,
-        dh: (await post(`/api/catalogs/${cat.id}/items`, { code: 'DH', name: 'Đại học' })).id,
-        ts: (await post(`/api/catalogs/${cat.id}/items`, { code: 'TS', name: 'Tiến sĩ' })).id,
+        ths: (await post(`/api/lookups/${cat.code}`, { code: 'THS', name: 'Thạc sĩ' })).id,
+        dh: (await post(`/api/lookups/${cat.code}`, { code: 'DH', name: 'Đại học' })).id,
+        ts: (await post(`/api/lookups/${cat.code}`, { code: 'TS', name: 'Tiến sĩ' })).id,
       };
-      loai = (await post(`/api/functions/${fnId}/fields`, { label: 'Loại', key: 'loai', type: 'catalog', options: { catalogId: cat.id }, filterable: true })).id;
+      loai = (await post(`/api/functions/${fnId}/fields`, { label: 'Loại', key: 'loai', type: 'lookup', options: { lookupType: cat.code }, filterable: true })).id;
       nganh = (await post(`/api/functions/${fnId}/fields`, { label: 'Ngành', key: 'nganh', type: 'text', filterable: true })).id;
-      khongLoc = (await post(`/api/functions/${fnId}/fields`, { label: 'Loại 2', key: 'loai2', type: 'catalog', options: { catalogId: cat.id } })).id;
+      khongLoc = (await post(`/api/functions/${fnId}/fields`, { label: 'Loại 2', key: 'loai2', type: 'lookup', options: { lookupType: cat.code } })).id;
       const base = { unit_id: unitA, department_id: deptA1, employee_type_id: typeVc };
       for (let i = 0; i < 4; i += 1) emp.push(await insertEmployee({ ...base }));
       const rec = async (employeeId: number, data: object) => {
@@ -176,11 +176,11 @@ describe('B13 thống kê (US-14)', () => {
       const other = await user.agent.get(`/api/stats/function-field/${loai}?unitId=${unitB}`);
       expect(countsOf(other.body)).toEqual({ THS: 0, DH: 0, TS: 0 });
       expect(other.body.totalEmployees).toBe(1);
-      await getDb().updateTable('function_catalog_items').set({ deleted_at: new Date().toISOString() }).where('id', '=', items.ths).execute();
-      await getDb().updateTable('function_catalog_items').set({ deleted_at: new Date().toISOString() }).where('id', '=', items.ts).execute();
+      await getDb().updateTable('lookup_items').set({ deleted_at: new Date().toISOString() }).where('id', '=', items.ths).execute();
+      await getDb().updateTable('lookup_items').set({ deleted_at: new Date().toISOString() }).where('id', '=', items.ts).execute();
       const res = await user.agent.get(`/api/stats/function-field/${loai}`);
       expect(countsOf(res.body)).toEqual({ THS: 2, DH: 1 });
-      await getDb().updateTable('function_catalog_items').set({ deleted_at: null }).execute();
+      await getDb().updateTable('lookup_items').set({ deleted_at: null }).execute();
     });
 
     it('trường không phải catalog hoặc catalog không filterable → 400; không tồn tại/đã xóa/chức năng đã xóa → 404', async () => {

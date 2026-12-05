@@ -1,10 +1,11 @@
 import { sql } from 'kysely';
 import { getDb } from '../../db/connection';
 import { audit, AuditData } from '../../lib/audit';
-import { conflict, notFound } from '../../lib/errors';
+import { badRequest, conflict, notFound } from '../../lib/errors';
 import type { DbRow, Tx } from '../../lib/soft-delete';
 import { untyped } from '../../lib/untyped-db';
 import { VERSION_CONFLICT } from '../employees/service';
+import { enrichData, Enrichment, Executor, filterRelationErrors, LinkedRef, ValueField } from '../catalogs/values';
 import {
   assertValidRecordData,
   AttachedFileInfo,
@@ -22,6 +23,10 @@ export interface RecordDto {
   employeeId: number;
   staffCode: string;
   data: RecordData;
+  /** Biểu ghi được liên kết (trường `lookup`), theo khóa trường. */
+  refs: Record<string, LinkedRef>;
+  /** Giá trị trường `lookup_attr` (tính khi đọc theo danh mục hiện hành, không lưu). */
+  attrs: Record<string, unknown>;
   version: number;
   createdAt: string;
   updatedAt: string;
@@ -90,6 +95,17 @@ function fileIdsOf(fields: FieldDef[], ...sources: RecordData[]): number[] {
   return [...ids];
 }
 
+const toValueFields = (fields: FieldDef[]): ValueField[] =>
+  fields.filter((f) => !f.deleted).map((f) => ({ key: f.key, label: f.label, type: f.type, options: f.options as Record<string, unknown> }));
+
+/** Kiểm tra kiểu từng trường rồi kiểm tra lọc phụ thuộc giữa các trường `lookup` (400 theo khóa trường). */
+async function assertValidWithRelations(tx: Tx, ctx: ValidatorContext, input: unknown, existing: RecordData): Promise<RecordData> {
+  const data = assertValidRecordData(ctx, input, existing);
+  const errors = await filterRelationErrors(tx, toValueFields(ctx.fields), data, existing);
+  if (Object.keys(errors).length > 0) throw badRequest('Dữ liệu không hợp lệ', errors);
+  return data;
+}
+
 async function loadFiles(tx: Tx, ids: number[]): Promise<Map<number, AttachedFileInfo>> {
   const files = new Map<number, AttachedFileInfo>();
   if (ids.length === 0) return files;
@@ -153,7 +169,7 @@ export async function createRecordInTx(
   await requireEmployee(tx, employeeId);
   await requireFunction(tx, functionId, true);
   const ctx = options.context ?? (await buildContext(tx, functionId, null, input, {}));
-  const data = assertValidRecordData(ctx, input);
+  const data = await assertValidWithRelations(tx, ctx, input, {});
   const row = await untyped(tx)
     .insertInto('function_records')
     .values({
@@ -205,7 +221,7 @@ export async function updateRecordInTx(
   if (version !== row.version) throw conflict('Bản ghi đã được người khác cập nhật, vui lòng tải lại', undefined, VERSION_CONFLICT);
   const existing = parseData(row);
   const ctx = await buildContext(tx, row.function_id, recordId, input, existing);
-  const data = assertValidRecordData(ctx, input, existing);
+  const data = await assertValidWithRelations(tx, ctx, input, existing);
   if (canonical(data) === canonical(existing)) return null;
   const updated = await untyped(tx)
     .updateTable('function_records')
@@ -233,20 +249,30 @@ export async function updateRecordInTx(
 // ---------- đọc / API ----------
 
 /** Chỉ trả giá trị của trường chưa xóa; giá trị của trường đã xóa nằm lại trong DB. */
-function toDto(row: DbRow, staffCode: string, liveKeys: ReadonlySet<string>): RecordDto {
+function toDto(row: DbRow, staffCode: string, liveKeys: ReadonlySet<string>, enrichment: Enrichment): RecordDto {
   const data: RecordData = {};
   for (const [key, value] of Object.entries(parseData(row))) if (liveKeys.has(key)) data[key] = value;
   return {
     id: row.id, functionId: row.function_id, employeeId: row.employee_id, staffCode, data,
+    refs: enrichment.refs, attrs: enrichment.attrs,
     version: row.version, createdAt: row.created_at, updatedAt: row.updated_at,
   };
 }
 
 const liveKeysOf = (fields: FieldDef[]): Set<string> => new Set(fields.filter((f) => !f.deleted).map((f) => f.key));
 
+/** `refs`/`attrs` của nhiều bản ghi cùng chức năng: nạp biểu ghi liên kết theo lô (không N+1). */
+async function enrichRows(tx: Executor, fields: FieldDef[], rows: DbRow[]): Promise<Enrichment[]> {
+  const live = new Set(liveKeysOf(fields));
+  const datas = rows.map((r) => Object.fromEntries(Object.entries(parseData(r)).filter(([key]) => live.has(key))));
+  return enrichData(tx, toValueFields(fields), datas);
+}
+
 async function dtoFor(tx: Tx, employeeId: number, row: DbRow): Promise<RecordDto> {
   const employee = await requireEmployee(tx, employeeId);
-  return toDto(row, employee.staffCode, liveKeysOf(await loadFieldDefs(tx, row.function_id)));
+  const fields = await loadFieldDefs(tx, row.function_id);
+  const [enrichment] = await enrichRows(tx, fields, [row]);
+  return toDto(row, employee.staffCode, liveKeysOf(fields), enrichment);
 }
 
 /** Sắp xếp: trường ngày (chưa xóa) đầu tiên giảm dần; không có thì theo ngày tạo giảm dần. */
@@ -269,7 +295,9 @@ export async function listRecords(employeeId: number, functionId: number): Promi
     SELECT * FROM function_records
     WHERE employee_id = ${employeeId} AND function_id = ${functionId} AND deleted_at IS NULL`.execute(db);
   const live = liveKeysOf(fields);
-  return { data: sortRecords(rows, fields).map((r) => toDto(r, employee.staffCode, live)) };
+  const sorted = sortRecords(rows, fields);
+  const enrichments = await enrichRows(db, fields, sorted);
+  return { data: sorted.map((r, i) => toDto(r, employee.staffCode, live, enrichments[i])) };
 }
 
 export async function getRecord(employeeId: number, recordId: number): Promise<RecordDto> {

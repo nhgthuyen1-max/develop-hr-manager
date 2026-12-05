@@ -27,10 +27,10 @@ const defaultOf = (body: { groups: { isDefault: boolean }[] }) => body.groups[0]
 async function setupSource(criterion: string, count: number): Promise<{ items: number[]; unranked: number }> {
   const isCert = criterion === 'MGMT_CERT';
   const fnId = (await post('/api/functions', { name: isCert ? 'Chứng chỉ quản lý' : `Nguồn ${criterion}` })).id;
-  const catId = (await post(`/api/functions/${fnId}/catalogs`, { name: criterion })).id;
+  const catId = await post('/api/lookup-catalogs', { name: criterion });
   const items: number[] = [];
-  for (let i = 0; i < count; i += 1) items.push((await post(`/api/catalogs/${catId}/items`, { code: `${criterion}${i}`, name: `${criterion} ${i}` })).id);
-  const fieldId = (await post(`/api/functions/${fnId}/fields`, { label: criterion, type: 'catalog', options: { catalogId: catId } })).id;
+  for (let i = 0; i < count; i += 1) items.push((await post(`/api/lookups/${catId.code}`, { code: `${criterion}${i}`, name: `${criterion} ${i}` })).id);
+  const fieldId = (await post(`/api/functions/${fnId}/fields`, { label: criterion, type: 'lookup', options: { lookupType: catId.code } })).id;
   const ranked = items.slice(0, count - 1);
   if (isCert) return { items: ranked, unranked: items[count - 1] };
   const res = await admin.agent.put(`/api/planning/criteria-sources/${criterion}`).send({ functionId: fnId, fieldId, ranks: ranked.map((catalogItemId, i) => ({ catalogItemId, rankValue: i + 1 })) });
@@ -161,17 +161,17 @@ describe('QH-US5 tiêu chuẩn chức vụ', () => {
   it('PUT chứng chỉ đã xóa mềm → 400; mục ẩn chỉ giữ được nếu đã có trong tiêu chuẩn', async () => {
     const db = getDb();
     const [hidden, gone, keep] = [s.cert[3], s.certUnranked, s.cert[2]];
-    await db.updateTable('function_catalog_items').set({ is_active: 0 }).where('id', '=', hidden).execute();
+    await db.updateTable('lookup_items').set({ is_active: 0 }).where('id', '=', hidden).execute();
     expect((await putStandard(admin.agent, s.ranked, { certAnyItemIds: [hidden] })).status).toBe(400);
     expect((await putStandard(admin.agent, s.ranked, { certAnyItemIds: [keep] })).status).toBe(200);
-    await db.updateTable('function_catalog_items').set({ is_active: 1 }).where('id', '=', hidden).execute();
+    await db.updateTable('lookup_items').set({ is_active: 1 }).where('id', '=', hidden).execute();
     expect((await putStandard(admin.agent, s.ranked, { certAnyItemIds: [hidden] })).status).toBe(200);
-    await db.updateTable('function_catalog_items').set({ is_active: 0 }).where('id', '=', hidden).execute();
+    await db.updateTable('lookup_items').set({ is_active: 0 }).where('id', '=', hidden).execute();
     expect((await putStandard(admin.agent, s.ranked, { certAnyItemIds: [hidden, keep] })).status).toBe(200);
-    await db.updateTable('function_catalog_items').set({ is_active: 1 }).where('id', '=', hidden).execute();
-    await db.updateTable('function_catalog_items').set({ deleted_at: new Date().toISOString() }).where('id', '=', gone).execute();
+    await db.updateTable('lookup_items').set({ is_active: 1 }).where('id', '=', hidden).execute();
+    await db.updateTable('lookup_items').set({ deleted_at: new Date().toISOString() }).where('id', '=', gone).execute();
     expect((await putStandard(admin.agent, s.ranked, { certAllItemIds: [gone] })).status).toBe(400);
-    await db.updateTable('function_catalog_items').set({ deleted_at: null }).where('id', '=', gone).execute();
+    await db.updateTable('lookup_items').set({ deleted_at: null }).where('id', '=', gone).execute();
   });
 
   it('PUT mục chưa xếp bậc / không tồn tại / sai nguồn → 400', async () => {

@@ -1,9 +1,8 @@
 import type { Tx } from '../../lib/soft-delete';
-import { isLookupType } from '../lookups/types';
 
 /**
- * Nguồn mục danh mục của tiêu chí/tiêu chuẩn quy hoạch: danh mục riêng của chức năng (kiểu `catalog`, cũ) hoặc danh mục
- * thống nhất (kiểu `lookup` trỏ danh mục ngoài 15 loại hệ thống — kết quả của chuyển đổi CATALOG_UNIFY_V1 và của cài mới).
+ * Nguồn mục danh mục của tiêu chí/tiêu chuẩn quy hoạch: danh mục thống nhất (kiểu `lookup` trỏ danh mục bất kỳ) hoặc, chỉ để đọc
+ * dữ liệu trước chuyển đổi CATALOG_UNIFY_V1, danh mục riêng cũ của chức năng (kiểu `catalog`, không tạo mới được từ DM-B06).
  */
 export type ItemSource = { kind: 'catalog'; catalogId: number } | { kind: 'lookup'; lookupType: string };
 
@@ -13,7 +12,7 @@ export interface SourceItem { id: number; code: string; name: string; is_active:
 export function itemSourceOf(type: string, optionsJson: string | null): ItemSource | null {
   const options = JSON.parse(optionsJson ?? '{}') as { catalogId?: number; lookupType?: string };
   if (type === 'catalog' && options.catalogId !== undefined) return { kind: 'catalog', catalogId: options.catalogId };
-  if (type === 'lookup' && options.lookupType !== undefined && !isLookupType(options.lookupType)) return { kind: 'lookup', lookupType: options.lookupType };
+  if (type === 'lookup' && options.lookupType !== undefined) return { kind: 'lookup', lookupType: options.lookupType };
   return null;
 }
 

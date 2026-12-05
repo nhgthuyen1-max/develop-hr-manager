@@ -56,7 +56,7 @@ export async function createFunction(actorId: number, input: z.infer<typeof crea
     return await getDb()
       .transaction()
       .execute(async (tx) => {
-        assertNameFree(await findSameName(tx, 'functions', input.name, null), 'Tên chức năng');
+        assertNameFree(await findSameName(tx, input.name), 'Tên chức năng');
         const code = await pickCode(tx, input.name, input.code);
         const row = await untyped(tx)
           .insertInto('functions')
@@ -88,7 +88,7 @@ export async function updateFunction(actorId: number, id: number, input: z.infer
         const { rows } = await sql<DbRow>`SELECT * FROM functions WHERE id = ${id} AND deleted_at IS NULL`.execute(tx);
         if (rows.length === 0) throw notFound('Không tìm thấy chức năng hoặc chức năng đã bị xóa');
         const before = rows[0];
-        if (input.name !== undefined) assertNameFree(await findSameName(tx, 'functions', input.name, null, id), 'Tên chức năng');
+        if (input.name !== undefined) assertNameFree(await findSameName(tx, input.name, id), 'Tên chức năng');
         const changes: Record<string, string | number | null> = { updated_at: nowIso(), updated_by: actorId };
         if (input.name !== undefined) changes.name = input.name;
         if (input.description !== undefined) changes.description = input.description;
@@ -134,8 +134,36 @@ function groupBy<T>(rows: T[], key: (row: T) => number): Map<number, T[]> {
   return map;
 }
 
-/** Chức năng chưa xóa + trường chưa xóa + danh mục chưa xóa (kèm mọi mục, cả mục ẩn/đã xóa) — 4 truy vấn. */
-export async function listDefinitions(options: { includeInactive: boolean; functionId?: number }): Promise<FunctionDefinition[]> {
+/** Danh mục riêng cũ chưa xóa (kèm mọi mục) theo chức năng — chỉ đọc. */
+async function loadLegacyCatalogs(functionIds: ReturnType<typeof sql.join>): Promise<Map<number, CatalogDto[]>> {
+  const db = getDb();
+  const { rows: catalogs } = await sql<DbRow>`
+    SELECT * FROM function_catalogs WHERE deleted_at IS NULL AND function_id IN (${functionIds}) ORDER BY id`.execute(db);
+  const items = catalogs.length === 0
+    ? []
+    : (await sql<DbRow>`
+        SELECT * FROM function_catalog_items WHERE catalog_id IN (${sql.join(catalogs.map((c) => c.id))})
+        ORDER BY sort_order, name, id`.execute(db)).rows;
+  const itemsByCatalog = groupBy(items, (i) => i.catalog_id);
+  const byFunction = new Map<number, CatalogDto[]>();
+  for (const c of catalogs) {
+    const dto: CatalogDto = {
+      id: c.id,
+      name: c.name,
+      items: (itemsByCatalog.get(c.id) ?? []).map((i) => ({
+        id: i.id, code: i.code, name: i.name, sortOrder: i.sort_order, isActive: i.is_active === 1, deleted: i.deleted_at !== null,
+      })),
+    };
+    byFunction.set(c.function_id, [...(byFunction.get(c.function_id) ?? []), dto]);
+  }
+  return byFunction;
+}
+
+/**
+ * Chức năng chưa xóa + trường chưa xóa (+ danh mục riêng cũ nếu `legacyCatalogs`). Danh mục riêng đã gộp vào Danh mục (DM-B06) nên
+ * `catalogs` mặc định rỗng; `legacyCatalogs` chỉ dành cho seed kiểu LEGACY / DB chưa chuyển đổi (bảng cũ chỉ đọc).
+ */
+export async function listDefinitions(options: { includeInactive: boolean; functionId?: number; legacyCatalogs?: boolean }): Promise<FunctionDefinition[]> {
   const db = getDb();
   const active = options.includeInactive ? sql`1 = 1` : sql`is_active = 1`;
   const onlyFunction = options.functionId === undefined ? sql`1 = 1` : sql`id = ${options.functionId}`;
@@ -145,26 +173,11 @@ export async function listDefinitions(options: { includeInactive: boolean; funct
   const ids = sql.join(functions.map((f) => f.id));
   const { rows: fields } = await sql<DbRow>`
     SELECT * FROM function_fields WHERE deleted_at IS NULL AND function_id IN (${ids}) ORDER BY sort_order, id`.execute(db);
-  const { rows: catalogs } = await sql<DbRow>`
-    SELECT * FROM function_catalogs WHERE deleted_at IS NULL AND function_id IN (${ids}) ORDER BY id`.execute(db);
-  const items = catalogs.length === 0
-    ? []
-    : (await sql<DbRow>`
-        SELECT * FROM function_catalog_items WHERE catalog_id IN (${sql.join(catalogs.map((c) => c.id))})
-        ORDER BY sort_order, name, id`.execute(db)).rows;
-
+  const catalogs = options.legacyCatalogs ? await loadLegacyCatalogs(ids) : new Map<number, CatalogDto[]>();
   const fieldsByFunction = groupBy(fields, (f) => f.function_id);
-  const catalogsByFunction = groupBy(catalogs, (c) => c.function_id);
-  const itemsByCatalog = groupBy(items, (i) => i.catalog_id);
   return functions.map((f) => ({
     ...toFunctionDto(f),
     fields: (fieldsByFunction.get(f.id) ?? []).map(toFieldDto),
-    catalogs: (catalogsByFunction.get(f.id) ?? []).map((c) => ({
-      id: c.id,
-      name: c.name,
-      items: (itemsByCatalog.get(c.id) ?? []).map((i) => ({
-        id: i.id, code: i.code, name: i.name, sortOrder: i.sort_order, isActive: i.is_active === 1, deleted: i.deleted_at !== null,
-      })),
-    })),
+    catalogs: catalogs.get(f.id) ?? [],
   }));
 }

@@ -46,10 +46,10 @@ beforeAll(async () => {
   admin = await ctx.loginAs('ADMIN');
   user = await ctx.loginAs('USER');
   const fn = await post('/api/functions', { name: 'Bằng cấp' });
-  const catalog = await post(`/api/functions/${fn.id}/catalogs`, { name: 'Loại bằng' });
+  const catalog = await post('/api/lookup-catalogs', { name: 'Loại bằng' });
   const items: Record<string, number> = {};
-  for (const [code, name] of [['DH', 'Đại học'], ['THS', 'Thạc sĩ'], ['CKII', 'CKII'], ['CC', 'Chứng chỉ']]) items[code] = (await post(`/api/catalogs/${catalog.id}/items`, { code, name })).id;
-  const field = await post(`/api/functions/${fn.id}/fields`, { label: 'Loại bằng', type: 'catalog', options: { catalogId: catalog.id } });
+  for (const [code, name] of [['DH', 'Đại học'], ['THS', 'Thạc sĩ'], ['CKII', 'CKII'], ['CC', 'Chứng chỉ']]) items[code] = (await post(`/api/lookups/${catalog.code}`, { code, name })).id;
+  const field = await post(`/api/functions/${fn.id}/fields`, { label: 'Loại bằng', type: 'lookup', options: { lookupType: catalog.code } });
   const ranks = [['DH', 3], ['THS', 4], ['CKII', 5]].map(([c, r]) => ({ catalogItemId: items[c as string], rankValue: r }));
   const res = await admin.agent.put('/api/planning/criteria-sources/PRO').send({ functionId: fn.id, fieldId: field.id, ranks });
   expect(res.status, res.text).toBe(200);
@@ -68,12 +68,12 @@ afterAll(async () => {
 /** Thêm danh mục "Chuyên ngành" (trường Danh mục) vào chức năng nguồn PRO. */
 async function addMajorCatalog(): Promise<void> {
   const source = await getDb().selectFrom('criteria_sources').select('function_id').where('criterion', '=', 'PRO').executeTakeFirstOrThrow();
-  const catalog = await post(`/api/functions/${source.function_id}/catalogs`, { name: 'Chuyên ngành' });
-  await post(`/api/functions/${source.function_id}/fields`, { label: 'Chuyên ngành', type: 'catalog', options: { catalogId: catalog.id } });
-  const make = async (code: string, name: string) => (await post(`/api/catalogs/${catalog.id}/items`, { code, name })).id;
+  const catalog = await post('/api/lookup-catalogs', { name: 'Chuyên ngành' });
+  await post(`/api/functions/${source.function_id}/fields`, { label: 'Chuyên ngành', type: 'lookup', options: { lookupType: catalog.code } });
+  const make = async (code: string, name: string) => (await post(`/api/lookups/${catalog.code}`, { code, name })).id;
   majors = { qlbv: await make('QLBV', 'Quản lý bệnh viện'), ytcc: await make('YTCC', 'Y tế công cộng'), noi: await make('NOI', 'Nội khoa'), hidden: await make('AN', 'Ẩn'), gone: await make('DEL', 'Đã xóa') };
-  await getDb().updateTable('function_catalog_items').set({ is_active: 0 }).where('id', '=', majors.hidden).execute();
-  await getDb().updateTable('function_catalog_items').set({ deleted_at: new Date().toISOString() }).where('id', '=', majors.gone).execute();
+  await getDb().updateTable('lookup_items').set({ is_active: 0 }).where('id', '=', majors.hidden).execute();
+  await getDb().updateTable('lookup_items').set({ deleted_at: new Date().toISOString() }).where('id', '=', majors.gone).execute();
 }
 
 describe('CS3-US3 nhóm khoa/phòng', () => {
@@ -302,9 +302,9 @@ describe('CS3-US1/US2 phương án trình độ và chuyên ngành', () => {
     const hiddenNew = await saveDefault(position, { proOptions: [{ minItemId: levels.ths, majorItemIds: [majors.hidden] }] });
     expect(hiddenNew.status).toBe(400);
     expect(detailsOf(hiddenNew)).toEqual(['proOptions.0.majorItemIds']);
-    await getDb().updateTable('function_catalog_items').set({ is_active: 1 }).where('id', '=', majors.hidden).execute();
+    await getDb().updateTable('lookup_items').set({ is_active: 1 }).where('id', '=', majors.hidden).execute();
     expect((await saveDefault(position, { proOptions: [{ minItemId: levels.ths, majorItemIds: [majors.hidden] }] })).status).toBe(200);
-    await getDb().updateTable('function_catalog_items').set({ is_active: 0 }).where('id', '=', majors.hidden).execute();
+    await getDb().updateTable('lookup_items').set({ is_active: 0 }).where('id', '=', majors.hidden).execute();
     const kept = await saveDefault(position, { proOptions: [{ minItemId: levels.ths, majorItemIds: [majors.hidden, majors.qlbv] }] });
     expect(kept.status, kept.text).toBe(200);
   });

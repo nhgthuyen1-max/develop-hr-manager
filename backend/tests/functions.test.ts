@@ -42,10 +42,11 @@ async function makeField(functionId: number, overrides: Record<string, unknown> 
   return res.body as { id: number; key: string; sortOrder: number };
 }
 
-async function makeCatalog(functionId: number, name = `Danh mục ${++seq}`) {
-  const res = await admin.agent.post(`/api/functions/${functionId}/catalogs`).send({ name });
+/** Danh mục thống nhất (thay danh mục riêng của chức năng đã gộp ở DM-B06). */
+async function makeCatalog(name = `Danh mục ${++seq}`) {
+  const res = await admin.agent.post('/api/lookup-catalogs').send({ name, code: `DM${seq += 1}` });
   expect(res.status, res.text).toBe(201);
-  return res.body as { id: number };
+  return res.body as { id: number; code: string };
 }
 
 const addRecord = (functionId: number, data: Record<string, unknown>, deleted = false) =>
@@ -103,16 +104,14 @@ describe('US-06 chức năng', () => {
 
   it('GET /api/functions: định nghĩa đầy đủ, hiện ngay chức năng mới, ẩn chức năng không hoạt động; ETag/304', async () => {
     const fn = await makeFunction();
-    const cat = await makeCatalog(fn.id, 'Loại bằng');
-    const item = await admin.agent.post(`/api/catalogs/${cat.id}/items`).send({ code: 'DAIHOC', name: 'Đại học', sortOrder: 1 });
-    expect(item.status).toBe(201);
-    await makeField(fn.id, { label: 'Loại bằng', type: 'catalog', options: { catalogId: cat.id }, required: true, filterable: true, showInList: true });
+    const cat = await makeCatalog('Loại bằng');
+    await makeField(fn.id, { label: 'Loại bằng', type: 'lookup', options: { lookupType: cat.code }, required: true, filterable: true, showInList: true });
 
     const res = await user.agent.get('/api/functions');
     expect(res.status).toBe(200);
     const def = res.body.data.find((f: { id: number }) => f.id === fn.id);
-    expect(def.fields).toEqual([expect.objectContaining({ key: 'loai_bang', type: 'catalog', required: true, filterable: true, showInList: true, options: { catalogId: cat.id } })]);
-    expect(def.catalogs).toEqual([{ id: cat.id, name: 'Loại bằng', items: [expect.objectContaining({ code: 'DAIHOC', name: 'Đại học', deleted: false })] }]);
+    expect(def.fields).toEqual([expect.objectContaining({ key: 'loai_bang', type: 'lookup', required: true, filterable: true, showInList: true, options: { lookupType: cat.code } })]);
+    expect(def.catalogs).toEqual([]);
 
     const etag = res.headers.etag;
     expect(etag).toBeTruthy();
@@ -158,18 +157,20 @@ describe('US-06 trường', () => {
     expect((await user.agent.post(`/api/functions/${fn.id}/fields`).send({ label: 'x', type: 'text' })).status).toBe(403);
   });
 
-  it('trường catalog: thiếu danh mục → 400; danh mục của chức năng khác → 400; đúng → 201', async () => {
+  it('trường catalog không tạo mới được (400, gợi ý chọn kiểu Danh mục); trường lookup chọn mọi danh mục còn hoạt động', async () => {
     const fn = await makeFunction();
-    const other = await makeFunction();
-    const mine = await makeCatalog(fn.id);
-    const theirs = await makeCatalog(other.id);
-    const post = (options?: Record<string, unknown>) => admin.agent.post(`/api/functions/${fn.id}/fields`).send({ label: 'DM', type: 'catalog', options });
-    const missing = await post();
-    expect(missing.status).toBe(400);
-    expect(missing.body.error.details['options.catalogId']).toBeTypeOf('string');
-    expect((await post({ catalogId: theirs.id })).status).toBe(400);
-    expect((await post({ catalogId: 999999 })).status).toBe(400);
-    expect((await post({ catalogId: mine.id })).status).toBe(201);
+    const post = (type: string, options?: Record<string, unknown>) => admin.agent.post(`/api/functions/${fn.id}/fields`).send({ label: 'DM', type, options });
+    const moved = await post('catalog', { catalogId: 1 });
+    expect(moved.status).toBe(400);
+    expect(moved.body.error.message).toBe('Kiểu Danh mục riêng đã gộp vào Danh mục — hãy chọn kiểu Danh mục');
+    expect((await post('lookup')).body.error.details['options.lookupType']).toBeTypeOf('string');
+    expect((await post('lookup', { lookupType: 'KHONG_CO' })).status).toBe(400);
+    const mine = await makeCatalog();
+    expect((await post('lookup', { lookupType: mine.code })).status).toBe(201);
+    expect((await post('lookup', { lookupType: 'POSITION' })).status).toBe(201);
+    const hidden = await makeCatalog();
+    await admin.agent.patch(`/api/lookup-catalogs/${hidden.id}`).send({ isActive: false });
+    expect((await post('lookup', { lookupType: hidden.code })).status).toBe(400);
   });
 
   it('giới hạn 40 trường và 8 trường cho phép lọc → 400', async () => {
@@ -223,14 +224,15 @@ describe('US-06 trường', () => {
     expect((await admin.agent.patch(`/api/fields/${f.id}`).send({ required: true })).body.warnings).toEqual([]);
   });
 
-  it('đổi danh mục của trường đã có dữ liệu → 409; chưa có dữ liệu → 200', async () => {
+  it('đổi danh mục đích của trường đã có dữ liệu → 409; chưa có dữ liệu → 200; không đổi sang kiểu catalog', async () => {
     const fn = await makeFunction();
-    const a = await makeCatalog(fn.id);
-    const b = await makeCatalog(fn.id);
-    const f = await makeField(fn.id, { label: 'DM', type: 'catalog', options: { catalogId: a.id } });
-    expect((await admin.agent.patch(`/api/fields/${f.id}`).send({ options: { catalogId: b.id } })).status).toBe(200);
+    const a = await makeCatalog();
+    const b = await makeCatalog();
+    const f = await makeField(fn.id, { label: 'DM', type: 'lookup', options: { lookupType: a.code } });
+    expect((await admin.agent.patch(`/api/fields/${f.id}`).send({ options: { lookupType: b.code } })).status).toBe(200);
+    expect((await admin.agent.patch(`/api/fields/${f.id}`).send({ type: 'catalog', options: { catalogId: 1 } })).status).toBe(400);
     await addRecord(fn.id, { [f.key]: 1 });
-    expect((await admin.agent.patch(`/api/fields/${f.id}`).send({ options: { catalogId: a.id } })).status).toBe(409);
+    expect((await admin.agent.patch(`/api/fields/${f.id}`).send({ options: { lookupType: a.code } })).status).toBe(409);
   });
 
   it('sắp xếp thứ tự: đủ tập trường → 200 và GET trả đúng thứ tự; thiếu/thừa/trùng → 400', async () => {
@@ -247,31 +249,33 @@ describe('US-06 trường', () => {
   });
 });
 
-describe('US-07 danh mục riêng', () => {
-  it('tạo danh mục (409 trùng tên), mục (201, 409 trùng mã, 400 thiếu), sửa/ẩn mục; USER 403; 404', async () => {
+describe('danh mục riêng cũ của chức năng (đã gộp vào Danh mục, DM-B06)', () => {
+  it('GET danh sách luôn rỗng; mọi thao tác ghi → 410 CATALOGS_MOVED (ADMIN), 403 (USER), 401 (chưa đăng nhập)', async () => {
     const fn = await makeFunction();
-    const cat = await makeCatalog(fn.id, 'Hình thức đào tạo');
-    expect((await admin.agent.post(`/api/functions/${fn.id}/catalogs`).send({ name: 'hinh thuc dao tao' })).status).toBe(409);
-    expect((await admin.agent.post(`/api/functions/${fn.id}/catalogs`).send({})).status).toBe(400);
-    expect((await admin.agent.post('/api/functions/999999/catalogs').send({ name: 'x' })).status).toBe(404);
-    expect((await user.agent.post(`/api/functions/${fn.id}/catalogs`).send({ name: 'x' })).status).toBe(403);
-    expect((await admin.agent.patch(`/api/catalogs/${cat.id}`).send({ name: 'Đổi tên' })).body.name).toBe('Đổi tên');
+    const list = await user.agent.get(`/api/functions/${fn.id}/catalogs`);
+    expect(list.status).toBe(200);
+    expect(list.body).toEqual([]);
+    expect((await ctx.anonymous().get(`/api/functions/${fn.id}/catalogs`)).status).toBe(401);
+    const writes: [string, string, object?][] = [
+      ['post', `/api/functions/${fn.id}/catalogs`, { name: 'x' }], ['patch', '/api/catalogs/1', { name: 'x' }],
+      ['post', '/api/catalogs/1/items', { code: 'A', name: 'B' }], ['patch', '/api/catalog-items/1', { name: 'x' }],
+      ['delete', '/api/catalogs/1', { confirmToken: 't', confirmText: 'x' }], ['delete', '/api/catalog-items/1', { confirmToken: 't', confirmText: 'x' }],
+    ];
+    for (const [method, url, body] of writes) {
+      const agent = admin.agent as unknown as Record<string, (u: string) => { send: (b?: object) => Promise<{ status: number; body: { error: { code: string; message: string } } }> }>;
+      const res = await agent[method](url).send(body);
+      expect(res.status, `${method} ${url}`).toBe(410);
+      expect(res.body.error).toMatchObject({ code: 'CATALOGS_MOVED', message: 'Danh mục đã chuyển sang Quản trị › Danh mục' });
+      const userAgent = user.agent as unknown as typeof agent;
+      expect((await userAgent[method](url).send(body)).status, `${method} ${url}`).toBe(403);
+    }
+  });
 
-    const item = await admin.agent.post(`/api/catalogs/${cat.id}/items`).send({ code: 'CHINHQUY', name: 'Chính quy' });
-    expect(item.status).toBe(201);
-    expect((await admin.agent.post(`/api/catalogs/${cat.id}/items`).send({ code: 'chinhquy', name: 'Trùng' })).status).toBe(409);
-    expect((await admin.agent.post(`/api/catalogs/${cat.id}/items`).send({ name: 'Thiếu mã' })).status).toBe(400);
-    expect((await admin.agent.post('/api/catalogs/999999/items').send({ code: 'A', name: 'B' })).status).toBe(404);
-    const hidden = await admin.agent.patch(`/api/catalog-items/${item.body.id}`).send({ name: 'Chính quy mới', isActive: false, sortOrder: 5 });
-    expect(hidden.body).toMatchObject({ name: 'Chính quy mới', isActive: false, sortOrder: 5 });
-    expect((await admin.agent.patch(`/api/catalog-items/${item.body.id}`).send({ code: 'DOI' })).status).toBe(400);
-    expect((await user.agent.patch(`/api/catalog-items/${item.body.id}`).send({ name: 'x' })).status).toBe(403);
-    expect((await admin.agent.patch('/api/catalog-items/999999').send({ name: 'x' })).status).toBe(404);
-    const other = await makeFunction();
-    const otherCat = await makeCatalog(other.id);
-    expect((await admin.agent.post(`/api/catalogs/${otherCat.id}/items`).send({ code: 'CHINHQUY', name: 'Khác danh mục' })).status).toBe(201);
-    const audit = await getDb().selectFrom('audit_logs').select('after').where('entity', '=', 'catalogItem').where('entity_id', '=', item.body.id).where('action', '=', 'CREATE').executeTakeFirstOrThrow();
-    expect(JSON.parse(audit.after as string)).toMatchObject({ code: 'CHINHQUY', catalogId: cat.id });
+  it('entity catalog/catalogItem không còn trong khung xóa và Thùng rác', async () => {
+    for (const entity of ['catalog', 'catalogItem']) {
+      expect((await admin.agent.post('/api/delete-requests').send({ entity, id: 1 })).status).toBe(400);
+      expect((await admin.agent.get(`/api/trash?entity=${entity}`)).status).toBe(400);
+    }
   });
 });
 
@@ -312,36 +316,6 @@ describe('xóa qua khung xóa an toàn (B05)', () => {
     expect(restore.status).toBe(409);
     await confirmedDelete(admin.agent, 'field', again.id, `/api/fields/${again.id}`);
     expect((await admin.agent.post(`/api/trash/field/${f.id}/restore`)).status).toBe(200);
-  });
-
-  it('danh mục đang gắn với trường → 409 "Đang gắn với trường X"; sau khi gỡ trường xóa được', async () => {
-    const fn = await makeFunction();
-    const cat = await makeCatalog(fn.id, 'Loại tài sản');
-    const f = await makeField(fn.id, { label: 'Loại', type: 'catalog', options: { catalogId: cat.id } });
-    const blocked = await confirmedDelete(admin.agent, 'catalog', cat.id, `/api/catalogs/${cat.id}`);
-    expect(blocked.step1.confirmText).toBe('Loại tài sản');
-    expect(blocked.res.status).toBe(409);
-    expect(blocked.res.body.error.message).toContain('Đang gắn với trường "Loại"');
-    await confirmedDelete(admin.agent, 'field', f.id, `/api/fields/${f.id}`);
-    expect((await confirmedDelete(admin.agent, 'catalog', cat.id, `/api/catalogs/${cat.id}`)).res.status).toBe(200);
-    // trường đã xóa không khôi phục được khi danh mục của nó đã bị xóa
-    expect((await admin.agent.post(`/api/trash/field/${f.id}/restore`)).status).toBe(409);
-  });
-
-  it('mục danh mục: impact đếm bản ghi dùng; xóa mềm vẫn trả tên với cờ deleted; khôi phục', async () => {
-    const fn = await makeFunction();
-    const cat = await makeCatalog(fn.id);
-    const item = (await admin.agent.post(`/api/catalogs/${cat.id}/items`).send({ code: 'TS', name: 'Tiến sĩ' })).body;
-    const f = await makeField(fn.id, { label: 'Bằng', type: 'catalog', options: { catalogId: cat.id } });
-    await addRecord(fn.id, { [f.key]: item.id });
-    await addRecord(fn.id, { [f.key]: item.id });
-    const { step1, res } = await confirmedDelete(admin.agent, 'catalogItem', item.id, `/api/catalog-items/${item.id}`);
-    expect(step1.confirmText).toBe('TS');
-    expect(step1.impact).toContain('2 bản ghi');
-    expect(res.status).toBe(200);
-    const def = (await user.agent.get('/api/functions')).body.data.find((x: { id: number }) => x.id === fn.id);
-    expect(def.catalogs[0].items).toEqual([expect.objectContaining({ id: item.id, name: 'Tiến sĩ', deleted: true })]);
-    expect((await admin.agent.post(`/api/trash/catalogItem/${item.id}/restore`)).status).toBe(200);
   });
 
   it('xóa hồ sơ: impact có số bản ghi chức năng', async () => {

@@ -11,13 +11,13 @@ import { untyped } from './untyped-db';
  * Các bảng "danh sách có mã" dùng chung một khuôn: đơn vị, khoa/phòng, mục danh mục chung
  * (code, name, sort_order, is_active + audit/xóa mềm).
  */
-export type CodeListTable = 'units' | 'departments' | 'lookup_items' | 'function_catalog_items';
+export type CodeListTable = 'units' | 'departments' | 'lookup_items';
 export type ScopeValues = Record<string, string | number>;
 
 export interface CodeListSpec {
   table: CodeListTable;
   /** `entity` ghi vào nhật ký và dùng ở khung xóa an toàn. */
-  entity: 'unit' | 'department' | 'lookup' | 'catalogItem';
+  entity: 'unit' | 'department' | 'lookup';
   /** Cột (trong ScopeValues) cùng với `code` tạo thành khóa duy nhất; bảng chỉ UNIQUE(code) thì để trống. */
   uniqueScope: string[];
 }

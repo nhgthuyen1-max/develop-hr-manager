@@ -61,9 +61,6 @@ async function makeEmployee(extra: Record<string, unknown> = {}): Promise<number
     unit_id: b.unitId, department_id: b.deptId, employee_type_id: b.typeId, ...extra,
   });
 }
-const addRank = (criterion: string, itemId: number, rank: number): void => {
-  getSqlite().prepare('INSERT INTO criteria_item_ranks (criterion, catalog_item_id, rank_value) VALUES (?, ?, ?)').run(criterion, itemId, rank);
-};
 const makeFunction = () => insert('functions', { code: next('chuc_nang_'), name: next('Chức năng ') });
 const makeField = (functionId: number, type: string, options: object = {}) =>
   insert('function_fields', { function_id: functionId, key: next('truong_'), label: next('Trường '), type, options: JSON.stringify(options) });
@@ -285,7 +282,7 @@ describe('CS-B04 xóa thành công từng loại', () => {
     expect(exists('employees', employeeId)).toBe(true);
   });
 
-  it('function: xóa trường, danh mục, mục, bản ghi (+ chỉ mục, tệp); phiên nhập giữ lại và bỏ liên kết', async () => {
+  it('function: xóa trường, dòng danh mục riêng cũ, bản ghi (+ chỉ mục, tệp); phiên nhập giữ lại và bỏ liên kết; danh mục đã chuyển giữ nguyên', async () => {
     const employeeId = await makeEmployee();
     const fnId = await makeFunction();
     const catalogId = await makeCatalog(fnId);
@@ -294,25 +291,26 @@ describe('CS-B04 xóa thành công từng loại', () => {
     const recordId = await makeRecord(fnId, employeeId, { [fieldKey(fieldId)]: itemId });
     await makeFilterValue(recordId, fieldId, employeeId);
     const attachment = await makeStoredFile('ATTACHMENT', recordId);
-    addRank('MGMT_CERT', itemId, 1);
     const jobId = await insert('import_jobs', {
       uuid: next('job'), user_id: admin.userId, target: 'FUNCTION_RECORD', function_id: fnId, original_name: 'a.xlsx', size: 1, expires_at: '2099-01-01',
     });
     const otherFn = await makeFunction();
     const otherRecord = await makeRecord(otherFn, employeeId);
+    const movedCatalog = await insert('lookup_catalogs', { code: next('DM'), name: next('Danh mục chuyển '), origin: 'FUNCTION', origin_function_id: fnId });
     await trash('functions', fnId);
     await expectPurged('function', fnId, 'functions');
     for (const [table, column] of [['function_fields', 'function_id'], ['function_catalogs', 'function_id'], ['function_records', 'function_id']]) {
       expect(count(table, `${column} = ${fnId}`), table).toBe(0);
     }
     expect(count('function_catalog_items', `catalog_id = ${catalogId}`)).toBe(0);
-    expect(count('criteria_item_ranks', `catalog_item_id = ${itemId}`)).toBe(0);
     expect(count('record_filter_values', `record_id = ${recordId}`)).toBe(0);
     expect(fs.existsSync(uploadPath('files', attachment.uuid))).toBe(false);
     expect((getSqlite().prepare('SELECT function_id FROM import_jobs WHERE id = ?').get(jobId) as { function_id: number | null }).function_id).toBeNull();
     expect(exists('function_records', otherRecord)).toBe(true);
+    expect(exists('lookup_catalogs', movedCatalog)).toBe(true);
+    expect((getSqlite().prepare('SELECT origin_function_id FROM lookup_catalogs WHERE id = ?').get(movedCatalog) as { origin_function_id: number | null }).origin_function_id).toBeNull();
     const [log] = await purgeAudits('function', fnId);
-    expect(JSON.parse(log.after as string).children).toMatchObject({ records: 1, fields: 1, catalogs: 1, catalogItems: 1, ranks: 1, attachments: 1 });
+    expect(JSON.parse(log.after as string).children).toMatchObject({ records: 1, fields: 1, catalogs: 1, catalogItems: 1, attachments: 1 });
   });
 
   it('field: xóa giá trị lọc của trường, giữ nguyên JSON data của bản ghi', async () => {
@@ -329,31 +327,6 @@ describe('CS-B04 xóa thành công từng loại', () => {
     expect(exists('record_filter_values', keep)).toBe(true);
     const data = JSON.parse((getSqlite().prepare('SELECT data FROM function_records WHERE id = ?').get(recordId) as { data: string }).data);
     expect(Object.values(data)).toContain('giữ');
-  });
-
-  it('catalog: xóa các mục của danh mục và dòng bậc MGMT_CERT còn sót', async () => {
-    const fnId = await makeFunction();
-    const catalogId = await makeCatalog(fnId);
-    const items = [await makeItem(catalogId), await makeItem(catalogId)];
-    addRank('MGMT_CERT', items[0], 1);
-    const keepCatalog = await makeCatalog(fnId);
-    const keepItem = await makeItem(keepCatalog);
-    await trash('function_catalogs', catalogId);
-    await expectPurged('catalog', catalogId, 'function_catalogs');
-    expect(count('function_catalog_items', `catalog_id = ${catalogId}`)).toBe(0);
-    expect(count('criteria_item_ranks', `catalog_item_id IN (${items.join(',')})`)).toBe(0);
-    expect(exists('function_catalog_items', keepItem)).toBe(true);
-    const [log] = await purgeAudits('catalog', catalogId);
-    expect(JSON.parse(log.after as string).children).toEqual({ catalogItems: 2, ranks: 1 });
-  });
-
-  it('catalogItem: xóa mục chưa được dùng', async () => {
-    const fnId = await makeFunction();
-    const catalogId = await makeCatalog(fnId);
-    const itemId = await trash('function_catalog_items', await makeItem(catalogId));
-    const siblingId = await makeItem(catalogId);
-    await expectPurged('catalogItem', itemId, 'function_catalog_items');
-    expect(exists('function_catalog_items', siblingId)).toBe(true);
   });
 
   it('lookup: xóa mục chưa được dùng', async () => {
@@ -462,53 +435,6 @@ describe('CS-B04 chặn 409 khi còn tham chiếu', () => {
     expect(exists('departments', dept5)).toBe(true);
   });
 
-  it('catalogItem đang nằm trong dữ liệu bản ghi, dòng xếp bậc PRO, tiêu chuẩn hoặc loại trừ kinh nghiệm', async () => {
-    const fnId = await makeFunction();
-    const catalogId = await makeCatalog(fnId);
-    const fieldId = await makeField(fnId, 'catalog', { catalogId });
-
-    const inRecord = await trash('function_catalog_items', await makeItem(catalogId));
-    const recordId = await makeRecord(fnId, await makeEmployee(), { [fieldKey(fieldId)]: inRecord });
-    await trash('function_records', recordId);
-    await expectBlocked('catalogItem', inRecord, 'function_catalog_items', /1 bản ghi/);
-
-    const ranked = await trash('function_catalog_items', await makeItem(catalogId));
-    addRank('PRO', ranked, 2);
-    await expectBlocked('catalogItem', ranked, 'function_catalog_items', /1 dòng xếp bậc tiêu chí/);
-
-    const inStandard = await trash('function_catalog_items', await makeItem(catalogId));
-    const positionId = await makeLookup('POSITION', { rank_level: 2 });
-    const proGroup = makeStandardGroup(positionId);
-    getSqlite().prepare('INSERT INTO position_standard_pro_options (group_id, slot, min_item_id) VALUES (?, 1, ?)').run(proGroup, inStandard);
-    await expectBlocked('catalogItem', inStandard, 'function_catalog_items', /1 nhóm tiêu chuẩn chức vụ/);
-
-    const inMajor = await trash('function_catalog_items', await makeItem(catalogId));
-    getSqlite().prepare('INSERT INTO position_standard_pro_majors (group_id, slot, catalog_item_id) VALUES (?, 1, ?)').run(proGroup, inMajor);
-    await expectBlocked('catalogItem', inMajor, 'function_catalog_items', /1 nhóm tiêu chuẩn chức vụ/);
-
-    const inCert = await trash('function_catalog_items', await makeItem(catalogId));
-    const certPosition = await makeLookup('POSITION', { rank_level: 3 });
-    getSqlite().prepare("INSERT INTO position_standard_certs (group_id, cert_group, catalog_item_id) VALUES (?, 'ANY', ?)").run(makeStandardGroup(certPosition), inCert);
-    await expectBlocked('catalogItem', inCert, 'function_catalog_items', /1 nhóm tiêu chuẩn chức vụ/);
-  });
-
-  it('catalog còn được trường (kể cả đã xóa) gắn, hoặc có mục đang được dùng', async () => {
-    const fnId = await makeFunction();
-    const attached = await makeCatalog(fnId);
-    const fieldId = await makeField(fnId, 'catalog', { catalogId: attached });
-    await trash('function_catalogs', attached);
-    await expectBlocked('catalog', attached, 'function_catalogs', /1 trường/);
-    await trash('function_fields', fieldId);
-    await expectBlocked('catalog', attached, 'function_catalogs', /1 trường/);
-
-    const withUsedItem = await makeCatalog(fnId);
-    const usedItem = await makeItem(withUsedItem);
-    addRank('POLITICAL', usedItem, 1);
-    await trash('function_catalogs', withUsedItem);
-    await expectBlocked('catalog', withUsedItem, 'function_catalogs', /dòng xếp bậc tiêu chí/);
-    expect(exists('function_catalog_items', usedItem)).toBe(true);
-  });
-
   it('field hoặc function đang là nguồn tiêu chí', async () => {
     const fnId = await makeFunction();
     const catalogId = await makeCatalog(fnId);
@@ -520,16 +446,6 @@ describe('CS-B04 chặn 409 khi còn tham chiếu', () => {
     await expectBlocked('function', fnId, 'functions', /nguồn tiêu chí/);
     expect(count('function_catalogs', `function_id = ${fnId}`)).toBe(1);
     getSqlite().prepare("DELETE FROM criteria_sources WHERE criterion = 'PRO'").run();
-  });
-
-  it('function có mục danh mục đang được tiêu chuẩn chức vụ dùng', async () => {
-    const fnId = await makeFunction();
-    const itemId = await makeItem(await makeCatalog(fnId));
-    const positionId = await makeLookup('POSITION', { rank_level: 5 });
-    makeStandardGroup(positionId, itemId);
-    await trash('functions', fnId);
-    await expectBlocked('function', fnId, 'functions', /1 nhóm tiêu chuẩn chức vụ/);
-    expect(exists('function_catalog_items', itemId)).toBe(true);
   });
 
   it('libraryFile đang được mục quy hoạch (kể cả đã xóa) tham chiếu; tệp trên đĩa còn nguyên', async () => {

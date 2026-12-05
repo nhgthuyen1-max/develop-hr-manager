@@ -70,15 +70,15 @@ beforeAll(async () => {
   w.pho2 = await position('PHO2', 'Phó trưởng phòng');
 
   w.fn = (await post('/api/functions', { name: 'Trình độ chuyên môn' })).id;
-  const levelCatalog = (await post(`/api/functions/${w.fn}/catalogs`, { name: 'Loại bằng' })).id;
-  w.dh = (await post(`/api/catalogs/${levelCatalog}/items`, { code: 'DH', name: 'Đại học' })).id;
-  w.ths = (await post(`/api/catalogs/${levelCatalog}/items`, { code: 'THS', name: 'Thạc sĩ' })).id;
-  const proField = await post(`/api/functions/${w.fn}/fields`, { label: 'Loại bằng', type: 'catalog', options: { catalogId: levelCatalog } });
+  const levelCatalog = await post('/api/lookup-catalogs', { name: 'Loại bằng' });
+  w.dh = (await post(`/api/lookups/${levelCatalog.code}`, { code: 'DH', name: 'Đại học' })).id;
+  w.ths = (await post(`/api/lookups/${levelCatalog.code}`, { code: 'THS', name: 'Thạc sĩ' })).id;
+  const proField = await post(`/api/functions/${w.fn}/fields`, { label: 'Loại bằng', type: 'lookup', options: { lookupType: levelCatalog.code } });
   w.proKey = proField.key;
-  const majorCatalog = (await post(`/api/functions/${w.fn}/catalogs`, { name: 'Chuyên ngành' })).id;
-  w.qlbv = (await post(`/api/catalogs/${majorCatalog}/items`, { code: 'QLBV', name: 'Quản lý bệnh viện' })).id;
-  w.noi = (await post(`/api/catalogs/${majorCatalog}/items`, { code: 'NOI', name: 'Nội khoa' })).id;
-  const majorField = await post(`/api/functions/${w.fn}/fields`, { label: 'Chuyên ngành', type: 'catalog', options: { catalogId: majorCatalog } });
+  const majorCatalog = await post('/api/lookup-catalogs', { name: 'Chuyên ngành' });
+  w.qlbv = (await post(`/api/lookups/${majorCatalog.code}`, { code: 'QLBV', name: 'Quản lý bệnh viện' })).id;
+  w.noi = (await post(`/api/lookups/${majorCatalog.code}`, { code: 'NOI', name: 'Nội khoa' })).id;
+  const majorField = await post(`/api/functions/${w.fn}/fields`, { label: 'Chuyên ngành', type: 'lookup', options: { lookupType: majorCatalog.code } });
   w.majorKey = majorField.key;
   w.majorFieldId = majorField.id;
   const src = await admin.agent.put('/api/planning/criteria-sources/PRO').send({
@@ -143,11 +143,11 @@ describe('CS3-B05 rà soát theo nhóm khoa/phòng', () => {
   });
 
   it('chuyên ngành bị ẩn hoặc xóa mềm vẫn khớp theo id', async () => {
-    await getDb().updateTable('function_catalog_items').set({ is_active: 0 }).where('id', '=', w.qlbv).execute();
+    await getDb().updateTable('lookup_items').set({ is_active: 0 }).where('id', '=', w.qlbv).execute();
     expect(codes((await review(w.pho, w.d1)).qualified.sameDepartment)).toEqual(['A']);
-    await getDb().updateTable('function_catalog_items').set({ is_active: 1, deleted_at: new Date().toISOString() }).where('id', '=', w.qlbv).execute();
+    await getDb().updateTable('lookup_items').set({ is_active: 1, deleted_at: new Date().toISOString() }).where('id', '=', w.qlbv).execute();
     expect(codes((await review(w.pho, w.d1)).qualified.sameDepartment)).toEqual(['A']);
-    await getDb().updateTable('function_catalog_items').set({ deleted_at: null }).where('id', '=', w.qlbv).execute();
+    await getDb().updateTable('lookup_items').set({ deleted_at: null }).where('id', '=', w.qlbv).execute();
   });
 
   it('nguồn chuyên ngành mất → PA có chuyên ngành NO_DATA "Chưa có danh mục Chuyên ngành"; nhóm không chọn chuyên ngành không bị ảnh hưởng', async () => {

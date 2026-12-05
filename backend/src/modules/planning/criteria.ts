@@ -64,13 +64,13 @@ async function checkedField(tx: Tx, functionId: number, fieldId: number, name: s
   return options;
 }
 
-/** Như `checkedField` nhưng nhận cả trường `catalog` (cũ) lẫn trường `lookup` trỏ danh mục thống nhất; trả nguồn mục. */
+/** Như `checkedField` nhưng nhận trường `lookup` (danh mục bất kỳ; kiểu `catalog` cũ bị từ chối); trả nguồn mục. */
 async function checkedSourceField(tx: Tx, functionId: number, fieldId: number, name: string): Promise<ItemSource> {
   const row = await tx.selectFrom('function_fields').select(['function_id', 'type', 'options', 'deleted_at']).where('id', '=', fieldId).executeTakeFirst() as Omit<FieldRow, 'id'> | undefined;
   if (!row || row.deleted_at) throw badRequest('Trường không tồn tại hoặc đã bị xóa', { [name]: 'Trường không tồn tại hoặc đã bị xóa' });
   if (row.function_id !== functionId) throw badRequest('Trường không thuộc chức năng đã chọn', { [name]: 'Trường phải thuộc chức năng đã chọn' });
-  const source = itemSourceOf(row.type, row.options);
-  if (!source) throw badRequest('Trường phải là trường danh mục riêng (catalog)', { [name]: 'Trường phải là trường danh mục riêng (catalog)' });
+  const source = row.type === 'catalog' ? null : itemSourceOf(row.type, row.options);
+  if (!source) throw badRequest('Trường phải là trường kiểu Danh mục (lookup)', { [name]: 'Trường phải là trường kiểu Danh mục (lookup)' });
   return source;
 }
 
