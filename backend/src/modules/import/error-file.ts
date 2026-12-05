@@ -18,8 +18,9 @@ const RED_BORDER: Partial<ExcelJS.Borders> = {
 };
 
 export interface ErrorFileInput {
-  target: 'employees' | 'function';
+  target: 'employees' | 'function' | 'catalog';
   functionCode?: string;
+  catalogCode?: string;
   columns: ImportColumn[];
   maxRows: number;
   rows: SheetRow[];
@@ -51,7 +52,7 @@ function groupByRow(errors: RowIssue[]): Map<number, string[]> {
 /** Tệp lỗi: biểu mẫu hiện hành + mọi dòng của tệp gốc (đúng số hàng) + cột "Lỗi" cuối. Tải lên lại được (cột "Lỗi" bị bỏ qua). */
 export async function buildErrorFile(input: ErrorFileInput): Promise<Buffer> {
   const { workbook, dataSheet } = buildTemplateWorkbook({
-    target: input.target, functionCode: input.functionCode, columns: input.columns, maxRows: input.maxRows,
+    target: input.target, functionCode: input.functionCode, catalogCode: input.catalogCode, columns: input.columns, maxRows: input.maxRows,
   });
   const errorColumn = input.columns.length + 1;
   dataSheet.getCell(1, errorColumn).value = ERRORS_COLUMN_LABEL;
@@ -73,7 +74,10 @@ export async function buildErrorFile(input: ErrorFileInput): Promise<Buffer> {
     if (commitError?.row === row.rowNumber) messages.push(`Lỗi khi ghi: ${commitError.message}`);
     const isError = messages.length > 0;
     if (!isError && input.rolledBack) messages.push('Chưa nhập — đã khôi phục');
-    else if (!isError && duplicates.has(row.rowNumber)) messages.push(input.duplicatePolicy === 'SKIP' ? 'Trùng — bỏ qua' : 'Trùng — vẫn nhập');
+    else if (!isError && duplicates.has(row.rowNumber)) {
+      const reason = input.result.duplicateReasons?.[String(row.rowNumber)];
+      messages.push(reason ? `Trùng — bỏ qua (${reason})` : input.duplicatePolicy === 'SKIP' ? 'Trùng — bỏ qua' : 'Trùng — vẫn nhập');
+    }
 
     const target = dataSheet.getRow(excelRow);
     input.columns.forEach((column, i) => {

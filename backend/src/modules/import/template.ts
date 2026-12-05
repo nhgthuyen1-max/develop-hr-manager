@@ -18,9 +18,11 @@ interface RangeValidations {
 }
 
 export interface TemplateSpec {
-  /** `employees` hoặc `function` (ghi vào `_meta`). */
-  target: 'employees' | 'function';
+  /** `employees`, `function` hoặc `catalog` (ghi vào `_meta`). */
+  target: 'employees' | 'function' | 'catalog';
   functionCode?: string;
+  /** Mã danh mục (chỉ khi `target = catalog`). */
+  catalogCode?: string;
   columns: ImportColumn[];
   /** Số dòng dữ liệu tối đa (để phủ data validation và định dạng). */
   maxRows: number;
@@ -36,6 +38,17 @@ const GENERAL_RULES = [
   'Tệp đính kèm và ảnh không nhập được qua Excel.',
   'Nếu có bất kỳ dòng nào lỗi thì không dòng nào được nhập; sửa lỗi rồi tải lại.',
   'Khi bạn xác nhận nhập, hệ thống sao lưu dữ liệu trước khi ghi và tạm khóa ghi với mọi người trong lúc nhập (thường vài giây đến vài chục giây).',
+];
+
+const CATALOG_RULES = [
+  'Chỉ nhận tệp Excel định dạng .xlsx. Tệp .xls hoặc .csv phải mở bằng Excel và chọn "Lưu thành → Excel Workbook (.xlsx)".',
+  'Không sửa hàng 1 (nhãn) và hàng 2 (mã kỹ thuật), không chèn hoặc xóa cột; dữ liệu bắt đầu từ hàng 3.',
+  'Mỗi dòng là một biểu ghi mới. Tối đa 10.000 dòng và 10 MB mỗi tệp. Dòng trống được bỏ qua.',
+  'Mã tối đa 50 ký tự, Tên tối đa 200 ký tự; cả hai đều bắt buộc.',
+  'Mã đã có trong danh mục (không phân biệt hoa/thường) hoặc lặp lại trong tệp thì dòng đó bị bỏ qua, không báo lỗi.',
+  'Các trường thông tin khác của biểu ghi để trống, nhập tay sau khi nhập xong.',
+  'Nếu có bất kỳ dòng nào lỗi thì không dòng nào được nhập; sửa lỗi rồi tải lại.',
+  'Khi bạn xác nhận nhập, hệ thống sao lưu dữ liệu trước khi ghi và tạm khóa ghi với mọi người trong lúc nhập.',
 ];
 
 const KIND_LABEL: Record<ImportColumn['kind'], string> = {
@@ -65,7 +78,7 @@ function constraintText(column: ImportColumn): string {
 
 function exampleText(column: ImportColumn): string {
   switch (column.kind) {
-    case 'text': return column.key === 'staffCode' ? 'CB001' : 'Văn bản';
+    case 'text': return column.key === 'staffCode' ? 'CB001' : column.key === 'code' ? 'A1' : column.key === 'name' ? 'Viên chức loại A1' : 'Văn bản';
     case 'number': return String(column.min !== undefined && column.min > 0 ? column.min : 100);
     case 'date': return '31/12/2020';
     case 'checkbox': return 'Có';
@@ -146,7 +159,7 @@ function addValidations(
   });
 }
 
-function addGuideSheet(workbook: ExcelJS.Workbook, dataSheet: ExcelJS.Worksheet, columns: ImportColumn[]): void {
+function addGuideSheet(workbook: ExcelJS.Workbook, dataSheet: ExcelJS.Worksheet, columns: ImportColumn[], rules: readonly string[] = GENERAL_RULES): void {
   const sheet = workbook.addWorksheet(GUIDE_SHEET_NAME);
   sheet.getColumn(1).width = 10;
   [2, 3, 4, 5, 6, 7].forEach((c, i) => {
@@ -154,10 +167,10 @@ function addGuideSheet(workbook: ExcelJS.Workbook, dataSheet: ExcelJS.Worksheet,
   });
   sheet.getCell(1, 1).value = 'Quy tắc chung';
   sheet.getCell(1, 1).font = { bold: true };
-  GENERAL_RULES.forEach((rule, i) => {
+  rules.forEach((rule, i) => {
     sheet.getCell(2 + i, 1).value = `${i + 1}. ${rule}`;
   });
-  const headerRow = GENERAL_RULES.length + 3;
+  const headerRow = rules.length + 3;
   ['Cột', 'Tên trường', 'Mã kỹ thuật', 'Kiểu', 'Bắt buộc', 'Ràng buộc', 'Ví dụ'].forEach((title, i) => {
     sheet.getCell(headerRow, i + 1).value = title;
   });
@@ -178,6 +191,7 @@ function addMetaSheet(workbook: ExcelJS.Workbook, spec: TemplateSpec, createdAt:
   const rows: [string, string][] = [
     ['target', spec.target],
     ['functionCode', spec.functionCode ?? ''],
+    ...(spec.target === 'catalog' ? [['catalogCode', spec.catalogCode ?? ''] as [string, string]] : []),
     ['definitionHash', definitionHash(spec.columns)],
     ['createdAt', createdAt.toISOString()],
   ];
@@ -191,6 +205,11 @@ function addMetaSheet(workbook: ExcelJS.Workbook, spec: TemplateSpec, createdAt:
 export function buildTemplateWorkbook(spec: TemplateSpec, now: Date = new Date()): { workbook: ExcelJS.Workbook; dataSheet: ExcelJS.Worksheet } {
   const workbook = createWorkbook();
   const dataSheet = addDataSheet(workbook, spec);
+  if (spec.target === 'catalog') {
+    addGuideSheet(workbook, dataSheet, spec.columns, CATALOG_RULES);
+    addMetaSheet(workbook, spec, now);
+    return { workbook, dataSheet };
+  }
   addGuideSheet(workbook, dataSheet, spec.columns);
   const positions = addCatalogSheet(workbook, spec.columns);
   addValidations(dataSheet, spec, positions);

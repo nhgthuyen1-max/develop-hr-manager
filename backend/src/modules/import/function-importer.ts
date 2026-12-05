@@ -7,6 +7,8 @@ import type { ImportCounts, ImportWriteContext } from '../../lib/import-safety';
 import { RowWriteError } from '../../lib/import-safety';
 import { listDefinitions } from '../functions/service';
 import type { FunctionDefinition } from '../functions/service';
+import { filterRelationErrors } from '../catalogs/values';
+import type { ValueField } from '../catalogs/values';
 import { validateRecordData } from '../records/dynamic-validator';
 import type { RecordData, ValidatorContext } from '../records/dynamic-validator';
 import { createRecordInTx, loadRecordContext } from '../records/service';
@@ -132,6 +134,9 @@ class FunctionHandler implements TargetHandler {
       this.definition.id, [...new Set([...staff.values()].filter((s) => !s.deleted).map((s) => s.id))], keys, checkboxKeys,
     );
     const detector = new DuplicateDetector(existing);
+    const filterFields: ValueField[] = context.fields
+      .filter((f) => !f.deleted && f.type === 'lookup')
+      .map((f) => ({ key: f.key, label: f.label, type: f.type, options: f.options as Record<string, unknown> }));
 
     const errors: RowIssue[] = [];
     const planned: PlannedRow[] = [];
@@ -169,7 +174,12 @@ class FunctionHandler implements TargetHandler {
         if (result.value !== null && result.value !== undefined) recordInput[column.key] = result.value;
       }
       const byKey = new Map(fieldColumns.map((c) => [c.key, c]));
-      for (const [key, message] of Object.entries(validateRecordData(context as ValidatorContext, recordInput).errors)) {
+      const fieldErrors = validateRecordData(context as ValidatorContext, recordInput).errors;
+      if (Object.keys(fieldErrors).length === 0 && filterFields.length > 0) {
+        // Lọc phụ thuộc (vd Bậc lương phải thuộc Xếp loại đã chọn) — chỉ kiểm khi các ô đã hợp lệ.
+        Object.assign(fieldErrors, await filterRelationErrors(getDb(), filterFields, recordInput, {}));
+      }
+      for (const [key, message] of Object.entries(fieldErrors)) {
         if (!failed.has(key)) addIssue(key, byKey.get(key)?.label ?? key, message);
       }
 

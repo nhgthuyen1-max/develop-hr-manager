@@ -8,27 +8,31 @@ import { PageParams, toPage } from '../../lib/pagination';
 import type { Logger } from 'pino';
 import { buildErrorFile } from './error-file';
 import { createEmployeeHandler } from './employee-importer';
+import { createCatalogHandler, requireCatalogImportMode } from './catalog-importer';
 import { createFunctionHandler, requireFunctionImportMode } from './function-importer';
 import type { ImportColumn } from './columns';
 import {
   createImportJob, findImportJob, ImportJob, readSessionResult, readSessionRows,
 } from './jobs';
 import type { ImportTestHooks, StoredResult, TargetHandler, ValidateInput, Validation } from './types';
-import { MB, normalizeLabel, readXlsxUpload, STAFF_CODE_KEY } from './xlsx-reader';
+import { CATALOG_IDENTITY, MB, normalizeLabel, readXlsxUpload, STAFF_CODE_KEY, STAFF_IDENTITY } from './xlsx-reader';
 import type { ParsedSheet, SheetColumn, UploadedXlsx } from './xlsx-reader';
 
-export type ApiTarget = 'employees' | 'function';
+export type ApiTarget = 'employees' | 'function' | 'catalog';
 export const MAX_CONCURRENT_VALIDATIONS = 2;
 /** Số lỗi trả trong response kiểm tra; toàn bộ (đến giới hạn lưu) nằm trong `result.json`. */
 const MAX_RESPONSE_ERRORS = 1000;
 const MAX_STORED_ERRORS = 20_000;
 
-export const toDbTarget = (target: ApiTarget): ImportTarget => (target === 'employees' ? 'EMPLOYEE' : 'FUNCTION_RECORD');
-export const toApiTarget = (target: ImportTarget): ApiTarget => (target === 'EMPLOYEE' ? 'employees' : 'function');
+const DB_TARGETS: Record<ApiTarget, ImportTarget> = { employees: 'EMPLOYEE', function: 'FUNCTION_RECORD', catalog: 'CATALOG' };
+const API_TARGETS: Record<ImportTarget, ApiTarget> = { EMPLOYEE: 'employees', FUNCTION_RECORD: 'function', CATALOG: 'catalog' };
+export const toDbTarget = (target: ApiTarget): ImportTarget => DB_TARGETS[target];
+export const toApiTarget = (target: ImportTarget): ApiTarget => API_TARGETS[target];
 
 export interface ImportParams {
   target: ApiTarget;
   functionId?: number;
+  catalogId?: number;
   mode: ImportMode;
   duplicatePolicy: 'SKIP' | 'ALLOW';
 }
@@ -49,12 +53,22 @@ export function assertModeAllowed(role: string, mode: ImportMode): void {
 
 /** Bộ xử lý theo đối tượng nhập; định nghĩa hiện hành được nạp mỗi lần gọi. */
 export async function loadHandler(params: ImportParams): Promise<TargetHandler> {
+  if (params.target === 'catalog') {
+    requireCatalogImportMode(params.mode, params.duplicatePolicy);
+    if (params.catalogId === undefined) throw badRequest('Thiếu catalogId', { catalogId: 'catalogId là bắt buộc khi nhập danh mục' });
+    return createCatalogHandler(params.catalogId);
+  }
   if (params.target === 'function') {
     requireFunctionImportMode(params.mode);
     if (params.functionId === undefined) throw badRequest('Thiếu functionId', { functionId: 'functionId là bắt buộc khi nhập chức năng' });
     return createFunctionHandler(params.functionId, params.duplicatePolicy);
   }
   return createEmployeeHandler(params.mode);
+}
+
+/** Nhập biểu ghi danh mục chỉ dành cho ADMIN. */
+export function assertTargetAllowed(role: string, target: ApiTarget | ImportTarget): void {
+  if ((target === 'catalog' || target === 'CATALOG') && role !== 'ADMIN') throw forbidden('Chỉ quản trị viên được nhập biểu ghi danh mục');
 }
 
 // ---------------------------------------------------------------- kiểm tra tệp
@@ -68,6 +82,9 @@ function checkMeta(meta: Record<string, string>, handler: TargetHandler): void {
   }
   if (handler.functionCode && meta.functionCode && meta.functionCode !== handler.functionCode) {
     throw new AppError(400, 'TEMPLATE_MISMATCH', 'Biểu mẫu không đúng đối tượng/chức năng đã chọn');
+  }
+  if (handler.catalogCode && meta.catalogCode && meta.catalogCode !== handler.catalogCode) {
+    throw new AppError(400, 'TEMPLATE_MISMATCH', 'Biểu mẫu không đúng danh mục đã chọn');
   }
 }
 
@@ -118,6 +135,7 @@ export async function validateUpload(request: ValidateRequest, deps: ImportDeps)
   const { actor, file, params } = request;
   const { config } = deps;
   assertModeAllowed(actor.role, params.mode);
+  assertTargetAllowed(actor.role, params.target);
   const handler = await loadHandler(params);
   if (activeValidations >= MAX_CONCURRENT_VALIDATIONS) {
     throw new AppError(429, 'IMPORT_BUSY', 'Hệ thống đang xử lý tệp khác, vui lòng thử lại');
@@ -125,7 +143,9 @@ export async function validateUpload(request: ValidateRequest, deps: ImportDeps)
   activeValidations += 1;
   try {
     await hooksOf(deps).duringValidate?.();
-    const sheet = await readXlsxUpload(file, { maxRows: config.importMaxRows, maxBytes: config.importMaxMb * MB });
+    const sheet = await readXlsxUpload(file, {
+      maxRows: config.importMaxRows, maxBytes: config.importMaxMb * MB, identity: params.target === 'catalog' ? CATALOG_IDENTITY : STAFF_IDENTITY,
+    });
     checkMeta(sheet.meta, handler);
     const aligned = alignColumns(sheet, handler.columns);
     handler.checkStructure(aligned.columns);
@@ -140,6 +160,7 @@ export async function validateUpload(request: ValidateRequest, deps: ImportDeps)
       errors: validation.errors.slice(0, MAX_STORED_ERRORS),
       errorsTruncated: validation.errors.length > MAX_STORED_ERRORS,
       duplicateRows: validation.duplicateRowNumbers,
+      duplicateReasons: validation.duplicateReasons,
       warnings,
       preview: validation.preview,
     };
@@ -148,6 +169,7 @@ export async function validateUpload(request: ValidateRequest, deps: ImportDeps)
       userId: actor.id,
       target: toDbTarget(params.target),
       functionId: params.functionId ?? null,
+      catalogId: params.catalogId ?? null,
       mode: params.mode,
       duplicatePolicy: params.duplicatePolicy,
       originalName: file.originalname,
@@ -217,6 +239,7 @@ async function loadHandlerForJob(job: ImportJob): Promise<TargetHandler> {
   return loadHandler({
     target: toApiTarget(job.target),
     functionId: job.function_id ?? undefined,
+    catalogId: job.catalog_id ?? undefined,
     mode: job.mode,
     duplicatePolicy: job.duplicate_policy,
   });
@@ -226,6 +249,7 @@ async function loadHandlerForJob(job: ImportJob): Promise<TargetHandler> {
 export async function commitImport(uuid: string, actor: ImportActor, deps: ImportDeps): Promise<ImportOutcome> {
   const job = await findImportJob(uuid);
   if (!job || job.user_id !== actor.id) throw notFound('Không tìm thấy phiên nhập');
+  assertTargetAllowed(actor.role, job.target);
   const hooks = hooksOf(deps);
   return runImportWithSafety(uuid, actor, createAdapter(deps.config, actor, hooks), {
     config: deps.config, logger: deps.logger, testHooks: hooks.safety,
@@ -259,6 +283,7 @@ const jobSummary = (job: ImportJob) => ({
   id: job.uuid,
   target: toApiTarget(job.target),
   functionId: job.function_id,
+  catalogId: job.catalog_id,
   mode: job.mode,
   duplicatePolicy: job.duplicate_policy,
   fileName: job.original_name,
@@ -317,7 +342,8 @@ export async function listImports(viewer: Viewer, filter: HistoryFilter, params:
   let query = getDb()
     .selectFrom('import_jobs as j')
     .innerJoin('users as u', 'u.id', 'j.user_id')
-    .leftJoin('functions as f', 'f.id', 'j.function_id');
+    .leftJoin('functions as f', 'f.id', 'j.function_id')
+    .leftJoin('lookup_catalogs as c', 'c.id', 'j.catalog_id');
   if (viewer.role !== 'ADMIN') query = query.where('j.user_id', '=', viewer.id);
   else if (filter.userId !== undefined) query = query.where('j.user_id', '=', filter.userId);
   if (filter.target) query = query.where('j.target', '=', toDbTarget(filter.target));
@@ -327,7 +353,7 @@ export async function listImports(viewer: Viewer, filter: HistoryFilter, params:
   const { total } = await query.select((eb) => eb.fn.countAll<number>().as('total')).executeTakeFirstOrThrow();
   const rows = await query
     .selectAll('j')
-    .select(['u.full_name as user_name', 'f.name as function_name'])
+    .select(['u.full_name as user_name', 'f.name as function_name', 'c.name as catalog_name'])
     .orderBy('j.created_at', 'desc')
     .orderBy('j.id', 'desc')
     .limit(params.pageSize)
@@ -337,6 +363,7 @@ export async function listImports(viewer: Viewer, filter: HistoryFilter, params:
     ...jobSummary(row),
     user: { id: row.user_id, fullName: row.user_name },
     functionName: row.function_name,
+    catalogName: row.catalog_name,
   }));
   return toPage(data, Number(total), params);
 }
@@ -357,6 +384,7 @@ export async function buildJobErrorFile(config: AppConfig, job: ImportJob): Prom
   return buildErrorFile({
     target: toApiTarget(job.target),
     functionCode: handler?.functionCode,
+    catalogCode: handler?.catalogCode,
     columns,
     maxRows: config.importMaxRows,
     rows: sheet.rows,
