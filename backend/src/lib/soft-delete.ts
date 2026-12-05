@@ -16,6 +16,11 @@ export interface SoftDeleteEntity {
   table: string;
   /** Đoạn đường dẫn của DELETE /api/<routePath>/:id; bỏ trống nếu đối tượng tự khai báo route riêng. */
   routePath?: string;
+  /**
+   * Biểu thức SELECT cố định trong mã (có bí danh `t` cho bảng chính) thêm vào truy vấn Thùng rác để `label` dùng được
+   * (vd tên danh mục cha), ví dụ `(SELECT name FROM lookup_catalogs WHERE id = t.catalog_id) AS catalog_name`.
+   */
+  trashSelect?: string;
   /** Nhãn hiển thị trong thùng rác. */
   label: (row: DbRow) => string;
   /** Chuỗi người dùng phải gõ lại ở bước 2. */
@@ -24,6 +29,11 @@ export interface SoftDeleteEntity {
   impact: (tx: Tx, row: DbRow) => Promise<string>;
   /** Kiểm tra đồng bộ ở bước 1 và khi xóa; ném lỗi 409 nếu đối tượng không được xóa (vd mục hệ thống). */
   guardDelete?: (row: DbRow) => void;
+  /**
+   * Kiểm tra bất đồng bộ "đang được dùng" (ném 409 kèm `details.usages`); chạy ở bước 1 (`POST /delete-requests`) và lại
+   * trong transaction xóa, nên bị chặn ngay từ bước 1.
+   */
+  assertDeletable?: (tx: Tx, row: DbRow) => Promise<void>;
   /** Chạy trong transaction xóa (kiểm tra ràng buộc → ném lỗi 409, hoặc xóa lan). */
   onDelete?: (tx: Tx, row: DbRow, actorId: number) => Promise<void>;
   /** Chạy trong transaction khôi phục; ném lỗi 409 nếu không khôi phục được. */
@@ -90,6 +100,7 @@ const nowIso = (): string => new Date().toISOString();
 /** Xóa mềm trong transaction của người gọi: onDelete → đặt deleted_at/by → audit DELETE. */
 export async function softDeleteRow(tx: Tx, def: SoftDeleteEntity, row: DbRow, actorId: number): Promise<void> {
   def.guardDelete?.(row);
+  await def.assertDeletable?.(tx, row);
   await def.onDelete?.(tx, row, actorId);
   await sql`UPDATE ${sql.table(def.table)} SET deleted_at = ${nowIso()}, deleted_by = ${actorId}
             WHERE id = ${row.id}`.execute(tx);

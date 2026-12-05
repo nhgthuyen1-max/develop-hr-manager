@@ -2,7 +2,7 @@ import { sql } from 'kysely';
 import { conflict } from '../../lib/errors';
 import { addChild, affected, newOutcome, purgeRecordsWhere } from '../../lib/purge-helpers';
 import { DbRow, PurgeOutcome, registerSoftDeleteEntity, Tx } from '../../lib/soft-delete';
-import { fieldAuditView } from './fields-service';
+import { fieldAuditView, siblingsUsing } from './fields-service';
 import { rebuildFieldIndex } from '../records/indexer';
 import { MAX_FIELDS_PER_FUNCTION, MAX_FILTERABLE_FIELDS } from './schemas';
 import { countRecordsByValue, formatCount } from './shared';
@@ -71,6 +71,12 @@ function registerFunction(): void {
   });
 }
 
+/** Trường đang là nguồn `filter`/`lookup_attr` của trường khác trong chức năng thì không xóa được (409 `FIELD_IN_USE`). */
+async function assertFieldNotReferenced(tx: Tx, row: DbRow): Promise<void> {
+  const users = await siblingsUsing(tx, row.function_id, row.key);
+  if (users.length > 0) throw conflict(`Trường đang được ${users.length} trường khác tham chiếu, không xóa được: ${users.join('; ')}`, { usages: users }, 'FIELD_IN_USE');
+}
+
 function registerField(): void {
   registerSoftDeleteEntity({
     entity: 'field',
@@ -82,6 +88,7 @@ function registerField(): void {
       const n = await countRecordsByValue(tx, row.function_id, row.key, 'present');
       return `Trường "${row.label}" có giá trị ở ${formatCount(n)} bản ghi (giá trị được giữ lại, không hiển thị)`;
     },
+    assertDeletable: assertFieldNotReferenced,
     onDelete: (tx, row) => assertNotCriteriaSource(tx, { functionId: row.function_id, fieldId: row.id }),
     purge: purgeField,
     canRestore: async (tx, row) => {

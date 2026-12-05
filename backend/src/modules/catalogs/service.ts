@@ -9,6 +9,7 @@ import type { DbRow, Tx } from '../../lib/soft-delete';
 import { untyped } from '../../lib/untyped-db';
 import { VERSION_CONFLICT } from '../employees/service';
 import { CATALOG_CODE_PATTERN, MAX_CATALOGS } from './schemas';
+import { capUsages, catalogUsageList, UsageEntry } from './usages';
 
 export interface CatalogFieldView {
   id: number;
@@ -112,6 +113,13 @@ export async function getCatalog(id: number): Promise<CatalogView & { fields: Ca
     SELECT * FROM lookup_catalog_fields WHERE catalog_id = ${id} AND deleted_at IS NULL ORDER BY sort_order, id`.execute(getDb());
   const fields = fieldRows.map(toCatalogFieldView);
   return { ...toView(rows[0]), fields };
+}
+
+/** Nơi dùng hiện tại của danh mục chưa xóa (cùng dữ liệu với lỗi 409 `CATALOG_IN_USE`, tối đa 20 dòng + `more`). */
+export async function getCatalogUsages(id: number): Promise<{ usages: UsageEntry[]; more: number }> {
+  const { rows } = await sql<DbRow>`SELECT * FROM lookup_catalogs WHERE id = ${id} AND deleted_at IS NULL`.execute(getDb());
+  if (rows.length === 0) throw notFound('Không tìm thấy danh mục hoặc đã bị xóa');
+  return getDb().transaction().execute(async (tx) => capUsages(await catalogUsageList(tx, rows[0], 'live')));
 }
 
 /** Danh mục chưa xóa theo mã (kể cả đang ẩn); 404 nếu không có. Thay cho `isLookupType` với danh mục động. */

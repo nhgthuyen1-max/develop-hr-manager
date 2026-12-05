@@ -76,7 +76,7 @@ async function validatedOptions(tx: Tx, functionId: number, selfKey: string, typ
 }
 
 /** Trường khác cùng chức năng đang lọc/đọc thông tin theo trường `key` (chặn đổi kiểu/đích). */
-async function siblingsUsing(tx: Tx, functionId: number, key: string): Promise<string[]> {
+export async function siblingsUsing(tx: Tx, functionId: number, key: string): Promise<string[]> {
   return (await liveFields(tx, functionId))
     .filter((f) => f.key !== key)
     .filter((f) => {

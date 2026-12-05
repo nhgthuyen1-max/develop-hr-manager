@@ -71,7 +71,7 @@ describe('QH-US1 mục hệ thống "Không"', () => {
 });
 
 describe('impact có số mục quy hoạch', () => {
-  it('chức vụ và khoa/phòng', async () => {
+  it('chức vụ đang có mục quy hoạch bị chặn xóa (P1); khoa/phòng vẫn có impact', async () => {
     const db = getDb();
     const unit = await db.insertInto('units').values({ code: 'RKU', name: 'Đơn vị' }).returning('id').executeTakeFirstOrThrow();
     const dept = await db.insertInto('departments').values({ unit_id: unit.id, code: 'RKD', name: 'Khoa' }).returning('id').executeTakeFirstOrThrow();
@@ -84,8 +84,9 @@ describe('impact có số mục quy hoạch', () => {
       employee_id: emp.id, slot: 1, position_id: positionId, department_id: dept.id, term_start_year: 2025, term_end_year: 2030,
     }).execute();
     const pos = await requestDelete('lookup', positionId);
-    expect(pos.status, pos.text).toBe(200);
-    expect(pos.body.impact).toContain('1 mục quy hoạch');
+    expect(pos.status, pos.text).toBe(409);
+    expect(pos.body.error.code).toBe('CATALOG_ITEM_IN_USE');
+    expect(pos.body.error.message).toContain('1 mục quy hoạch');
     const dep = await requestDelete('department', dept.id);
     expect(dep.status, dep.text).toBe(200);
     expect(dep.body.impact).toContain('1 mục quy hoạch');

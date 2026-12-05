@@ -15,7 +15,7 @@ import {
   updateCatalogSchema,
 } from './schemas';
 import { createCatalogField, reorderCatalogFields, updateCatalogField } from './fields-service';
-import { createCatalog, getCatalog, listCatalogs, updateCatalog } from './service';
+import { createCatalog, getCatalog, getCatalogUsages, listCatalogs, updateCatalog } from './service';
 
 /** `/api/lookup-catalogs`: đọc cho mọi người dùng đăng nhập, ghi chỉ ADMIN; DELETE đi qua khung xóa 2 bước (routePath). */
 export function createLookupCatalogsRouter(): Router {
@@ -39,6 +39,16 @@ export function createLookupCatalogsRouter(): Router {
     validateParams(catalogIdParamSchema),
     asyncHandler(async (req, res) => {
       res.json(await getCatalog(Number(req.params.id)));
+    }),
+  );
+
+  router.get(
+    '/:id/usages',
+    requireAuth(),
+    requireAdmin,
+    validateParams(catalogIdParamSchema),
+    asyncHandler(async (req, res) => {
+      res.json(await getCatalogUsages(Number(req.params.id)));
     }),
   );
 
@@ -88,8 +98,9 @@ export function createLookupCatalogsRouter(): Router {
   return router;
 }
 
-/** `/api/lookup-fields/:id`: sửa trường (ADMIN). Xóa trường đi qua khung xóa 2 bước (DM-B07). */
+/** `/api/lookup-fields/:id`: sửa trường (ADMIN). Xóa trường (DELETE) đi qua khung xóa 2 bước, entity `lookupField`. */
 export function createLookupFieldsRouter(): Router {
+  registerBuiltInEntities();
   const router = Router();
   router.patch(
     '/:id',

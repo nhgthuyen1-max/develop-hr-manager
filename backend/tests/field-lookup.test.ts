@@ -119,14 +119,14 @@ describe('tìm, lọc, thống kê, xuất, impact', () => {
     expect(values).toEqual(expect.arrayContaining(['Chức vụ', 'Trưởng khoa', 'Phó khoa']));
   });
 
-  it('impact xóa mục đếm bản ghi chức năng; bản ghi cũ vẫn giữ giá trị sau khi xóa mềm', async () => {
-    const step1 = await admin.agent.post('/api/delete-requests').send({ entity: 'lookup', id: pos.TK });
-    expect(step1.status).toBe(200);
-    expect(step1.body.impact).toContain('1 bản ghi chức năng');
+  it('mục đang được bản ghi chức năng dùng bị chặn xóa ở bước 1 (409, đếm theo chức năng); mục đã xóa từ trước, bản ghi vẫn giữ giá trị', async () => {
+    const blocked = await admin.agent.post('/api/delete-requests').send({ entity: 'lookup', id: pos.TK });
+    expect(blocked.status, blocked.text).toBe(409);
+    expect(blocked.body.error.code).toBe('CATALOG_ITEM_IN_USE');
+    expect(blocked.body.error.message).toMatch(/^Đang được dùng: 1 bản ghi .+\. Hãy ẩn thay vì xóa$/);
     const unused = await admin.agent.post('/api/delete-requests').send({ entity: 'lookup', id: pos.DD });
-    expect(unused.body.impact).toContain('0 bản ghi chức năng');
-    const del = await admin.agent.delete(`/api/lookups/POSITION/${pos.TK}`).send({ confirmToken: step1.body.token, confirmText: step1.body.confirmText });
-    expect(del.status, del.text).toBe(200);
+    expect(unused.status, unused.text).toBe(200);
+    await getDb().updateTable('lookup_items').set({ deleted_at: new Date().toISOString() }).where('id', '=', pos.TK).execute();
     const records = (await user.agent.get(`/api/employees/${emp.A}/records?functionId=${fnId}`)).body;
     expect(JSON.stringify(records)).toContain(`"chuc_vu":${pos.TK}`);
   });

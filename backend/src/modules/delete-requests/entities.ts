@@ -1,4 +1,4 @@
-import { registerLookupCatalogEntity } from '../catalogs/entity';
+import { registerLookupCatalogEntity, registerLookupFieldEntity } from '../catalogs/entity';
 import { registerFunctionEntities } from '../functions/entity';
 import { registerEmployeeEntity } from '../employees/entity';
 import { registerDepartmentEntity } from '../departments/entity';
@@ -18,6 +18,7 @@ export function registerBuiltInEntities(): void {
   registerLibraryEntity();
   registerLookupEntity();
   registerLookupCatalogEntity();
+  registerLookupFieldEntity();
   registerEmployeeEntity();
   registerFunctionEntities();
   registerRecordEntity();

@@ -1,5 +1,6 @@
 import { RawBuilder, sql } from 'kysely';
 import { jsonExtract } from '../../db/dialect';
+import { conflict } from '../../lib/errors';
 import { countOf } from '../../lib/purge-helpers';
 import type { DbRow, Tx } from '../../lib/soft-delete';
 import { LOOKUP_EMPLOYEE_FIELDS } from '../lookups/columns';
@@ -116,11 +117,11 @@ export async function itemUsages(
   tx: Tx, type: string, items: RawBuilder<unknown>, scope: UsageScope, exceptCatalogCode?: string,
 ): Promise<UsageCount[]> {
   const all = [
+    ...(await countLinkingItems(tx, type, items, scope, exceptCatalogCode)),
+    ...(await countRecords(tx, type, items, scope)),
     ...(await countEmployees(tx, type, items, scope)),
     ...(await countPlanning(tx, type, items, scope)),
     ...(await countStandards(tx, type, items)),
-    ...(await countRecords(tx, type, items, scope)),
-    ...(await countLinkingItems(tx, type, items, scope, exceptCatalogCode)),
     ...(await countRanks(tx, items)),
     ...(await countExcludedExperience(tx, items)),
   ];
@@ -163,4 +164,37 @@ export function describeRefUsage(u: CatalogRefUsage): string {
   if (u.kind === 'catalogField') return `Danh mục ${u.catalog} › ${u.field}`;
   if (u.kind === 'functionField') return `Chức năng ${u.function} › ${u.field}`;
   return `Nguồn tiêu chí ${u.criterion} (${u.function})`;
+}
+
+/** Một dòng nơi dùng của danh mục: trường/nguồn tiêu chí trỏ tới, hoặc số nơi dùng các biểu ghi của nó. */
+export type UsageEntry = CatalogRefUsage | UsageCount;
+
+/** Nơi dùng của danh mục `catalog`: trường/nguồn tiêu chí trỏ tới + nơi dùng các biểu ghi của danh mục (trừ tự tham chiếu). */
+export async function catalogUsageList(tx: Tx, catalog: DbRow, scope: UsageScope): Promise<UsageEntry[]> {
+  return [
+    ...(await catalogRefUsages(tx, catalog, scope)),
+    ...(await itemUsages(tx, catalog.code, itemsOfCatalog(catalog.code, scope), scope, catalog.code)),
+  ];
+}
+
+/** Tối đa 20 dòng kèm số dòng còn lại (`more`) cho `details.usages` của lỗi 409 và `GET /lookup-catalogs/:id/usages`. */
+export function capUsages(list: readonly UsageEntry[]): { usages: UsageEntry[]; more: number } {
+  return { usages: list.slice(0, MAX_USAGES_LISTED), more: Math.max(0, list.length - MAX_USAGES_LISTED) };
+}
+
+const isCount = (u: UsageEntry): u is UsageCount => 'count' in u;
+export const describeUsageList = (list: readonly UsageEntry[]): string => list.map((u) => (isCount(u) ? `${u.count} ${u.label}` : describeRefUsage(u))).join('; ');
+
+/** Chặn xóa mềm danh mục đang được dùng (409 `CATALOG_IN_USE`): gợi ý gỡ liên kết hoặc ẩn. */
+export async function assertCatalogDeletable(tx: Tx, row: DbRow): Promise<void> {
+  const usages = capUsages(await catalogUsageList(tx, row, 'live'));
+  if (usages.usages.length === 0) return;
+  throw conflict(`Danh mục đang được dùng: ${describeUsageList(usages.usages)}. Hãy gỡ liên kết hoặc ẩn danh mục thay vì xóa`, usages, 'CATALOG_IN_USE');
+}
+
+/** Chặn xóa mềm biểu ghi đang được dùng (409 `CATALOG_ITEM_IN_USE`): gợi ý ẩn. */
+export async function assertItemDeletable(tx: Tx, row: DbRow): Promise<void> {
+  const usages = await itemUsages(tx, row.type, singleItem(row.id), 'live');
+  if (usages.length === 0) return;
+  throw conflict(`Đang được dùng: ${describeUsageCounts(usages)}. Hãy ẩn thay vì xóa`, { usages: usages.slice(0, MAX_USAGES_LISTED), more: Math.max(0, usages.length - MAX_USAGES_LISTED) }, 'CATALOG_ITEM_IN_USE');
 }
