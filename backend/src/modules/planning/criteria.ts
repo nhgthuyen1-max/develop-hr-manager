@@ -4,6 +4,7 @@ import type { CriterionCode } from '../../db/schema';
 import { audit, AuditData } from '../../lib/audit';
 import { badRequest, conflict, notFound } from '../../lib/errors';
 import type { Tx } from '../../lib/soft-delete';
+import { itemSourceOf, loadLiveItems, type ItemSource } from './item-source';
 
 export const CATALOG_CRITERIA = ['PRO', 'POLITICAL'] as const;
 export const CRITERION_CODES: readonly CriterionCode[] = [...CATALOG_CRITERIA, 'EXPERIENCE'];
@@ -63,10 +64,19 @@ async function checkedField(tx: Tx, functionId: number, fieldId: number, name: s
   return options;
 }
 
-async function assertItemsInCatalog(tx: Tx, catalogId: number, itemIds: number[], name: string): Promise<void> {
+/** Như `checkedField` nhưng nhận cả trường `catalog` (cũ) lẫn trường `lookup` trỏ danh mục thống nhất; trả nguồn mục. */
+async function checkedSourceField(tx: Tx, functionId: number, fieldId: number, name: string): Promise<ItemSource> {
+  const row = await tx.selectFrom('function_fields').select(['function_id', 'type', 'options', 'deleted_at']).where('id', '=', fieldId).executeTakeFirst() as Omit<FieldRow, 'id'> | undefined;
+  if (!row || row.deleted_at) throw badRequest('Trường không tồn tại hoặc đã bị xóa', { [name]: 'Trường không tồn tại hoặc đã bị xóa' });
+  if (row.function_id !== functionId) throw badRequest('Trường không thuộc chức năng đã chọn', { [name]: 'Trường phải thuộc chức năng đã chọn' });
+  const source = itemSourceOf(row.type, row.options);
+  if (!source) throw badRequest('Trường phải là trường danh mục riêng (catalog)', { [name]: 'Trường phải là trường danh mục riêng (catalog)' });
+  return source;
+}
+
+async function assertItemsInCatalog(tx: Tx, source: ItemSource, itemIds: number[], name: string): Promise<void> {
   if (itemIds.length === 0) return;
-  const rows = await tx.selectFrom('function_catalog_items').select('id')
-    .where('catalog_id', '=', catalogId).where('deleted_at', 'is', null).where('id', 'in', itemIds).execute();
+  const rows = await loadLiveItems(tx, source, itemIds);
   if (rows.length !== new Set(itemIds).size) throw badRequest('Có mục không thuộc danh mục của trường', { [name]: 'Mục phải thuộc danh mục của trường đã chọn' });
 }
 
@@ -111,11 +121,11 @@ async function replaceRanks(tx: Tx, criterion: CriterionCode, ranks: { catalogIt
 export async function setCatalogSource(actorId: number, criterion: CriterionCode, input: z.infer<typeof catalogSourceSchema>): Promise<CriterionSourceDto> {
   return getDb().transaction().execute(async (tx) => {
     await liveFunction(tx, input.functionId);
-    const options = await checkedField(tx, input.functionId, input.fieldId, 'fieldId', 'catalog', 'trường danh mục riêng (catalog)');
+    const source = await checkedSourceField(tx, input.functionId, input.fieldId, 'fieldId');
     const ranks = input.ranks;
     const itemIds = ranks.map((r) => r.catalogItemId);
     if (new Set(itemIds).size !== itemIds.length) throw badRequest('Một mục chỉ được xếp bậc một lần', { ranks: 'Mục bị trùng trong danh sách bậc' });
-    await assertItemsInCatalog(tx, options.catalogId as number, itemIds, 'ranks');
+    await assertItemsInCatalog(tx, source, itemIds, 'ranks');
     const before = await saveSource(tx, actorId, criterion, { functionId: input.functionId, fieldId: input.fieldId, fieldMap: null });
     await replaceRanks(tx, criterion, ranks);
     const after = await loadSource(tx, criterion);
@@ -136,8 +146,8 @@ export async function setExperienceSource(actorId: number, input: z.infer<typeof
     const excluded = [...new Set(map.excludedTypeItemIds)];
     if (typeFieldId === null && excluded.length > 0) throw badRequest('Cần chọn trường Loại để loại trừ', { 'fieldMap.typeFieldId': 'Chọn trường Loại khi có loại bị loại' });
     if (typeFieldId !== null) {
-      const options = await checkedField(tx, functionId, typeFieldId, 'fieldMap.typeFieldId', 'catalog', 'trường danh mục riêng (catalog)');
-      await assertItemsInCatalog(tx, options.catalogId as number, excluded, 'fieldMap.excludedTypeItemIds');
+      const source = await checkedSourceField(tx, functionId, typeFieldId, 'fieldMap.typeFieldId');
+      await assertItemsInCatalog(tx, source, excluded, 'fieldMap.excludedTypeItemIds');
     }
     const fieldMap: ExperienceFieldMap = { fromFieldId: map.fromFieldId, toFieldId: map.toFieldId, positionFieldId: map.positionFieldId, typeFieldId, excludedTypeItemIds: excluded };
     const before = await saveSource(tx, actorId, 'EXPERIENCE', { functionId, fieldId: null, fieldMap: JSON.stringify(fieldMap) });

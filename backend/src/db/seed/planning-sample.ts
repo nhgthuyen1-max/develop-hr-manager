@@ -1,6 +1,7 @@
 import { getDb, getSqlite } from '../connection';
 import { listDefinitions } from '../../modules/functions/service';
 import type { FunctionDefinition } from '../../modules/functions/service';
+import { LOOKUP_TYPES } from '../../modules/lookups/types';
 import type { CatalogItemInfo, FieldDef, LookupItemInfo, RecordData } from '../../modules/records/dynamic-validator';
 import { buildFilterRows, buildRecordSearchText } from '../../modules/records/indexer';
 import { createRng, Rng } from './rng';
@@ -40,9 +41,19 @@ interface Target {
 const pad = (n: number): string => String(n).padStart(2, '0');
 const dateOf = (year: number, month: number): string => `${year}-${pad(month)}-01`;
 
-function buildTarget(definition: FunctionDefinition): Target {
+/** Mục danh mục riêng của chức năng (ngoài 15 loại hệ thống) theo loại, từ danh mục thống nhất. */
+type FunctionLookupItems = Map<string, { id: number; code: string; name: string }[]>;
+
+function buildTarget(definition: FunctionDefinition, lookupItems: FunctionLookupItems): Target {
   const items = new Map<number, CatalogItemInfo>();
   const itemByCode = new Map<string, number>();
+  for (const field of definition.fields) {
+    if (field.type !== 'lookup') continue;
+    for (const item of lookupItems.get(field.options.lookupType as string) ?? []) {
+      items.set(item.id, { catalogId: 0, name: item.name, usable: true });
+      itemByCode.set(item.code, item.id);
+    }
+  }
   for (const catalog of definition.catalogs) {
     for (const item of catalog.items.filter((i) => i.isActive && !i.deleted)) {
       items.set(item.id, { catalogId: catalog.id, name: item.name, usable: true });
@@ -55,11 +66,20 @@ function buildTarget(definition: FunctionDefinition): Target {
   return { definition, fields, items, itemByCode };
 }
 
+async function loadFunctionLookupItems(): Promise<FunctionLookupItems> {
+  const rows = await getDb().selectFrom('lookup_items').select(['id', 'type', 'code', 'name']).where('deleted_at', 'is', null).where('is_active', '=', 1)
+    .where('type', 'not in', LOOKUP_TYPES.map((t) => t.type)).orderBy('id').execute();
+  const byType: FunctionLookupItems = new Map();
+  for (const row of rows) byType.set(row.type, [...(byType.get(row.type) ?? []), row]);
+  return byType;
+}
+
 async function loadTargets(): Promise<Map<string, Target>> {
+  const lookupItems = await loadFunctionLookupItems();
   const wanted = new Set([WORK_HISTORY_CODE, PRO_CODE, POLITICAL_CODE, CERT_CODE]);
   const targets = new Map<string, Target>();
   for (const definition of await listDefinitions({ includeInactive: false })) {
-    if (wanted.has(definition.code)) targets.set(definition.code, buildTarget(definition));
+    if (wanted.has(definition.code)) targets.set(definition.code, buildTarget(definition, lookupItems));
   }
   for (const code of wanted) if (!targets.has(code)) throw new Error(`Thiếu chức năng mặc định ${code}; hãy chạy seed cơ bản trước.`);
   return targets;
@@ -268,7 +288,8 @@ export async function seedPlanningSample(options: PlanningSampleOptions): Promis
   const ranked = positions.filter((p) => p.rank !== null).sort((a, b) => (a.rank as number) - (b.rank as number));
   if (ranked.length === 0) throw new Error('Chưa có chức vụ nào có cấp bậc; hãy chạy seed cơ bản trước.');
   const unranked = positions.filter((p) => p.rank === null);
-  const lookupRows = await getDb().selectFrom('lookup_items').select(['id', 'type', 'name']).where('deleted_at', 'is', null).where('type', 'in', ['POSITION', 'PROFESSIONAL_TITLE']).execute();
+  const lookupRows = await getDb().selectFrom('lookup_items').select(['id', 'type', 'name']).where('deleted_at', 'is', null)
+    .where((eb) => eb.or([eb('type', 'in', ['POSITION', 'PROFESSIONAL_TITLE']), eb('type', 'not in', LOOKUP_TYPES.map((t) => t.type))])).execute();
   const lookups = new Map<number, LookupItemInfo>(lookupRows.map((r) => [r.id, { type: r.type, name: r.name, usable: true }]));
   const titleIds = lookupRows.filter((r) => r.type === 'PROFESSIONAL_TITLE').map((r) => r.id);
   const departmentIds = (await getDb().selectFrom('departments').select('id').where('deleted_at', 'is', null).execute()).map((d) => d.id);

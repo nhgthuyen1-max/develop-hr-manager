@@ -62,7 +62,7 @@ export async function seedLookups(): Promise<number> {
 }
 
 async function createFunction(spec: FunctionSpec, sortOrder: number): Promise<void> {
-  await getDb().transaction().execute((tx) => insertFunctionSpec(tx, spec, sortOrder));
+  await getDb().transaction().execute((tx) => insertFunctionSpec(tx, spec, sortOrder, 'UNIFIED'));
 }
 
 /** Thêm chức năng mặc định còn thiếu (theo mã hoặc tên, kể cả đã xóa); chức năng đã có giữ nguyên mọi chỉnh sửa của ADMIN. */
@@ -92,6 +92,6 @@ export async function seedBase(): Promise<BaseSeedResult> {
   const adminPassword = await seedAdmin();
   const lookupsAdded = await seedLookups();
   const functionsAdded = await seedFunctions();
-  await getDb().transaction().execute((tx) => applyPlanningDefaults(tx));
+  await getDb().transaction().execute((tx) => applyPlanningDefaults(tx, 'UNIFIED'));
   return { adminPassword, lookupsAdded, functionsAdded };
 }

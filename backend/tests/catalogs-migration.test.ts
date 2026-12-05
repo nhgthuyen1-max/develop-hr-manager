@@ -78,7 +78,7 @@ const snapshot = () => ({
   fields: rows('SELECT id, function_id, key, label, type, filterable, options, deleted_at FROM function_fields ORDER BY id'),
   filters: rows('SELECT * FROM record_filter_values ORDER BY id'),
   jobs: rows('SELECT id, uuid, user_id, target, function_id, status, original_name FROM import_jobs ORDER BY id'),
-  audit: rows('SELECT id, import_job_id FROM audit_logs ORDER BY id'),
+  audit: rows("SELECT id, import_job_id FROM audit_logs WHERE entity <> 'dataConversion' ORDER BY id"),
 });
 
 describe('DM-B01 migration 009_dynamic_catalogs', () => {

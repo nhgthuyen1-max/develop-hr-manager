@@ -1,4 +1,5 @@
 import { Kysely, Migration, sql } from 'kysely';
+import { runCatalogUnify } from '../../conversions/catalog-unify';
 import { normalize } from '../../lib/normalize';
 import { LOOKUP_EMPLOYEE_FIELDS } from '../../modules/lookups/columns';
 import { LOOKUP_TYPES } from '../../modules/lookups/types';
@@ -129,6 +130,62 @@ const STATEMENTS: string[] = [
   `CREATE INDEX ix_import_jobs_user_created ON import_jobs(user_id, created_at)`,
   `CREATE INDEX ix_import_jobs_created ON import_jobs(created_at)`,
   `CREATE INDEX ix_import_jobs_status ON import_jobs(status)`,
+
+  // 5 bảng quy hoạch lưu id mục danh mục riêng của chức năng: dựng lại; dữ liệu chép lại (đổi id qua catalog_item_map) trong
+  // `runCatalogUnify`. Cột id mục KHÔNG còn FK tới function_catalog_items; chưa đặt FK tới lookup_items vì giao diện/API cũ
+  // (kiểu `catalog`, đến DM-B06) vẫn ghi id mục danh mục riêng vào các cột này — DM-B06/B07 đặt FK → lookup_items.
+  // Xóa theo thứ tự con → cha (FK ghép pro_majors → pro_options).
+  `CREATE TABLE criteria_item_ranks_old AS SELECT * FROM criteria_item_ranks`,
+  `CREATE TABLE position_standard_groups_old AS SELECT * FROM position_standard_groups`,
+  `CREATE TABLE position_standard_pro_options_old AS SELECT * FROM position_standard_pro_options`,
+  `CREATE TABLE position_standard_pro_majors_old AS SELECT * FROM position_standard_pro_majors`,
+  `CREATE TABLE position_standard_certs_old AS SELECT * FROM position_standard_certs`,
+  `DROP TABLE position_standard_certs`,
+  `DROP TABLE position_standard_pro_majors`,
+  `DROP TABLE position_standard_pro_options`,
+  `DROP TABLE position_standard_groups`,
+  `DROP TABLE criteria_item_ranks`,
+  `CREATE TABLE criteria_item_ranks (
+    criterion TEXT NOT NULL CHECK (criterion IN ('PRO','POLITICAL','MGMT_CERT')),
+    catalog_item_id INTEGER NOT NULL,
+    rank_value INTEGER NOT NULL CHECK (rank_value BETWEEN 1 AND 20),
+    PRIMARY KEY (criterion, catalog_item_id)
+  )`,
+  `CREATE TABLE position_standard_groups (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    position_id INTEGER NOT NULL REFERENCES lookup_items(id),
+    is_default INTEGER NOT NULL DEFAULT 0 CHECK (is_default IN (0,1)),
+    name TEXT NOT NULL,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    min_political_item_id INTEGER,
+    require_lower_experience INTEGER NOT NULL DEFAULT 0 CHECK (require_lower_experience IN (0,1)),
+    min_lower_years REAL NOT NULL DEFAULT 0 CHECK (min_lower_years >= 0),
+    note TEXT,
+    version INTEGER NOT NULL DEFAULT 1,
+    updated_at TEXT NOT NULL DEFAULT (${NOW}),
+    updated_by INTEGER REFERENCES users(id),
+    UNIQUE (position_id, name)
+  )`,
+  `CREATE UNIQUE INDEX ux_standard_groups_default ON position_standard_groups(position_id) WHERE is_default = 1`,
+  `CREATE TABLE position_standard_pro_options (
+    group_id INTEGER NOT NULL REFERENCES position_standard_groups(id),
+    slot INTEGER NOT NULL CHECK (slot IN (1,2)),
+    min_item_id INTEGER NOT NULL,
+    PRIMARY KEY (group_id, slot)
+  )`,
+  `CREATE TABLE position_standard_pro_majors (
+    group_id INTEGER NOT NULL,
+    slot INTEGER NOT NULL,
+    catalog_item_id INTEGER NOT NULL,
+    PRIMARY KEY (group_id, slot, catalog_item_id),
+    FOREIGN KEY (group_id, slot) REFERENCES position_standard_pro_options(group_id, slot)
+  )`,
+  `CREATE TABLE position_standard_certs (
+    group_id INTEGER NOT NULL REFERENCES position_standard_groups(id),
+    cert_group TEXT NOT NULL CHECK (cert_group IN ('ANY','ALL')),
+    catalog_item_id INTEGER NOT NULL,
+    PRIMARY KEY (group_id, cert_group, catalog_item_id)
+  )`,
 ];
 
 /** Chèn 15 danh mục hệ thống (id biểu ghi `lookup_items` không đổi) và danh mục CUSTOM cho loại lạ đang có biểu ghi. */
@@ -155,6 +212,16 @@ async function buildItemSearchText(tx: Kysely<unknown>): Promise<void> {
   }
 }
 
+/** Chuyển đổi dữ liệu cũ; lỗi → ném lại kèm hướng dẫn (migration ROLLBACK, CSDL y nguyên). */
+async function convertCatalogs(tx: Kysely<unknown>): Promise<void> {
+  try {
+    await runCatalogUnify(tx as Kysely<any>); // eslint-disable-line @typescript-eslint/no-explicit-any
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : String(err);
+    throw new Error(`Chuyển đổi danh mục (CATALOG_UNIFY_V1) thất bại: ${reason}. Migration đã ROLLBACK, CSDL giữ nguyên; nếu cần hãy khôi phục bản sao lưu "premigrate" bằng restore.cmd.`, { cause: err });
+  }
+}
+
 export const migration009DynamicCatalogs: Migration = {
   async up(db: Kysely<unknown>) {
     await db.transaction().execute(async (tx) => {
@@ -162,6 +229,7 @@ export const migration009DynamicCatalogs: Migration = {
       for (const statement of STATEMENTS) await sql.raw(statement).execute(tx);
       await seedSystemCatalogs(tx);
       await buildItemSearchText(tx);
+      await convertCatalogs(tx);
     });
   },
 };

@@ -286,8 +286,10 @@ describe('QH-B05 chuyển đổi Quá trình công tác', () => {
     const admin = await ctx.loginAs('ADMIN');
     const res = await admin.agent.get('/api/planning/conversions');
     expect(res.status).toBe(200);
-    expect(res.body.data).toHaveLength(1);
-    expect(res.body.data[0]).toMatchObject({ name: 'QTCT_CHUC_VU_V1', status: 'DONE', details: { total: 1, matched: 1 } });
+    // Có thêm CATALOG_UNIFY_V1 (migration 009, cài mới → NOT_NEEDED).
+    expect(res.body.data.map((c: { name: string }) => c.name).sort()).toEqual(['CATALOG_UNIFY_V1', 'QTCT_CHUC_VU_V1']);
+    expect(res.body.data.find((c: { name: string }) => c.name === 'QTCT_CHUC_VU_V1')).toMatchObject({ status: 'DONE', details: { total: 1, matched: 1 } });
+    expect(res.body.data.find((c: { name: string }) => c.name === 'CATALOG_UNIFY_V1')).toMatchObject({ status: 'NOT_NEEDED' });
     expect((await (await ctx.loginAs('USER')).agent.get('/api/planning/conversions')).status).toBe(403);
     expect((await ctx.anonymous().get('/api/planning/conversions')).status).toBe(401);
   });
