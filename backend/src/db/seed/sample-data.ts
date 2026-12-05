@@ -136,6 +136,8 @@ async function loadFunctionPlans(lookupIds: Map<string, number[]>): Promise<Func
   const functionLookups = await loadFunctionLookups();
   for (const definition of await listDefinitions({ includeInactive: false, legacyCatalogs: true })) {
     if (definition.fields.some((f) => f.type === 'file' && f.required)) continue;
+    // Trường chỉ đọc/lọc phụ thuộc cần giá trị nhất quán giữa các ô; dữ liệu ngẫu nhiên sẽ vi phạm.
+    if (definition.fields.some((f) => f.type === 'lookup_attr')) continue;
     const items = new Map<number, CatalogItemInfo>();
     const itemIdsByCatalog = new Map<number, number[]>();
     for (const catalog of definition.catalogs) {
