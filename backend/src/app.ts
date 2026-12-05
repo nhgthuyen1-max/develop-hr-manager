@@ -16,6 +16,7 @@ import { createAuditRouter } from './modules/audit/routes';
 import { createDeleteRequestsRouter, createDeleteRouter } from './modules/delete-requests/routes';
 import { createTrashRouter } from './modules/trash/routes';
 import { createAppointmentRouter } from './modules/appointment/routes';
+import { createLookupCatalogsRouter } from './modules/catalogs/routes';
 import { createAuthRouter } from './modules/auth/routes';
 import { createDepartmentsRouter } from './modules/departments/routes';
 import { createEmployeesRouter } from './modules/employees/routes';
@@ -74,6 +75,7 @@ export function createApp({ config, logger, importTestHooks }: AppDeps): Express
   api.use('/users', createUsersRouter());
   api.use('/units', createUnitsRouter());
   api.use('/departments', createDepartmentsRouter());
+  api.use('/lookup-catalogs', createLookupCatalogsRouter());
   api.use('/lookups', createLookupsRouter());
   api.use('/employees/:id/records', createRecordsRouter());
   api.use('/employees/:id/planning-entries', createEmployeePlanningRouter());
