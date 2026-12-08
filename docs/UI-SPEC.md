@@ -1854,3 +1854,1161 @@ Props: `label`, `options[{value, label, group?, disabled?, hint?}]`, `value[]`, 
 | Hộp xóa | "Xóa nhóm '<tên>'?" / "N khoa/phòng sẽ dùng tiêu chuẩn nhóm 'Các khoa/phòng còn lại'." |
 | Rà soát | "Nhóm tiêu chuẩn: <tên>" · "tối thiểu Thạc sĩ (chuyên ngành: …) hoặc tối thiểu CKII (chuyên ngành: …)" · "Lưu ý: <warning>" |
 | Lỗi 400/409 | Theo các bảng 18.2 và 18.3 (dùng nguyên văn) |
+
+---
+
+## 19. Làm mới giao diện (v2) — 2026-12-08
+
+> Người lập: ui-ux-designer. Phần này được viết sẵn dưới dạng **mục 19 của `docs/UI-SPEC.md`** (nối thẳng vào cuối UI-SPEC.md được; nếu tách tệp thì `docs/UI-SPEC-v2.md` là bản gốc). Mockup tĩnh ở `docs/mockups/` (mở trực tiếp bằng trình duyệt, không cần mạng).
+> Đầu vào: mã `frontend/src` hiện tại (đã đọc: `tailwind.config.ts`, `index.css`, `components/layout/*`, `components/ui/*`, `pages/*`, `router.tsx`), `docs/UI-SPEC.md` mục 1–18, `docs/FRONTEND-NOTES.md`, `frontend/e2e/*`.
+> Phạm vi: **chỉ thay diện mạo và bố cục**. Không đổi chức năng, API, route, quyền, luồng nghiệp vụ, thông điệp lỗi của backend. Mục 1–18 vẫn là nguồn sự thật cho hành vi; mục 19 **thay thế** mục 3 (design token), 4.2 (khung layout), 9 (responsive), và phần *hình thức* của mục 6 khi hai bên mâu thuẫn. Ngoài ra không có gì bị hủy.
+> Quy ước: **(P0)** bắt buộc trong đợt này; **(P1)** nên có; **(P2)** tùy chọn/để sau.
+
+---
+
+### 19.1 Khảo sát giao diện hiện tại
+
+**Điểm mạnh cần giữ:** token đã tập trung ở `tailwind.config.ts`; component dùng chung nhất quán (`Button`, `Input/FieldShell`, `Table`, `Modal`, `Tabs`, `Toast`, `EmptyState/ErrorState/Skeleton`); a11y tốt (skip link, focus về `h1`, `aria-*`, bẫy focus); mọi trạng thái rỗng/lỗi/đang tải đã có; mọi bộ lọc nằm trên URL; mã nhân sự luôn dạng "Mã — Họ tên".
+
+**Điểm yếu thị giác / UX (căn cứ vào mã):**
+
+| # | Vấn đề | Bằng chứng trong mã | Hệ quả |
+|---|--------|--------------------|--------|
+| 1 | Giao diện "bản nháp kỹ thuật": nền xám phẳng, thẻ viền mảnh, không có phân cấp thị giác giữa vùng chính/phụ | `bg-canvas` + `border-line` ở mọi thẻ; `shadow-sm` đồng loạt | Trông giống công cụ nội bộ, khó quét mắt |
+| 2 | Sidebar tối `#111827` kiểu mặc định, không có logo/nhận diện; mục chọn chỉ có vạch trái 4px | `Sidebar.tsx` (`border-l-4`, chữ "HR Manager" trơn) | Thiếu chuyên nghiệp; 15 mục xếp thẳng không thu gọn được |
+| 3 | Thanh trên chỉ có 1 ô nhập nhỏ + tên người dùng; không có breadcrumb, không có chỗ cho ngữ cảnh | `AppLayout.tsx` header | Người dùng không biết "đang ở đâu" ở trang sâu (`/admin/functions/:id`, `/employees/:id/edit`) |
+| 4 | Tiêu đề trang chỉ là `h1` + gạch chân; không có mô tả, không có breadcrumb; nút hành động chưa có thứ bậc | `PageHeader.tsx` | Trang nào cũng giống nhau, nút "Thêm" lẫn với "Nhập"/"Xuất" |
+| 5 | Bộ lọc danh sách nhân sự là 1 khối dày 8+ ô luôn mở, đẩy bảng xuống dưới màn hình 1366×768 | `List.tsx` (`grid … xl:grid-cols-4` + 3 hàng) | Bảng chỉ thấy ~3 hàng trên laptop; khó dùng |
+| 6 | Bảng "phẳng": tiêu đề nền xám nhạt, không phân biệt hàng, cột thao tác chỉ là chữ "Sửa", cột đầu không dính | `Table.tsx` (`h-10`, `bg-canvas`), ghi chú F03/F04 "chưa dính trái" | Khó đối chiếu khi cuộn ngang, thao tác kém nổi bật |
+| 7 | Chip trạng thái/cấp bậc/chuỗi cũ viết rời ở nhiều nơi với màu khác nhau | `List.tsx` `StatusChip`, `View.tsx` (lặp lại), `RankBadge`, `TermChip`, `position-standards/StatusChip`, `Sidebar` `PendingBadge` | Không thống nhất; khó đổi màu toàn cục |
+| 8 | Hồ sơ nhân sự: ảnh + tab + `dl` dài, không có "thẻ tóm tắt" (chức vụ, đơn vị, liên hệ, tuổi) | `View.tsx` (`PhotoUpload` cạnh `Tabs`) | Phải đọc cả trang mới biết đó là ai |
+| 9 | Form hồ sơ rất dài, 2 tab "Thông tin 1/2", không có mục lục nhóm | `employeeForm.ts`, `Edit.tsx` | Dễ lạc, khó biết mình đã nhập đến đâu |
+| 10 | Đăng nhập: thẻ trắng nhỏ giữa nền xám, chỉ chữ "HR Manager" | `AuthCard.tsx` | Ấn tượng đầu tiên yếu |
+| 11 | Toast, hộp thoại, trạng thái rỗng dùng icon xám 48px đơn điệu | `EmptyState.tsx`, `Toast.tsx`, `Modal.tsx` | Thiếu hướng dẫn hành động rõ ràng; toast không có thanh thời gian |
+| 12 | Thống kê chỉ là các bảng số + thanh CSS; không có KPI nổi bật | `StatsPage.tsx`, `StatCard.tsx` | Không có "cái nhìn đầu tiên" (dashboard) |
+| 13 | Tương phản biên: `line-strong #9CA3AF` làm viền input chỉ đạt ≈ **2,5:1** (< 3:1 của WCAG 1.4.11, mâu thuẫn mục 3.1 cũ); `ink-500` trên `canvas` ≈ 4,4:1 (< 4,5) | `tailwind.config.ts`; `.text-ink-500` dùng cho hint trên nền canvas | Lỗi a11y thực; cần sửa trong UI-R01 |
+| 14 | Dưới 1280px là ngăn kéo; không có chế độ thu gọn icon; không có chế độ chọn mật độ bảng | Ghi chú F02/F03 | Laptop 1366×768 và cửa sổ không tối đa bị chật |
+| 15 | Bo góc 4px + font 14px + viền mảnh ở mọi nơi → cảm giác "cứng", mật độ không đều (form thưa, bảng dày) | token mục 3.3 | Thiếu nhịp điệu khoảng cách |
+
+---
+
+### 19.2 Mẫu tham khảo rút ra
+
+Ghi chú nguồn: các trang web chính thức của BambooHR/Base chặn hoặc chỉ là trang giới thiệu (không thấy giao diện sản phẩm) nên **không** trích được bố cục từ WebFetch; phần dưới là **mẫu bố cục/tương tác phổ biến, công khai** (ảnh chụp, tài liệu hướng dẫn, kiến thức chung về BambooHR, Workday, Base HRM, MISA AMIS, 1Office và các HRIS khác). Chỉ lấy *mẫu*, không lấy logo, bảng màu đặc trưng, tên module, biểu tượng riêng, minh họa.
+
+| Khu vực | Mẫu phổ biến | Áp dụng cho dự án (khác gì bản gốc) |
+|---------|--------------|-------------------------------------|
+| Sidebar | Cột trái cố định, nhóm theo phân hệ, icon + chữ, mục chọn tô nền nhạt + chữ màu nhấn, thu gọn còn icon | Sidebar **sáng** 256px/72px, 3 nhóm đúng tên phân hệ, mục chọn nền `primary-50` (không dùng vạch trái dày) |
+| Thanh trên | Ô tìm toàn cục chiếm giữa/trái, avatar + menu người dùng bên phải, breadcrumb dưới/trên tiêu đề | Ô "Mở theo Mã CBVC" dạng ô tìm có gợi ý phím `/`; breadcrumb nằm trong `PageHeader`; **không** thêm chuông/trợ giúp vì không có chức năng đó |
+| Dashboard | Hàng thẻ KPI → biểu đồ (cột/thanh/donut) → lối tắt tác vụ | Chỉ dùng dữ liệu `GET /api/stats/summary` + badge chuẩn hóa đã có (mục 19.6.5); biểu đồ tự vẽ CSS/SVG |
+| Bảng dữ liệu | Thanh công cụ trên bảng (tìm, lọc nhanh, chip lọc đang bật, sắp xếp), hàng cao thoáng, avatar + 2 dòng, cột thao tác ở phải, phân trang dưới | Giữ mọi lọc hiện có; thu thành **lọc nhanh + "Bộ lọc nâng cao" gập**; chuyển chip lọc lên ngay dưới thanh công cụ |
+| Hồ sơ nhân sự | Thẻ tóm tắt đầu trang (ảnh lớn, tên, chức danh, trạng thái, liên hệ nhanh) + tab + thẻ thông tin theo nhóm hai cột | `ProfileHeader` mới, tab giữ nguyên tên/đếm số, `InfoPanel` thành các thẻ nhóm |
+| Form | Chia nhóm bằng thẻ có tiêu đề, mục lục dính bên trái, thanh lưu dính đáy | `FormSection` + `SectionNav`; thanh lưu dính đáy đã có (giữ) |
+| Bộ lọc | Chip lọc có nút bỏ, "Xóa tất cả", lưu trên URL | Giữ chip hiện có, thêm đếm "Bộ lọc (n)" |
+| Trạng thái | Rỗng có minh họa nhẹ + 1 hành động; lỗi có "Thử lại"; skeleton đúng hình dạng nội dung | Nâng cấp `EmptyState`/`ErrorState`/`Skeleton` (19.7.6) |
+| Thông báo | Toast góc, có icon, tự đóng, có hành động; banner hệ thống đầu trang | Giữ cơ chế, đổi hình thức; banner cổng ghi sát đầu `<main>` |
+
+---
+
+### 19.3 Nguyên tắc thiết kế v2
+
+1. **Giữ tên, đổi giá trị:** mọi token Tailwind hiện có (`primary-600`, `ink-900`, `canvas`, `surface`, `danger-700`, `rounded`, `shadow-sm`…) **giữ nguyên tên**, chỉ đổi giá trị; nhờ vậy ~80% giao diện đổi diện mạo chỉ bằng UI-R01 mà không sửa từng trang.
+2. **Sáng, thoáng, dễ quét:** nền `canvas` xám xanh rất nhạt, thẻ trắng có viền mảnh + bóng nhẹ, khoảng cách theo nhịp 4/8; tiêu đề trang 22px, thân 14px.
+3. **Một hành động chính trong mỗi vùng** (giữ mục 1.5): nút primary là duy nhất; nút phụ là outline; thao tác trong hàng là nút icon có tooltip + nhãn trợ năng.
+4. **Mật độ cho người quen Excel:** màn 1366×768 phải thấy ≥ 8 hàng bảng danh sách nhân sự ngay lần đầu (không cuộn); có chuyển "Thoáng/Gọn" cho bảng (P1).
+5. **Màu truyền nghĩa nhưng không một mình:** trạng thái luôn có chữ hoặc icon (giữ mục 3.1).
+6. **Chức năng bất biến:** mọi nhãn, role, tên truy cập mà e2e/RTL đang dựa vào được liệt kê ở 19.12 — không đổi.
+7. **Offline tuyệt đối:** không font/CDN/ảnh ngoài; icon `lucide-react` đã có; minh họa là SVG/CSS tự vẽ nhỏ.
+8. **Sáng là mặc định; tối là tùy chọn** (19.9).
+9. **Đồng nhất trước, mới đẹp sau:** mọi chip/avatar/thẻ phải đi qua component dùng chung (19.7), cấm tự viết `rounded-full bg-… text-…` rời trong trang.
+
+---
+
+### 19.4 Design token (thay mục 3)
+
+#### 19.4.1 Màu
+
+Bản màu mới có tông **chàm (indigo) + xám xanh (slate)**, khác các sản phẩm tham khảo (xanh lá của BambooHR, xanh dương/cam của Workday, xanh lá/xanh dương của Base/MISA). Mọi tỉ lệ tương phản là **ước tính theo công thức WCAG** trên nền ghi bên cạnh.
+
+| Token (Tailwind) | Hex | Dùng cho | Tương phản |
+|------------------|-----|----------|------------|
+| `primary-50` | `#EEF2FF` | nền mục chọn, chip thông tin, hàng hover/chọn | — |
+| `primary-100` | `#E0E7FF` | nền avatar chữ, viền nhạt chip | — |
+| `primary-200` | `#C7D2FE` | viền chip/khung nhấn (không là chữ) | — |
+| `primary-600` | `#4F46E5` | nút chính, icon nhấn, thanh tiến trình, tab gạch chân | trắng trên nó ≈ **6,3:1**; nó trên trắng ≈ 6,3:1 |
+| `primary-700` | `#4338CA` | hover nút chính, **chữ liên kết**, chữ trên `primary-50`, focus ring | trắng ≈ 7,9:1; trên `primary-50` ≈ 7,1:1 |
+| `primary-800` | `#3730A3` | active/pressed | trắng ≈ 10:1 |
+| `ink-900` | `#0F172A` | chữ chính, tiêu đề | trên trắng ≈ 17,8:1 |
+| `ink-700` | `#334155` | chữ thân phụ, chữ menu | ≈ 10,4:1 |
+| `ink-600` | `#475569` | nhãn trường, đầu cột, chữ phụ trên **mọi nền** (kể cả `canvas`) | ≈ 7,6:1 (≈ 7,0 trên canvas) |
+| `ink-500` | `#64748B` | hint, placeholder, chú thích (**chỉ trên `surface` trắng**, cỡ ≥ 12px) | ≈ 4,8:1; **cấm** dùng trên `canvas`/`surface-muted` (≈ 4,4) → dùng `ink-600` |
+| `ink-400` | `#94A3B8` | icon trang trí/disabled (không là chữ) | — |
+| `surface` | `#FFFFFF` | thẻ, bảng, modal, sidebar | — |
+| `surface-muted` | `#F8FAFC` | đầu bảng, ô chỉ đọc, vùng phụ trong thẻ | `ink-600` trên nó ≈ 7,3:1 |
+| `canvas` | `#F4F6FA` | nền trang | `ink-900` ≈ 16,3:1 |
+| `line` | `#E2E8F0` | viền thẻ/bảng, đường kẻ (trang trí) | — |
+| `line-strong` | `#8391A7` | **viền input, checkbox, radio, switch tắt** (sửa lỗi ≈ 2,5:1 cũ) | trên trắng ≈ **3,2:1** (≥ 3 theo 1.4.11) |
+| `danger-50` / `-200` / `-700` | `#FEF2F2` / `#FECACA` / `#B91C1C` | nền lỗi / viền lỗi / chữ-nút xóa | 700 trên trắng ≈ 6,5; trên 50 ≈ 6,0 |
+| `success-50` / `-200` / `-700` | `#F0FDF4` / `#BBF7D0` / `#15803D` | thành công, "Đang làm việc" | 700 trên trắng ≈ 5,0; trên 50 ≈ 4,7 |
+| `warn-50` / `-200` / `-500` / `-800` | `#FFFBEB` / `#FDE68A` / `#F59E0B` / `#92400E` | cảnh báo, banner nhập dữ liệu (500 chỉ làm viền/icon) | 800 trên 50 ≈ 7,0 |
+| `neutral-chip` (bg) | `#EEF2F6` | chip trung tính "Đã nghỉ việc", "Đã ẩn" | `ink-600` trên nó ≈ 6,7 |
+| `sidebar` (DEFAULT) | `#FFFFFF` | nền sidebar | — |
+| `sidebar-hover` | `#F1F5F9` | hover mục menu | `ink-700` ≈ 9,5 |
+| `sidebar-active` | `#EEF2FF` | mục đang chọn (chữ `primary-700` đậm 600) | ≈ 7,1 |
+| `sidebar-text` / `sidebar-muted` | `#334155` / `#64748B` | chữ menu / tiêu đề nhóm (12px, in hoa sẵn trong DOM) | 10,4 / 4,8 |
+
+Quy tắc dùng màu:
+- **Nút chính** nền `primary-600`, chữ trắng; hover `primary-700`; disabled giữ màu, `opacity-50`.
+- **Liên kết trong nội dung** `primary-700`, gạch chân khi hover/focus (không phụ thuộc màu: trong đoạn văn luôn gạch chân).
+- **Focus ring (mọi phần tử tương tác):** `outline 2px solid #4338CA; offset 2px` trên nền sáng (≥ 5,8:1 so với `canvas`); trên nền `primary-600` dùng viền trắng 2px + ring `primary-800`.
+- **Avatar chữ cái** (hồ sơ không có ảnh): 6 cặp nền/chữ chọn theo `id % 6` để cùng người luôn cùng màu: `#E0E7FF/#3730A3`, `#DCFCE7/#166534`, `#FEF3C7/#92400E`, `#FCE7F3/#9D174D`, `#E0F2FE/#075985`, `#F3E8FF/#6B21A8` (tất cả chữ/nền ≥ 7:1).
+- **Biểu đồ:** chuỗi màu `#4F46E5`, `#0891B2`(không dùng làm chữ), `#D97706`, `#DB2777`, `#059669`, `#7C3AED`, `#64748B`; luôn kèm nhãn chữ + số trong bảng/legend (không chỉ màu).
+- **Triển khai:** khai báo màu bằng **biến CSS dạng kênh RGB** trong `index.css` (`:root{ --c-primary-600: 79 70 229; … }`) và trong Tailwind `primary: { 600: 'rgb(var(--c-primary-600) / <alpha-value>)' }`; để dành cho chế độ tối (19.9) mà không phải sửa lớp ở trang. Các lớp có alpha (`bg-black/40`, `bg-white/10`) vẫn dùng bình thường.
+
+#### 19.4.2 Chữ
+
+- Font: giữ ngăn xếp hệ thống `"Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif` (đã hỗ trợ tiếng Việt đầy đủ, 0 KB). Mã/số: `ui-monospace, "Cascadia Mono", Consolas, monospace`. *Tùy chọn P2:* nhúng `Inter` hoặc `Be Vietnam Pro` bằng `@fontsource` (woff2, ~60–80 KB/độ đậm, chỉ 400/500/600, subset `vietnamese`+`latin`) — xem điểm mở Q3.
+- Thang cỡ (px / line-height): `xs 12/16`, `sm 13/18`, `base 14/20`, `md 15/22`, `lg 16/24`, `xl 18/26` (tiêu đề thẻ), `2xl 22/28` (tiêu đề trang), `3xl 28/34` (số KPI). Độ đậm: 400 thân, 500 nhãn/menu, 600 tiêu đề/đầu cột/nút. Không dùng 700 trừ số KPI.
+- Nhãn trường 13px/500 `ink-600`; giá trị trong hồ sơ 14px `ink-900`; đầu cột bảng 12px/600 `ink-600` (**không** in hoa vì dấu tiếng Việt khó đọc; chỉ tiêu đề nhóm sidebar là chữ in hoa viết sẵn trong DOM).
+- Số: `tabular-nums`; số KPI `3xl` 600; tiền/năm theo mục 1.7.
+- Độ dài dòng văn bản ≤ 75 ký tự; mô tả trang (`description`) 14px `ink-600`.
+
+#### 19.4.3 Khoảng cách, kích thước, bo góc, bóng, z-index
+
+- **Nhịp 4px.** Padding trang: 24px (≥ 1280), 16px (640–1279), 12px (< 640). Padding thẻ 20px (16px khi < 640). Khoảng giữa thẻ 16px; giữa nhóm lớn 24px. Khoảng nhãn–ô nhập 6px; giữa hai trường: 16px (cột) / 20px (dòng).
+- **Chiều cao điều khiển:** nút/ô nhập/select `md` = **36px** (giữ), `sm` = 28px → 32px (tăng cho dễ bấm), `lg` = 44px (chỉ đăng nhập, mobile). Hàng bảng: **Gọn 40px**, **Thoáng 52px** (mặc định Thoáng cho danh sách nhân sự, Gọn cho bảng quản trị/nhật ký).
+- **Khung:** sidebar 256px (thu gọn 72px); thanh trên 56px; nội dung `max-w-[1440px]` căn giữa (bảng nhân sự cho phép full-width).
+- **Bo góc** (đổi trong `theme.extend.borderRadius` để các lớp có sẵn tự đổi): `DEFAULT 6px` (nút, input, chip vuông), `md 8px` (thẻ, bảng, popover), `lg 12px` (modal, drawer, thẻ lớn), `xl 16px` (thẻ đăng nhập), `full` (avatar, chip trạng thái, badge).
+- **Bóng** (đổi `boxShadow`): `sm` = `0 1px 2px rgb(15 23 42 / .06)` (thẻ); `DEFAULT` = `0 1px 3px rgb(15 23 42 / .08), 0 1px 2px rgb(15 23 42 / .04)` (thẻ nổi); `md` = `0 8px 24px rgb(15 23 42 / .12)` (popover, menu); `lg` = `0 20px 48px rgb(15 23 42 / .20)` (modal). Bảng không thêm bóng ngoài bóng của thẻ bọc.
+- **Z-index:** giữ `sidebar 20 / topbar 30 / banner 40 / popover 50 / modal 60 / toast 70`; thêm `drawer 55`.
+
+#### 19.4.4 Icon
+
+- Bộ **`lucide-react`** (đã cài, offline). `strokeWidth` 1,75 mặc định; kích thước 16px (trong nút/chip), 18px (menu), 20px (tiêu đề thẻ), 24px (tiêu đề trạng thái), 40–48px (minh họa rỗng/lỗi).
+- Icon trang trí `aria-hidden="true"`; nút chỉ có icon bắt buộc `aria-label` + `title`.
+- Bản đồ icon menu (giữ các icon đang dùng, đổi nếu nêu): Tổng quan `LayoutDashboard` *(mới, P1, 19.6.5)*; Danh sách nhân sự `Users`; Nhập nhân sự từ Excel `FileSpreadsheet`; Thống kê `ChartColumn`; Thêm chức vụ quy hoạch `ListChecks`; Tiêu chuẩn chức vụ `Scale`; Rà soát tiêu chuẩn `ClipboardCheck`; Chuẩn hóa chức vụ cũ `Wrench`; Chức năng `LayoutList`; Danh mục `BookOpen`; Nguồn dữ liệu tiêu chí `Database`; Thư viện tệp `FolderOpen`; Tài khoản `UserCog`; Nhật ký `History`; Thùng rác `Trash2`; Hệ thống `Server`.
+
+#### 19.4.5 Chuyển động
+
+Giữ mục 3.4: ≤ 150 ms, chỉ đổi màu/độ mờ/dịch chuyển ≤ 8px; `prefers-reduced-motion` tắt hết (kể cả shimmer/xoay). Skeleton dùng `animate-pulse` (tắt khi reduced-motion → khối xám tĩnh).
+
+---
+
+### 19.5 Khung ứng dụng (thay mục 4.2)
+
+```
+┌──────────────────────────────────────────────────────────────────────────────────────┐
+│ [Banner cổng ghi — chỉ khi writeGate ≠ OPEN, sát đầu vùng nội dung] (z 40)            │
+├──────────────┬───────────────────────────────────────────────────────────────────────┤
+│ ▣ HR Manager │ ≡  [🔍 Mở theo Mã CBVC… (/)           ]                 (AV) Họ tên ▾  │ 56px
+│              ├───────────────────────────────────────────────────────────────────────┤
+│ QUẢN LÝ THÔNG│ Nhân sự › Danh sách                            ← breadcrumb           │
+│ TIN NHÂN SỰ  │ Danh sách nhân sự                      [Nhập Excel] [Xuất] [+ Thêm]  │ h1 22px + hành động
+│  ▸ Danh sách │ Mô tả ngắn (tùy chọn)                                                │
+│    Nhập Excel│ ───────────────────────────────────────────────────────────────────── │
+│    Thống kê  │ ┌ thẻ / bảng ───────────────────────────────────────────────────┐   │
+│ QUY HOẠCH –  │ │                                                                │   │
+│ TIÊU CHUẨN   │ │                                                                │   │
+│    ...       │ └────────────────────────────────────────────────────────────────┘   │
+│ QUẢN TRỊ     │                                                                       │
+│ PHẦN MỀM     │                                                                       │
+│    ...       │                                                                       │
+│ v1.x.x   ‹‹  │                                                                       │
+└──────────────┴───────────────────────────────────────────────────────────────────────┘
+```
+
+#### 19.5.1 Sidebar (`components/layout/Sidebar.tsx`)
+
+- **Nền sáng** (`bg-sidebar` = trắng), viền phải `line`; cố định, cuộn trong `nav` khi dài. Rộng 256px; **thu gọn 72px** chỉ icon (nút "‹‹ Thu gọn" cuối sidebar + nút ≡ ở thanh trên); trạng thái nhớ trong `localStorage` khóa `hr.sidebar` (`expanded|collapsed`). Mặc định: ≥ 1280 mở rộng; 1024–1279 thu gọn; < 1024 ngăn kéo (như hiện tại, `xl:` → `lg:` đổi điểm gãy; xem 19.8).
+- **Khối thương hiệu** (cao 56px, trùng thanh trên): ô vuông bo 8px nền `primary-600` chứa chữ "HR" trắng 600 (hoặc SVG người đơn giản, tự vẽ) + chữ "HR Manager" 16px/600 `ink-900`; khi thu gọn chỉ còn ô vuông. Không dùng logo/biểu tượng của sản phẩm khác.
+- **3 phân hệ**, tiêu đề giữ **nguyên văn trong DOM**: `QUẢN LÝ THÔNG TIN NHÂN SỰ`, `QUY HOẠCH – TIÊU CHUẨN CHỨC VỤ`, `QUẢN TRỊ PHẦN MỀM` (chỉ ADMIN; e2e đang tìm đúng chuỗi này). Mỗi tiêu đề `h2` 12px/600 `sidebar-muted`, `tracking-wide`, mỗi nhóm cách nhau 16px + vạch `line` (giữ cấu trúc `<section aria-labelledby>` hiện có).
+  - Nhóm 1: Tổng quan *(P1, chỉ khi duyệt dashboard)*, Danh sách nhân sự, Nhập nhân sự từ Excel, Thống kê.
+  - Nhóm 2: Thêm chức vụ quy hoạch, Tiêu chuẩn chức vụ *(ADMIN)*, Rà soát tiêu chuẩn, Chuẩn hóa chức vụ cũ *(chỉ khi còn chuỗi chờ; kèm badge số)*.
+  - Nhóm 3 *(ADMIN)*: Chức năng, Danh mục, Nguồn dữ liệu tiêu chí, Thư viện tệp, Tài khoản, Nhật ký, Thùng rác, Hệ thống.
+  - Tên mục, thứ tự, route, điều kiện hiển thị: **giữ nguyên** (không đổi nhãn: e2e dùng `Danh sách nhân sự`, `Tài khoản`, `Nguồn dữ liệu tiêu chí`, `Thư viện tệp`).
+- **Mục menu:** cao 36px, bo `rounded-md`, padding ngang 12px, icon 18px + chữ 14px/500 `sidebar-text`; hover `sidebar-hover`; **đang chọn** nền `sidebar-active`, chữ + icon `primary-700` đậm 600, `aria-current="page"` (NavLink có sẵn). Bỏ `border-l-4`. Badge số (chuỗi chờ chuẩn hóa) là `Badge tone="warn"` (19.7.3), vẫn giữ `aria-label` hiện có.
+- **Thu gọn:** mục chỉ còn icon, chữ `sr-only` (giữ tên truy cập), `title` + tooltip hiện khi hover/focus; tiêu đề nhóm thay bằng vạch kẻ; badge thành chấm số nhỏ góc icon (vẫn có `aria-label`).
+- **Nhóm gập (P1):** mỗi tiêu đề nhóm là nút `aria-expanded` gập/mở bằng mũi tên; trạng thái lưu `localStorage` `hr.nav.<nhóm>`; nhóm chứa route hiện tại **không** cho gập. Nhóm "Quản trị" mặc định mở với ADMIN (nhớ lựa chọn sau đó).
+- **Chân sidebar:** "Phiên bản x.y.z" (đã có từ `/api/health`), 12px `sidebar-muted`.
+- Điều hướng bàn phím: Tab đi tuần tự các mục; phím mũi tên không bắt buộc (là danh sách liên kết, không phải `menu`).
+
+#### 19.5.2 Thanh trên (`AppLayout.tsx`, `StaffCodeBox.tsx`, `UserMenu.tsx`)
+
+- Cao 56px, nền `surface`, viền dưới `line`, dính đầu cột nội dung (`z-topbar`).
+- **Trái:** nút icon `PanelLeft` (thu gọn/mở rộng ≥ 1024; ≥ 1024 đổi `aria-label` "Thu gọn menu"/"Mở rộng menu"; < 1024 giữ `aria-label="Mở menu"` + `aria-expanded` hiện có) → rồi **`StaffCodeBox`** dạng ô tìm: icon `Search` bên trái, ô 288px (thu 40px nút khi < 640), bo `rounded-md`, nền `surface-muted`, viền `line-strong`, `kbd` "/" ở phải (ẩn khi đang gõ). **Giữ nguyên** `role="search"`, `aria-label="Mở hồ sơ theo Mã CBVC"`, `maxLength 20`, tự IN HOA, Enter → `/employees/code/<mã>`, phím tắt `/`, placeholder "VD: CB001". Nhãn thấy được "Mở theo Mã CBVC:" bỏ đi (ô đã tự giải thích); thay bằng `placeholder="Mở hồ sơ theo Mã CBVC — VD: CB001"` (ghi chú: `aria-label` giữ nguyên để e2e `getByRole('textbox',{name:'Mở hồ sơ theo Mã CBVC'})` vẫn đúng).
+- **Phải:** `UserMenu`: avatar tròn 32px (chữ cái đầu họ tên, màu theo `id % 6` hoặc `primary-100/700`) + họ tên (ẩn < 1280) + `Badge` vai trò ("Quản trị viên" / "Cán bộ", ẩn < 1024) + mũi tên. Menu `shadow-md rounded-md` rộng 224px: đầu menu hiển thị họ tên + tên đăng nhập + vai trò (chữ, không bấm được); rồi "Đổi mật khẩu", vạch, "Đăng xuất". Mở/đóng bằng bàn phím như hiện tại (Esc, bấm ngoài, `aria-haspopup="menu"`). Không thêm mục mới.
+- Không thêm chuông/ô tìm toàn hệ thống/trợ giúp (không có chức năng).
+
+#### 19.5.3 Breadcrumb + `PageHeader`
+
+- Component mới `Breadcrumb` (`components/layout/Breadcrumb.tsx`): `<nav aria-label="Đường dẫn"><ol>`; mục cuối `aria-current="page"` không là liên kết; dấu phân cách `ChevronRight` 14px `ink-400` (`aria-hidden`); 13px `ink-600`, hover gạch chân; trên < 640px chỉ hiện "‹ <mục cha>" (một liên kết quay lại).
+- `PageHeader` giữ chữ ký cũ `({ title, actions })` và thêm tùy chọn `breadcrumb?: {label, to?}[]`, `description?: ReactNode`, `meta?: ReactNode` (chip/trạng thái cạnh tiêu đề). Hành vi giữ nguyên: `usePageTitle(title)`, `h1 tabIndex=-1` nhận focus khi đổi route. Bố cục: breadcrumb (dòng 1) → hàng [h1 + meta] ↔ [actions] → description; **bỏ** `border-b` dưới tiêu đề, thay bằng khoảng cách 24px. Trên < 640px actions xuống dòng, nút primary rộng 100%.
+- **Bảng breadcrumb theo route** (đặt trong từng trang qua prop, không cần cấu hình tập trung): 
+
+| Route | Breadcrumb |
+|-------|-----------|
+| `/employees` | Nhân sự › Danh sách |
+| `/employees/new` | Nhân sự › Danh sách › Thêm nhân sự |
+| `/employees/:id` | Nhân sự › Danh sách › `Mã — Họ tên` |
+| `/employees/:id/edit` | Nhân sự › Danh sách › `Mã — Họ tên` › Chỉnh sửa |
+| `/import`, `/import/history` | Nhân sự › Nhập từ Excel [› Lịch sử nhập] |
+| `/stats` | Nhân sự › Thống kê |
+| `/planning`, `/planning/pending`, `/appointment/review`, `/admin/position-standards`, `/admin/criteria-sources` | Quy hoạch – Tiêu chuẩn › `<tên trang>` |
+| `/admin/*`, `/library` | Quản trị › `<tên trang>` [› `<tên chức năng>`] |
+
+  Mục đầu (tên phân hệ) là **chữ không bấm được** (không có trang tổng quan); các mục giữa là liên kết. `View.tsx` hiện có liên kết "← Danh sách" riêng → thay bằng breadcrumb (không e2e nào dựa vào nó).
+
+#### 19.5.4 Vùng nội dung & banner
+
+- `main` nền `canvas`; padding theo 19.4.3; `max-w-[1440px]`. Banner `SystemStatusBanner` giữ vị trí đầu `<main>` nhưng làm **dính** (`sticky top-0 z-banner`) khi cuộn, bo `rounded-md`, nền theo tông (vàng/đỏ như mục 5.4), icon bên trái, nút "Sao chép" bên phải (ADMIN, lỗi khôi phục). Giữ nguyên chữ và `role`.
+- Skip link giữ nguyên ("Bỏ qua tới nội dung chính"), kiểu hiện khi focus: nút nổi `primary-600` chữ trắng.
+
+---
+
+### 19.6 Mẫu trang
+
+#### 19.6.1 Trang danh sách / bảng dữ liệu (mẫu cho `/employees` và các bảng quản trị)
+
+```
+ Nhân sự › Danh sách
+ Danh sách nhân sự                              [Nhập từ Excel]  [↓ Xuất Excel]  [+ Thêm nhân sự]
+ ┌─ Thẻ bảng ───────────────────────────────────────────────────────────────────────────────┐
+ │ [🔍 Họ tên, Mã CBVC, điện thoại, CCCD…        ] [Đơn vị ▾] [Khoa/phòng ▾] [Trạng thái ▾]  │
+ │ [☰ Bộ lọc nâng cao (2)]  [Lọc theo chức năng]            Sắp xếp: [Họ tên A→Z ▾]          │ ← thanh công cụ
+ │ Đang lọc: (Đơn vị: Khoa Nội ✕) (CCHN: khám bệnh ✕)   Xóa bộ lọc                           │ ← chip lọc
+ ├──────────────────────────────────────────────────────────────────────────────────────────┤
+ │ 1.250 nhân sự                                              Mật độ: (Thoáng) (Gọn)         │
+ │ Họ tên / Mã CBVC ▲ │ Giới tính │ Ngày sinh │ Đơn vị / Khoa-phòng │ Chức vụ │ Trạng thái │ ⋯ │ ← đầu cột dính
+ │ (AV) Nguyễn Thị Ánh│ Nữ        │ 02/05/1988│ Bệnh viện A         │ Trưởng… │ ● Đang làm │ ✎ │
+ │      CB001         │           │ 36 tuổi   │ Khoa Nội            │         │            │   │
+ │ …                                                                                         │
+ ├──────────────────────────────────────────────────────────────────────────────────────────┤
+ │ Hiển thị 1–50 / 1.250        ‹ Trước  1 2 3 … 25  Sau ›              Mỗi trang [50 ▾]     │
+ └──────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+Quy tắc:
+1. **Một thẻ bọc** (`rounded-md border bg-surface shadow-sm`) chứa: thanh công cụ → chip lọc → bảng → phân trang. Phân trang nằm **trong** thẻ (cạnh dưới, nền `surface-muted`).
+2. **Thanh công cụ = lọc nhanh + lọc nâng cao:** hàng 1: ô tìm (rộng ≥ 320px, icon kính lúp, giữ `type="search"` + nhãn "Tìm kiếm" cho `getByRole('searchbox',{name:'Tìm kiếm'})`) + 3 lọc nhanh dùng nhiều nhất (Đơn vị, Khoa/phòng, Trạng thái). Hàng 2: nút **"Bộ lọc nâng cao (n)"** (mở panel gập ngay dưới thanh, không phải popover: gồm Loại nhân viên, Chức vụ, Chức danh nghề nghiệp, Giới tính, Tuổi từ/đến, "Tìm cả trong dữ liệu chức năng"), nút **"Lọc theo chức năng"** (giữ nguyên tên + hành vi: e2e bấm nút này), `Select` Sắp xếp. `n` = số điều kiện đang bật trong panel (không đếm ô tìm). Panel tự mở khi URL đã có điều kiện trong panel. Tất cả giữ nguyên key URL, debounce 300ms, xóa `page` khi đổi lọc (FRONTEND-NOTES F04).
+3. **Chip lọc đang bật:** hiện **mọi** điều kiện (cả lọc nhanh + nâng cao + chức năng) dạng chip `primary-50`/`primary-700` có nút `✕` (`aria-label="Bỏ điều kiện …"` như hiện nay) + nút ghost "Xóa bộ lọc". Chip không thay thế ô lọc, chỉ phản ánh.
+4. **Bảng:** đầu cột `surface-muted` 12px/600 `ink-600`, dính (`sticky top-0`), nút sắp xếp có icon `ArrowUp/ArrowDown` (không còn ▲▼ ký tự), `aria-sort` giữ; **cột 1 dính trái** khi cuộn ngang (`sticky left-0`, nền tương ứng, bóng phải nhẹ khi có cuộn). Hàng: `hover:bg-primary-50/60`, chọn `bg-primary-50`; hàng bấm được giữ `tabIndex=0`, Enter mở; đường kẻ `line`. Không zebra.
+5. **Ô tổ hợp (2 dòng):** "Họ tên / Mã CBVC": avatar 32px + họ tên 14px/500 + Mã CBVC `font-mono` 12px `ink-600` ngay dưới (**e2e cần `link` tên chứa Mã** → giữ liên kết "Sửa hồ sơ <Mã>" `aria-label` như hiện tại, hoặc biến tên thành `<Link aria-label>` chứa Mã; xem 19.12). Ngày sinh + tuổi 2 dòng; Đơn vị + Khoa/phòng 2 dòng.
+6. **Cột thao tác:** nút icon `Pencil` 32×32 có `aria-label="Sửa hồ sơ CB001"` + tooltip "Sửa" (luôn hiện, không chỉ khi hover — mục 9.2). Menu `⋯` chỉ dùng khi ≥ 2 thao tác.
+7. **Số lượng + mật độ:** dòng trên bảng "1.250 nhân sự" (`aria-live="polite"`, như hiện tại) + công tắc mật độ **Thoáng/Gọn** (P1, `localStorage hr.density`).
+8. **Trạng thái:** *đang tải* — skeleton đúng hình (avatar tròn + 2 thanh) 8 hàng, `aria-busy`, chữ ẩn "Đang tải dữ liệu…"; lần tải trang kế giữ dữ liệu cũ mờ 60%. *Rỗng không lọc* — `EmptyState` minh họa + "Chưa có nhân sự nào" + [Thêm nhân sự] (primary) + liên kết "Nhập từ Excel". *Rỗng có lọc* — "Không tìm thấy nhân sự phù hợp" + [Xóa bộ lọc]. *Lỗi* — `ErrorState` trong thẻ + "Thử lại". *Không quyền* — như mục 5.1.
+9. **Hành động thẻ:** nút primary duy nhất ở `PageHeader` là [Thêm nhân sự]; "Nhập từ Excel" secondary, "Xuất Excel" secondary (kèm icon). Giữ chữ nút nguyên văn (e2e: "Xuất Excel", "Lọc theo chức năng").
+
+Mẫu này dùng lại cho: `/admin/users`, `/admin/audit`, `/admin/trash`, `/import/history`, `/planning`, `/library`, bảng bản ghi chức năng (`RecordTab`), bảng lỗi nhập (`ImportErrorsTable`), `ReviewTable`.
+
+#### 19.6.2 Hồ sơ nhân sự chi tiết (`/employees/:id`)
+
+```
+ Nhân sự › Danh sách › CB001 — Nguyễn Thị Ánh
+ ┌ ProfileHeader (thẻ) ────────────────────────────────────────────────────────────────────┐
+ │ ┌────┐  CB001 — Nguyễn Thị Ánh                   ● Đang làm việc   [Sửa hồ sơ] [Thêm ▾] │
+ │ │ AV │  Trưởng khoa · Khoa Nội, Bệnh viện A                                              │
+ │ │96px│  📞 0912…   ✉ a@…   🎂 02/05/1988 (36 tuổi)   Viên chức                           │
+ │ └────┘                                                                                   │
+ ├──────────────────────────────────────────────────────────────────────────────────────────┤
+ │ Thông tin chung │ Quá trình công tác (3) │ Trình độ chuyên môn │ Quy hoạch (1/3) │ Lịch sử│ ← Tabs
+ └──────────────────────────────────────────────────────────────────────────────────────────┘
+ ┌ Định danh & công tác ───────────────┐ ┌ Liên hệ & giấy tờ ──────────────┐   (lưới 2 cột, 3 cột ≥1600)
+ │ Mã CBVC        CB001                │ │ Điện thoại      0912…           │
+ │ Họ tên         …                    │ │ …                               │
+ └─────────────────────────────────────┘ └─────────────────────────────────┘
+```
+
+- **`ProfileHeader`** (mới, `pages/employees/ProfileHeader.tsx`, dùng chung `View` và `Edit`): avatar 96px (`PhotoUpload` `readOnly` ở View; ở Edit có nút "Đổi ảnh") + `h1` **"Mã — Họ tên"** (giữ đúng chuỗi cho e2e `heading`) 22px/600 + dòng 2 (chức vụ · khoa/phòng, đơn vị) 14px `ink-600` + dòng 3 các "thông tin nhanh" (điện thoại, email, ngày sinh + tuổi, loại nhân viên) icon 16px + chữ 13px — mỗi mục chỉ hiện khi có giá trị; chip trạng thái `Badge` ở `meta`; nút: **[Sửa hồ sơ]** (primary duy nhất) và **[Thêm ▾]** (ADMIN, chứa "Xóa hồ sơ"; USER **không có nút này** — e2e kiểm tra `button 'Thêm'` = 0 với USER). Dữ liệu lấy từ `EmployeeDetail` đã tải (không thêm API). Trên < 1024: avatar 64px; < 640: xếp dọc, nút rộng 100%.
+- **Tabs:** `Tabs` giữ API/nhãn/đếm số (`Trường (3)`, `Quy hoạch (1/3)`, "⚠"); kiểu mới: gạch chân 2px `primary-600`, chữ 14px/500, tab thường `ink-600`, hover nền `surface-muted`; vùng tab cuộn ngang < 1024 với mờ dần ở mép; thanh tab dính dưới `ProfileHeader` khi cuộn (P1, `sticky top-14`).
+- **`InfoPanel`:** mỗi nhóm trong `INFO_TABS` thành `Card` tiêu đề 16px/600 + icon nhóm; `dl` 2 cột trong thẻ (nhãn 13px `ink-600` trên, giá trị 14px dưới — xếp dọc để không bể khi giá trị dài); trường rỗng "—" (`aria-label="Chưa có dữ liệu"` giữ). Lưới thẻ: 1 cột < 1024, 2 cột ≥ 1024, 3 cột ≥ 1600 không bắt buộc.
+- **Tab bản ghi chức năng** (`RecordTab`): thanh tiêu đề tab [tên chức năng · số bản ghi] ↔ [Thêm bản ghi] (primary khi có quyền ghi), bảng theo mẫu 19.6.1 (hàng Gọn, cột thao tác Sửa/Xóa dạng nút icon `aria-label` giữ "Xóa bản ghi…"), rỗng: "Chưa có bản ghi" + [Thêm bản ghi]. Bản ghi mở bằng `RecordFormModal` → chuyển thành **`Drawer`** bên phải (19.7.5) rộng 560px; hành vi form giữ nguyên.
+- **Tab Lịch sử** (`EmployeeHistory`, ADMIN): dạng **dòng thời gian** dọc (chấm nối + thẻ nhỏ: thời điểm, người thực hiện, hành động `Badge`, chi tiết, nút "Xem thay đổi") thay bảng; vẫn có phân trang. (Nếu tốn công: giữ bảng, chỉ đổi `Badge` — P1.)
+- **Trạng thái:** tải = skeleton `ProfileHeader` + 2 thẻ; 404 = `ResourceNotFound`; lỗi = `ErrorState`; không quyền = `/403`; rỗng = tab có `EmptyState` riêng.
+
+#### 19.6.3 Form (hồ sơ `Edit`, các modal quản trị, tài khoản)
+
+```
+ Nhân sự › Danh sách › CB001 — Nguyễn Thị Ánh › Chỉnh sửa
+ ┌ ProfileHeader (rút gọn: avatar 64px + tên + [Đổi mã] (ADMIN)) ───────────────────────────┐
+ ├───────────────────┬───────────────────────────────────────────────────────────────────────┤
+ │ Mục lục (dính)    │ ┌ Định danh & công tác ───────────────────────────────────────────┐ │
+ │ ● Định danh       │ │ Mã CBVC* [      ]  Họ tên* [              ]                   │ │
+ │ ○ Liên hệ-giấy tờ │ └──────────────────────────────────────────────────────────────────┘ │
+ │ ○ Địa chỉ         │ ┌ Liên hệ & giấy tờ ───────────────────────────────────────────────┐ │
+ │ Tab: [Thông tin]  │ …                                                                   │ │
+ │ [QTCT] [Quy hoạch]│                                                                     │ │
+ ├───────────────────┴───────────────────────────────────────────────────────────────────────┤
+ │ (thanh dính đáy)  Trường có dấu * là bắt buộc.        [Hủy]   [Lưu]  (primary)           │
+ └────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+- **Cấu trúc:** mỗi nhóm trường (`group` trong `employeeForm.ts`) là `FormSection` = `Card` có tiêu đề + mô tả ngắn; lưới trường 2 cột (≥ 1024), 1 cột (< 1024); trường rộng (địa chỉ, ghi chú, TextArea) chiếm 2 cột. Hai tab "Thông tin 1/2" **giữ nguyên tên và logic** (`hasError` chấm đỏ), chỉ đổi kiểu thị giác; thêm cột **mục lục** `SectionNav` bên trái (chỉ ≥ 1280) liệt kê các nhóm của tab hiện tại, bấm cuộn tới nhóm + đánh dấu nhóm đang xem (`IntersectionObserver`), nhóm có lỗi có chấm đỏ + chữ ẩn "(có lỗi)" (P1).
+- **Nhãn trên ô** (không nhãn trái); nhãn 13px/500 `ink-600`; dấu `*` `danger-700`; hint 12px `ink-500` dưới ô; lỗi: viền `danger-700` + icon + chữ (không chỉ màu), `role="alert"` như `FieldShell` hiện có. Ô chỉ đọc nền `surface-muted`.
+- **Thanh dính đáy** (đã có): đổi sang thẻ nổi `surface` bóng `md` đáy, cao 56px, trái: ghi chú bắt buộc + "Có N lỗi cần sửa" (khi có), phải: [Hủy] secondary, **[Lưu]** primary (duy nhất); `Ctrl+S` giữ nguyên. Ở < 640px: 2 nút chia đôi chiều ngang.
+- **Combobox/DateInput/Select** theo 19.7.2; **ngày** có biểu tượng lịch ở ô (popover lịch vẫn chưa làm — P2, không thuộc đợt này).
+- **Modal form** (`ChangeStaffCodeDialog`, `UserModals`, `FunctionFormModal`, `FieldModal`, `ItemModal`…): `Modal` mới (19.7.5): tiêu đề 18px/600 + nút `✕`, nội dung lưới 1–2 cột, chân [Hủy] [Lưu] (primary bên phải). Giữ nguyên nhãn nút "Lưu", "Hủy", "Đổi mã".
+- **Cảnh báo chưa lưu / xung đột phiên bản / 503 cổng ghi:** giữ nguyên hành vi mục 5.3–5.5; chỉ đổi hình thức hộp thoại (icon trong vòng tròn màu + tiêu đề + mô tả).
+
+#### 19.6.4 Master–detail và trang cấu hình (`FunctionDetail`, `LookupsPage`, `PositionStandardsPage`, `CatalogsTab`)
+
+- Cột trái (danh sách, 280–320px, thẻ riêng, ô lọc nhanh ở đầu, mục chọn nền `primary-50` + chữ `primary-700`) + panel phải (thẻ, tiêu đề + hành động ở đầu thẻ). Giữ chức năng hiện tại; dưới 1024px cột trái thành `Select`/`Combobox` như spec cũ (đã có ở mục 15/18, chưa làm cho một số trang — làm trong UI-R14/R15 nếu thời gian cho phép, P1).
+- Tab trong trang cấu hình dùng `Tabs` kiểu mới; thao tác nguy hiểm (xóa) gom ở cuối panel hoặc menu `⋯`, nút `danger` chỉ xuất hiện trong hộp 2 bước như mục 5.6.
+
+#### 19.6.5 Dashboard / Thống kê
+
+**(a) `/stats` — làm mới ngay (P0, UI-R12):** giữ route, chức năng, API, `region` `aria-label` "Thống kê theo trường của chức năng" (e2e dùng), tiêu đề "Thống kê nhân sự đang làm việc". Bố cục: hàng đầu 1 thẻ KPI "Tổng nhân sự đang làm việc" + bộ lọc đơn vị đưa vào `PageHeader.actions` như hiện nay; các `StatCard` đổi thành: tiêu đề thẻ + **biểu đồ thanh ngang/cột** bằng CSS (đã có, đổi màu theo 19.4.1, bo `rounded-full`, nhãn giá trị ở cuối thanh) + **bảng Tên/Số lượng/Tỉ lệ** thu gọn trong `<details>` hoặc luôn hiện bên dưới (mặc định **luôn hiện** vì e2e cần `cell` theo tên; không thu). Lưới `lg:grid-cols-2`, `2xl:grid-cols-3`.
+
+**(b) `/dashboard` "Tổng quan" — mới, chỉ giao diện (P1, UI-R12b, cần Thuyen duyệt, xem Q1):** dùng **chỉ** `GET /api/stats/summary`, `GET /api/stats/function-field/:id` (không bắt buộc), `usePendingBadge()`, `GET /api/system/status` (đã có) và `localStorage` "hồ sơ mở gần đây". Không API mới, không đổi quyền; mọi vai trò xem được như `/stats`.
+
+```
+ Tổng quan                                                       [Đơn vị: Tất cả ▾]
+ ┌ KPI ──────────┐ ┌ KPI ─────────┐ ┌ KPI ──────────┐ ┌ KPI ─────────────────┐
+ │ Đang làm việc │ │ Nữ / Nam     │ │ Chuỗi cũ chờ  │ │ Cổng ghi: Mở         │
+ │   1.250       │ │ 58% / 42%    │ │ chuẩn hóa: 12 │ │ (hoặc: Đang nhập…)   │
+ └───────────────┘ └──────────────┘ └───────────────┘ └──────────────────────┘
+ ┌ Theo khoa/phòng (thanh ngang, top 8) ──────┐ ┌ Giới tính (donut CSS) + chú giải ┐
+ ┌ Theo nhóm tuổi (cột) ──────────────────────┐ ┌ Lối tắt: [Thêm nhân sự] [Nhập Excel] [Rà soát] ┐
+ ┌ Hồ sơ mở gần đây (tối đa 5, lưu trình duyệt) ────────────────────────────────────────┐
+```
+
+Mặc định đề xuất: **không đổi** trang đích sau đăng nhập (vẫn `/employees`, e2e dựa vào tiêu đề này); `/dashboard` chỉ là một mục menu "Tổng quan" đầu nhóm 1. Nếu Thuyen muốn đặt làm trang chủ, đổi `Navigate` ở `/` **và** `login()` của e2e (sửa e2e = ngoài phạm vi, cần quyết riêng).
+
+#### 19.6.6 Luồng nhiều bước (`/import`) và trang kết quả
+
+- Thay bộ "①②③" chữ bằng **`Stepper`** (`components/ui/Stepper.tsx`): 3 chấm số nối vạch, bước hiện tại `primary-600`, bước đã xong có `Check`, bước sau `ink-400`; mỗi bước có tên ("Chọn dữ liệu", "Tải tệp & kiểm tra", "Xác nhận nhập"); `aria-current="step"`. Chỉ trình bày — không đổi logic hiện tại.
+- `FileDropZone`: khung nét đứt `rounded-lg` 2px `line-strong`, nền `surface-muted`, icon `UploadCloud` 40px, dòng "Kéo thả tệp .xlsx vào đây hoặc **chọn tệp**", hint "Tối đa 10 MB"; kéo vào đổi nền `primary-50` + viền `primary-600`; đã chọn: dòng tệp (icon `FileTypeIcon`, tên, kích thước, nút "Bỏ chọn"). **Giữ `data-testid="import-file-input"` và `accept=".xlsx"`**, `role="button"`, Enter/Space.
+- 7 thẻ kết quả → `KpiCard` nhỏ (số lớn + nhãn + icon tone); `ImportErrorsTable` theo mẫu bảng, vùng `region` `aria-label="Lỗi theo dòng"` giữ; kết quả cuối (thành công/lỗi) là **khối `Callout`** lớn có icon (thành công `success`, lỗi `danger`) + tóm tắt số liệu + nút kế tiếp.
+
+---
+
+### 19.7 Thành phần dùng chung (nâng cấp / thêm)
+
+Tất cả nằm ở `frontend/src/components/ui/`. **Giữ nguyên tên export, props, role, `aria-*`, nhãn** của các component hiện có; chỉ thêm prop tùy chọn.
+
+#### 19.7.1 Button (`Button.tsx`)
+
+| Biến thể | Nền | Chữ | Viền | Hover |
+|----------|-----|-----|------|-------|
+| `primary` | `primary-600` | trắng | — | `primary-700` |
+| `secondary` | `surface` | `ink-900` | `line-strong` | nền `surface-muted`, viền `ink-500` |
+| `ghost` | trong suốt | `primary-700` | — | `primary-50` |
+| `danger` | `danger-700` | trắng | — | `#991B1B` |
+| `danger-ghost` *(mới)* | trong suốt | `danger-700` | — | `danger-50` |
+
+- Kích thước: `sm` 32px, `md` 36px, `lg` 44px; `rounded` (6px); chữ 14px/500 (sm 13px). **`IconButton`** *(mới)*: 32×32 (sm) / 36×36, bắt buộc `label` → `aria-label` + `title`.
+- `loading`: giữ `loadingText` + thêm icon `Loader2` quay 16px (tĩnh khi reduced-motion); `disabled` giữ `aria-disabled`.
+- Liên kết trông như nút: dùng `linkButtonClass` đã có, cập nhật cùng kiểu (nên chuyển thành component `ButtonLink` — P1, không bắt buộc).
+- Quy tắc: trong 1 `PageHeader` hoặc 1 chân hộp thoại **chỉ một** `primary`.
+
+#### 19.7.2 Trường nhập (`Input`, `TextArea`, `Select`, `Combobox`, `MultiCombobox`, `DateInput`, `NumberInput`, `Checkbox`, `RadioGroup`, `Switch`)
+
+- Ô: cao 36px, `rounded`, viền `line-strong` (3,2:1), nền `surface`, chữ 14px `ink-900`, placeholder `ink-500`; focus: viền `primary-600` + ring 2px (không bỏ `outline` — dùng `:focus-visible` chung); lỗi: viền `danger-700` + nền `danger-50/40`; disabled/readonly: nền `surface-muted`, chữ `ink-600` (đạt ≥ 4,5).
+- `Input`: thêm prop tùy chọn `leading`/`trailing` (icon hoặc chữ) — dùng cho ô tìm, ô mật khẩu (nút "Hiện/Ẩn" chuyển vào trong ô bên phải, giữ `aria-pressed` + nhãn "Hiện mật khẩu/Ẩn mật khẩu").
+- `Select` (native): mũi tên tùy biến bằng nền SVG, cùng chiều cao; **giữ `<select>` thật** (e2e `selectOption`).
+- `Combobox`: giữ role `combobox`/`listbox`/`option`, tên truy cập `label`; popup `shadow-md rounded-md`, mục cao 36px, mục đang tô sáng `primary-50`, mục chọn có `Check`, mục "(đã ẩn)/(đã xóa)" nghiêng `ink-600`. **Tên option giữ dạng "<Mã><Tên>"** (e2e: `option` `/^TRUONGKHOATrưởng khoa/`) — không đổi cấu trúc chữ trong option (nếu muốn hiện 2 dòng, vẫn để mã trước tên liền kề trong text node).
+- `Checkbox`/`RadioGroup`/`Switch`: hộp 18px viền `line-strong`, chọn nền `primary-600` + dấu `Check` trắng; `Switch` 36×20 `primary-600`/`line-strong`; vùng bấm tối thiểu 36px chiều cao; `fieldset/legend` giữ.
+- `FieldShell` giữ cấu trúc nhãn–ô–lỗi/hint–bộ đếm.
+
+#### 19.7.3 Badge, Avatar, Card, KpiCard, Callout, Stepper (mới)
+
+- **`Badge`** (`Badge.tsx`, props `tone: 'success'|'neutral'|'info'|'warn'|'danger'`, `icon?`, `size: 'sm'|'md'`, `dot?`): `rounded-full`, 12px/500, padding 2×8px; luôn có **chữ**; `dot` tròn 6px đầu chip. Màu: `success` (`success-50`/`success-700`/viền `success-200`), `neutral` (`neutral-chip`/`ink-600`), `info` (`primary-50`/`primary-700`/`primary-200`), `warn` (`warn-50`/`warn-800`/`warn-200`), `danger` (`danger-50`/`danger-700`/`danger-200`).
+  - Thay các chip tự viết: `StatusChip` trong `List.tsx` và `View.tsx` ("Đang làm việc" `success` có `dot`; "Đã nghỉ việc" `neutral`), `RankBadge`, `TermChip`, `pages/admin/position-standards/StatusChip.tsx`, `PendingBadge` ở Sidebar (`warn`), chip "Đã ẩn", chip vai trò ("Quản trị viên" `info`, "Cán bộ" `neutral`), chip trạng thái nhập/sao lưu, chip hành động nhật ký. **Giữ nguyên chữ hiển thị.**
+- **`Avatar`** (`Avatar.tsx`, props `name`, `src?`, `size: 24|32|40|64|96`, `seed?`): ảnh tròn (`alt=""` trong bảng; `alt="Ảnh đại diện của <Họ tên>"` ở hồ sơ) hoặc chữ cái đầu theo bảng màu 19.4.1. Thay `Avatar` cục bộ ở `List.tsx` và vòng tròn chữ ở `PhotoUpload`.
+- **`Card`** (`Card.tsx`: `Card`, `CardHeader({title, description, actions, icon})`, `CardBody`, `CardFooter`): `rounded-md border border-line bg-surface shadow-sm`, header 16–20px padding có đường kẻ dưới tùy chọn. Dùng cho mọi "thẻ" hiện đang viết `rounded-md border border-line bg-surface p-… shadow-sm`.
+- **`KpiCard`** (`value`, `label`, `icon`, `tone`, `hint`, `to?`): số 28px/600 `tabular-nums`; nếu có `to` là liên kết cả thẻ (có `aria-label` đầy đủ).
+- **`Callout`** (`tone`, `title`, `children`, `actions`, `icon`): khối thông báo trong trang (thay các khối `border-danger-700 bg-danger-50…` viết tay, kể cả `ErrorState` bên trong); `role="alert"` cho `danger`, `role="status"` cho còn lại.
+- **`Stepper`**: mục 19.6.6.
+
+#### 19.7.4 Bảng (`Table.tsx`, `Pagination.tsx`)
+
+- `Table` giữ toàn bộ props hiện có (`caption`, `columns`, `rows`, `rowKey`, `loading`, `error`, `onRetry`, `empty`, `sort`, `onSort`, `onRowClick`, `skeletonRows`, `rowClassName`) và **thêm tùy chọn**: `density?: 'comfortable'|'compact'` (mặc định `comfortable` = hàng 52px? — xem 19.4.3; bảng quản trị truyền `compact`), `stickyFirstColumn?: boolean`, `footer?` (phân trang nằm trong thẻ), cột có thể có `className`, `width`, `align: 'left'|'right'|'center'`. Khối bọc thành `Card` không viền ngoài kép.
+- Skeleton hàng: cột đầu có avatar tròn khi `column.skeleton === 'avatar'` (tùy chọn); còn lại thanh `h-3`.
+- `Pagination` đổi kiểu nút: số trang `rounded` 32px, trang hiện tại `primary-600` chữ trắng; nút "Trước/Sau" kèm `ChevronLeft/Right`; chữ "Hiển thị 1–50 / 1.250" giữ; `nav aria-label="Phân trang"` và `aria-label="Trang N"` giữ nguyên (test hiện có).
+
+#### 19.7.5 Phủ lớp: Modal, Drawer, ConfirmDeleteDialog, Toast
+
+- **`Modal`** giữ props (`title`, `footer`, `size`, `onClose`, `closeOnOverlay`, `busy`, `role`, `initialFocusRef`), bẫy focus, trả focus, Esc. Hình thức: `rounded-lg shadow-lg`, nền phủ `bg-slate-900/50`, tiêu đề 18px/600 + `IconButton ✕` (`aria-label="Đóng"`; hộp `alertdialog` đang `busy` vô hiệu nút ✕), chân `surface-muted` nền, nút chính bên phải. Kích thước: `sm` 440px, `md` 576px, `lg` 768px, `xl` 960px *(mới)*; < 640px toàn màn hình (trừ hộp `sm` của xác nhận: bottom sheet). Hiệu ứng: mờ + trượt 8px ≤ 150ms.
+- **`Drawer`** *(mới, `Drawer.tsx`)*: cùng hợp đồng a11y như `Modal` (`role="dialog"`, `aria-modal`, bẫy focus, Esc), neo phải, rộng 480/560/720px, `rounded-l-lg`; dùng cho `RecordFormModal`, chi tiết nhật ký (`DiffDialog`), chi tiết lịch sử nhập. **Hợp đồng test:** vẫn `getByRole('dialog')` được (không đổi role).
+- **`ConfirmDeleteDialog`**: giữ `alertdialog`, các bước, chữ, `Tác động:`, nhãn ô "Nhập lại để xác nhận", nút "Tiếp tục"/"Xóa khỏi danh sách"/"Xóa vĩnh viễn" (e2e dựa vào các chuỗi này). Thêm: icon tròn `danger-50` + `TriangleAlert` đầu hộp, `confirmText` trong `<code>` nền `surface-muted` bo 4px (**giữ thẻ `code`** — e2e đọc `locator('code')`), đếm ngược token ở hộp 2 bằng `Badge neutral`.
+- **`Toast`**: vị trí **góc dưới phải** (đổi lên *trên cùng phải* nếu trùng với thanh dính đáy của form — P2), rộng 380px, nền `surface`, viền trái 4px theo tông + icon tròn, tiêu đề (nếu có) + nội dung 14px `ink-900` (**không** tô chữ theo tông trên nền màu như hiện tại — dùng `ink-900` cho nội dung để đạt tương phản), nút hành động `ghost sm`, nút ✕; thanh tiến trình 2px dưới đáy chạy hết thời lượng (tĩnh khi reduced-motion); `role="status"`/`alert` giữ; hàng đợi tối đa 3; thời lượng giữ (4s/4s/8s). Cho phép tạm dừng khi hover/focus (P1).
+
+#### 19.7.6 Trạng thái rỗng / lỗi / đang tải
+
+- **`EmptyState`** giữ props `icon, title, description, action`; thêm `compact?`. Hình thức: vòng tròn 72px `primary-50` chứa icon 32px `primary-600` (hoặc minh họa SVG đơn giản tự vẽ: tập hồ sơ/kính lúp — tùy chọn P2), tiêu đề 16px/600, mô tả 14px `ink-600` tối đa 420px, 1 nút chính + tối đa 1 liên kết phụ; đặt trong thẻ (`py-12`).
+- **`ErrorState`** = `Callout tone=danger` kích thước thẻ: icon `TriangleAlert`, tiêu đề "Không tải được …", lý do, "Mã lỗi: …" 12px, nút "Thử lại" (secondary). Giữ `role="alert"`.
+- **`Skeleton`** giữ; thêm `SkeletonText`, `SkeletonAvatar`, `SkeletonCard` đúng hình trang (hồ sơ, KPI, form) — tránh nhảy bố cục.
+- **Spinner** (`Spinner.tsx`): chỉ dùng cho nút/tác vụ ngắn; luôn kèm chữ ẩn "Đang tải…" (`role="status"`).
+- **Trang lỗi toàn trang** (`ErrorPages.tsx`, `RouteErrorBoundary`): căn giữa, thẻ `Card` rộng 480px, minh họa SVG nhỏ (số "403"/"404"/"500" kiểu chữ lớn `primary-100`), tiêu đề, mô tả, 1 nút chính "Về danh sách nhân sự"/"Về trang đăng nhập" (giữ), liên kết phụ "Quay lại". Giữ nguyên chữ hiện có (e2e: heading "Không có quyền truy cập").
+
+---
+
+### 19.8 Responsive (mục tiêu chính: laptop ≥ 1366×768) — thay mục 9.1
+
+| Dải | Sidebar | Thanh trên | Nội dung |
+|-----|---------|-----------|----------|
+| **≥ 1440** | 256px mở | đủ (ô tìm 288px, tên + vai trò) | `max-w-[1440px]`, lưới 2–3 cột, bảng đủ cột |
+| **1280–1439** (cốt lõi 1366) | 256px mở (có thể thu gọn thủ công) | đủ | bảng đủ cột, form 2 cột + mục lục |
+| **1024–1279** | 72px thu gọn mặc định (mở rộng dạng phủ lên nội dung khi bấm ≡, đóng khi chọn mục/Esc) | ẩn tên người dùng/vai trò, còn avatar | ẩn cột "Chức vụ", "Loại NV" (có trong hồ sơ); bộ lọc nâng cao gập; mục lục form ẩn |
+| **640–1023** | ngăn kéo (≡) | ô tìm rút còn 200px | bảng cuộn ngang, cột 1 dính; form 1 cột; `Drawer` thành toàn màn hình |
+| **< 640** | ngăn kéo | ≡ + nút 🔍 mở ô tìm toàn chiều rộng | bảng cuộn ngang (P2: dạng thẻ cho danh sách nhân sự — mỗi nhân sự 1 thẻ avatar + tên + mã + đơn vị + badge; **không bắt buộc**); modal toàn màn hình; hành động trang xuống dòng, nút primary 100%; vùng bấm ≥ 40px |
+
+- Điểm gãy Tailwind: dùng `sm 640 / md 768 / lg 1024 / xl 1280 / 2xl 1536`; **đổi** điểm sidebar cố định từ `xl:` sang `lg:` (thu gọn ở `lg`–`xl`).
+- Chiều cao: ở 768px cao, `PageHeader` + toolbar + chip không quá 220px để bảng thấy ≥ 8 hàng (đo bằng ảnh chụp ở nghiệm thu UI-R08).
+- Không dùng hover làm cách duy nhất lộ thao tác (giữ mục 9.2).
+- Thu phóng 200% không mất nội dung (kiểm thủ công ở UI-R16).
+
+---
+
+### 19.9 Chế độ tối (P2 — không làm đợt này; chuẩn bị sẵn)
+
+- **Khuyến nghị:** chưa làm. Người dùng là cán bộ văn phòng ban ngày, bản chạy Windows nội bộ; chi phí kiểm tương phản cho ~60 màn hình lớn. UI-R01 vẫn đặt màu dưới dạng **biến CSS** (19.4.1) để UI-R17 thêm sau trong ≤ 1 ngày công.
+- Nếu làm (UI-R17): bật bằng thuộc tính `data-theme="dark"` ở `<html>`, công tắc trong `UserMenu` (Tự động theo hệ thống / Sáng / Tối, lưu `localStorage hr.theme`). Bảng màu khởi điểm (cần đo lại từng cặp ≥ 4,5:1): `canvas #0B1220`, `surface #111A2E`, `surface-muted #162036`, `line #24304A`, `line-strong #6B7A93`, `ink-900 #E6EAF2`, `ink-600 #B6C0D2`, `ink-500 #94A3B8`, `primary-600 #818CF8` (nút chính nền `#4F46E5` chữ trắng giữ), `primary-700 #A5B4FC` (chữ liên kết), `primary-50 #1E2347`, `danger-700 #FCA5A5`/`danger-50 #3B1517`, `success-700 #86EFAC`/`success-50 #11301E`, `warn-800 #FCD34D`/`warn-50 #3A2A0A`. Ảnh người, biểu đồ và `code` cần rà soát riêng.
+
+---
+
+### 19.10 Accessibility (bổ sung cho mục 10)
+
+1. Sửa 2 lỗi tương phản hiện có (19.1 #13): viền input `line-strong` mới; `ink-500` chỉ dùng trên nền trắng.
+2. Mọi nút icon có `aria-label`; tooltip hiện khi focus lẫn hover, đóng bằng Esc, không chứa thông tin duy nhất.
+3. Sidebar thu gọn giữ tên truy cập của mục (chữ `sr-only`); breadcrumb `nav aria-label="Đường dẫn"`; Stepper `aria-current="step"`; mục lục form `nav aria-label="Các nhóm thông tin"`.
+4. Vòng focus rõ trên mọi nền; vùng bấm tối thiểu 32×32 (nút icon), 36px (ô), 24px khoảng cách tối thiểu giữa 2 nút icon liền kề.
+5. Toast: nội dung `ink-900` trên nền trắng (không chữ màu trên nền màu); thanh tiến trình chỉ trang trí (`aria-hidden`).
+6. Màu không là kênh duy nhất: `Badge` luôn chữ; `dot` chỉ trang trí; biểu đồ luôn kèm bảng số; lỗi nhập có icon + chữ.
+7. Giữ nguyên: focus về `h1` khi đổi route, skip link, bẫy focus modal/drawer, `aria-sort`, `aria-live` số kết quả, `aria-busy` bảng.
+8. Mở rộng `jest-axe` (đã có cho Login, Hệ thống) lên: danh sách nhân sự, hồ sơ xem, form hồ sơ, hộp xóa, trang nhập — làm ở UI-R16.
+9. Hỗ trợ `forced-colors` (Windows High Contrast): không dựa vào `box-shadow` để vẽ viền; thêm `border` trong suốt cho nút/badge để còn viền khi `forced-colors: active`.
+
+---
+
+### 19.11 Microcopy bổ sung
+
+| Ngữ cảnh | Văn bản |
+|----------|---------|
+| Nút lọc | "Bộ lọc nâng cao" (+ " (n)" khi có), "Ẩn bộ lọc", "Xóa bộ lọc" (giữ) |
+| Mật độ | "Thoáng" / "Gọn" (nhóm nút, `aria-label="Mật độ bảng"`) |
+| Sidebar | "Thu gọn menu" / "Mở rộng menu" / "Mở menu" (giữ) |
+| Ô tìm toàn cục | placeholder "Mở hồ sơ theo Mã CBVC — VD: CB001"; gợi ý "Nhấn / để chuyển nhanh tới ô này" (giữ `title`) |
+| Hồ sơ | "Sửa hồ sơ" (giữ), "Chưa có thông tin liên hệ", "Chưa cập nhật" cho trường rỗng nhanh ở `ProfileHeader` |
+| Rỗng bản ghi chức năng | "Chưa có bản ghi nào trong mục này." + [Thêm bản ghi] (giữ "Thêm bản ghi") |
+| Dashboard | "Tổng quan", "Đang làm việc", "Chuỗi cũ chờ chuẩn hóa", "Cổng ghi: Mở/Đang nhập dữ liệu/Đang khôi phục/Bảo trì", "Hồ sơ mở gần đây", "Chưa mở hồ sơ nào trên trình duyệt này." |
+| Stepper nhập | "Bước 1/3 — Chọn dữ liệu", "Bước 2/3 — Tải tệp & kiểm tra", "Bước 3/3 — Xác nhận nhập" |
+| Toast thành công | giữ câu hiện có; thêm nút hành động "Xem hồ sơ" khi lưu hồ sơ mới (P1) |
+| Tooltip nút icon | "Sửa", "Xóa", "Sao chép", "Chuyển lên", "Chuyển xuống", "Đóng" |
+
+---
+
+### 19.12 Những gì **không được đổi** (hợp đồng với e2e/RTL)
+
+e2e (`frontend/e2e/smoke.spec.ts`, `planning.spec.ts`, `support/*`) và test RTL dùng **role + tên truy cập + nhãn + chữ**; chỉ có **1 `data-testid`** (`import-file-input` trong `FileDropZone`). Cấm đổi, trừ khi UI-R-task nêu rõ và sửa test cùng lúc:
+
+1. **Điều hướng:** `navigation` tên "Menu chính"; liên kết "Danh sách nhân sự", "Tài khoản", "Nguồn dữ liệu tiêu chí", "Thư viện tệp"; chuỗi `QUẢN TRỊ PHẦN MỀM` biến mất hoàn toàn với USER (không render, không chỉ ẩn bằng CSS).
+2. **Đăng nhập:** nhãn "Tên đăng nhập"; `textbox` tên "Mật khẩu"; nút "Đăng nhập"; sau đăng nhập `heading` "Danh sách nhân sự". Tên truy cập của ô mật khẩu **không** được thành "Mật khẩu Hiện" (nút hiện/ẩn mật khẩu là phần tử riêng).
+3. **Danh sách:** `searchbox` tên "Tìm kiếm"; nút "Lọc theo chức năng" → combobox "Chức năng", "Trường", "Giá trị"; nút "Thêm điều kiện"; nút "Xuất Excel" → checkbox theo tên chức năng, nút "Tải về"; `link` có tên chứa Mã CBVC (`Sửa hồ sơ NV001`); ô "Mở hồ sơ theo Mã CBVC" (`textbox`); heading "Danh sách nhân sự".
+4. **Form hồ sơ:** `textbox` "Mã CBVC *" (tên bắt đầu "Mã CBVC"), nhãn "Họ tên", `radio` "Nam", nhãn "Ngày sinh", combobox "Đơn vị"/"Khoa/phòng"/"Loại nhân viên" (+ `listbox`/`option` cùng tên), nút "Lưu", "Đổi mã", textbox "Mã CBVC mới…"; thông báo "Mã CBVC đã tồn tại"; heading `Mã — Họ tên` (định dạng "—" dấu gạch dài + khoảng trắng).
+5. **Hồ sơ xem:** `tab` theo tên chức năng/"Quy hoạch (n/3)"/"Quá trình công tác…"; nút "Thêm bản ghi"; `dialog` + nút "Lưu"; `cell` (giá trị bản ghi); USER không có nút nào tên chứa "Thêm" (kể cả nút icon); ADMIN: nút "Thêm" → menuitem "Xóa hồ sơ"; không có nút tên "Xóa bản ghi…" với USER.
+6. **Hộp xóa 2 bước:** `alertdialog`; chữ "Tác động:"; nút "Tiếp tục"; thẻ `<code>` chứa chuỗi xác nhận; nhãn "Nhập lại để xác nhận"; nút "Xóa khỏi danh sách"; (planning) "Xóa vĩnh viễn".
+7. **Nhập Excel:** `radio` "Hồ sơ nhân sự"/"Chức năng: <tên>"/"Chỉ cập nhật…"/"Chỉ thêm mới…"; nút "Tải biểu mẫu", "Kiểm tra tệp", "Kiểm tra lại với tệp khác", "Tải tệp lỗi", "Xác nhận nhập N dòng", "Nhập dữ liệu" (trong `alertdialog` chứa "sao lưu toàn bộ dữ liệu"); `region` "Lỗi theo dòng" (có `row` chứa mã lỗi + số dòng + tên cột), `alert` chứa "Lưu thành…" khi chọn sai đuôi; heading "Kết quả kiểm tra"; text "Đã nhập xong: thêm mới N…"; `data-testid="import-file-input"`.
+8. **Quản trị:** nút "Thêm chức năng", "Thêm danh mục", "Thêm mục", "Thêm trường" (có nhiều → `.first()`), "Mở <tên chức năng>", "Xóa trường <tên>", "Khôi phục …"; nhãn "Tên chức năng", "Tên danh mục", "Nhãn", "Kiểu" (`<select>`), "Bắt buộc" (checkbox), "Cho phép lọc"; `tab` "Danh mục", "Trường (n)" (có số đếm trong tên); `table` tên "Bản sao lưu"; nhãn "Loại" (select, giá trị `PRE_IMPORT`); `/admin/users` với USER → `/403`, heading "Không có quyền truy cập".
+9. **Quy hoạch/Tiêu chuẩn/Rà soát** (`planning.spec.ts`): các tên trong spec (combobox "Chức vụ quy hoạch", "Khoa/phòng quy hoạch", textbox "Từ năm"/"Đến năm"/"Số quyết định", nút "Chọn tệp từ thư viện…", "Tải lên và chọn", tab "Tải tệp mới", nút "Thêm quy hoạch", "Lưu tiêu chuẩn", "Rà soát", "+ Thêm nhóm khoa/phòng", "Sửa tiêu chuẩn", "Xuất Excel", `region`/`heading` "Kết quả cho: Trưởng khoa (cấp 3)", "Quy hoạch tại chính khoa/phòng", "Chưa đạt tiêu chuẩn", groups "Có 1 trong các chứng chỉ sau"/"Phải có đủ các chứng chỉ sau", textbox "Chứng chỉ 1 – nhóm …") — danh sách đầy đủ ở `frontend/e2e/planning.spec.ts` dòng 20–275; UI-R13/R14 phải chạy lại spec này.
+10. **Cấu trúc DOM mà selector đang phụ thuộc:** `Combobox` option = "<Mã><Tên>"; `Table` có `caption` → `table` tên theo caption (e2e: `table` "Quá trình công tác…", "Bản sao lưu") và `aria-label="Bảng …"` ở vùng cuộn; `Modal`/`Drawer`/`ConfirmDeleteDialog` giữ `role` `dialog`/`alertdialog` và tên theo tiêu đề; `Tabs` giữ `role="tab"`/`tablist`.
+
+**Chỗ buộc phải đổi (đã biết):** không có chỗ nào **buộc** đổi nhãn hay role. Hai thay đổi cần chú ý khi code: (a) bỏ chữ hiển thị "Mở theo Mã CBVC:" cạnh ô — e2e chỉ dùng `aria-label` nên không ảnh hưởng, nhưng test RTL (`App.test.tsx`, `Sidebar.test.tsx`) cần được **chạy lại**; (b) ký tự `▲▼` trong đầu cột đổi thành icon — test nào so khớp text của đầu cột có `▲` phải sửa (kiểm bằng `grep '▲\|▼'` trong `*.test.tsx`).
+
+---
+
+### 19.13 MAP áp dụng & danh sách task UI-R
+
+**Quy ước chung cho mọi task (Definition of Done):** (1) không đổi API/route/quyền/logic; (2) `npm run typecheck`, `npm run lint`, `npm test` (gốc) xanh; (3) `npm run test:e2e` xanh **không sửa `frontend/e2e/**`**; (4) kiểm bằng mắt ở 1366×768, 1280×720, 1024×768 và 390×844, đối chiếu mockup/mẫu ở mục 19.6; (5) trang có đủ 5 trạng thái (tải/rỗng/lỗi/thành công/không quyền) theo mục 5.1; (6) cập nhật mục tương ứng trong `docs/FRONTEND-NOTES.md`; (7) không thêm gói npm mới trừ khi nêu (mặc định chỉ dùng `lucide-react` + Tailwind sẵn có).
+
+**Thứ tự & phụ thuộc:**
+
+```
+R01 ─┬─ R02 ─┬─ R03 ─┬─ R04 ──┬─ R08 (danh sách) ─┐
+     │       │       │        ├─ R09 (hồ sơ xem) ──┼─ R10 (form hồ sơ)
+     │       └─ R05 ─ R06 ────┤                    │
+     │                        ├─ R11 (nhập Excel)  │
+     │                        ├─ R12 (thống kê/dashboard)
+     │                        ├─ R13 (quy hoạch/rà soát) ─ R14 (tiêu chuẩn/nguồn)
+     │                        └─ R15 (quản trị)
+     └─ R07 (đăng nhập/lỗi; cần R02,R03) ─────────────────────── R16 (rà soát cuối) ─ R17 (tối, tùy chọn)
+```
+R05–R06 song song với R03–R04 sau R02. R08–R15 độc lập nhau sau khi R04 + R06 xong (có thể giao song song nếu không đụng cùng tệp).
+
+| Task | Tên | Phụ thuộc | Ưu tiên |
+|------|-----|-----------|---------|
+| UI-R01 | Token & nền tảng CSS | — | P0 |
+| UI-R02 | Nút & trường nhập | R01 | P0 |
+| UI-R03 | Phủ lớp & phản hồi (Modal, Drawer, Toast, Empty/Error/Skeleton, ConfirmDelete) | R01, R02 | P0 |
+| UI-R04 | Khối dữ liệu (Badge, Avatar, Card, KpiCard, Callout, Table, Pagination, Tabs, Stepper) | R01, R02 | P0 |
+| UI-R05 | Khung ứng dụng: Sidebar + AppLayout + banner | R01, R02 | P0 |
+| UI-R06 | Thanh trên, Breadcrumb, PageHeader, UserMenu, StaffCodeBox | R05, R04 (Avatar/Badge) | P0 |
+| UI-R07 | Đăng nhập, đổi mật khẩu, trang lỗi | R02, R03, R04 | P0 |
+| UI-R08 | Danh sách nhân sự | R04, R06 | P0 |
+| UI-R09 | Hồ sơ nhân sự (xem) + tab bản ghi + lịch sử | R04, R06, R03 | P0 |
+| UI-R10 | Form hồ sơ + modal/drawer bản ghi + quy hoạch trong hồ sơ | R09, R03 | P0 |
+| UI-R11 | Nhập Excel + lịch sử nhập | R03, R04, R06 | P0 |
+| UI-R12 | Thống kê (+ Tổng quan nếu duyệt) | R04, R06 | P0 (a) / P1 (b) |
+| UI-R13 | Quy hoạch, chuẩn hóa chức vụ, rà soát | R04, R06 | P0 |
+| UI-R14 | Tiêu chuẩn chức vụ, nguồn dữ liệu tiêu chí | R13, R04 | P0 |
+| UI-R15 | Trang quản trị (chức năng, danh mục, tài khoản, nhật ký, thùng rác, hệ thống, thư viện) | R04, R06 | P0 |
+| UI-R16 | Rà soát cuối: responsive, a11y, hiệu năng, dọn dẹp, tài liệu, đóng gói | tất cả | P0 |
+| UI-R17 | Chế độ tối | R16 | P2 (chưa làm) |
+
+#### UI-R01 — Token & nền tảng CSS
+
+- **Tệp:** `frontend/tailwind.config.ts`, `frontend/src/index.css`, `frontend/index.html` (chỉ `theme-color` nếu muốn).
+- **Việc:** (1) thêm biến CSS màu kênh RGB trong `:root` theo 19.4.1 và nối vào `theme.extend.colors` (giữ **mọi tên token cũ**, thêm `primary-100/200/800`, `ink-700/400`, `surface-muted`, `danger-200`, `success-200`, `warn-200`, `neutral-chip`, `sidebar.hover/muted`); (2) `borderRadius`, `boxShadow`, `fontSize` (thêm `md`, `3xl`, đổi `xl 18/26`? **không** — `xl` đang là 20px dùng ở `h1`; để tránh dịch chuyển, thêm `2xl` = 22 và chuyển `PageHeader` dùng `text-2xl`; kiểm `grep text-xl` trước khi đổi), `zIndex.drawer`; (3) `index.css`: focus ring mới (`#4338CA`), `::selection`, thanh cuộn mảnh (`scrollbar-width: thin`), `@media (forced-colors: active)`, `.on-dark` giữ; nền `body` `canvas`; (4) sửa 2 lỗi tương phản (19.1 #13).
+- **Nghiệm thu:** build/lint/test xanh; mở app thấy màu chàm + bo góc mới trên **mọi** trang không sửa trang nào; đo tương phản các cặp ở bảng 19.4.1 (công cụ trình duyệt) ≥ ngưỡng; ảnh chụp trước/sau 3 trang (login, danh sách, hồ sơ) đính vào `docs/mockups/` không bắt buộc; không có lớp Tailwind nào bị mất (tìm `bg-sidebar`, `text-sidebar-text` còn hoạt động).
+- **Rủi ro:** `text-xl`/`rounded` thay đổi kích thước cả app → kiểm mắt toàn bộ ở UI-R16.
+
+#### UI-R02 — Nút & trường nhập
+
+- **Tệp:** `components/ui/{Button,Input,TextArea,Select,NumberInput,DateInput,Combobox,MultiCombobox,DepartmentCombobox,PositionCombobox,Checkbox,RadioGroup,Switch}.tsx`; thêm `IconButton.tsx`; `pages/employees/List.tsx` (`linkButtonClass`, chỉ đổi nơi định nghĩa).
+- **Việc:** theo 19.7.1–19.7.2: biến thể `danger-ghost`, `lg`, `loading` có spinner, `IconButton`, `leading/trailing` cho `Input`, mũi tên `Select`, popup/option `Combobox`, hộp `Checkbox/Switch`, ô lỗi/disabled/readonly.
+- **Nghiệm thu:** `Basics.test.tsx`, `Combobox.test.tsx`, `MultiCombobox.test.tsx`, `DateInput.test.tsx` xanh không sửa assertion; `option` vẫn "<Mã><Tên>"; viền input ≥ 3:1; focus nhìn rõ trên mọi ô; ô có lỗi hiện icon + chữ; e2e xanh.
+
+#### UI-R03 — Phủ lớp & phản hồi
+
+- **Tệp:** `components/ui/{Modal,Toast,EmptyState,ConfirmDeleteDialog,PurgeDialog,VersionConflictDialog,UnsavedChangesGuard}.tsx`; thêm `Drawer.tsx`, `Spinner.tsx`; `components/layout/SystemStatusBanner.tsx` (chỉ hình thức).
+- **Việc:** 19.7.5–19.7.6. `Drawer` chia sẻ hook bẫy-focus với `Modal` (tách `useFocusTrap` — được phép tái cấu trúc nội bộ). Skeleton có hình (`SkeletonText/Avatar/Card`).
+- **Nghiệm thu:** `ConfirmDeleteDialog.test.tsx`, `SystemStatusBanner.test.tsx`, `RouteErrorBoundary.test.tsx` xanh; chuỗi ở 19.12 mục 6 còn nguyên; Esc/focus trap/trả focus kiểm thủ công cho Modal và Drawer; toast không còn chữ màu trên nền màu; `axe` không báo `color-contrast` trên toast (kiểm bằng trình duyệt).
+
+#### UI-R04 — Khối dữ liệu dùng chung
+
+- **Tệp:** thêm `components/ui/{Badge,Avatar,Card,KpiCard,Callout,Stepper}.tsx`; sửa `Table.tsx`, `Pagination.tsx`, `Tabs.tsx`, `RankBadge.tsx`, `TermChip.tsx`, `StaffLabel.tsx`, `FileTypeIcon.tsx`, `PhotoUpload.tsx` (hình thức), `pages/admin/position-standards/StatusChip.tsx` (thành bọc `Badge`).
+- **Việc:** 19.7.3–19.7.4; `Tabs` kiểu mới (API, `idPrefix`, `hasError`, `title`, phím mũi tên giữ nguyên); `Table` thêm `density`, `stickyFirstColumn`, `footer`.
+- **Nghiệm thu:** `Pagination.test.tsx`, `Basics.test.tsx` xanh; không còn chip tự viết ngoài `Badge` (kiểm: `grep -rn "rounded-full" frontend/src/pages` chỉ còn avatar/ảnh/chấm); `Table` mặc định không đổi hành vi nếu không truyền prop mới; cột 1 dính trái khi cuộn ngang (kiểm thủ công ở 1024px).
+
+#### UI-R05 — Khung ứng dụng: Sidebar + AppLayout
+
+- **Tệp:** `components/layout/{Sidebar,AppLayout}.tsx`, `components/layout/SystemStatusBanner.tsx` (vị trí dính), `Sidebar.test.tsx` (chỉ chạy lại).
+- **Việc:** 19.5.1, 19.5.4, 19.8 (điểm gãy `lg`). Sidebar sáng, thu gọn/mở rộng + `localStorage`, nhóm gập (P1), khối thương hiệu, chân phiên bản. `PendingBadge` → `Badge`.
+- **Nghiệm thu:** `Sidebar.test.tsx` xanh; e2e "USER không thấy menu quản trị" xanh; 3 tiêu đề phân hệ đúng chữ in hoa; mục đang chọn có `aria-current="page"` + nền `primary-50`; thu gọn vẫn có tên truy cập (kiểm bằng `getByRole('link',{name:'Danh sách nhân sự'})` ở trạng thái thu gọn); ngăn kéo < 1024 đóng bằng Esc/chọn mục/bấm nền; nhớ trạng thái sau F5.
+
+#### UI-R06 — Thanh trên, breadcrumb, tiêu đề trang
+
+- **Tệp:** `components/layout/{AppLayout,UserMenu,StaffCodeBox,PageHeader}.tsx`; thêm `Breadcrumb.tsx`; **mọi trang** truyền `breadcrumb` cho `PageHeader` (gom trong tác vụ này theo bảng 19.5.3 — chỉ thêm prop, không đổi nội dung trang).
+- **Việc:** 19.5.2–19.5.3.
+- **Nghiệm thu:** `PageHeader` cũ (không truyền prop mới) vẫn render đúng; `h1` vẫn nhận focus khi đổi route; `document.title` không đổi; ô "Mở hồ sơ theo Mã CBVC": `/` focus, Enter điều hướng, tự IN HOA, `maxLength 20` (test `App.test.tsx` xanh); `UserMenu`: Esc/bấm ngoài đóng, "Đổi mật khẩu", "Đăng xuất" như cũ; breadcrumb cuối `aria-current="page"`; ở < 640px chỉ còn liên kết quay lại.
+
+#### UI-R07 — Đăng nhập, đổi mật khẩu, trang lỗi
+
+- **Tệp:** `components/layout/AuthCard.tsx`, `pages/login/{LoginPage,ChangePasswordPage}.tsx`, `pages/errors/ErrorPages.tsx`, `components/RouteErrorBoundary.tsx`.
+- **Bố cục đăng nhập (xem `docs/mockups/login.html`):** ≥ 1024: 2 cột — trái (45%) nền gradient chàm `#312E81 → #4F46E5` chữ trắng: logo chữ + khẩu hiệu "Quản lý thông tin nhân sự" + 3 gạch đầu dòng giá trị (đều có sẵn trong sản phẩm: hồ sơ tập trung, nhập từ Excel, quy hoạch & tiêu chuẩn), hoa văn hình học SVG tự vẽ mờ; phải: thẻ form rộng 400px. < 1024: một cột, dải thương hiệu mỏng phía trên. Tương phản chữ trắng trên gradient ≥ 4,5:1 (kiểm điểm sáng nhất của gradient).
+- **Giữ:** `h1` "Đăng nhập", nhãn "Tên đăng nhập", "Mật khẩu", nút "Đăng nhập" (loading "Đang đăng nhập…"), khóa 429, khối bảo trì khi `RESTORE_FAILED`, "Quên mật khẩu? Liên hệ quản trị.". Nút Hiện/Ẩn mật khẩu chuyển vào trong ô (19.7.2).
+- **Trạng thái:** đang đăng nhập (nút loading), lỗi (`Callout danger` trên form), khóa 429 (`Callout warn` + đếm ngược), bảo trì (`Callout danger` thay form), hộp mật khẩu bắt buộc đổi (`ChangePasswordPage` cùng khung).
+- **Nghiệm thu:** `auth.test.tsx`, `a11y.test.tsx`, `App.test.tsx` xanh; e2e `login()` xanh; `/403` hiện heading "Không có quyền truy cập"; `/404`; lỗi dựng trang (`RouteErrorBoundary`) hiện nút "Thử lại"/về trang chủ như cũ.
+
+#### UI-R08 — Danh sách nhân sự
+
+- **Tệp:** `pages/employees/{List,ExportDialog}.tsx`, `features/dynamic/FunctionFilter.tsx`.
+- **Việc:** 19.6.1 đầy đủ: thanh công cụ + "Bộ lọc nâng cao (n)" gập, chip lọc, bảng 2 dòng có `Avatar`, đầu cột dính + cột 1 dính, `IconButton` Sửa, mật độ Thoáng/Gọn (P1), trạng thái; `FunctionFilter` giữ là nút "Lọc theo chức năng" mở khối (đổi thành popover/`Card` nổi — P1), `ExportDialog` trên `Modal` mới.
+- **Không đổi:** key URL (`q, inRecords, unitId, departmentId, employeeTypeId, positionId, professionalTitleId, gender, status, ageFrom, ageTo, sort, page, pageSize, ff.*`), debounce 300ms, chuỗi trong 19.12 mục 3, nhãn "Tuổi từ phải ≤ tuổi đến", chặn xuất > 5.000.
+- **Nghiệm thu:** `List.test.tsx` xanh; e2e (lọc theo chức năng, xuất Excel, tìm `NV001B`, `link NV002`) xanh; ở 1366×768 thấy ≥ 8 hàng không cuộn (khi không có chip); 5 trạng thái đúng 19.6.1(8); F5 giữ nguyên bộ lọc (URL), panel nâng cao tự mở nếu có điều kiện trong đó; Tab/Enter trên hàng mở hồ sơ.
+
+#### UI-R09 — Hồ sơ nhân sự (xem)
+
+- **Tệp:** `pages/employees/{View,EmployeeHistory,ByCode}.tsx`, thêm `pages/employees/ProfileHeader.tsx`, `features/dynamic/{RecordTab,FieldDisplay}.tsx` (hình thức), `components/ui/PhotoUpload.tsx` (chế độ `readOnly` lớn).
+- **Việc:** 19.6.2; thay `StatusChip` cục bộ bằng `Badge`; breadcrumb thay liên kết "← Danh sách"; `InfoPanel` thành thẻ; tab Lịch sử dạng timeline (P1); `RecordTab` chuẩn mẫu bảng. `ByCode` (tra theo mã không thấy) dùng `EmptyState`.
+- **Nghiệm thu:** `View.test.tsx`, `RecordTab.test.tsx`, e2e (heading `NV001B — …`, tab chức năng, cell, USER không có "Thêm"/"Xóa bản ghi") xanh; `h1` đúng định dạng "Mã — Họ tên"; thông tin nhanh chỉ hiện khi có giá trị; tải = skeleton đúng hình.
+
+#### UI-R10 — Form hồ sơ + bản ghi chức năng + quy hoạch
+
+- **Tệp:** `pages/employees/{Edit,EmployeeFields,ChangeStaffCodeDialog,employeeForm.ts (chỉ metadata nhóm nếu cần)}.tsx`, `features/dynamic/{RecordFormModal,FieldInput,LookupField}.tsx`, `pages/employees/planning/{PlanningTab,PlanningEntryModal}.tsx`, `components/ui/{PhotoUpload,FileUpload,LibraryPicker}.tsx`.
+- **Việc:** 19.6.3: `FormSection`/`SectionNav`, thanh lưu dính đáy dạng thẻ nổi, ProfileHeader rút gọn có "Đổi ảnh" + "Đổi mã"; `RecordFormModal` → `Drawer` 560px (cùng `role="dialog"`); `PlanningEntryModal` giữ `Modal`.
+- **Không đổi:** `employeeForm.ts` là nguồn nhóm/trường; `toPayload`/baseline, chặn rời trang, `Ctrl+S`, 409 phiên bản, 503 cổng ghi (mục 5.3–5.5); chuỗi 19.12 mục 4–5 (kể cả "Thêm bản ghi", "Lưu").
+- **Nghiệm thu:** `Edit.test.tsx`, `dynamic.test.tsx`, `RecordTab.test.tsx`, `planning.test.tsx`, e2e (tạo nhân sự, thêm bản ghi kèm tệp, đổi mã, trùng mã báo lỗi) xanh; lỗi trường đưa focus vào ô đầu + mở tab chứa lỗi (như cũ); thanh lưu không che trường cuối ở 1366×768; mục lục chỉ ≥ 1280.
+
+#### UI-R11 — Nhập Excel & lịch sử nhập
+
+- **Tệp:** `pages/import/{ImportPage,FileDropZone,ImportResult,ImportOutcome,ImportErrorsTable,ImportHistory}.tsx`.
+- **Việc:** 19.6.6 — `Stepper`, `FileDropZone`, `KpiCard` cho 7 thẻ, `Callout` cho kết quả; lịch sử nhập theo mẫu bảng + chi tiết trong `Drawer`.
+- **Nghiệm thu:** `import.test.tsx`, `history.test.tsx` xanh (kể cả `getByTestId('import-file-input')` và `accept=".xlsx"`); e2e nhập Excel (chặn `.csv`, báo lỗi dòng/cột, sửa rồi nhập, "Chỉ cập nhật") xanh; tiến trình "Đang sao lưu…/Đang ghi…" và cảnh báo tệp > 2.000 dòng còn nguyên.
+
+#### UI-R12 — Thống kê (và Tổng quan)
+
+- **Tệp:** `pages/stats/{StatsPage,StatCard}.tsx`; **P1:** thêm `pages/dashboard/DashboardPage.tsx`, mục menu + route `/dashboard` (`router.tsx`, `Sidebar.tsx`).
+- **Việc:** 19.6.5(a) (P0); 19.6.5(b) (P1, **chỉ khi Thuyen duyệt Q1**). Biểu đồ: thanh ngang CSS, donut bằng `conic-gradient` hoặc SVG `<circle stroke-dasharray>`, kèm bảng/legend (không chỉ màu).
+- **Nghiệm thu:** `stats.test.tsx` xanh; e2e (`region` "Thống kê theo trường của chức năng", `cell` theo tên mục) xanh; thẻ lỗi độc lập (một thẻ lỗi không làm thẻ khác lỗi); tổng 0 → thông báo "Chưa có nhân sự đang làm việc"; dashboard không gọi API nào ngoài danh sách ở 19.6.5(b).
+
+#### UI-R13 — Quy hoạch, chuẩn hóa chức vụ cũ, rà soát
+
+- **Tệp:** `pages/planning/{PlanningListPage,PendingWorkHistoryPage,StaffPickerDialog}.tsx`, `pages/appointment/{ReviewPage,ReviewTable,CriteriaCell}.tsx`, `components/ui/{RankBadge,TermChip}.tsx`.
+- **Việc:** mẫu bảng + bộ lọc (19.6.1), `Badge` cho cấp bậc/đạt-chưa đạt (chữ + icon `Check`/`X`/`Minus`, không chỉ màu), `Tabs` đạt/chưa đạt giữ tên ("Chưa đạt tiêu chuẩn"), "Kết quả cho: <chức vụ> (cấp N)" thành tiêu đề thẻ kết quả; `StaffPickerDialog` trên `Modal`.
+- **Nghiệm thu:** `planning-list.test.tsx`, `pending.test.tsx`, `review.test.tsx` xanh; `planning.spec.ts` (phần Rà soát, Quy hoạch tại chính khoa/phòng, Xuất Excel) xanh; `CriteriaCell` vẫn đọc được bằng trình đọc màn hình (icon + chữ ẩn + lý do).
+
+#### UI-R14 — Tiêu chuẩn chức vụ & nguồn dữ liệu tiêu chí
+
+- **Tệp:** `pages/admin/position-standards/*`, `components/ui/{MultiCombobox,LibraryPicker}.tsx`.
+- **Việc:** master–detail (19.6.4): danh sách chức vụ trái, panel phải với `Tabs` nhóm tiêu chuẩn; `StandardForm`/`StandardGroups`/`CertGroups`/`ProOptions` thành các `FormSection`; thanh [Lưu tiêu chuẩn] duy nhất primary, dính đáy < 640px (đang thiếu — FRONTEND-NOTES); `Combobox "Chức vụ"` cho < 1280px (đang thiếu).
+- **Nghiệm thu:** `position-standards.test.tsx` xanh; toàn bộ phần tiêu chuẩn của `planning.spec.ts` (dòng 87–232) xanh; nhãn `Tiêu chuẩn <chức vụ>`, "Yêu cầu", "Tối thiểu…", "Chứng chỉ 1 – nhóm …" không đổi.
+
+#### UI-R15 — Trang quản trị
+
+- **Tệp:** `pages/admin/functions/*`, `pages/admin/lookups/*`, `pages/admin/users/*`, `pages/admin/audit/AuditPage.tsx`, `pages/admin/trash/TrashPage.tsx`, `pages/admin/system/{SystemPage,ConversionsCard}.tsx`, `pages/library/LibraryPage.tsx`.
+- **Việc:** mẫu bảng (Gọn), `Card`/`CardHeader`, `Badge`, master–detail ở Danh mục/Chức năng; Hệ thống: thẻ cổng ghi dùng `Callout` + `KpiCard` (trạng thái, phiên bản), bảng sao lưu; Nhật ký: `DiffDialog` trong `Drawer`.
+- **Nghiệm thu:** toàn bộ `*.test.tsx` trong `pages/admin` + `library.test.tsx` xanh; e2e (tạo chức năng 3 trường, "Trường (3)", xóa 2 bước, thùng rác khôi phục, `/admin/system?kind=PRE_IMPORT` có `table` "Bản sao lưu") xanh; USER vào `/admin/*` vẫn → `/403`.
+
+#### UI-R16 — Rà soát cuối
+
+- **Việc:** (1) quét toàn bộ trang ở 4 cỡ cửa sổ (19.8) + zoom 200%; (2) `jest-axe` thêm cho: danh sách, hồ sơ xem, form hồ sơ, hộp xóa, nhập Excel (bật lại `color-contrast` khi chạy trình duyệt thật bằng Playwright + axe nếu có; jsdom không đo được); (3) `grep` dọn lớp/chip/khối viết tay còn sót (19.3 #9), dọn mã chết (`.on-dark` nếu không còn dùng); (4) đo kích thước bundle (≤ mục 2.5 #7; không thêm gói ngoài `lucide-react`); (5) cập nhật `docs/FRONTEND-NOTES.md`, đánh dấu mục "Chưa làm" đã xong (popover lịch ngày vẫn chưa); (6) **Điều phối viên** (theo `CLAUDE.md`): đóng gói lại bản chạy Windows (`npm ci && npm run release:exe`), commit zip, kèm PR và chép sang `/mnt/project-files/hr-manager/release/` — không phải việc của coder UI.
+- **Nghiệm thu:** toàn bộ `npm test`, `typecheck`, `lint`, `test:e2e` xanh; không lỗi serious/critical axe; danh sách kiểm 19.12 còn nguyên; ảnh chụp 10 trang chính ở 1366×768 đính vào PR.
+
+#### UI-R17 — Chế độ tối (P2, chưa giao)
+
+Theo 19.9; chỉ làm khi Thuyen đồng ý (Q5).
+
+**Bản đồ nhanh tệp hiện có → task:**
+
+| Tệp / thư mục | Task |
+|---------------|------|
+| `tailwind.config.ts`, `index.css` | R01 |
+| `ui/{Button,Input,TextArea,Select,NumberInput,DateInput,Combobox,MultiCombobox,DepartmentCombobox,PositionCombobox,Checkbox,RadioGroup,Switch}` | R02 |
+| `ui/{Modal,Toast,EmptyState,ConfirmDeleteDialog,PurgeDialog,VersionConflictDialog,UnsavedChangesGuard}`, `layout/SystemStatusBanner` | R03 |
+| `ui/{Table,Pagination,Tabs,RankBadge,TermChip,StaffLabel,FileTypeIcon,PhotoUpload,FileStatusLink,CopyButton,FileDownloadButton,FileUpload,LibraryPicker}` | R04 (FileUpload/LibraryPicker hình thức: R10) |
+| `layout/{Sidebar,AppLayout}` | R05 |
+| `layout/{UserMenu,StaffCodeBox,PageHeader,usePageTitle}` + mọi trang thêm `breadcrumb` | R06 |
+| `layout/AuthCard`, `pages/login/*`, `pages/errors/*`, `RouteErrorBoundary` | R07 |
+| `pages/employees/{List,ExportDialog}`, `features/dynamic/FunctionFilter` | R08 |
+| `pages/employees/{View,EmployeeHistory,ByCode}`, `features/dynamic/{RecordTab,FieldDisplay}` | R09 |
+| `pages/employees/{Edit,EmployeeFields,ChangeStaffCodeDialog}`, `pages/employees/planning/*`, `features/dynamic/{RecordFormModal,FieldInput,LookupField}` | R10 |
+| `pages/import/*` | R11 |
+| `pages/stats/*` (+ `pages/dashboard/*` mới) | R12 |
+| `pages/planning/*`, `pages/appointment/*` | R13 |
+| `pages/admin/position-standards/*` | R14 |
+| `pages/admin/{functions,lookups,users,audit,trash,system}/*`, `pages/library/*` | R15 |
+
+---
+
+### 19.14 Điểm mở cần Thuyen quyết (kèm mặc định đề xuất)
+
+| # | Câu hỏi | Mặc định đề xuất |
+|---|---------|------------------|
+| Q1 | Có thêm trang **"Tổng quan" (`/dashboard`)** (chỉ giao diện, dùng API thống kê sẵn có) không? Có đặt làm trang đầu sau đăng nhập không? | **Có thêm** mục menu "Tổng quan" (UI-R12b, P1) nhưng **không** đổi trang đầu (vẫn `/employees`) để không phải sửa e2e |
+| Q2 | Màu chủ đạo: **chàm** `#4F46E5` (đề xuất) hay giữ **xanh dương** `#2563EB` hiện tại, hay màu thương hiệu của đơn vị? | Chàm; đổi một dòng ở UI-R01 nếu có màu thương hiệu (cần số hex để tôi kiểm tương phản) |
+| Q3 | Nhúng font (`Inter`/`Be Vietnam Pro`) hay giữ font hệ thống (`Segoe UI`)? | **Giữ font hệ thống** (0 KB, đồng nhất Windows); nhúng chỉ nếu muốn giống nhau 100% trên mọi máy (+~150 KB) |
+| Q4 | Sidebar **sáng** (đề xuất) hay giữ **tối**? | Sáng; nếu muốn tối chỉ đổi 5 token `sidebar.*` ở UI-R01 và vài lớp chữ ở UI-R05 |
+| Q5 | Có cần **chế độ tối** không? | **Không** đợt này (UI-R17 P2); vẫn chuẩn bị biến CSS |
+| Q6 | Cho phép nhớ tùy chọn giao diện (thu gọn sidebar, mật độ bảng, nhóm menu gập) trong `localStorage` của từng trình duyệt? (không lưu lên máy chủ, không đổi backend) | **Có** |
+| Q7 | Bảng danh sách nhân sự: mật độ mặc định **Thoáng** (52px, đẹp hơn, ~8 hàng ở 1366×768) hay **Gọn** (40px, ~11 hàng, gần Excel)? | **Thoáng** mặc định + công tắc Gọn nhớ theo trình duyệt |
+| Q8 | Dưới 640px: có làm danh sách nhân sự dạng **thẻ** thay bảng cuộn ngang không? (phần mềm chạy LAN trên máy tính) | **Không** (P2); bảng cuộn ngang + cột 1 dính là đủ |
+| Q9 | Tab Lịch sử thay đổi dạng **timeline** hay giữ bảng? | Timeline (P1); nếu thiếu thời gian giữ bảng + `Badge` |
+| Q10 | Logo: dùng ô chữ "HR" tự vẽ (đề xuất) hay đơn vị có logo riêng (cần tệp SVG/PNG để đóng gói offline)? | Ô chữ "HR"; thay bằng logo của đơn vị khi có (đặt `frontend/public/logo.svg`, `Sidebar` đọc nếu tồn tại) |
+| Q11 | Popover chọn lịch cho `DateInput` (đang gõ tay `dd/MM/yyyy`) — làm trong đợt này? | **Không** (ngoài phạm vi "không đổi chức năng"; để backlog) |
+| Q12 | Ai chạy `jest-axe`/e2e/ảnh chụp nghiệm thu mỗi task — coder tự làm hay giao `tester` sau từng task? | Coder tự chạy test sẵn có; `tester` làm 1 vòng review thị giác + a11y sau UI-R16 theo CLAUDE.md |
+
+---
+
+### 19.15 Mockup tĩnh
+
+Thư mục `docs/mockups/` (mở trực tiếp bằng trình duyệt, không cần mạng, không JS bắt buộc; chỉ cần `mockup.css` cùng thư mục):
+
+| Tệp | Nội dung |
+|-----|----------|
+| `index.html` | Mục lục 4 mockup |
+| `login.html` | Đăng nhập 2 cột (19.6.x/UI-R07) + biến thể lỗi |
+| `dashboard.html` | Tổng quan: KPI, biểu đồ CSS, lối tắt, banner cổng ghi (UI-R12b) |
+| `employees.html` | Danh sách nhân sự: toolbar, chip lọc, bảng, phân trang + bộ sưu tập trạng thái (tải/rỗng/lỗi) và toast/badge (UI-R04, R08) |
+| `employee-profile.html` | Hồ sơ nhân sự: `ProfileHeader`, tab, thẻ thông tin (UI-R09) |
+| `mockup.css` | Token (cùng giá trị 19.4) + thành phần dùng chung của mockup; **không** dùng trong ứng dụng |
+
+Mockup chỉ là **tham chiếu thị giác**; khi mockup và văn bản mục 19 mâu thuẫn, **văn bản mục 19 thắng**. Màu/khoảng cách trong `mockup.css` đã khớp bảng 19.4.
+
+---
+
+## 20. Danh mục tùy biến và nhập Excel (DM-U01–U03) — 2026-12-08
+
+> Người lập: ui-ux-designer. Phần này là **mục 20 của `docs/UI-SPEC.md`** (nối vào cuối; `docs/UI-SPEC-20.md` là bản gốc). Nguồn: `docs/PLAN-DANH-MUC.md` v1.0 (Q1–Q8, P1–P6, DM-US1–US8, API mục 3), `docs/UI-SPEC.md` mục 19 (design system v2: token 19.4, khung 19.5, mẫu trang 19.6, thành phần 19.7, responsive 19.8, a11y 19.10, bất biến 19.12), mục 8.9 (Danh mục chung cũ), 8.10 (Nhập Excel), 8.8/15.5 (FieldModal, FieldInput), nguồn tiêu chí (QH).
+> Phạm vi: **chỉ thiết kế**, không viết code. Mục 19 là gốc về hình thức; mục 20 chỉ thêm màn hình/hành vi mới và **liệt kê rõ chỗ lệch** ở 20.12. Không có mockup HTML (bố cục ASCII đủ cho coder; nếu cần Thuyen duyệt thị giác sẽ bổ sung `docs/mockups/catalogs.html`).
+> Quy ước ưu tiên: **(P0)** bắt buộc; **(P1)** nên có.
+> **Mọi token, thành phần, nhãn nút, độ rộng** dùng đúng mục 19 (primary `#4F46E5`, `Card`, `Badge`, `Table density="compact"`, `Drawer`, `Modal`, `Callout`, `Stepper`, `KpiCard`, `EmptyState/ErrorState/Skeleton`, `ConfirmDeleteDialog`…). Không thêm màu, cỡ chữ, bo góc mới.
+
+---
+
+### 20.1 Luồng người dùng
+
+**L1 — ADMIN dựng ví dụ lương (mục tiêu ≤ 15 phút, PLAN 1.1):**
+`Quản trị › Danh mục` → [Tạo danh mục] "Xếp loại lương" (mã tự sinh `XEP_LOAI_LUONG`) → tab **Nhập Excel**: Tải mẫu → điền Mã/Tên → Tải lên → Xem trước (1 dòng trùng bị bỏ qua) → Xác nhận → Kết quả
+→ [Tạo danh mục] "Bậc lương" → tab **Trường thông tin** → [Thêm trường] "Xếp loại" (Danh mục → Xếp loại lương), "Bậc" (Số nguyên 1–20), "Hệ số" (Số, 0–20) → tab **Biểu ghi** nhập `A1-1`… (Xếp loại chọn từ danh mục)
+→ chọn "Chức danh nghề nghiệp" (hệ thống) → Trường thông tin → thêm "Xếp loại lương" (Danh mục)
+→ `Quản trị › Chức năng › Diễn biến lương › Trường` → [Thêm trường] Xếp loại (Danh mục) → Bậc lương (Danh mục, **Lọc theo** Xếp loại) → Hệ số (Thông tin theo liên kết: từ Bậc lương lấy Hệ số).
+
+**L2 — USER nhập bản ghi phụ thuộc:** hồ sơ › tab chức năng › [Thêm bản ghi] → chọn Xếp loại → ô Bậc mở khóa, chỉ liệt kê bậc thuộc xếp loại → chọn Bậc → Hệ số tự hiện (chỉ đọc) → Lưu.
+
+**L3 — ADMIN xóa danh mục đang dùng:** Danh mục `XEP_LOAI_LUONG` › ⋯ › Xóa → **chặn ở bước 1** → `UsageDialog` liệt kê nơi dùng → [Ẩn thay vì xóa] (hoặc [Đóng], gỡ liên kết rồi xóa lại).
+
+**L4 — Sau nâng cấp (ADMIN):** `Quản trị › Hệ thống` thấy thẻ "Chuyển đổi danh mục (CATALOG_UNIFY_V1)" → xem tên danh mục bị đổi/giá trị mồ côi → `Quản trị › Danh mục` thấy danh mục "từ chức năng X" ở nhóm Tùy biến.
+
+**L5 — Nguồn tiêu chí:** `Quản trị › Nguồn dữ liệu tiêu chí` › tiêu chí PRO/POLITICAL/MGMT_CERT → Chức năng → Trường (chỉ trường kiểu Danh mục) → bảng bậc nạp từ danh mục đích.
+
+---
+
+### 20.2 Danh sách màn hình và route
+
+| # | Màn hình | Route | Quyền | Task |
+|---|----------|-------|-------|------|
+| S1 | Trang Danh mục (cột trái + panel phải: 3 tab) | `/admin/catalogs?c=<mã danh mục>&tab=items\|fields\|import` | ADMIN; USER → `/403` | DM-U01 |
+| S1a | Nhóm "Đơn vị, Khoa/phòng" (giữ hành vi 8.9) | `/admin/catalogs?c=@unit` / `?c=@department` | ADMIN | DM-U01 |
+| S2 | Modal tạo/sửa danh mục | (modal trên S1) | ADMIN | DM-U01 |
+| S3 | Drawer biểu ghi (động) | (drawer trên S1) | ADMIN | DM-U01 |
+| S4 | Hộp thoại nơi dùng `UsageDialog` | (modal; dùng ở S1, S6, Thùng rác khi 409) | ADMIN | DM-U01 |
+| S5 | `FieldModal` dùng chung (danh mục và chức năng) | (modal trên S1 tab Trường, và trên `/admin/functions/:id`) | ADMIN | DM-U02 |
+| S6 | Hành vi ô phụ thuộc/chỉ đọc trong form nhập và bảng | `RecordFormModal` (Drawer), `ItemDrawer`, `RecordTab`, trang xem | mọi (ghi: theo quyền hiện có) | DM-U02 |
+| S7 | Tab "Nhập Excel" của danh mục | `/admin/catalogs?c=<mã>&tab=import` | ADMIN (USER: không thấy tab, vào qua URL → `/403`) | DM-U03 |
+| S8 | Lịch sử nhập có mục "Danh mục" | `/import/history?target=catalog` | ADMIN | DM-U03 |
+| S9 | Thẻ chuyển đổi trên Hệ thống | `/admin/system` | ADMIN | DM-U03 |
+| S10 | Nguồn tiêu chí lọc trường kiểu Danh mục | `/admin/criteria-sources` | đọc mọi, ghi ADMIN | DM-U03 |
+
+- `/admin/lookups` **chuyển hướng** (replace) sang `/admin/catalogs`; `/admin/lookups?type=X` (nếu có) → `?c=X`. Mục menu "Danh mục" (icon `BookOpen`, nhóm Quản trị) giữ tên, trỏ `/admin/catalogs`; breadcrumb **Quản trị › Danh mục** [› `<tên danh mục>`].
+- Trạng thái chọn nằm trên URL (`c`, `tab`) để F5 và liên kết từ `UsageDialog` hoạt động. Không có `c` → chọn danh mục đầu tiên của nhóm đầu có dữ liệu ("Danh mục tùy biến" nếu có, ngược lại hệ thống).
+- Các liên kết cũ trỏ `/admin/lookups` (mục 8 dòng ~1081 "danh mục rỗng → liên kết tới /admin/lookups") đổi thành `/admin/catalogs?c=<type>`.
+
+---
+
+### 20.3 S1 — Trang Danh mục (DM-U01)
+
+Dùng mẫu master–detail 19.6.4. `PageHeader`: title "Danh mục", description "Danh mục dùng làm nguồn chọn trong hồ sơ, chức năng và tiêu chuẩn.", actions: **[+ Tạo danh mục]** (primary duy nhất của trang; chỉ ADMIN).
+
+```
+ Quản trị › Danh mục
+ Danh mục                                                               [+ Tạo danh mục]
+ Danh mục dùng làm nguồn chọn trong hồ sơ, chức năng và tiêu chuẩn.
+ ┌ Cột trái 300px (Card) ─┐ ┌ Panel phải (Card) ───────────────────────────────────────────┐
+ │ [🔍 Tìm danh mục…    ] │ │ Bậc lương  BAC_LUONG  (Tùy biến)                [Sửa] [⋯]   │
+ │ ☐ Hiện danh mục đã ẩn  │ │ Bảng bậc và hệ số lương.                                      │
+ │                        │ │ ─────────────────────────────────────────────────────────────│
+ │ ĐƠN VỊ, KHOA/PHÒNG     │ │ Biểu ghi (12) │ Trường thông tin (3) │ Nhập Excel            │ ← Tabs
+ │  Đơn vị                │ │ ─────────────────────────────────────────────────────────────│
+ │  Khoa/phòng            │ │ [🔍 Tìm mã, tên, giá trị…]  ☐ Hiện đã ẩn   12 biểu ghi       │
+ │ DANH MỤC HỆ THỐNG      │ │                                          [+ Thêm biểu ghi]    │
+ │ 🔒 Chức vụ         (9) │ │ Mã    │ Tên      │ Xếp loại │ Bậc │ Hệ số │ Thứ tự│Hiện│ ⋯    │
+ │ 🔒 Chức danh NN   (24) │ │ A1-1  │ A1 bậc 1 │ A1       │ 1   │ 2,34  │ 10    │ ◉  │ ✎ ⋯  │
+ │ 🔒 …                   │ │ A1-2  │ …        │ A1       │ 2   │ 2,67  │ 20    │ ◉  │ ✎ ⋯  │
+ │ DANH MỤC TÙY BIẾN      │ └──────────────────────────────────────────────────────────────┘
+ │ ▸ Bậc lương       (12) │
+ │ ▸ Xếp loại lương   (2) │
+ │ ▸ Loại bằng (Trình độ  │
+ │    chuyên môn)    (5)  │
+ │    từ chức năng …      │
+ └────────────────────────┘
+```
+
+**Cột trái (`Card`, rộng 300px, cuộn riêng, `nav aria-label="Danh sách danh mục"`):**
+- Ô tìm (lọc client theo tên + mã, không dấu). Công tắc "Hiện danh mục đã ẩn" (lưu `includeInactive`).
+- 3 nhóm, tiêu đề nhóm là `h3` 12px/600 `ink-600` (chữ in hoa viết sẵn trong DOM, như tiêu đề sidebar):
+  1. **ĐƠN VỊ, KHOA/PHÒNG** — hai mục cố định "Đơn vị", "Khoa/phòng" (không có số đếm, không có Trường/Nhập Excel).
+  2. **DANH MỤC HỆ THỐNG** — 15 mục `isSystem`, theo thứ tự backend, icon `Lock` 14px `ink-400` + chữ ẩn "(danh mục hệ thống)".
+  3. **DANH MỤC TÙY BIẾN** — `origin` = `CUSTOM` và `FUNCTION`, sắp theo `sortOrder` rồi tên. Mục `FUNCTION` có dòng phụ 12px `ink-600`: "từ chức năng <tên chức năng>" (`originFunction`).
+- Mỗi mục: cao 36px (hai dòng 48px nếu có dòng phụ), tên 14px/500 + `Badge neutral size=sm` số biểu ghi (`itemCount`); mã `font-mono` 12px chỉ hiện ở dòng phụ khi tên bị cắt (có `title`). Mục chọn: nền `primary-50`, chữ `primary-700`, `aria-current="true"`; mục đã ẩn: chữ `ink-600` + `Badge neutral` "Đã ẩn".
+- Bấm mục = đổi `c` (không tải lại trang); phím: Tab/Enter, không cần mũi tên.
+- Nhóm không có mục nào (khi lọc): ẩn tiêu đề nhóm; nhóm Tùy biến rỗng hoàn toàn: dòng mờ "Chưa có danh mục tùy biến. Bấm Tạo danh mục để bắt đầu." (đây chỉ là gợi ý trong cột; panel phải vẫn hiện danh mục đang chọn).
+
+**Panel phải (`Card`):**
+- `CardHeader`: tên (18px/600) + mã `font-mono` trong chip `neutral` + `Badge`: "Hệ thống" (`info`, icon `Lock`), "Tùy biến" (`neutral`), "Từ chức năng X" (`neutral`), "Đã ẩn" (`neutral`). Dòng mô tả 14px `ink-600` (nếu có). Actions: **[Sửa]** (secondary) và `⋯` (`IconButton` `aria-label="Thao tác khác"`, menu: "Ẩn danh mục"/"Hiện lại danh mục", "Xem nơi dùng", vạch, "Xóa danh mục" kiểu `danger`). Không có nút primary ở header panel (primary của trang đã là Tạo danh mục; trong mỗi tab có primary riêng của tab — vùng khác nhau, theo quy tắc 19.7.1).
+- Danh mục hệ thống: "Ẩn danh mục" và "Xóa danh mục" **vẫn hiện nhưng `aria-disabled`**, nền xám; ngay dưới header là `Callout tone="info"` nhỏ: "Danh mục hệ thống gắn với cột trong hồ sơ nhân sự nên không xóa hoặc ẩn được. Bạn vẫn đổi được tên, mô tả, thứ tự và thêm trường thông tin." Mục menu bị khóa có `aria-describedby` trỏ tới Callout.
+- `Tabs` (kiểu mới 19.7): "Biểu ghi (n)", "Trường thông tin (n)", "Nhập Excel" (tab cuối **chỉ ADMIN**, không render với USER). Số đếm từ `itemCount`, `fieldCount`. Chuyển tab giữ `c`, đổi `tab`.
+- S1a (Đơn vị, Khoa/phòng): panel phải giữ nguyên **8.9** (bảng Mã/Tên/Thứ tự/Hiển thị/Thao tác, "Khoa/phòng" có Combobox Đơn vị bắt buộc ở đầu bảng), chỉ đổi hình thức theo 19.6.1 (`Card`, `Table compact`, `IconButton`). Không có tab, không có trường.
+
+**Trạng thái S1:**
+
+| Trạng thái | Hiển thị |
+|-----------|----------|
+| Đang tải danh sách | Cột trái: 3 nhóm `Skeleton` (8 thanh); panel: `SkeletonCard` (header + bảng 6 hàng); `aria-busy`, chữ ẩn "Đang tải danh mục…" |
+| Rỗng (không danh mục nào khớp ô tìm) | Cột trái: "Không có danh mục khớp "<từ khóa>"" + liên kết "Xóa tìm kiếm"; panel giữ danh mục đang chọn nếu còn |
+| Rỗng (chưa có danh mục nào được chọn — vd xóa hết tùy biến và chưa có `c`) | Panel: `EmptyState` icon `BookOpen`, "Chọn một danh mục ở cột bên trái" (ADMIN: kèm [Tạo danh mục] **nếu** chưa có nút primary hiển thị — thực tế nút ở header đã có nên bỏ) |
+| Lỗi tải danh sách | `ErrorState` trong panel "Không tải được danh mục" + "Thử lại"; cột trái "Không tải được" + nút nhỏ "Thử lại" |
+| Lỗi tải 1 danh mục (404, đã xóa) | `ResourceNotFound` trong panel: "Danh mục không tồn tại hoặc đã bị xóa." + liên kết "Về danh sách danh mục"; cột trái bỏ chọn |
+| Thành công | Toast: "Đã tạo danh mục "<tên>"", "Đã lưu danh mục", "Đã ẩn danh mục", "Đã hiện lại danh mục", "Đã chuyển danh mục vào Thùng rác" |
+| Không có quyền | USER vào route → `/403` "Không có quyền truy cập" (guard ở router; menu nhóm Quản trị vốn đã ẩn) |
+| 503 cổng ghi (đang nhập/khôi phục) | Mọi nút ghi: toast lỗi + "Thử lại" như 5.4; modal giữ mở |
+
+**Responsive S1:** ≥ 1024 hai cột. < 1024: cột trái thành **Combobox "Chọn danh mục"** (nhóm bằng tiêu đề trong popup, ô tìm trong popup) đặt trên panel; panel toàn chiều rộng; `Tabs` cuộn ngang. < 640: nút [Tạo danh mục] rộng 100% dưới tiêu đề; `Table` cuộn ngang, cột Mã dính trái; `Drawer`/`Modal` toàn màn hình.
+
+---
+
+### 20.4 S2 — Modal tạo/sửa danh mục
+
+`Modal` kích thước `md` (576px). Tiêu đề "Tạo danh mục" / "Sửa danh mục". Chân: [Hủy] (secondary), **[Lưu]** (primary). Không có chặn rời trang (modal ngắn) nhưng Esc khi đã sửa hỏi lại theo `UnsavedChangesGuard`.
+
+| Trường | Điều khiển | Quy tắc |
+|--------|-----------|---------|
+| **Tên danh mục \*** | `Input`, ≤ 100 | Trống → "Nhập tên danh mục" |
+| **Mã danh mục \*** | `Input` `font-mono`, tự IN HOA, ≤ 50 | Khi tạo: **tự sinh từ tên** theo thời gian thực (bỏ dấu, `Đ→D`, in hoa, ký tự ngoài A–Z0–9 → `_`, gộp `_`, cắt `_` đầu/cuối, bắt đầu bằng số → tiền tố `DM_`, ≤ 50). Người dùng **sửa được trước khi lưu**; một khi gõ tay vào ô mã thì ngừng đồng bộ (hiện nút nhỏ "Sinh lại từ tên"). Khi sửa danh mục đã tạo: ô **khóa** (`readOnly`, nền `surface-muted`) + hint "Mã không đổi được sau khi tạo vì các trường liên kết dùng mã này." Hint khi tạo: "Dùng chữ in hoa, số và dấu _, bắt đầu bằng chữ." |
+| Mô tả | `TextArea` 3 dòng, ≤ 500 | Tùy chọn |
+| Thứ tự | `NumberInput` | Chỉ khi **sửa** (tạo mới tự đặt cuối) |
+| Hiển thị | `Switch` | Chỉ khi sửa, và **không** với danh mục hệ thống (ẩn công tắc, thay bằng chữ "Danh mục hệ thống luôn hiển thị") |
+
+Xem trước dưới ô mã khi tạo: dòng 12px `ink-600` "Mã sẽ là: `XEP_LOAI_LUONG`" (cập nhật tức thì, `aria-live="polite"`).
+
+**Lỗi (đặt dưới ô, `role="alert"`, icon + chữ):**
+- 400 `code` sai mẫu: "Mã gồm chữ in hoa A–Z, số và dấu _, bắt đầu bằng chữ, dài 2–50 ký tự."
+- 400 thiếu/quá dài tên: "Nhập tên danh mục (tối đa 100 ký tự)."
+- 409 tên trùng: "Đã có danh mục tên này. Hãy chọn tên khác." (nếu backend nêu đã xóa: thêm "Danh mục cùng tên đang ở Thùng rác — khôi phục thay vì tạo mới." + liên kết `/admin/trash`).
+- 409 mã trùng: "Mã này đã được dùng (có thể bởi danh mục đã xóa — xem Thùng rác). Hãy đổi mã."
+- 409 quá 200 danh mục: `Callout warn` đầu modal "Đã đạt tối đa 200 danh mục. Hãy xóa hoặc ẩn danh mục không dùng."
+- 409 `VERSION_CONFLICT`: `VersionConflictDialog` như 5.3.
+- 409 hệ thống khi ẩn: không xảy ra (công tắc ẩn đã bị loại).
+- 400 gửi `code` khi sửa: không xảy ra (ô khóa; không gửi `code` ở PATCH).
+
+**5 trạng thái modal:** đang tải (khi sửa: skeleton 3 ô đến khi có dữ liệu); lỗi tải (ErrorState trong modal + Thử lại); đang lưu (nút "Đang lưu…", modal `busy`); thành công (đóng + toast + chọn danh mục vừa tạo `c=<mã>`, `tab=fields`); không quyền (modal không mở được; USER không có nút).
+
+**Xóa danh mục** (`⋯ › Xóa danh mục`): `ConfirmDeleteDialog` entity `lookupCatalog`, confirmText = **mã**, impact: "Danh mục có N biểu ghi và M trường sẽ vào Thùng rác." Nếu **bước 1 trả 409 `CATALOG_IN_USE`** → không mở hộp xóa mà mở **`UsageDialog`** (20.7). Xóa xong → toast "Đã chuyển vào Thùng rác", chọn mục kế.
+
+---
+
+### 20.5 Tab "Biểu ghi" và Drawer biểu ghi (DM-U01)
+
+**Tab Biểu ghi** (mẫu bảng 19.6.1, `Table density="compact"`, `stickyFirstColumn`):
+- Thanh công cụ: `Input type=search` nhãn "Tìm biểu ghi" (tìm không dấu trên mã, tên, giá trị văn bản, tên liên kết — gọi `q`), checkbox "Hiện biểu ghi đã ẩn", số lượng "12 biểu ghi" (`aria-live="polite"`), **[+ Thêm biểu ghi]** (primary duy nhất của tab, chỉ ADMIN).
+- **Cột:** Mã (`font-mono`, dính trái), Tên, **cột động** cho mọi trường `showInList` theo `sortOrder` (tối đa 4 cột động hiển thị ở ≥ 1280; ≥ 5 thì phần còn lại chỉ xem trong Drawer; < 1280 tối đa 2), Thứ tự, Hiển thị (`Switch`, đổi = PATCH `isActive`, không gửi `data`), Thao tác (`IconButton` Sửa; `⋯`: Ẩn/Hiện, Xóa). POSITION (Chức vụ) có thêm cột **Cấp bậc** (như hiện nay; chỉ danh mục này); mục `KHONG` khóa Sửa/Ẩn/Xóa như cũ kèm tooltip "Mục hệ thống".
+- **Hiển thị giá trị:** văn bản; số theo `vi-VN` (dấu phẩy thập phân, `tabular-nums`, căn phải); ngày `dd/MM/yyyy`; checkbox "Có"/"Không" (`Badge success`/`neutral`, có chữ); **liên kết** = `refs[key].display`; nếu `isActive=false` → thêm hậu tố ` (đã ẩn)` nghiêng `ink-600`, nếu `deleted` → ` (đã xóa)`; giá trị liên kết trỏ id không tìm thấy → "(không rõ)"; `lookup_attr` lấy từ `attrs[key]`, trống "—". Ô trống: "—" (`aria-label="Chưa có dữ liệu"`).
+- Sắp xếp client theo mọi cột (≤ 5.000 dòng; một lần GET), mặc định `sortOrder`. Phân trang trong thẻ, 50 dòng/trang (`Pagination`).
+- Biểu ghi ẩn: dòng chữ `ink-600` + `Badge neutral` "Đã ẩn" cạnh tên.
+
+**Drawer biểu ghi** (`Drawer` 560px, `role="dialog"`, tiêu đề "Thêm biểu ghi — <tên danh mục>" / "Sửa biểu ghi — <mã>"): lý do dùng Drawer thay Modal (lệch nhẹ 19.6.3): form có thể tới 20 trường động, cùng mẫu `RecordFormModal` (19.6.2).
+
+```
+ Sửa biểu ghi — A1-2                                              ✕
+ ────────────────────────────────────────────────────────────────
+ Mã *            [A1-2        ] (khóa khi sửa)
+ Tên *           [A1 bậc 2                              ]
+ Thứ tự          [20]      Hiển thị  ◉
+ ── Thông tin riêng ───────────────────────────────────────────
+ Xếp loại        [A1 – Viên chức loại A1            ▾]
+ Bậc             [2                                   ]   (1–20)
+ Hệ số           [2,67                                ]   (0–20)
+ ────────────────────────────────────────────────────────────────
+                                                   [Hủy]  [Lưu]
+```
+
+- Phần trên: Mã (khóa khi sửa), Tên, Thứ tự, Hiển thị; POSITION thêm "Cấp bậc". Phần "Thông tin riêng": dùng chung **`FieldInput`/bộ nhập DM-F03** cho trường động (kể cả `lookup` có lọc phụ thuộc và `lookup_attr` chỉ đọc — 20.6). Danh mục chưa có trường: ẩn phần này.
+- **Gửi dữ liệu — quy tắc M2 (bắt buộc):** khi **sửa** biểu ghi, `PATCH /api/lookups/:type/:id` phải gửi **đủ toàn bộ `data`** (thay thế nguyên khối, không merge ở server), cụ thể:
+  1. Khởi tạo `formData` = bản sao **nguyên** `item.data` đã tải (gồm cả khóa của trường đã xóa mềm hoặc không hiển thị trong form — **giữ nguyên, không bỏ rơi**).
+  2. Ghi đè các khóa người dùng sửa; trường người dùng **xóa trống** → **bỏ khóa đó** khỏi `data` (không gửi chuỗi rỗng; điểm mở U2).
+  3. **Không** gửi khóa `lookup_attr` (chỉ đọc) và không gửi `attrs/refs`.
+  4. Gửi kèm `version` của biểu ghi, `code` không gửi, `name`, `sortOrder`, `isActive`.
+  5. Giữ nguyên giá trị liên kết đã ẩn/xóa nếu người dùng không đổi (hiển thị "(đã ẩn)" trong ô; backend chấp nhận).
+  Các thao tác chỉ đổi 1 thuộc tính (công tắc Hiển thị, nút Ẩn/Hiện) **không** gửi `data` (PATCH chỉ `{isActive, version}`) để không vô tình ghi đè.
+  Khi tạo mới: gửi `data` chỉ chứa trường có giá trị. Test RTL (DM-F04) phải kiểm: sửa 1 trường, `data` gửi đi vẫn còn đủ các khóa cũ.
+- **Lỗi:** 400 `data.<key>` → dưới ô tương ứng (tên trường hiển thị = nhãn); 400 `name`/`code`; 409 mã trùng: "Mã đã có trong danh mục này (kể cả biểu ghi đã xóa — xem Thùng rác)."; 409 `VERSION_CONFLICT` → `VersionConflictDialog`; 409 `CATALOG_ITEM_IN_USE` (khi xóa) → `UsageDialog`; trỏ chính nó: "Biểu ghi không được liên kết tới chính nó."
+- Chặn rời khi chưa lưu (`UnsavedChangesGuard`); `Ctrl+S` lưu.
+- **Xóa biểu ghi:** `ConfirmDeleteDialog` entity `lookup`, confirmText = mã; bước 1 trả 409 → `UsageDialog` (có nút "Ẩn thay vì xóa").
+
+**Trạng thái tab Biểu ghi:**
+
+| Trạng thái | Hiển thị |
+|-----------|----------|
+| Đang tải | `Table` skeleton 8 hàng, cột đúng số cột động |
+| Rỗng (danh mục chưa có biểu ghi) | `EmptyState` "Danh mục này chưa có biểu ghi nào" + [Thêm biểu ghi]; ADMIN thêm liên kết "Nhập từ Excel" (chuyển sang `tab=import`) |
+| Rỗng có tìm kiếm | "Không tìm thấy biểu ghi khớp" + [Xóa tìm kiếm] |
+| Lỗi | `ErrorState` "Không tải được biểu ghi" + Thử lại |
+| Thành công | Toast "Đã thêm biểu ghi", "Đã lưu", "Đã ẩn", "Đã chuyển vào Thùng rác" |
+| Không quyền | USER không vào được trang (`/403`) — nên không có nút ghi; (USER vẫn đọc biểu ghi qua combobox ở form khác) |
+
+**Responsive:** < 1024 cột động tối đa 1; < 640 bảng cuộn ngang, cột Mã dính trái, hành động ở `⋯`; Drawer toàn màn hình, nút Lưu dính đáy chia đôi chiều ngang.
+
+---
+
+### 20.6 S5/S6 — Thiết kế trường dùng chung và hành vi ô phụ thuộc (DM-U02)
+
+#### 20.6.1 Tab "Trường thông tin" của danh mục
+
+```
+ Trường thông tin của "Bậc lương"                     3/20 trường        [+ Thêm trường]
+ ┌ Thứ tự │ Nhãn     │ Khóa (key) │ Kiểu              │ Chi tiết                    │ Hiện ở bảng │ ⋯ ┐
+ │ ↑ ↓ 1  │ Xếp loại │ xep_loai   │ Danh mục          │ → Xếp loại lương            │ ◉           │ ✎ 🗑│
+ │ ↑ ↓ 2  │ Bậc      │ bac        │ Số                │ nguyên, 1–20                │ ◉           │ ✎ 🗑│
+ │ ↑ ↓ 3  │ Hệ số    │ he_so      │ Số                │ 0–20                        │ ◉           │ ✎ 🗑│
+```
+- Chi tiết: Danh mục → "→ <tên danh mục đích> · hiển thị <Mã/Tên/nhãn trường> · lọc theo <nhãn nguồn>"; Thông tin theo liên kết → "Lấy <Hệ số> từ <Bậc lương>"; Số → "nguyên, min–max"; Văn bản → "nhiều dòng, ≤ N ký tự".
+- Sắp xếp bằng nút ↑/↓ (`IconButton`, `aria-label="Chuyển lên"/"Chuyển xuống"`, gọi `PUT …/fields/order`); không kéo thả (đơn giản, cùng hành vi mobile).
+- "Hiện ở bảng" = `showInList` (Switch). Bộ đếm "n/20"; ở 20 trường nút [Thêm trường] `aria-disabled` + hint "Đã đạt tối đa 20 trường."
+- Danh mục hệ thống: `Callout info` đầu tab "Mã và Tên là hai cột có sẵn. Trường thêm ở đây chỉ lưu trong danh mục, không thêm cột vào hồ sơ nhân sự."
+- Xóa trường: `ConfirmDeleteDialog` entity `lookupField`; 409 (đang được trường khác tham chiếu qua `filter`, `lookup_attr`, trường hiển thị) → `UsageDialog` (chỉ nút [Đóng]).
+- Trạng thái: tải (skeleton 3 hàng); rỗng `EmptyState` "Danh mục chưa có trường thông tin" + [Thêm trường] ("Mã và Tên luôn có sẵn."); lỗi `ErrorState`; thành công toast "Đã thêm trường", "Đã lưu trường", "Đã chuyển trường vào Thùng rác — dữ liệu giữ nguyên, khôi phục được"; không quyền như S1. Responsive < 1024: bảng cuộn ngang; ↑/↓ luôn hiện.
+
+#### 20.6.2 `FieldModal` dùng chung (danh mục và chức năng)
+
+`Modal` `md` (`lg` 768px khi mở "Xem trước" cạnh bên ở ≥ 1024). Hai ngữ cảnh dùng **cùng một component** (`CatalogFieldModal` bọc `FieldModal`): `context="catalog"` hoặc `"function"`. Chân: [Hủy], **[Lưu]** (primary). Giữ nhãn hiện có: "Nhãn", "Kiểu" (`<select>` thật), "Bắt buộc" (checkbox, chỉ ngữ cảnh chức năng), "Cho phép lọc" (chỉ chức năng), "Hiện ở bảng".
+
+**Trường chung:**
+- **Nhãn \*** (≤ 100). Khóa (`key`) sinh từ nhãn khi tạo, hiện dòng "Khóa: `xep_loai`" 12px dưới ô (không sửa; khi sửa nhãn khóa không đổi).
+- **Kiểu \*** (`<select>`, giá trị/ nhãn):
+
+| Kiểu (API) | Nhãn hiển thị | Danh mục | Chức năng |
+|-----------|---------------|:---:|:---:|
+| `text` | Văn bản | có | có |
+| `number` | Số | có | có |
+| `date` | Ngày | có | có |
+| `checkbox` | Có/không | có | có |
+| `lookup` | **Danh mục** | có | có |
+| `lookup_attr` | **Thông tin theo liên kết** | có | có |
+| `file` | Tệp đính kèm | **không** | có |
+| `catalog` | ~~Danh mục riêng~~ | — | **bỏ** (đã gộp vào Danh mục) |
+
+  Hint dưới ô Kiểu: "Không đổi được kiểu khi trường đã có dữ liệu — hãy tạo trường mới." Ngữ cảnh chức năng, chọn "Danh mục": thêm dòng 12px "Kiểu "Danh mục riêng" đã gộp vào Danh mục. Danh mục cũ của chức năng nằm ở Quản trị › Danh mục." (kèm liên kết).
+- **Bắt buộc**, **Cho phép lọc** (chỉ chức năng). Với `lookup_attr`: cả hai bị **ẩn** và thay bằng dòng "Trường này chỉ để xem, không bắt buộc và không dùng để lọc." (backend 400 nếu gửi). Trường **chỉ đọc không xuất hiện trong biểu mẫu nhập Excel của chức năng** (ghi ở hint).
+- **Hiện ở bảng** (Switch, mặc định bật).
+
+**Khối theo kiểu:**
+
+*Văn bản:* "Nhiều dòng" (checkbox), "Độ dài tối đa". *Số:* "Số nguyên" (checkbox), "Tối thiểu", "Tối đa". *Ngày/Có-không:* không có tùy chọn.
+
+*Danh mục (`lookup`):*
+1. **Danh mục nguồn \*** — `Combobox`, nguồn `GET /api/lookups/types` (chỉ danh mục **đang hoạt động**, chưa xóa), option "<Tên>" + dòng phụ mã `font-mono`; nhóm bằng tiêu đề: "Danh mục hệ thống" / "Danh mục tùy biến". Ngữ cảnh danh mục: có thể chọn **chính danh mục đang sửa** (P6), option ghi "(chính danh mục này)" và hint "Một biểu ghi không được liên kết tới chính nó." Lỗi 400 (ẩn/xóa/không tồn tại): "Chọn một danh mục đang hoạt động."
+2. **Trường hiển thị** — `Select`: "Tên" (mặc định), "Mã", rồi nhãn các trường `text|number|date` của danh mục đích (nạp `GET /api/lookup-catalogs/:id`). Hint: "Nội dung hiện trong ô chọn và trong bảng. Mặc định là Tên." Đổi danh mục nguồn → đặt lại "Tên".
+3. **Lọc theo** (tùy chọn) — Switch "Chỉ hiện lựa chọn thuộc giá trị của trường khác"; bật mới hiện 2 ô, **chỉ liệt kê lựa chọn hợp lệ**:
+   - **Trường nguồn \*** — các trường `lookup` **khác** trong cùng danh mục/chức năng (loại chính nó, loại trường tạo vòng phụ thuộc: trường mà chính nó đang lọc theo). Không có trường nào → công tắc `aria-disabled` + hint "Cần có trường Danh mục khác trong cùng nơi này (ví dụ Xếp loại) trước khi lọc."
+   - **Trường đối chiếu \*** — các trường `lookup` của **danh mục nguồn** mà **trỏ cùng danh mục** với trường nguồn đã chọn (vd Bậc lương.Xếp loại ↔ Xếp loại lương). Chưa chọn nguồn: khóa + "Chọn trường nguồn trước." Không có: "Danh mục <tên> không có trường nào liên kết tới <danh mục của nguồn> nên chưa lọc được." (có liên kết "Thêm trường cho <tên>" → `/admin/catalogs?c=…&tab=fields`).
+   - Dòng diễn giải sống: "Ô Bậc lương chỉ hiện biểu ghi có **Xếp loại** trùng với giá trị đã chọn ở ô **Xếp loại**." (`aria-live="polite"`).
+   - Đổi danh mục nguồn → xóa Lọc theo (thông báo nhỏ "Đã bỏ cài đặt lọc vì đổi danh mục nguồn").
+
+*Thông tin theo liên kết (`lookup_attr`):*
+1. **Lấy từ trường \*** — các trường `lookup` cùng nơi (vd "Bậc lương"). Không có → "Cần có trường Danh mục trước."
+2. **Thông tin cần hiện \*** — danh sách theo danh mục đích của trường đã chọn: "Mã", "Tên", rồi mọi trường `text|number|date|checkbox|lookup` (không gồm Thông tin theo liên kết). Chưa chọn nguồn → khóa.
+3. Hint cố định: "Giá trị lấy theo danh mục tại thời điểm xem, không lưu riêng trong từng bản ghi. Đổi hệ số trong danh mục thì mọi bản ghi cũ hiện hệ số mới." (P2; chữ này **phải hiện** để tránh hiểu nhầm lịch sử lương.)
+
+**Xem trước** (panel phải ở ≥ 1024, dưới form khi nhỏ hơn; tiêu đề "Xem trước ô nhập"): vẽ đúng `FieldInput` ở 3 trạng thái nhỏ: (a) bình thường; (b) với `lookup` có lọc: ô bị khóa + hint "Chọn <Xếp loại> trước"; (c) `lookup_attr`: ô chỉ đọc "—". Dữ liệu mẫu lấy tối đa 3 biểu ghi thật của danh mục đích (nếu tải được; không tải được thì chỉ vẽ khung, không lỗi). Chỉ trình bày, không lưu.
+
+**Lỗi 400/409 → vị trí:** `label` (dưới Nhãn); `type` ("Kiểu không hợp lệ" — vd chức năng chọn `catalog` cũ: **"Kiểu Danh mục riêng đã gộp vào Danh mục — hãy chọn kiểu Danh mục."**); `options.lookupType`; `options.displayFieldKey` ("Trường hiển thị không thuộc danh mục nguồn"); `options.filter` ("Lọc không hợp lệ — hai trường phải liên kết tới cùng một danh mục"; vòng: "Hai trường không được lọc theo nhau"); `options.sourceFieldKey/targetFieldKey` của `lookup_attr`; 409 `FIELD_TYPE_LOCKED`/đổi đích có dữ liệu → `Callout danger` đầu modal "Trường đã có dữ liệu nên không đổi kiểu hoặc danh mục nguồn được. Hãy tạo trường mới."; quá 20 trường (409) / key dành riêng (400: "Nhãn này trùng tên dành riêng của hệ thống. Hãy đổi nhãn."); 409 xóa trường bị tham chiếu → `UsageDialog`.
+
+**Trạng thái modal:** tải danh mục nguồn (Combobox "Đang tải…" + skeleton); danh sách danh mục rỗng ("Chưa có danh mục nào để chọn" + liên kết Tạo danh mục); lỗi tải (hint đỏ + Thử lại nhỏ, vẫn lưu được kiểu khác); đang lưu; thành công (toast + đóng); không quyền (không có nút mở).
+
+**Trong thiết kế chức năng (`/admin/functions/:id`):** bỏ tab "Danh mục" riêng; đầu tab "Trường" có `Callout info`: "Danh mục dùng cho các trường được quản lý ở Quản trị › Danh mục." + nút [Mở trang Danh mục] (ghost); nếu chức năng có danh mục chuyển từ cũ: dòng "Danh mục chuyển từ chức năng này: Loại bằng, …" (mỗi tên là liên kết `/admin/catalogs?c=<mã>`). `PreviewTab` (xem trước biểu mẫu) vẽ ô phụ thuộc và chỉ đọc đúng 20.6.3.
+
+#### 20.6.3 Hành vi ô trong form nhập (`FieldInput`, `RecordFormModal`/Drawer, `ItemDrawer`)
+
+Áp cho bản ghi chức năng và biểu ghi danh mục (cùng một bộ máy).
+
+| Tình huống | Hành vi |
+|-----------|---------|
+| Ô `lookup` thường | `Combobox`; option = "<Mã><Hiển thị>" (giữ cấu trúc "<Mã><Tên>" của 19.7.2/19.12 khi trường hiển thị là Tên; khi trường hiển thị là Mã chỉ hiện mã; khi là trường khác: "<Mã><giá trị trường>"); chỉ mục `isActive`; giá trị đang lưu nhưng đã ẩn/xóa vẫn hiện "(đã ẩn)"/"(đã xóa)", giữ được nếu không đổi, không chọn lại được khi đã đổi sang mục khác |
+| Ô có `filter` mà **nguồn trống** | Ô **khóa** (`disabled`, nền `surface-muted`), placeholder "Chọn Xếp loại lương trước", `aria-describedby` trỏ hint 12px `ink-600` dưới ô: "Chọn Xếp loại lương trước để xem bậc." Không để ô mở rồi mới báo |
+| Chọn nguồn | Ô mở khóa ngay; danh sách = mục đích có `data[targetFieldKey] === giá trị nguồn` (lọc **client** từ bộ nạp sẵn của danh mục đích; không có thì `GET /lookups/:type?active=true&filterField=&filterValue=`; không gọi thêm API khi đã có dữ liệu); cập nhật ≤ 300 ms |
+| Đổi nguồn khiến giá trị đang chọn **không còn khớp** | **Tự xóa** giá trị ô phụ thuộc; hiện thông báo nhỏ **dưới ô** (`role="status"`, 12px `warn-800`, icon `Info`): "Đã bỏ chọn Bậc lương vì không thuộc Xếp loại mới." Thông báo mất khi người dùng chọn lại hoặc lưu; **không** dùng toast (tránh che form). Nếu vẫn khớp → giữ nguyên, không thông báo |
+| Xóa trống nguồn | Ô phụ thuộc bị xóa giá trị + khóa lại (kèm thông báo như trên) |
+| Chuỗi 3 cấp (A lọc B, B lọc C) | Tự đi theo cùng quy tắc theo thứ tự; thông báo gộp 1 dòng "Đã bỏ chọn Bậc, Ngạch vì …" |
+| Ô `lookup_attr` | Ô **chỉ đọc**: nhãn có icon `Lock` 14px (chữ ẩn "chỉ đọc"), `<input readOnly aria-readonly="true">` nền `surface-muted`, chữ `ink-600`, **không** có viền focus kiểu nhập (vẫn focus được để đọc); giá trị theo kiểu đích (số `vi-VN`, ngày `dd/MM/yyyy`, tên cho liên kết); chưa chọn nguồn: "—" + hint "Tự hiện khi chọn <nhãn nguồn>."; cập nhật tức thì khi đổi nguồn (dữ liệu từ bộ nạp sẵn, ≤ 300 ms, không API). Hint cố định 12px `ink-500`: "Tự động theo danh mục, không nhập tay." Không có `required`, không đưa vào chặn rời trang/`dirty` |
+| Lỗi 400 từ backend | Hiện đúng ô: `bac_luong` "Bậc lương không thuộc Xếp loại lương đã chọn" / "Hãy chọn Xếp loại lương trước"; `he_so` "Trường chỉ đọc" (không xảy ra vì không gửi) |
+| Nguồn đã ẩn/xóa (dữ liệu cũ) | Ô nguồn hiện "(đã ẩn)"; ô phụ thuộc vẫn giữ giá trị cũ nếu người dùng không đổi nguồn; lọc dùng giá trị nguồn cũ |
+| Trang xem, bảng bản ghi, xuất Excel | Hiển thị theo 20.5; `lookup_attr` là cột chỉ đọc ("Hệ số" 2,67), có `title` "Theo danh mục hiện hành"; không có trong bộ lọc/thống kê |
+| Bộ lọc danh sách nhân sự ("Lọc theo chức năng") | Trường `lookup` lọc theo **toàn bộ** mục hoạt động của danh mục đích (không áp lọc phụ thuộc); trường `lookup_attr` không có trong danh sách trường lọc |
+
+Giá trị gửi lên: chỉ id số nguyên của trường `lookup`; không gửi `lookup_attr`.
+
+Mock đầy đủ ví dụ lương (Drawer "Thêm bản ghi — Diễn biến lương"):
+
+```
+ Thêm bản ghi — Diễn biến lương                                   ✕
+ Từ ngày *      [01/01/2024]
+ Xếp loại *     [A1 – Viên chức loại A1                         ▾]
+ Bậc *          [Chọn Xếp loại lương trước ........ (khóa)      ▾]   ← khi Xếp loại trống
+                Chọn Xếp loại lương trước để xem bậc.
+ ── sau khi chọn A1 ─────────────────────────────────────────────
+ Bậc *          [A1-2 – A1 bậc 2                                ▾]   ← chỉ có A1-1, A1-2
+ 🔒 Hệ số       [2,67   (chỉ đọc)                                 ]
+                Tự động theo danh mục, không nhập tay.
+ ── đổi Xếp loại sang A2.1 ──────────────────────────────────────
+ Bậc *          [Chọn bậc                                       ▾]
+ ⓘ Đã bỏ chọn Bậc lương vì không thuộc Xếp loại mới.
+ 🔒 Hệ số       [—]
+                                                    [Hủy]  [Lưu]
+```
+
+---
+
+### 20.7 S4 — `UsageDialog` (hộp thoại nơi dùng, 409)
+
+Dùng khi: xóa danh mục (`CATALOG_IN_USE`), xóa biểu ghi (`CATALOG_ITEM_IN_USE`), xóa trường (409 bị tham chiếu), xóa vĩnh viễn ở Thùng rác (409), và mục menu "Xem nơi dùng" (`GET /lookup-catalogs/:id/usages`, khi đó tiêu đề "Nơi dùng …" và không có Callout chặn).
+
+`Modal` `md`, role `alertdialog`. Cấu trúc:
+
+```
+ ⚠  Không thể xóa danh mục "Xếp loại lương"                              ✕
+ ┌ Callout warn ────────────────────────────────────────────────────────┐
+ │ Danh mục đang được dùng ở 3 nơi nên chưa xóa được. Bạn có thể ẩn danh  │
+ │ mục để không chọn được cho dữ liệu mới, hoặc gỡ các liên kết rồi xóa. │
+ └──────────────────────────────────────────────────────────────────────┘
+ Nơi đang dùng
+  ▣ Danh mục Bậc lương › trường Xếp loại                         [Mở]
+  ▣ Danh mục Chức danh nghề nghiệp › trường Xếp loại lương       [Mở]
+  ▣ Chức năng Diễn biến lương › trường Xếp loại                  [Mở]
+  … và 4 nơi khác
+                                       [Đóng]   [Ẩn thay vì xóa] (primary)
+```
+- Danh sách tối đa 20 dòng + dòng "… và N nơi khác" (từ `more`). Mỗi dòng: icon theo loại (`BookOpen` danh mục, `LayoutList` chức năng, `Scale` nguồn tiêu chí/tiêu chuẩn, `Users` hồ sơ) + câu mô tả + liên kết [Mở] (đích: `/admin/catalogs?c=<mã>&tab=fields`, `/admin/functions/<id>`, `/admin/criteria-sources`, `/admin/position-standards`) — mở tab mới không bắt buộc; liên kết thường.
+- Với `CATALOG_ITEM_IN_USE` (backend trả câu đếm): hiển thị từng dòng đếm: "2 biểu ghi Bậc lương", "1 biểu ghi Chức danh nghề nghiệp", "3 bản ghi Diễn biến lương", "N hồ sơ", "N mục quy hoạch/tiêu chuẩn", "N tiêu chuẩn/bậc nguồn tiêu chí". Dòng không đủ dữ liệu liên kết: chỉ chữ, không [Mở].
+- **Nút primary duy nhất: [Ẩn thay vì xóa]** (PATCH `isActive=false` + `version`; sau đó đóng + toast "Đã ẩn "<tên>". Nơi đang dùng sẽ ghi (đã ẩn)." ). Không hiện khi: đã ẩn (khi đó nút bị thay bằng chữ "Đã ẩn sẵn"), danh mục hệ thống (không ẩn được; bỏ nút), xóa trường/xóa vĩnh viễn (không có khái niệm ẩn → chỉ [Đóng], và [Đóng] thành primary).
+- Cấu trúc dữ liệu `details.usages` chưa chốt chắc (`kind`, `catalog`, `field`, …): coder (DM-F02) phải render theo `kind` đã biết (`catalogField`, `functionField`, `criteriaSource`, `positionStandard`, `employee`, `record`…) và **dự phòng**: kind lạ → hiện `label`/`message` nếu có, hoặc "Một nơi dùng khác" — không lỗi trắng.
+- a11y: focus vào tiêu đề khi mở; Esc đóng; danh sách là `<ul>` có `aria-label="Nơi đang dùng"`.
+- Trạng thái: đang ẩn (nút loading); lỗi khi ẩn → `Callout danger` trong hộp; 503 → như 5.4. Không có trạng thái tải riêng (dữ liệu có sẵn trong lỗi 409; "Xem nơi dùng" có skeleton 4 dòng khi gọi `usages`; rỗng "Danh mục chưa được dùng ở đâu. Bạn có thể xóa." + nút [Đóng]).
+- Responsive: < 640 toàn màn hình, nút xếp dọc.
+
+---
+
+### 20.8 S7/S8 — Tab "Nhập Excel" (DM-U03)
+
+Dùng lại logic và thành phần trang `/import` (8.10, 19.6.6): `Stepper`, `FileDropZone` (giữ `data-testid="import-file-input"`, `accept=".xlsx"`), `KpiCard`, `ImportErrorsTable`, `Callout`. Chỉ ADMIN. Mỗi danh mục một tệp (Q6); **danh mục đã chọn cố định** (không có bước "chọn đối tượng"): bước 1 hiện tên danh mục.
+
+```
+ Nhập Excel vào "Xếp loại lương"
+ Quy tắc: • Chỉ nhận .xlsx • Tối đa 10.000 dòng, 10 MB • 2 cột: Mã *, Tên * (Mã ≤ 50, Tên ≤ 200)
+          • Mã trùng với biểu ghi đã có thì bị bỏ qua • Các trường thông tin khác nhập tay sau khi nhập xong
+          • Còn dòng lỗi thì không dòng nào được nhập • Hệ thống tự sao lưu trước khi ghi
+ ①──②──③   Bước 1/3 — Tải biểu mẫu · Bước 2/3 — Tải tệp & kiểm tra · Bước 3/3 — Xác nhận nhập
+ ① Tải biểu mẫu       Danh mục: Xếp loại lương (XEP_LOAI_LUONG)        [Tải biểu mẫu]
+ ② Tải tệp lên        [ Kéo thả .xlsx vào đây hoặc chọn tệp ]          [Kiểm tra tệp]
+ ③ Kết quả kiểm tra   (4 KpiCard) Tổng dòng 5 │ Sẽ thêm 3 │ Bỏ qua do trùng 1 │ Dòng lỗi 1
+                      Xem trước (bảng) …        Lỗi theo dòng …       [Xác nhận nhập 3 dòng]
+```
+
+- **Quy tắc đặt tên Stepper** (lệch nhỏ so với 19.6.6: bước 1 là "Tải biểu mẫu" vì không phải chọn dữ liệu): "Bước 1/3 — Tải biểu mẫu", "Bước 2/3 — Tải tệp & kiểm tra", "Bước 3/3 — Xác nhận nhập".
+- **Bước 1:** dòng tên danh mục (chữ + mã `font-mono`), nút [Tải biểu mẫu] (secondary; `GET /imports/templates/catalogs/:id`; tên tệp `mau-nhap-danh-muc-<mã thường>-YYYYMMDD.xlsx`). Danh mục đã ẩn vẫn nhập được; đã xóa → tab không tồn tại.
+- **Bước 2:** `FileDropZone` (chọn sai đuôi: `alert` "Chỉ nhận tệp Excel .xlsx. Với .xls/.csv: mở bằng Excel → Lưu thành → Excel Workbook." — **giữ chuỗi chứa "Lưu thành…"** như 19.12 mục 7); nút [Kiểm tra tệp] (primary của bước; `POST /imports/validate {target:"catalog", catalogId}`), không ghi dữ liệu; sau kiểm tra có [Kiểm tra lại với tệp khác].
+- **Bước 3 – xem trước:** 4 `KpiCard`: "Tổng số dòng", "Dòng sẽ thêm" (`validRows`, tone success), "Bỏ qua do trùng" (`duplicateRows`, tone warn), "Dòng lỗi" (`errorRows`, tone danger nếu > 0). Dưới đó:
+  - Bảng **Xem trước** (`Table compact`, caption "Xem trước nhập danh mục"): Dòng · Mã · Tên · Kết quả (`Badge success` "Sẽ thêm" / `Badge warn` "Bỏ qua — trùng" / `Badge danger` "Lỗi") · Lý do. Lý do trùng: "Mã đã có trong danh mục", "Mã đã có (đã xóa — khôi phục từ Thùng rác)", "Mã lặp lại trong tệp (dòng <n>), dòng này bị bỏ qua". Hiển thị tối đa theo `preview` backend; có dòng "Chỉ hiện N dòng đầu".
+  - **Lỗi theo dòng:** `region` `aria-label="Lỗi theo dòng"` (`ImportErrorsTable`, giữ nguyên mã lỗi + số dòng + tên cột): "Mã không được để trống", "Tên không được để trống", "Mã vượt quá 50 ký tự", "Tên vượt quá 200 ký tự"; nút [Tải tệp lỗi].
+  - **Xác nhận:** nút primary **"Xác nhận nhập N dòng"** (N = dòng sẽ thêm). **Bị khóa** (`aria-disabled`) khi còn dòng lỗi (hint "Sửa các dòng lỗi rồi kiểm tra lại — còn lỗi thì không dòng nào được nhập") hoặc khi N = 0 (hint "Không có dòng mới để nhập."). Trùng **không** chặn. Bấm → `alertdialog` giữ nội dung hiện có ("Hệ thống sẽ sao lưu toàn bộ dữ liệu trước khi nhập…") với nút **"Nhập dữ liệu"**.
+  - Khối thông tin `Callout info` nhỏ: "Biểu ghi mới được thêm ở trạng thái hiển thị, đặt cuối danh sách. Các trường thông tin khác để trống — nhập tay ở tab Biểu ghi."
+- **Kết quả:** `Callout success`: "Đã nhập xong: thêm mới 3 biểu ghi, bỏ qua 1 dòng trùng." + "Bản sao lưu trước khi nhập: <backupId>" + [Xem biểu ghi] (→ `tab=items`) + [Xem lịch sử nhập] (→ `/import/history?target=catalog`) + [Nhập tệp khác]. Tiến trình "Đang sao lưu…" → "Đang ghi…" giữ như hiện có; cảnh báo tệp > 2.000 dòng giữ nguyên.
+- **Lỗi → hiển thị:**
+
+| Mã/tình huống | Thông điệp |
+|---------------|-----------|
+| 415 không phải `.xlsx` | `alert` ở khung chọn tệp, chữ như trên |
+| 400 sai biểu mẫu (của chức năng/hồ sơ/danh mục khác, cột lạ) | `Callout danger`: "Tệp này không phải biểu mẫu của danh mục "<tên>". Hãy tải biểu mẫu ở bước 1 và nhập lại." |
+| 400 > 10.000 dòng / 0 dòng | "Tệp có quá 10.000 dòng. Hãy chia nhỏ." / "Tệp không có dòng dữ liệu nào." |
+| 503 `IMPORT_IN_PROGRESS` | `Callout warn`: "Đang có một phiên nhập khác. Thử lại sau ít phút." + [Thử lại] |
+| 409/500 `IMPORT_ROLLED_BACK` | `Callout danger`: "Không biểu ghi nào được thêm vì có lỗi khi ghi. Dữ liệu đã được hoàn tác nguyên trạng." + mã sao lưu + [Thử lại] |
+| 403 | không xảy ra (tab ẩn với USER); nếu có: `/403` |
+| Danh mục đã xóa giữa chừng (404) | `ResourceNotFound` như S1 |
+
+- **Trạng thái:** đang tải (nút "Đang kiểm tra…", `aria-busy` vùng kết quả, skeleton 4 KpiCard); rỗng (chưa chọn tệp: chỉ hướng dẫn); lỗi (bảng trên); thành công (Callout kết quả); không quyền (không có tab).
+- **Lịch sử nhập (S8):** `/import/history` thêm giá trị lọc "Đối tượng: Danh mục" (`target=catalog`); cột Đối tượng hiện "Danh mục: <tên danh mục>"; chi tiết trong Drawer như UI-R11 (thêm "Bỏ qua do trùng: N").
+- **Responsive:** < 1024 bước xếp dọc, `KpiCard` 2 cột; < 640 `FileDropZone` rút gọn "Chọn tệp", bảng cuộn ngang, nút xác nhận rộng 100% và dính đáy; vùng bấm ≥ 40px.
+
+---
+
+### 20.9 S9 — Trạng thái chuyển đổi `CATALOG_UNIFY_V1` trên `/admin/system`
+
+Thêm vào thẻ "Chuyển đổi dữ liệu" hiện có (`ConversionsCard`), cùng khuôn với các chuyển đổi QH (hàng + `Badge`):
+
+```
+ Chuyển đổi danh mục (CATALOG_UNIFY_V1)                 [● Đã chuyển]
+ Danh mục riêng của chức năng đã gộp vào Danh mục.        Xem: Quản trị › Danh mục
+ ┌ KpiCard ──────┐ ┌ KpiCard ──────┐ ┌ KpiCard ──┐ ┌ KpiCard ───────────┐
+ │ Danh mục 6    │ │ Biểu ghi 48   │ │ Trường 6  │ │ Bản ghi đổi 1.230  │
+ └───────────────┘ └───────────────┘ └───────────┘ └────────────────────┘
+ ⚠ 2 giá trị không rõ nguồn (mồ côi): giữ nguyên số cũ, hiển thị "(không rõ)".
+ Danh mục bị đổi tên do trùng (2)                                  [▾ Xem]
+   Loại bằng (Trình độ chuyên môn)  ←  "Loại bằng"   · mã TRINH_DO_CHUYEN_MON_LOAI_BANG   [Mở]
+```
+- `Badge`: `DONE` → success "Đã chuyển"; `NOT_NEEDED` → neutral "Không cần chuyển (cài mới)"; chưa có dòng → neutral "Chưa chạy"; lỗi (không xảy ra vì ROLLBACK, nhưng nếu API trả `FAILED`) → `danger` "Lỗi — xem hướng dẫn khôi phục" + liên kết ADMIN-GUIDE (chữ, không URL ngoài).
+- `KpiCard`: Danh mục, Biểu ghi, Trường, Bản ghi đổi (từ `details`). `orphanValues` > 0 → `Callout warn`; = 0 không hiện.
+- `renamedCatalogs[]` trong `<details>` gập (mặc định gập nếu > 0): bảng Tên cũ → Tên mới · Mã · [Mở] (`/admin/catalogs?c=<mã>`). Rỗng: không hiện khối.
+- Trạng thái: tải (skeleton thẻ); lỗi (`ErrorState` trong thẻ + Thử lại); `NOT_NEEDED` (chỉ Badge + 1 dòng); không quyền (cả `/admin/system` đã ADMIN-only). Không có nút hành động (chuyển đổi tự chạy khi nâng cấp; chạy lại/dry-run chỉ bằng lệnh CLI, không có nút trên giao diện).
+
+---
+
+### 20.10 S10 — Nguồn dữ liệu tiêu chí: lọc trường kiểu Danh mục
+
+Chỉ đổi **nguồn lựa chọn** của `Combobox "Trường"` ở các tiêu chí PRO / POLITICAL / MGMT_CERT và `typeFieldId` của EXPERIENCE (giữ nguyên bố cục, tên ô, nút "Lưu" như 15.8b):
+- Combobox **"Chức năng"**: chức năng có ít nhất 1 trường `lookup` **đủ điều kiện** (xem dưới).
+- Combobox **"Trường"**: chỉ trường kiểu **Danh mục** (`lookup`) của chức năng đã chọn; option "<Nhãn trường>" kèm dòng phụ "Danh mục: <tên danh mục đích>". **Đủ điều kiện = `lookup` có `lookupType` khác `POSITION`** (điểm mở U4); ô Chức vụ của EXPERIENCE (`positionFieldId`) vẫn lọc `lookup` có `lookupType = POSITION` như cũ.
+- Đổi chức năng/trường → bảng bậc nạp từ danh mục đích của trường (`GET /lookups/:type`, mọi biểu ghi hoạt động, hiển thị "<Mã><Tên>"), **xóa mọi bậc đang nhập** kèm cảnh báo nhỏ "Đổi trường sẽ xóa các bậc đang nhập" (giữ như 1198).
+- Ô không có trường phù hợp: "Chưa có trường kiểu Danh mục trong chức năng này" + liên kết "Mở thiết kế chức năng" (như 1218).
+- **Cấu hình cũ sau chuyển đổi:** trường nguồn cũ (từng `catalog`) nay là `lookup` → vẫn được chọn sẵn đúng, bảng bậc hiển thị đúng tên (id đã ánh xạ); nếu trường nguồn trỏ danh mục đã **ẩn**: thêm chữ "(đã ẩn)" cạnh tên danh mục và vẫn cho lưu.
+- Lỗi 400 cập nhật chữ: "Trường phải là trường kiểu Danh mục" (thay "Trường phải là trường danh mục riêng (catalog)"); các lỗi khác (`functionId`, `ranks`) giữ nguyên.
+- Tiêu chuẩn chức vụ (`min_pro_item_id`… tra tên mục): tên tra từ `GET /lookups/:type` (danh mục của nguồn) thay vì `GET /api/functions` — nên hiện đủ tên cả mục đã ẩn kèm "(đã ẩn)" (khắc phục điểm M5 cũ 1553).
+- Trạng thái: giữ như hiện có; thêm: "Không tải được danh mục của trường" (`ErrorState` nhỏ trong vùng bậc + Thử lại).
+
+---
+
+### 20.11 Responsive, a11y, microcopy (bổ sung)
+
+**Responsive:** theo 19.8 và từng mục trên; điểm gãy chính của S1 là 1024 (cột trái → Combobox). Mọi `Drawer`/`Modal` < 640 toàn màn hình; `FieldModal` ≥ 1024 mới hiện Xem trước cạnh bên.
+
+**Accessibility (bổ sung mục 19.10):**
+1. Cột trái là `nav aria-label="Danh sách danh mục"`, từng nhóm là `section aria-labelledby` (h3); biểu tượng khóa `aria-hidden` + chữ `sr-only`.
+2. Ô khóa vì thiếu nguồn: dùng `disabled` + `aria-describedby` trỏ hint (lý do khóa luôn đọc được); ô chỉ đọc: `readOnly` + `aria-readonly`, **không** `disabled` (để đọc bằng bàn phím).
+3. Thông báo tự xóa giá trị và dòng diễn giải bộ lọc: `role="status"`/`aria-live="polite"`.
+4. Nút ↑/↓ sắp xếp có `aria-label` ("Chuyển lên", "Chuyển xuống") và sau khi chuyển, focus giữ ở nút vừa bấm; cập nhật vùng `aria-live` "Đã chuyển <nhãn> lên vị trí 2".
+5. Nút bị khóa vì danh mục hệ thống: `aria-disabled="true"` + `aria-describedby` tới Callout lý do (không dùng riêng `title`).
+6. Badge/Trạng thái luôn kèm chữ ("Hệ thống", "Đã ẩn", "Sẽ thêm"/"Bỏ qua — trùng"/"Lỗi"); không dựa riêng màu.
+7. Tương phản: mọi cặp màu dùng bảng 19.4.1; hint trên nền `surface-muted` dùng `ink-600` (không `ink-500`).
+8. Bàn phím: Tab đi qua cột trái → tab → bảng; Enter mở Drawer; Esc đóng; `Ctrl+S` lưu trong Drawer/Modal; focus trả về nút đã mở.
+9. Thêm `jest-axe` cho `CatalogsPage`, `FieldModal`, `UsageDialog`, tab Nhập Excel (ở DM-F08 / UI-R16 nếu chưa có).
+
+**Microcopy tổng hợp (mới):**
+
+| Ngữ cảnh | Văn bản |
+|----------|---------|
+| Nút | "Tạo danh mục", "Thêm biểu ghi", "Thêm trường", "Ẩn thay vì xóa", "Mở trang Danh mục", "Tải biểu mẫu", "Kiểm tra tệp", "Xác nhận nhập N dòng", "Nhập dữ liệu", "Xem lịch sử nhập" |
+| Kiểu trường | "Văn bản", "Số", "Ngày", "Có/không", "Danh mục", "Thông tin theo liên kết", "Tệp đính kèm" (chỉ chức năng) |
+| Nhóm cột trái | "ĐƠN VỊ, KHOA/PHÒNG", "DANH MỤC HỆ THỐNG", "DANH MỤC TÙY BIẾN"; dòng phụ "từ chức năng <tên>" |
+| Hệ thống | "Danh mục hệ thống gắn với cột trong hồ sơ nhân sự nên không xóa hoặc ẩn được." |
+| Rỗng | "Danh mục này chưa có biểu ghi nào" · "Danh mục chưa có trường thông tin" · "Chưa có danh mục tùy biến. Bấm Tạo danh mục để bắt đầu." |
+| Phụ thuộc | "Chọn <nhãn nguồn> trước để xem <nhãn>." · "Đã bỏ chọn <nhãn> vì không thuộc <nhãn nguồn> mới." · "Tự động theo danh mục, không nhập tay." · "Không lưu riêng: lấy theo danh mục hiện hành." |
+| 409 xóa (tiêu đề) | "Không thể xóa danh mục "<tên>"" / "Không thể xóa biểu ghi "<mã>"" / "Không thể xóa trường "<nhãn>"" |
+| 409 xóa (mô tả) | "Đang được dùng ở N nơi. Bạn có thể ẩn để không chọn được cho dữ liệu mới, hoặc gỡ các liên kết rồi xóa." |
+| Hệ thống 409 | "Danh mục hệ thống, không xóa được." / "Danh mục hệ thống, không ẩn được." |
+| Toast | "Đã tạo danh mục", "Đã ẩn "<tên>"", "Đã thêm trường", "Đã nhập xong: thêm mới N, bỏ qua M dòng trùng" |
+| Quản lý trường | "Trường đã có dữ liệu nên không đổi kiểu hoặc danh mục nguồn được. Hãy tạo trường mới." |
+
+---
+
+### 20.12 Chỗ lệch so với mục 19 (và mục 1–18) — cần coder/tester biết
+
+| # | Nội dung lệch | Lý do | Xử lý |
+|---|---------------|-------|-------|
+| D1 | **19.12 mục 8** (hợp đồng e2e): nút "Thêm danh mục", "Thêm mục", nhãn "Tên danh mục", tab **"Danh mục"** trong thiết kế chức năng sẽ **không còn** | Danh mục riêng của chức năng đã gộp (PLAN Q7, K2) | `frontend/e2e/*` và RTL của `CatalogsTab` phải **sửa cùng task** (DM-F05/F08); không dùng được "giữ nguyên" của 19.12. Nhãn mới: "Tạo danh mục", "Thêm biểu ghi", "Tên danh mục" (trong modal S2 vẫn dùng nhãn "Tên danh mục" nên selector này **còn đúng**), tab ở trang Danh mục: "Biểu ghi (n)", "Trường thông tin (n)", "Nhập Excel" |
+| D2 | Route `/admin/lookups` → `/admin/catalogs` (19.12 không đổi route) | PLAN DM-U01 | Giữ chuyển hướng; tên menu "Danh mục" giữ; e2e `/admin/users`→`/403` không đổi |
+| D3 | **Drawer** cho biểu ghi danh mục thay vì Modal (19.6.3 liệt kê `ItemModal` là Modal) | Form động tới 20 trường | `role="dialog"` giữ nên `getByRole('dialog')` vẫn hợp lệ |
+| D4 | **Stepper** nhập Excel bước 1 tên "Tải biểu mẫu" (19.6.6: "Chọn dữ liệu") | Danh mục đã cố định | Chỉ khác nhãn bước ở tab này |
+| D5 | **Master–detail** cột trái có 3 nhóm + dòng phụ, rộng 300px (19.6.4: 280–320px — **không lệch**) nhưng `<` 1024 thành Combobox (19.6.4 chỉ "nếu thời gian cho phép, P1") | Trang mới, có 15+ mục | **Bắt buộc P0** với trang này |
+| D6 | `Combobox` option trường hiển thị khác Tên | PLAN Q3 | Giữ "<Mã><Tên>" khi hiển thị Tên (khớp 19.12 mục 10); chỉ khác khi ADMIN chọn Mã/trường khác |
+| D7 | Nút **disabled có giải thích** cho danh mục hệ thống (19 chỉ nói `aria-disabled` chung) | PLAN Q1, DM-U01 | Dùng `Callout info` + `aria-describedby`, không chỉ `title` |
+| D8 | Thông báo tự xóa giá trị phụ thuộc là **chú thích nội tuyến**, không toast (19.7.5 mặc định toast) | Toast che form / dễ bỏ sót | Dùng `role="status"` dưới ô |
+| D9 | Ô chỉ đọc có icon khóa, vẫn focus được (19.7.2 chỉ mô tả "readonly nền `surface-muted`") | A11y | Bổ sung, không mâu thuẫn |
+| D10 | `FieldModal` có panel **Xem trước** (mục 19 không có) | PLAN DM-U02 | Chỉ ≥ 1024; dưới đó xếp dưới form |
+| D11 | Nút primary ở `PageHeader` là [Tạo danh mục] và mỗi tab có primary riêng (Thêm biểu ghi/Thêm trường/Kiểm tra tệp) | Mỗi vùng ≤ 1 primary (19.7.1) vẫn đúng: header và tab là hai vùng | Không có hai primary trong cùng vùng |
+| D12 | **`UsageDialog` mới** (không có trong 19.7.5) | PLAN Q1/P1 | Thành phần dùng chung trong `components/ui/` hoặc `pages/admin/catalogs/`; dùng `Modal` `md` + `Callout` |
+| D13 | **Bố cục `/admin/system` thẻ chuyển đổi** dùng `KpiCard` (19.7.3) | — | Không lệch; ghi để coder dùng chung `ConversionsCard` |
+
+Không có chỗ nào đổi token, màu, cỡ chữ, bo góc, bóng, z-index của mục 19.
+
+---
+
+### 20.13 Ánh xạ sang task frontend (DM-F01–F08)
+
+| Task | Phần thiết kế dùng | Ghi chú tiếp nhận |
+|------|-------------------|------------------|
+| **DM-F01** API client, route, menu | 20.2 (route, redirect, `c`/`tab`), 20.3 (tên menu/breadcrumb) | Kiểu `LookupCatalog`, `CatalogField` (gồm `options.displayFieldKey/filter`, `lookup_attr`), `LookupItem{data,refs,attrs,version}`; guard ADMIN; chuyển hướng `/admin/lookups` |
+| **DM-F02** Trang Danh mục: danh sách nhóm, CRUD danh mục, nơi dùng | 20.3 (S1, S1a), 20.4 (S2), 20.7 (`UsageDialog`) | Đơn vị/Khoa-phòng giữ 8.9; `VersionConflictDialog`; sinh mã client (hàm thuần có test) |
+| **DM-F03** Bộ nhập trường dùng chung | 20.6.3 (hành vi ô phụ thuộc/chỉ đọc), 20.6.2 (định dạng hiển thị) | `useDependentOptions`; test: khóa khi nguồn trống, lọc đúng, tự xóa + thông báo, `lookup_attr` cập nhật ≤ 300 ms không gọi API, 400 vào đúng ô, "(đã ẩn)" |
+| **DM-F04** Tab Trường thông tin và Biểu ghi | 20.5 (Biểu ghi + Drawer + **M2**), 20.6.1 (tab Trường), 20.6.2 (`CatalogFieldModal`) | Test M2 bắt buộc: sửa 1 trường, `data` gửi đi còn đủ khóa cũ và khóa trường đã xóa; xóa trống → bỏ khóa; không gửi khóa `lookup_attr`; công tắc Hiển thị không gửi `data` |
+| **DM-F05** Thiết kế chức năng: FieldModal mới | 20.6.2 (ngữ cảnh `function`), 20.6.2 cuối (Callout thay tab Danh mục, `PreviewTab`) | Gỡ kiểu `catalog`; sửa e2e/RTL theo D1; hiển thị lỗi "Kiểu Danh mục riêng đã gộp…" |
+| **DM-F06** Nhập Excel danh mục | 20.8 (S7, S8) | Tách bước dùng lại từ `pages/import/*`; tab chỉ ADMIN; giữ `data-testid`, `accept` |
+| **DM-F07** Nguồn tiêu chí, tiêu chuẩn chức vụ, trạng thái chuyển đổi | 20.10 (S10), 20.9 (S9) | `ConversionsCard` nhận `CATALOG_UNIFY_V1`; tra tên mục tiêu chuẩn từ `/lookups/:type` |
+| **DM-F08** ADMIN-GUIDE, E2E, kiểm thử cuối | 20.1 (L1–L5), 20.11 (a11y/microcopy), 20.12 (D1) | E2E theo L1–L3; cập nhật e2e vì D1; `jest-axe` thêm |
+
+Story → thiết kế: DM-US1 → 20.3–20.4, DM-US2 → 20.6, DM-US3 → 20.5–20.6.3, DM-US4 → 20.6, DM-US5 → 20.6.2, DM-US6 → 20.9–20.10, DM-US7 → 20.8, DM-US8 → 20.3, 20.5, 20.7.
+
+---
+
+### 20.14 Điểm mở (kèm mặc định đang dùng — không chặn công việc)
+
+| # | Câu hỏi | Mặc định |
+|---|---------|----------|
+| U1 | Form biểu ghi danh mục dùng `Drawer` 560px hay `Modal`? | **Drawer** (D3) |
+| U2 | Khi người dùng xóa trống một trường, `data` gửi đi bỏ khóa hay đặt `null`? Cần khớp với `values.ts` (DM-B05); M2 buộc gửi đủ `data` | **Bỏ khóa** khỏi `data`; DM-B05 phải chấp nhận và coi khóa vắng = trống; nếu backend muốn `null` thì đổi một chỗ ở DM-F04 |
+| U3 | Đơn vị, Khoa/phòng nằm chung trang Danh mục (nhóm đầu) hay tách riêng? | **Chung trang**, giữ hành vi 8.9 |
+| U4 | Nguồn tiêu chí có cho chọn trường `lookup` trỏ danh mục `POSITION` không? | **Không** (loại `POSITION`, còn lại mọi danh mục) |
+| U5 | Đổi nguồn làm mất giá trị phụ thuộc: tự xóa im lặng kèm chú thích hay hỏi xác nhận? | **Tự xóa + chú thích nội tuyến** (D8), không hỏi |
+| U6 | Nút "Ẩn thay vì xóa" trong `UsageDialog` có là primary không? | **Có** (hành động gợi ý duy nhất); với xóa trường chỉ có [Đóng] |
+| U7 | Cột động tối đa 4 ở bảng biểu ghi (≥ 1280) | **4** (phần còn lại trong Drawer); có thể tăng nếu Thuyen cần |
+| U8 | Sắp xếp trường bằng ↑/↓, không kéo thả | **Nút ↑/↓** (cùng hành vi mobile; kéo thả để sau) |
+| U9 | Chốt hệ số theo thời điểm (P2) | **Không làm**; hint "lấy theo danh mục hiện hành" luôn hiện ở FieldModal và ô chỉ đọc |
+| U10 | Nhập Excel: còn dòng lỗi thì cho nhập phần hợp lệ hay chặn toàn bộ? | **Chặn toàn bộ** (như nhập hồ sơ hiện có); trùng không chặn |
+| U11 | Danh mục "tùy biến" sinh từ chức năng được xếp chung nhóm Tùy biến (có dòng phụ) hay thêm nhóm thứ 4 "Từ chức năng"? | **Chung nhóm Tùy biến** (đúng PLAN DM-U01) |
+| U12 | Có cần mockup HTML `docs/mockups/catalogs.html`? | **Chưa** (ASCII đủ); làm nếu Thuyen muốn duyệt thị giác trước DM-F02 |
