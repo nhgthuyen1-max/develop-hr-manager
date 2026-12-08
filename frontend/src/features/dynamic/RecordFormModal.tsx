@@ -7,14 +7,15 @@ import { errorMessage } from '../../api/errors';
 import type { FunctionDefinition } from '../../api/functions';
 import { createRecord, fetchRecords, recordsKey, updateRecord, type RecordDto } from '../../api/records';
 import { Button } from '../../components/ui/Button';
-import { Modal } from '../../components/ui/Modal';
+import { Callout } from '../../components/ui/Callout';
+import { Drawer } from '../../components/ui/Drawer';
 import { useToast } from '../../components/ui/Toast';
 import { VersionConflictDialog } from '../../components/ui/VersionConflictDialog';
 import { buildZod, toFormValues, toRecordData, type RecordFormValues } from './buildZod';
 import { catalogFor, FieldInput } from './FieldInput';
 import { isPendingPositionRecord, legacyText, positionFieldOf } from './pendingPosition';
 
-const LARGE_FORM_FIELDS = 8;
+const LARGE_FORM_FIELDS = 8; // quá ngưỡng này ngăn kéo rộng 720px, ngược lại 560px
 const VERSION_CONFLICT = 'VERSION_CONFLICT';
 
 interface RecordFormModalProps {
@@ -25,7 +26,7 @@ interface RecordFormModalProps {
   onClose: () => void;
 }
 
-/** Thêm/sửa một bản ghi chức năng: mỗi trường là `FieldInput`, kiểm tra bằng `buildZod`, lỗi 400 map theo `key`. */
+/** Thêm/sửa một bản ghi chức năng trong ngăn kéo bên phải: mỗi trường là `FieldInput`, kiểm tra bằng `buildZod`, lỗi 400 map theo `key`. */
 export function RecordFormModal({ employeeId, definition, record, onClose }: RecordFormModalProps) {
   const toast = useToast();
   const queryClient = useQueryClient();
@@ -122,7 +123,7 @@ export function RecordFormModal({ employeeId, definition, record, onClose }: Rec
   const busy = formState.isSubmitting;
   return (
     <>
-      <Modal
+      <Drawer
         title={title}
         size={fields.length > LARGE_FORM_FIELDS ? 'lg' : 'md'}
         busy={busy}
@@ -138,9 +139,9 @@ export function RecordFormModal({ employeeId, definition, record, onClose }: Rec
       >
         <form id="record-form" noValidate onSubmit={(event) => void submit(event)} className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
           {generalError && (
-            <p role="alert" className="rounded border border-danger-700 bg-danger-50 p-3 text-danger-700 sm:col-span-2">
+            <Callout tone="danger" className="sm:col-span-2">
               {generalError}
-            </p>
+            </Callout>
           )}
           {fields.length === 0 && <p className="text-ink-600 sm:col-span-2">Chức năng này chưa có trường nào.</p>}
           {fields.map((field) => (
@@ -151,7 +152,7 @@ export function RecordFormModal({ employeeId, definition, record, onClose }: Rec
               render={({ field: controlled, fieldState }) => (
                 <div className={field.type === 'text' && field.options.multiline ? 'sm:col-span-2' : undefined}>
                   {legacyNote && field === positionField && (
-                    <p className="mb-1 rounded bg-primary-50 p-2 text-sm text-ink-600">Ghi cũ: «{legacyNote}». Hãy chọn chức vụ tương ứng trong danh mục.</p>
+                    <Callout tone="info" className="mb-1 !p-2 text-sm">Ghi cũ: «{legacyNote}». Hãy chọn chức vụ tương ứng trong danh mục.</Callout>
                   )}
                   <FieldInput
                     id={`record-${field.key}`}
@@ -171,7 +172,7 @@ export function RecordFormModal({ employeeId, definition, record, onClose }: Rec
             />
           ))}
         </form>
-      </Modal>
+      </Drawer>
       {conflict && <VersionConflictDialog subject="bản ghi" busy={reloading} onReload={() => void reloadRecord()} onKeep={() => setConflict(false)} />}
     </>
   );

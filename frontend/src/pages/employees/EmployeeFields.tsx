@@ -92,7 +92,7 @@ export function EmployeeField({ spec, onDateValidity }: FieldProps): ReactNode {
             );
           case 'multiline':
             return (
-              <TextArea id={id} label={spec.label} maxLength={spec.max} value={(field.value as string) ?? ''} error={message} onBlur={field.onBlur} onChange={(event) => field.onChange(event.target.value)} wrapperClassName="md:col-span-2" />
+              <TextArea id={id} label={spec.label} maxLength={spec.max} value={(field.value as string) ?? ''} error={message} onBlur={field.onBlur} onChange={(event) => field.onChange(event.target.value)} wrapperClassName="lg:col-span-2" />
             );
           case 'date':
             return (
@@ -138,4 +138,4 @@ export function EmployeeField({ spec, onDateValidity }: FieldProps): ReactNode {
   );
 }
 
-export const gridClass = (extra?: string): string => cn('grid gap-x-4 gap-y-3 md:grid-cols-2 xl:grid-cols-3', extra);
+export const gridClass = (extra?: string): string => cn('grid gap-x-4 gap-y-3 lg:grid-cols-2', extra);

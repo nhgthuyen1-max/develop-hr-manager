@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { Camera } from 'lucide-react';
-import { initialOf } from './Avatar';
+import { Avatar, initialOf } from './Avatar';
 import { uploadPhoto } from '../../api/employees';
 import { errorMessage } from '../../api/errors';
 import { Button } from './Button';
@@ -21,12 +21,14 @@ interface PhotoUploadProps {
   photoUrl: string | null;
   fullName: string;
   readOnly?: boolean;
+  /** `portrait`: ảnh 3x4 (mặc định); `avatar`: ảnh tròn 64px có nút "Đổi ảnh" cho đầu form. */
+  layout?: 'portrait' | 'avatar';
   /** Gọi sau khi tải lên thành công (để làm mới cache hồ sơ). */
   onUploaded?: () => void;
 }
 
 /** Ảnh đại diện 3x4: xem trước ngay khi chọn, gửi `PUT /api/employees/:id/photo` độc lập với nút Lưu. */
-export function PhotoUpload({ employeeId, photoUrl, fullName, readOnly, onUploaded }: PhotoUploadProps) {
+export function PhotoUpload({ employeeId, photoUrl, fullName, readOnly, layout = 'portrait', onUploaded }: PhotoUploadProps) {
   const toast = useToast();
   const inputRef = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -60,6 +62,34 @@ export function PhotoUpload({ employeeId, photoUrl, fullName, readOnly, onUpload
       setBusy(false);
     }
   };
+
+  if (layout === 'avatar') {
+    return (
+      <div className="flex items-center gap-3">
+        <Avatar name={fullName || '?'} src={shown} seed={employeeId ?? fullName} size={64} alt={alt} />
+        <div className="flex flex-col items-start gap-1">
+          {employeeId === null ? (
+            <p className="text-sm text-ink-600">Lưu hồ sơ rồi mới thêm ảnh</p>
+          ) : (
+            !readOnly && (
+              <>
+                <input ref={inputRef} type="file" accept="image/jpeg,image/png" className="sr-only" aria-label="Chọn ảnh đại diện" tabIndex={-1} onChange={(event) => void handleChange(event)} />
+                <Button size="sm" loading={busy} loadingText="Đang tải ảnh…" onClick={() => inputRef.current?.click()}>
+                  Đổi ảnh
+                </Button>
+                <p className="text-xs text-ink-600">JPG/PNG ≤ 2 MB</p>
+              </>
+            )
+          )}
+          {error && (
+            <p role="alert" className="text-xs text-danger-700">
+              {error}
+            </p>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex w-40 flex-col items-stretch gap-2">
