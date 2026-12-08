@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CB001 — Nguyễn Thị Ánh — HR Manager (mockup v2)</title>
+<link rel="stylesheet" href="mockup.css">
+<style>
+  .profile { padding: 24px; display: flex; gap: 24px; align-items: center; flex-wrap: wrap; }
+  .profile h1 { font-size: 22px; line-height: 28px; font-weight: 600; }
+  .quick { display: flex; flex-wrap: wrap; gap: 8px 20px; color: var(--ink-600); font-size: 13px; margin-top: 8px; }
+  .quick span { display: inline-flex; align-items: center; gap: 6px; }
+  .dash { color: var(--ink-500); }
+  .timeline { list-style: none; margin: 0; padding: 0 0 0 18px; border-left: 2px solid var(--line); display: grid; gap: 14px; }
+  .timeline li { position: relative; padding-left: 14px; }
+  .timeline li::before { content: ""; position: absolute; left: -25px; top: 6px; width: 10px; height: 10px; border-radius: 999px; background: var(--primary-600); border: 2px solid #fff; box-shadow: 0 0 0 1px var(--primary-200); }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand"><span class="logo">HR</span>HR Manager</div>
+    <nav aria-label="Menu chính">
+      <section class="nav-sec" aria-labelledby="n1"><h2 id="n1">QUẢN LÝ THÔNG TIN NHÂN SỰ</h2>
+        <a href="dashboard.html"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>Tổng quan</a>
+        <a href="employees.html" aria-current="page"><svg class="i" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>Danh sách nhân sự</a>
+        <a href="#"><svg class="i" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg>Nhập nhân sự từ Excel</a>
+        <a href="#"><svg class="i" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M8 17v-6M13 17V7M18 17v-3"/></svg>Thống kê</a>
+      </section>
+      <section class="nav-sec" aria-labelledby="n2"><h2 id="n2">QUY HOẠCH – TIÊU CHUẨN CHỨC VỤ</h2>
+        <a href="#"><svg class="i" viewBox="0 0 24 24"><path d="m3 17 2 2 4-4M3 7l2 2 4-4M13 6h8M13 12h8M13 18h8"/></svg>Thêm chức vụ quy hoạch</a>
+        <a href="#"><svg class="i" viewBox="0 0 24 24"><path d="M12 3v18M5 7h14M5 7l-3 8a4 4 0 0 0 6 0zM19 7l-3 8a4 4 0 0 0 6 0z"/></svg>Tiêu chuẩn chức vụ</a>
+        <a href="#"><svg class="i" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M9 14l2 2 4-4"/></svg>Rà soát tiêu chuẩn</a>
+      </section>
+      <section class="nav-sec" aria-labelledby="n3"><h2 id="n3">QUẢN TRỊ PHẦN MỀM</h2>
+        <a href="#"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 4h7M14 9h7M14 15h7M14 20h7"/></svg>Chức năng</a>
+        <a href="#"><svg class="i" viewBox="0 0 24 24"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2zM22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></svg>Danh mục</a>
+        <a href="#"><svg class="i" viewBox="0 0 24 24"><circle cx="10" cy="7" r="4"/><path d="M2 21v-2a4 4 0 0 1 4-4h4M18 15v6M15 18h6"/></svg>Tài khoản</a>
+        <a href="#"><svg class="i" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="8" rx="2"/><rect x="2" y="13" width="20" height="8" rx="2"/><path d="M6 7h.01M6 17h.01"/></svg>Hệ thống</a>
+      </section>
+    </nav>
+    <div class="side-foot"><span>Phiên bản 0.1.0</span><span aria-hidden="true">‹‹</span></div>
+  </aside>
+
+  <div class="main-col">
+    <header class="topbar">
+      <button class="icon-btn" aria-label="Thu gọn menu"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg></button>
+      <form class="searchbox" role="search" onsubmit="return false">
+        <svg class="i s" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+        <input aria-label="Mở hồ sơ theo Mã CBVC" placeholder="Mở hồ sơ theo Mã CBVC — VD: CB001" class="mono" style="text-transform:uppercase">
+        <kbd aria-hidden="true">/</kbd>
+      </form>
+      <span class="spacer"></span>
+      <div class="user"><span class="avatar av32 c0" aria-hidden="true">Q</span><span class="name hide-lg">Quản Trị Viên</span><span class="badge info hide-lg">Quản trị viên</span><svg class="i s" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></div>
+    </header>
+
+    <main class="content">
+      <nav class="crumb" aria-label="Đường dẫn"><span>Nhân sự</span><span aria-hidden="true">›</span><a href="employees.html">Danh sách</a><span aria-hidden="true">›</span><span aria-current="page">CB001 — Nguyễn Thị Ánh</span></nav>
+
+      <section class="card" style="margin-top:8px" aria-label="Tóm tắt hồ sơ">
+        <div class="profile">
+          <span class="avatar av96 c0" role="img" aria-label="Ảnh đại diện của Nguyễn Thị Ánh">Á</span>
+          <div style="flex:1;min-width:280px">
+            <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><h1 tabindex="-1">CB001 — Nguyễn Thị Ánh</h1><span class="badge success"><span class="dot"></span>Đang làm việc</span></div>
+            <p class="muted" style="margin-top:2px">Trưởng khoa · Khoa Nội, Bệnh viện A</p>
+            <div class="quick">
+              <span><svg class="i s" viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg>0912 345 678</span>
+              <span><svg class="i s" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg>anh.nt@benhvien-a.example</span>
+              <span><svg class="i s" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>02/05/1988 (38 tuổi)</span>
+              <span><svg class="i s" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4"/></svg>Viên chức</span>
+            </div>
+          </div>
+          <div class="actions"><a class="btn primary" href="#">Sửa hồ sơ</a><button class="btn secondary" aria-haspopup="menu" aria-expanded="false"><svg class="i s" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>Thêm</button></div>
+        </div>
+        <div class="tabs" role="tablist" aria-label="Nhóm thông tin hồ sơ">
+          <a href="#" role="tab" aria-selected="true">Thông tin chung</a>
+          <a href="#" role="tab" aria-selected="false">Quá trình công tác (3)</a>
+          <a href="#" role="tab" aria-selected="false">Trình độ chuyên môn (2)</a>
+          <a href="#" role="tab" aria-selected="false">Chứng chỉ hành nghề</a>
+          <a href="#" role="tab" aria-selected="false">Quy hoạch (1/3)</a>
+          <a href="#" role="tab" aria-selected="false">Lịch sử thay đổi</a>
+        </div>
+      </section>
+
+      <div class="grid2" style="margin-top:16px" role="tabpanel">
+        <section class="card" aria-label="Định danh & công tác"><div class="card-head"><h2><svg class="i" viewBox="0 0 24 24" style="color:var(--primary-600)"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M15 9h3M15 13h3M6 17c.7-1.5 2-2 3-2s2.3.5 3 2"/></svg>Định danh &amp; công tác</h2></div>
+          <div class="card-body"><dl class="dl">
+            <div><dt>Mã CBVC</dt><dd class="mono">CB001</dd></div>
+            <div><dt>Họ tên</dt><dd>Nguyễn Thị Ánh</dd></div>
+            <div><dt>Giới tính</dt><dd>Nữ</dd></div>
+            <div><dt>Ngày sinh</dt><dd>02/05/1988 <span class="muted">(38 tuổi)</span></dd></div>
+            <div><dt>Đơn vị</dt><dd>Bệnh viện A</dd></div>
+            <div><dt>Khoa/phòng</dt><dd>Khoa Nội</dd></div>
+            <div><dt>Loại nhân viên</dt><dd>Viên chức</dd></div>
+            <div><dt>Chức vụ</dt><dd>Trưởng khoa</dd></div>
+            <div><dt>Ngày vào làm</dt><dd>01/09/2012</dd></div>
+            <div><dt>Ngày làm chính thức</dt><dd>01/09/2013</dd></div>
+          </dl></div></section>
+        <section class="card" aria-label="Liên hệ & giấy tờ"><div class="card-head"><h2><svg class="i" viewBox="0 0 24 24" style="color:var(--primary-600)"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg>Liên hệ &amp; giấy tờ</h2></div>
+          <div class="card-body"><dl class="dl">
+            <div><dt>Điện thoại</dt><dd>0912 345 678</dd></div>
+            <div><dt>Email</dt><dd>anh.nt@benhvien-a.example</dd></div>
+            <div><dt>Số CCCD</dt><dd class="mono">0790 8800 1234</dd></div>
+            <div><dt>Ngày cấp CCCD</dt><dd>12/03/2021</dd></div>
+            <div><dt>Nơi cấp</dt><dd>Cục Cảnh sát QLHC về TTXH</dd></div>
+            <div><dt>Mã số thuế</dt><dd><span class="dash" aria-label="Chưa có dữ liệu">—</span></dd></div>
+          </dl></div></section>
+        <section class="card" aria-label="Địa chỉ & phân nhóm"><div class="card-head"><h2><svg class="i" viewBox="0 0 24 24" style="color:var(--primary-600)"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></svg>Địa chỉ &amp; phân nhóm</h2></div>
+          <div class="card-body"><dl class="dl">
+            <div style="grid-column:1/-1"><dt>Địa chỉ thường trú</dt><dd>12 Nguyễn Trãi, Phường Bến Thành, Quận 1</dd></div>
+            <div><dt>Chức danh nghề nghiệp</dt><dd>Bác sĩ chính</dd></div>
+            <div><dt>Dân tộc</dt><dd>Kinh</dd></div>
+          </dl></div></section>
+        <section class="card" aria-label="Lịch sử thay đổi (xem trước, ADMIN)"><div class="card-head"><h2><svg class="i" viewBox="0 0 24 24" style="color:var(--primary-600)"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/></svg>Hoạt động gần đây</h2><span class="badge neutral">Chỉ quản trị viên</span></div>
+          <div class="card-body"><ul class="timeline">
+            <li><b style="font-weight:500">Cập nhật hồ sơ</b> <span class="badge info">Sửa</span><div class="muted" style="font-size:13px">08/12/2026 09:14 · Quản Trị Viên</div></li>
+            <li><b style="font-weight:500">Thêm bản ghi Quá trình công tác</b> <span class="badge success">Thêm</span><div class="muted" style="font-size:13px">02/12/2026 15:40 · Lê Minh Châu</div></li>
+            <li><b style="font-weight:500">Đổi Mã CBVC: CB101 → CB001</b> <span class="badge warn">Đổi mã</span><div class="muted" style="font-size:13px">20/11/2026 08:02 · Quản Trị Viên</div></li>
+          </ul></div></section>
+      </div>
+    </main>
+  </div>
+</div>
+</body>
+</html>

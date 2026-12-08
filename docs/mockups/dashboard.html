@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tổng quan — HR Manager (mockup v2)</title>
+<link rel="stylesheet" href="mockup.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand"><span class="logo">HR</span>HR Manager</div>
+    <nav aria-label="Menu chính">
+      <section class="nav-sec" aria-labelledby="n1"><h2 id="n1">QUẢN LÝ THÔNG TIN NHÂN SỰ</h2>
+        <a href="dashboard.html" aria-current="page"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>Tổng quan</a>
+        <a href="employees.html"><svg class="i" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>Danh sách nhân sự</a>
+        <a href="#"><svg class="i" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg>Nhập nhân sự từ Excel</a>
+        <a href="#"><svg class="i" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M8 17v-6M13 17V7M18 17v-3"/></svg>Thống kê</a>
+      </section>
+      <section class="nav-sec" aria-labelledby="n2"><h2 id="n2">QUY HOẠCH – TIÊU CHUẨN CHỨC VỤ</h2>
+        <a href="#"><svg class="i" viewBox="0 0 24 24"><path d="m3 17 2 2 4-4M3 7l2 2 4-4M13 6h8M13 12h8M13 18h8"/></svg>Thêm chức vụ quy hoạch</a>
+        <a href="#"><svg class="i" viewBox="0 0 24 24"><path d="M12 3v18M5 7h14M5 7l-3 8a4 4 0 0 0 6 0zM19 7l-3 8a4 4 0 0 0 6 0z"/></svg>Tiêu chuẩn chức vụ</a>
+        <a href="#"><svg class="i" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M9 14l2 2 4-4"/></svg>Rà soát tiêu chuẩn</a>
+        <a href="#"><svg class="i" viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.4 2.4-2.6-.6-.6-2.6z"/></svg>Chuẩn hóa chức vụ cũ <span class="badge warn" aria-label="12 chuỗi ghi cũ còn chờ chuẩn hóa">12</span></a>
+      </section>
+      <section class="nav-sec" aria-labelledby="n3"><h2 id="n3">QUẢN TRỊ PHẦN MỀM</h2>
+        <a href="#"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 4h7M14 9h7M14 15h7M14 20h7"/></svg>Chức năng</a>
+        <a href="#"><svg class="i" viewBox="0 0 24 24"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2zM22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></svg>Danh mục</a>
+        <a href="#"><svg class="i" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.7 4 3 9 3s9-1.3 9-3V5M3 12c0 1.7 4 3 9 3s9-1.3 9-3"/></svg>Nguồn dữ liệu tiêu chí</a>
+        <a href="#"><svg class="i" viewBox="0 0 24 24"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7l-2-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2z"/></svg>Thư viện tệp</a>
+        <a href="#"><svg class="i" viewBox="0 0 24 24"><circle cx="10" cy="7" r="4"/><path d="M2 21v-2a4 4 0 0 1 4-4h4M18 15v6M15 18h6"/></svg>Tài khoản</a>
+        <a href="#"><svg class="i" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/></svg>Nhật ký</a>
+        <a href="#"><svg class="i" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15"/></svg>Thùng rác</a>
+        <a href="#"><svg class="i" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="8" rx="2"/><rect x="2" y="13" width="20" height="8" rx="2"/><path d="M6 7h.01M6 17h.01"/></svg>Hệ thống</a>
+      </section>
+    </nav>
+    <div class="side-foot"><span>Phiên bản 0.1.0</span><span aria-hidden="true">‹‹</span></div>
+  </aside>
+
+  <div class="main-col">
+    <header class="topbar">
+      <button class="icon-btn" aria-label="Thu gọn menu"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg></button>
+      <form class="searchbox" role="search" onsubmit="return false">
+        <svg class="i s" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+        <input aria-label="Mở hồ sơ theo Mã CBVC" placeholder="Mở hồ sơ theo Mã CBVC — VD: CB001" class="mono" style="text-transform:uppercase">
+        <kbd aria-hidden="true">/</kbd>
+      </form>
+      <span class="spacer"></span>
+      <div class="user"><span class="avatar av32 c0" aria-hidden="true">Q</span><span class="name hide-lg">Quản Trị Viên</span><span class="badge info hide-lg">Quản trị viên</span><svg class="i s" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></div>
+    </header>
+
+    <main class="content">
+      <nav class="crumb" aria-label="Đường dẫn"><span>Nhân sự</span><span aria-hidden="true">›</span><span aria-current="page">Tổng quan</span></nav>
+      <div class="page-head">
+        <div><h1>Tổng quan</h1><p>Số liệu nhân sự đang làm việc, cập nhật theo thời gian thực.</p></div>
+        <div class="actions"><label class="muted" style="display:flex;gap:8px;align-items:center;font-size:13px">Đơn vị
+          <select class="select" style="width:220px"><option>Tất cả</option><option>Bệnh viện A</option></select></label></div>
+      </div>
+
+      <div class="grid4" style="margin-bottom:16px">
+        <div class="card kpi"><span class="ico"><svg class="i l" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg></span><div><div class="v">1.250</div><div class="l">Đang làm việc</div></div></div>
+        <div class="card kpi"><span class="ico" style="background:#FCE7F3;color:#9D174D"><svg class="i l" viewBox="0 0 24 24"><circle cx="12" cy="8" r="5"/><path d="M12 13v8M9 18h6"/></svg></span><div><div class="v">58% / 42%</div><div class="l">Nữ / Nam</div></div></div>
+        <a class="card kpi" href="#" style="text-decoration:none;color:inherit" aria-label="Chuỗi chức vụ cũ chờ chuẩn hóa: 12. Mở trang chuẩn hóa"><span class="ico" style="background:var(--warn-50);color:var(--warn-800)"><svg class="i l" viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.4 2.4-2.6-.6-.6-2.6z"/></svg></span><div><div class="v">12</div><div class="l">Chuỗi cũ chờ chuẩn hóa</div></div></a>
+        <div class="card kpi"><span class="ico" style="background:var(--success-50);color:var(--success-700)"><svg class="i l" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg></span><div><div class="v" style="font-size:20px;line-height:34px">Mở</div><div class="l">Cổng ghi dữ liệu</div></div></div>
+      </div>
+
+      <div class="grid2" style="margin-bottom:16px">
+        <section class="card" aria-labelledby="c1"><div class="card-head"><h2 id="c1">Theo khoa/phòng</h2><a href="#" class="btn ghost sm">Xem bảng số liệu</a></div>
+          <div class="card-body" role="img" aria-label="Biểu đồ thanh: Khoa Nội 310, Khoa Ngoại 240, Khoa Nhi 180, Khoa Dược 120, Phòng Tổ chức 60">
+            <div class="bar"><span>Khoa Nội</span><span class="track"><span class="fill" style="width:100%;display:block"></span></span><b class="num" style="text-align:right">310</b></div>
+            <div class="bar"><span>Khoa Ngoại</span><span class="track"><span class="fill" style="width:77%;display:block"></span></span><b class="num" style="text-align:right">240</b></div>
+            <div class="bar"><span>Khoa Nhi</span><span class="track"><span class="fill" style="width:58%;display:block"></span></span><b class="num" style="text-align:right">180</b></div>
+            <div class="bar"><span>Khoa Dược</span><span class="track"><span class="fill" style="width:39%;display:block"></span></span><b class="num" style="text-align:right">120</b></div>
+            <div class="bar"><span>Phòng Tổ chức</span><span class="track"><span class="fill" style="width:19%;display:block"></span></span><b class="num" style="text-align:right">60</b></div>
+          </div></section>
+        <section class="card" aria-labelledby="c2"><div class="card-head"><h2 id="c2">Theo giới tính</h2></div>
+          <div class="card-body" style="display:flex;gap:32px;align-items:center">
+            <div role="img" aria-label="Biểu đồ tròn: Nữ 58%, Nam 42%" style="width:150px;height:150px;border-radius:999px;background:conic-gradient(var(--primary-600) 0 58%, #0891B2 58% 100%);display:grid;place-items:center"><div style="width:96px;height:96px;border-radius:999px;background:#fff;display:grid;place-items:center;text-align:center"><div><b class="num" style="font-size:20px">1.250</b><div class="muted" style="font-size:12px">nhân sự</div></div></div></div>
+            <table style="border-collapse:collapse;min-width:200px"><caption class="sr-only">Giới tính</caption>
+              <tr><td style="padding:6px 0"><span class="badge info"><span class="dot"></span>Nữ</span></td><td class="num" style="text-align:right;padding:6px 12px">725</td><td class="num muted">58,0%</td></tr>
+              <tr><td style="padding:6px 0"><span class="badge" style="background:#ECFEFF;color:#155E75;border-color:#A5F3FC"><span class="dot"></span>Nam</span></td><td class="num" style="text-align:right;padding:6px 12px">525</td><td class="num muted">42,0%</td></tr></table>
+          </div></section>
+      </div>
+
+      <div class="grid2" style="margin-bottom:16px">
+        <section class="card" aria-labelledby="c3"><div class="card-head"><h2 id="c3">Theo nhóm tuổi</h2></div>
+          <div class="card-body" role="img" aria-label="Biểu đồ cột theo nhóm tuổi: dưới 30 tuổi 190, 30–39 tuổi 430, 40–49 tuổi 360, 50 tuổi trở lên 270" style="display:flex;gap:20px;align-items:flex-end;height:210px">
+            <div style="flex:1;text-align:center"><b class="num">190</b><div style="height:60px;background:var(--primary-200);border-radius:6px 6px 0 0;margin-top:4px"></div><div class="muted" style="font-size:12px;margin-top:6px">&lt; 30</div></div>
+            <div style="flex:1;text-align:center"><b class="num">430</b><div style="height:130px;background:var(--primary-600);border-radius:6px 6px 0 0;margin-top:4px"></div><div class="muted" style="font-size:12px;margin-top:6px">30–39</div></div>
+            <div style="flex:1;text-align:center"><b class="num">360</b><div style="height:110px;background:var(--primary-600);border-radius:6px 6px 0 0;margin-top:4px"></div><div class="muted" style="font-size:12px;margin-top:6px">40–49</div></div>
+            <div style="flex:1;text-align:center"><b class="num">270</b><div style="height:84px;background:var(--primary-200);border-radius:6px 6px 0 0;margin-top:4px"></div><div class="muted" style="font-size:12px;margin-top:6px">≥ 50</div></div>
+          </div></section>
+        <section class="card" aria-labelledby="c4"><div class="card-head"><h2 id="c4">Lối tắt</h2></div>
+          <div class="card-body" style="display:grid;gap:10px">
+            <a class="btn primary" href="#" style="justify-content:flex-start"><svg class="i s" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Thêm nhân sự</a>
+            <a class="btn secondary" href="#" style="justify-content:flex-start">Nhập nhân sự từ Excel</a>
+            <a class="btn secondary" href="#" style="justify-content:flex-start">Rà soát tiêu chuẩn</a>
+            <p class="muted" style="font-size:12px">Chỉ một nút chính trong vùng; lối tắt dẫn tới chức năng đã có sẵn.</p>
+          </div></section>
+      </div>
+
+      <section class="card" aria-labelledby="c5"><div class="card-head"><h2 id="c5">Hồ sơ mở gần đây</h2><span class="muted" style="font-size:12px">Lưu trên trình duyệt này</span></div>
+        <div class="card-body" style="display:flex;gap:12px;flex-wrap:wrap">
+          <a href="employee-profile.html" class="who" style="text-decoration:none;color:inherit;border:1px solid var(--line);border-radius:8px;padding:10px 14px"><span class="avatar av32 c0" aria-hidden="true">Á</span><span class="cell2"><b style="font-weight:500">Nguyễn Thị Ánh</b><small class="mono">CB001</small></span></a>
+          <a href="#" class="who" style="text-decoration:none;color:inherit;border:1px solid var(--line);border-radius:8px;padding:10px 14px"><span class="avatar av32 c1" aria-hidden="true">B</span><span class="cell2"><b style="font-weight:500">Trần Văn Bình</b><small class="mono">CB002</small></span></a>
+        </div></section>
+    </main>
+  </div>
+</div>
+</body>
+</html>

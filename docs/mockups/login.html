@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Đăng nhập — HR Manager (mockup v2)</title>
+<link rel="stylesheet" href="mockup.css">
+</head>
+<body>
+<div class="auth">
+  <section class="brandside" aria-label="Giới thiệu">
+    <div style="display:flex;align-items:center;gap:10px;font-size:18px;font-weight:600">
+      <span class="logo">HR</span> HR Manager
+    </div>
+    <div>
+      <h2>Quản lý thông tin nhân sự</h2>
+      <ul>
+        <li><svg class="i" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg> Hồ sơ nhân sự tập trung, tra cứu theo Mã CBVC</li>
+        <li><svg class="i" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg> Nhập danh sách từ Excel có kiểm tra từng dòng</li>
+        <li><svg class="i" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg> Quy hoạch và rà soát tiêu chuẩn chức vụ</li>
+      </ul>
+    </div>
+    <p style="font-size:13px;opacity:.9">Chạy trong mạng LAN nội bộ — dữ liệu không rời khỏi máy chủ của đơn vị.</p>
+  </section>
+
+  <main class="formside">
+    <div class="formcard">
+      <h1>Đăng nhập</h1>
+      <!-- Biến thể lỗi: bỏ thuộc tính hidden để xem -->
+      <div class="callout danger" role="alert" hidden>
+        <svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+        <p><span class="sr-only">Lỗi: </span>Tên đăng nhập hoặc mật khẩu không đúng.</p>
+      </div>
+      <form onsubmit="return false" style="display:grid;gap:16px" novalidate>
+        <div class="field">
+          <label for="u">Tên đăng nhập <b aria-hidden="true">*</b></label>
+          <input id="u" class="input" autocomplete="username" autofocus>
+        </div>
+        <div class="field">
+          <label for="p">Mật khẩu <b aria-hidden="true">*</b></label>
+          <div class="pw">
+            <input id="p" class="input" type="password" autocomplete="current-password">
+            <button type="button" aria-pressed="false" aria-label="Hiện mật khẩu">Hiện</button>
+          </div>
+        </div>
+        <button class="btn primary lg" type="submit">Đăng nhập</button>
+        <p class="muted" style="font-size:13px">Quên mật khẩu? Liên hệ quản trị.</p>
+      </form>
+    </div>
+  </main>
+</div>
+</body>
+</html>
