@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { DatabaseBackup } from 'lucide-react';
+import { DatabaseBackup, Server, ShieldCheck } from 'lucide-react';
 import { isApiError } from '../../../api/client';
 import { downloadBlob, saveBlob } from '../../../api/download';
 import { errorMessage } from '../../../api/errors';
@@ -9,9 +9,13 @@ import { fetchHealth } from '../../../api/health';
 import { backupDownloadPath, createBackup, fetchBackups, useSystemStatus, type BackupInfo, type BackupKind, type SystemStatus } from '../../../api/system';
 import { ConversionsCard } from './ConversionsCard';
 import { PageHeader } from '../../../components/layout/PageHeader';
+import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
+import { Callout } from '../../../components/ui/Callout';
+import { Card, CardBody, CardHeader } from '../../../components/ui/Card';
 import { CopyButton } from '../../../components/ui/CopyButton';
 import { EmptyState } from '../../../components/ui/EmptyState';
+import { KpiCard } from '../../../components/ui/KpiCard';
 import { Select } from '../../../components/ui/Select';
 import { Table, type TableColumn } from '../../../components/ui/Table';
 import { useToast } from '../../../components/ui/Toast';
@@ -27,32 +31,43 @@ const KIND_OPTIONS = [{ value: '', label: 'Tất cả' }, ...(Object.keys(KIND_L
 
 const timeOf = (iso?: string): string => (iso ? formatDateTimeVN(iso).slice(-5) : '');
 
-/** Thẻ trạng thái cổng ghi (từ `/api/system/status`). */
+const GATE_TEXT: Record<SystemStatus['writeGate'], string> = {
+  OPEN: 'Mở',
+  IMPORTING: 'Đang nhập',
+  RESTORING: 'Đang khôi phục',
+  RESTORE_FAILED: 'Bảo trì',
+};
+
+/** Thẻ trạng thái cổng ghi (từ `/api/system/status`): Callout mô tả + lệnh khôi phục khi lỗi. */
 function GateCard({ status }: { status: SystemStatus | undefined }) {
   const gate = status?.writeGate;
-  const tone = gate === 'OPEN' || gate === undefined ? 'border-line' : gate === 'RESTORE_FAILED' ? 'border-danger-700 bg-danger-50' : 'border-warn-500 bg-warn-50';
+  const tone = gate === 'RESTORE_FAILED' ? 'danger' : gate === 'IMPORTING' || gate === 'RESTORING' ? 'warn' : 'success';
   return (
-    <section aria-label="Trạng thái ghi" className={`mb-6 rounded-md border p-4 ${tone}`}>
-      <h2 className="mb-1 font-semibold">Trạng thái ghi</h2>
-      <p role="status">
-        {gate === undefined && 'Đang kiểm tra…'}
-        {gate === 'OPEN' && '● Bình thường (OPEN)'}
-        {gate === 'IMPORTING' && `● Đang nhập dữ liệu bởi ${status?.importedBy ?? 'một người dùng'} từ ${timeOf(status?.since)}`}
-        {gate === 'RESTORING' && `● Đang khôi phục dữ liệu từ ${timeOf(status?.since)}`}
-        {gate === 'RESTORE_FAILED' && '● Bảo trì: khôi phục thất bại'}
-      </p>
-      {status?.importJobId && (
-        <p className="mt-1">
-          <Link className="text-primary-700 hover:underline" to={`/import/history?job=${status.importJobId}`}>Xem phiên nhập</Link>
-        </p>
-      )}
-      {gate === 'RESTORE_FAILED' && status?.backupPath && (
-        <div className="mt-2 flex flex-col gap-2 text-sm">
-          <p className="flex flex-wrap items-center gap-2">Bản sao lưu: <code className="font-mono">{status.backupPath}</code> <CopyButton label="Sao chép đường dẫn bản sao lưu" text={status.backupPath} /></p>
-          <p className="flex flex-wrap items-center gap-2">Lệnh: <code className="font-mono">{`restore.cmd "${status.backupPath}"`}</code> <CopyButton label="Sao chép lệnh khôi phục" text={`restore.cmd "${status.backupPath}"`} /></p>
-        </div>
-      )}
-    </section>
+    <Card as="section" aria-label="Trạng thái ghi" className="mb-6">
+      <CardHeader title="Trạng thái ghi" />
+      <CardBody className="pt-0">
+        <Callout tone={gate === undefined ? 'info' : tone} icon={gate === 'OPEN' ? <ShieldCheck className="h-5 w-5" /> : undefined}>
+          <p>
+            {gate === undefined && 'Đang kiểm tra…'}
+            {gate === 'OPEN' && '● Bình thường (OPEN)'}
+            {gate === 'IMPORTING' && `● Đang nhập dữ liệu bởi ${status?.importedBy ?? 'một người dùng'} từ ${timeOf(status?.since)}`}
+            {gate === 'RESTORING' && `● Đang khôi phục dữ liệu từ ${timeOf(status?.since)}`}
+            {gate === 'RESTORE_FAILED' && '● Bảo trì: khôi phục thất bại'}
+          </p>
+          {status?.importJobId && (
+            <p className="mt-1">
+              <Link className="text-primary-700 hover:underline" to={`/import/history?job=${status.importJobId}`}>Xem phiên nhập</Link>
+            </p>
+          )}
+          {gate === 'RESTORE_FAILED' && status?.backupPath && (
+            <div className="mt-2 flex flex-col gap-2 text-sm">
+              <p className="flex flex-wrap items-center gap-2">Bản sao lưu: <code className="font-mono">{status.backupPath}</code> <CopyButton label="Sao chép đường dẫn bản sao lưu" text={status.backupPath} /></p>
+              <p className="flex flex-wrap items-center gap-2">Lệnh: <code className="font-mono">{`restore.cmd "${status.backupPath}"`}</code> <CopyButton label="Sao chép lệnh khôi phục" text={`restore.cmd "${status.backupPath}"`} /></p>
+            </div>
+          )}
+        </Callout>
+      </CardBody>
+    </Card>
   );
 }
 
@@ -99,8 +114,8 @@ export function SystemPage() {
   };
 
   const columns: TableColumn<BackupInfo>[] = [
-    { key: 'name', header: 'Tên tệp', cell: (row) => <span className={row.name === freshName ? 'rounded bg-success-50 px-1 font-mono text-sm' : 'font-mono text-sm'}>{row.name}</span> },
-    { key: 'kind', header: 'Loại', cell: (row) => KIND_LABEL[row.kind] },
+    { key: 'name', header: 'Tên tệp', cell: (row) => <span className="inline-flex flex-wrap items-center gap-2"><span className="font-mono text-sm">{row.name}</span>{row.name === freshName && <Badge tone="success" size="sm">Mới</Badge>}</span> },
+    { key: 'kind', header: 'Loại', cell: (row) => <Badge tone={row.kind === 'PRE_IMPORT' ? 'warn' : row.kind === 'MANUAL' ? 'info' : 'neutral'}>{KIND_LABEL[row.kind]}</Badge> },
     { key: 'createdAt', header: 'Thời điểm', nowrap: true, cell: (row) => formatDateTimeVN(row.createdAt) },
     { key: 'size', header: 'Kích thước', align: 'right', cell: (row) => formatBytes(row.sizeBytes) },
     {
@@ -120,6 +135,10 @@ export function SystemPage() {
   return (
     <div>
       <PageHeader title="Hệ thống" breadcrumb={[{ label: 'Quản trị' }, { label: 'Hệ thống' }]} />
+      <div className="mb-4 grid gap-4 sm:grid-cols-2">
+        <KpiCard icon={ShieldCheck} tone={status.data?.writeGate === undefined || status.data.writeGate === 'OPEN' ? 'success' : status.data.writeGate === 'RESTORE_FAILED' ? 'danger' : 'warn'} label="Cổng ghi dữ liệu" value={<span className="text-xl">{status.data ? GATE_TEXT[status.data.writeGate] : '—'}</span>} />
+        <KpiCard icon={Server} label="Phiên bản máy chủ" value={<span className="text-xl">{health.data?.version ?? '—'}</span>} />
+      </div>
       <GateCard status={status.data} />
       <ConversionsCard />
       <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
@@ -140,7 +159,6 @@ export function SystemPage() {
         empty={<EmptyState title="Chưa có bản sao lưu nào" action={backupButton} />}
       />
       <p className="mt-3 text-sm text-ink-600">Khôi phục bản sao lưu thực hiện trên máy chủ bằng restore.cmd (xem hướng dẫn cài đặt). Không khôi phục được từ giao diện web.</p>
-      <p className="mt-1 text-sm text-ink-500">Phiên bản máy chủ: {health.data?.version ?? '—'}</p>
     </div>
   );
 }

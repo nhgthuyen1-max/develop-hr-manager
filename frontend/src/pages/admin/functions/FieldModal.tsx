@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useLookupTypes } from '../../../api/lookupAdmin';
 import { createField, MAX_FILTERABLE, slugify, updateField, type FieldInput } from '../../../api/functionAdmin';
 import type { FieldOptions, FieldType, FunctionDefinition, FunctionField } from '../../../api/functions';
+import { Callout } from '../../../components/ui/Callout';
 import { Button } from '../../../components/ui/Button';
 import { Combobox } from '../../../components/ui/Combobox';
 import { Checkbox } from '../../../components/ui/Checkbox';
@@ -136,7 +137,7 @@ export function FieldModal({ definition, field, onClose, onSaved, onGoToCatalogs
         }}
       >
         {error && (error.code === 'FIELD_TYPE_LOCKED' || hasUnmappedError(error, KNOWN)) && (
-          <p role="alert" className="rounded border border-danger-700 bg-danger-50 p-2 text-danger-700">{error.message}</p>
+          <Callout tone="danger">{error.message}</Callout>
         )}
         <Input label="Nhãn" required maxLength={100} value={label} error={labelError ?? error?.fields.label} onChange={(event) => {
             setLabelError(null);

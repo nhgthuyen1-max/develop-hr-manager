@@ -33,8 +33,8 @@ describe('trang nhật ký', () => {
     setup();
     renderApp('/admin/audit');
     const table = await screen.findByRole('table', { name: 'Nhật ký thay đổi' });
-    expect(await within(table).findByText('Nhập Excel', { selector: 'td' })).toBeInTheDocument();
-    expect(within(table).getByText('Hoàn tác nhập Excel', { selector: 'td' })).toBeInTheDocument();
+    expect(await within(table).findByText('Nhập Excel', { selector: 'td span' })).toBeInTheDocument();
+    expect(within(table).getByText('Hoàn tác nhập Excel', { selector: 'td span' })).toBeInTheDocument();
     expect(within(table).getByText(/cb.xlsx: thêm 5, cập nhật 1/)).toBeInTheDocument();
     expect(within(table).getByText(/Hoàn tác: Dòng 4 sai/)).toBeInTheDocument();
     expect(within(table).getByText('CB100').closest('td')).toHaveTextContent('CB100 — Nguyễn Thị Ánh');

@@ -4,7 +4,7 @@ import { fetchEmployeeAudit, type AuditAction, type AuditRow } from '../../api/a
 import { Badge, type BadgeTone } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { EmptyState } from '../../components/ui/EmptyState';
-import { Modal } from '../../components/ui/Modal';
+import { Drawer } from '../../components/ui/Drawer';
 import { Pagination } from '../../components/ui/Pagination';
 import { Table, type TableColumn } from '../../components/ui/Table';
 import { formatDateTimeVN } from '../../utils/date';
@@ -105,7 +105,7 @@ export function staffCodeChange(row: AuditRow): string | null {
 export function DiffDialog({ row, onClose, extra }: { row: AuditRow; onClose: () => void; extra?: ReactNode }) {
   const changes = changedValues(row);
   return (
-    <Modal title="Thay đổi" size="md" onClose={onClose} footer={<Button variant="primary" onClick={onClose}>Đóng</Button>}>
+    <Drawer title="Thay đổi" size="md" onClose={onClose} footer={<Button variant="primary" onClick={onClose}>Đóng</Button>}>
       {extra}
       {changes.length === 0 ? (
         <p>Không có chi tiết thay đổi.</p>
@@ -130,7 +130,7 @@ export function DiffDialog({ row, onClose, extra }: { row: AuditRow; onClose: ()
           </tbody>
         </table>
       )}
-    </Modal>
+    </Drawer>
   );
 }
 

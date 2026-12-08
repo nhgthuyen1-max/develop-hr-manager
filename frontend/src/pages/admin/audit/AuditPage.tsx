@@ -14,7 +14,7 @@ import { Select } from '../../../components/ui/Select';
 import { StaffLabel } from '../../../components/ui/StaffLabel';
 import { Table, type TableColumn } from '../../../components/ui/Table';
 import { formatDateTimeVN } from '../../../utils/date';
-import { ACTION_LABEL, changedValues, DiffDialog, ENTITY_LABEL, staffCodeChange } from '../../employees/EmployeeHistory';
+import { ACTION_LABEL, ActionBadge, changedValues, DiffDialog, ENTITY_LABEL, staffCodeChange } from '../../employees/EmployeeHistory';
 import { isApiError } from '../../../api/client';
 
 const STAFF_CODE_DEBOUNCE_MS = 400;
@@ -99,7 +99,7 @@ export function AuditPage() {
   const columns: TableColumn<AuditRow>[] = [
     { key: 'time', header: 'Thời điểm', nowrap: true, cell: (row) => formatDateTimeVN(row.createdAt) },
     { key: 'user', header: 'Người', cell: (row) => row.userFullName ?? row.username ?? (row.userId === null && row.action === 'BACKUP' ? 'Hệ thống' : '(không xác định)') },
-    { key: 'action', header: 'Hành động', cell: (row) => (row.action === 'PURGE' ? <span className="rounded-full border border-danger-700 bg-danger-50 px-2 text-sm font-semibold text-danger-700">{ACTION_LABEL.PURGE}</span> : ACTION_LABEL[row.action] ?? row.action) },
+    { key: 'action', header: 'Hành động', cell: (row) => <ActionBadge action={row.action} /> },
     { key: 'entity', header: 'Đối tượng', cell: (row) => ENTITY_LABEL[row.entity] ?? row.entity },
     { key: 'employee', header: 'Nhân sự', cell: (row) => (row.staffCode ? <StaffLabel staffCode={row.staffCode} fullName={row.employeeName ?? ''} link /> : '—') },
     { key: 'summary', header: 'Tóm tắt', cell: summarize },
@@ -109,7 +109,7 @@ export function AuditPage() {
   return (
     <div>
       <PageHeader title="Nhật ký" breadcrumb={[{ label: 'Quản trị' }, { label: 'Nhật ký' }]} />
-      <form className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Bộ lọc nhật ký" onSubmit={(event) => event.preventDefault()}>
+      <form className="mb-4 grid gap-3 rounded-md border border-line bg-surface p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-4" aria-label="Bộ lọc nhật ký" onSubmit={(event) => event.preventDefault()}>
         <Select label="Đối tượng" value={filters.entity ?? ANY} options={ENTITY_OPTIONS} onChange={(value) => update({ entity: value || undefined })} />
         <Select label="Hành động" value={filters.action ?? ANY} options={ACTION_OPTIONS} onChange={(value) => update({ action: value || undefined })} />
         <Combobox label="Người thực hiện" options={userOptions} value={filters.userId ?? null} onChange={(value) => update({ userId: value === null ? undefined : String(value) })} placeholder="Tất cả" />

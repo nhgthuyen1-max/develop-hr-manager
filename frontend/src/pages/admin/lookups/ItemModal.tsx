@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { createGroupItem, updateGroupItem, type LookupGroup } from '../../../api/lookupAdmin';
 import type { CodeItem } from '../../../api/lookups';
+import { Callout } from '../../../components/ui/Callout';
 import { Button } from '../../../components/ui/Button';
 import { Combobox, type ComboboxOption } from '../../../components/ui/Combobox';
 import { Input } from '../../../components/ui/Input';
@@ -107,9 +108,9 @@ export function ItemModal({ group, groupLabel, item, unitOptions, defaultUnitId,
               }
             />
             {hadRank && rankLevel.trim() === '' && !isSystem && (
-              <p role="status" className="mt-1 rounded border border-warn-500 bg-warn-50 p-2 text-sm text-warn-800">
+              <Callout tone="warn" className="mt-1">
                 Chức vụ không còn cấp bậc sẽ không chọn được khi quy hoạch/rà soát; các mục quy hoạch cũ vẫn giữ.
-              </p>
+              </Callout>
             )}
           </div>
         )}

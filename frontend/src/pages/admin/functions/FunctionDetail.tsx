@@ -5,6 +5,7 @@ import { errorMessage } from '../../../api/errors';
 import { updateFunction, useAdminFunctions } from '../../../api/functionAdmin';
 import { FUNCTIONS_QUERY_KEY } from '../../../api/functions';
 import { PageHeader } from '../../../components/layout/PageHeader';
+import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { ErrorState, Skeleton } from '../../../components/ui/EmptyState';
 import { Switch } from '../../../components/ui/Switch';
@@ -63,7 +64,7 @@ export function FunctionDetailPage() {
         actions={
           <>
             <span className="font-mono text-sm text-ink-600">{definition.code}</span>
-            <span className="rounded bg-canvas px-2 text-sm">{definition.isActive ? 'Đang dùng' : 'Đang tắt'}</span>
+            <Badge tone={definition.isActive ? 'success' : 'neutral'}>{definition.isActive ? 'Đang dùng' : 'Đang tắt'}</Badge>
             <Switch label="Đang dùng" checked={definition.isActive} disabled={toggling} onChange={(value) => void toggleActive(value)} />
             <Button onClick={() => setEditing(true)}>Sửa thông tin</Button>
           </>

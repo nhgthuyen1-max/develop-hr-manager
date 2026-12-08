@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CircleAlert, CircleCheck, CircleMinus, CircleX, type LucideIcon } from 'lucide-react';
 import { type ConversionStatus, type DataConversion, useConversions, usePendingBadge } from '../../../api/planning';
+import { Badge, type BadgeTone } from '../../../components/ui/Badge';
+import { Card, CardBody, CardHeader } from '../../../components/ui/Card';
 import { ErrorState, Skeleton } from '../../../components/ui/EmptyState';
 import { formatDateTimeVN } from '../../../utils/date';
 
@@ -20,11 +22,11 @@ const DETAIL_LABEL: Record<string, string> = {
   reason: 'Lý do',
 };
 
-const STATUS: Record<ConversionStatus, { label: string; icon: LucideIcon; tone: string }> = {
-  DONE: { label: 'Đã chuyển đổi', icon: CircleCheck, tone: 'text-success-700 bg-success-50' },
-  NOT_NEEDED: { label: 'Không cần', icon: CircleMinus, tone: 'text-ink-600 bg-canvas' },
-  SKIPPED: { label: 'Đã bỏ qua', icon: CircleAlert, tone: 'text-warn-800 bg-warn-50' },
-  FAILED: { label: 'Lỗi', icon: CircleX, tone: 'text-danger-700 bg-danger-50' },
+const STATUS: Record<ConversionStatus, { label: string; icon: LucideIcon; tone: BadgeTone }> = {
+  DONE: { label: 'Đã chuyển đổi', icon: CircleCheck, tone: 'success' },
+  NOT_NEEDED: { label: 'Không cần', icon: CircleMinus, tone: 'neutral' },
+  SKIPPED: { label: 'Đã bỏ qua', icon: CircleAlert, tone: 'warn' },
+  FAILED: { label: 'Lỗi', icon: CircleX, tone: 'danger' },
 };
 
 const SKIPPED_NOTE =
@@ -36,12 +38,7 @@ const detailText = (value: unknown): string => (typeof value === 'object' && val
 
 function StatusChip({ status }: { status: ConversionStatus }) {
   const { label, icon: Icon, tone } = STATUS[status];
-  return (
-    <span className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-sm ${tone}`}>
-      <Icon className="h-4 w-4" aria-hidden="true" />
-      {label}
-    </span>
-  );
+  return <Badge tone={tone} icon={<Icon />}>{label}</Badge>;
 }
 
 function ConversionNote({ row }: { row: DataConversion }) {
@@ -104,8 +101,9 @@ export function ConversionsCard() {
   const done = conversions.data?.some((row) => row.status === 'DONE') ?? false;
 
   return (
-    <section aria-label="Chuyển đổi dữ liệu" className="mb-6 rounded-md border border-line p-4">
-      <h2 className="mb-2 font-semibold">Chuyển đổi dữ liệu</h2>
+    <Card as="section" aria-label="Chuyển đổi dữ liệu" className="mb-6">
+      <CardHeader title="Chuyển đổi dữ liệu" />
+      <CardBody className="pt-0">
       {conversions.isPending ? (
         <div className="flex flex-col gap-2" role="status" aria-label="Đang tải">
           <Skeleton className="h-6 w-full" />
@@ -119,7 +117,7 @@ export function ConversionsCard() {
         <div className="overflow-x-auto">
           <table className="w-full text-left">
             <caption className="sr-only">Chuyển đổi dữ liệu</caption>
-            <thead className="text-sm text-ink-600">
+            <thead className="text-xs uppercase tracking-wide text-ink-600">
               <tr>
                 <th scope="col" className="px-3 py-2 font-semibold">Chuyển đổi</th>
                 <th scope="col" className="px-3 py-2 font-semibold">Trạng thái</th>
@@ -143,6 +141,7 @@ export function ConversionsCard() {
           </Link>
         </p>
       ) : null}
-    </section>
+      </CardBody>
+    </Card>
   );
 }
