@@ -11,6 +11,8 @@ import { useAuth } from '../../auth/AuthProvider';
 import { AppLayout } from '../../components/layout/AppLayout';
 import { AuthCard } from '../../components/layout/AuthCard';
 import { PageHeader } from '../../components/layout/PageHeader';
+import { Card } from '../../components/ui/Card';
+import { Callout } from '../../components/ui/Callout';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { useToast } from '../../components/ui/Toast';
@@ -74,15 +76,13 @@ function ChangePasswordForm({ forced, onChanged }: { forced: boolean; onChanged:
       })}
     >
       {forced && (
-        <p role="status" className="rounded border border-success-700 bg-success-50 p-3 text-success-700">
-          Bạn cần đổi mật khẩu trước khi tiếp tục.
-        </p>
+        <Callout tone="info">Bạn cần đổi mật khẩu trước khi tiếp tục.</Callout>
       )}
       {formError && (
-        <p role="alert" className="rounded border border-danger-700 bg-danger-50 p-3 text-danger-700">
+        <Callout tone="danger">
           <span className="sr-only">Lỗi: </span>
           {formError}
-        </p>
+        </Callout>
       )}
       <Input label="Mật khẩu hiện tại" type="password" required autoComplete="current-password" error={errors.currentPassword?.message} {...register('currentPassword')} />
       <Input
@@ -123,7 +123,7 @@ export function ChangePasswordPage() {
   if (forced) {
     return (
       <AuthCard>
-        <h1 className="mb-3 text-2xl font-semibold">Đổi mật khẩu</h1>
+        <h1 className="mb-4 text-2xl font-semibold">Đổi mật khẩu</h1>
         <ChangePasswordForm forced onChanged={() => setChanged(true)} />
       </AuthCard>
     );
@@ -131,9 +131,9 @@ export function ChangePasswordPage() {
   return (
     <AppLayout>
       <PageHeader title="Đổi mật khẩu" />
-      <div className="max-w-md rounded-md bg-surface p-6 shadow-sm">
+      <Card className="max-w-md p-6">
         <ChangePasswordForm forced={false} onChanged={() => setChanged(true)} />
-      </div>
+      </Card>
     </AppLayout>
   );
 }
