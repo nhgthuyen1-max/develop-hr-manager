@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { Camera } from 'lucide-react';
+import { initialOf } from './Avatar';
 import { uploadPhoto } from '../../api/employees';
 import { errorMessage } from '../../api/errors';
 import { Button } from './Button';
@@ -62,12 +63,12 @@ export function PhotoUpload({ employeeId, photoUrl, fullName, readOnly, onUpload
 
   return (
     <div className="flex w-40 flex-col items-stretch gap-2">
-      <div className="flex aspect-[3/4] items-center justify-center overflow-hidden rounded border border-line bg-canvas">
+      <div className="flex aspect-[3/4] items-center justify-center overflow-hidden rounded-md border border-line bg-primary-100 shadow-sm">
         {shown ? (
           <img src={shown} alt={alt} className="h-full w-full object-cover" />
         ) : (
-          <span role="img" aria-label={alt} className="text-4xl font-semibold text-ink-500">
-            {fullName.trim().charAt(0).toUpperCase() || <Camera className="h-8 w-8" aria-hidden="true" />}
+          <span role="img" aria-label={alt} className="text-4xl font-semibold text-primary-800">
+            {fullName.trim() ? initialOf(fullName) : <Camera className="h-8 w-8" aria-hidden="true" />}
           </span>
         )}
       </div>
@@ -80,7 +81,7 @@ export function PhotoUpload({ employeeId, photoUrl, fullName, readOnly, onUpload
             <Button size="sm" loading={busy} loadingText="Đang tải ảnh…" onClick={() => inputRef.current?.click()}>
               Chọn ảnh
             </Button>
-            <p className="text-xs text-ink-500">JPG/PNG ≤ 2 MB</p>
+            <p className="text-xs text-ink-600">JPG/PNG ≤ 2 MB</p>
           </>
         )
       )}

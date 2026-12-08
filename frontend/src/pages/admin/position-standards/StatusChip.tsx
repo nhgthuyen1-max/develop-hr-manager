@@ -1,10 +1,10 @@
 import { Check, Circle } from 'lucide-react';
+import { Badge } from '../../../components/ui/Badge';
 
 export function StatusChip({ configured }: { configured: boolean }) {
   return (
-    <span className="inline-flex items-center gap-1 rounded border border-line px-1.5 text-xs text-ink-600">
-      {configured ? <Check className="h-3 w-3 text-success-700" aria-hidden="true" /> : <Circle className="h-3 w-3" aria-hidden="true" />}
+    <Badge tone={configured ? 'success' : 'neutral'} icon={configured ? <Check /> : <Circle />}>
       {configured ? 'Đã cấu hình' : 'Chưa cấu hình'}
-    </span>
+    </Badge>
   );
 }
