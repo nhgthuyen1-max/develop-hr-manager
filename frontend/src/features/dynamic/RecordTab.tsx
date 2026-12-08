@@ -4,7 +4,10 @@ import { Pencil, Plus, Trash2, TriangleAlert } from 'lucide-react';
 import type { FunctionDefinition } from '../../api/functions';
 import { recordsKey, useRecords, type RecordDto } from '../../api/records';
 import { useIsAdmin } from '../../auth/AuthProvider';
+import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
+import { Callout } from '../../components/ui/Callout';
+import { IconButton } from '../../components/ui/IconButton';
 import { ConfirmDeleteDialog } from '../../components/ui/ConfirmDeleteDialog';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { Table, type TableColumn } from '../../components/ui/Table';
@@ -59,10 +62,7 @@ export function RecordTab({ employeeId, definition, readOnly = false, openRecord
       cell: (row) =>
         field === positionField && isPendingPositionRecord(definition, row) ? (
           <span>
-            <span className="inline-flex items-center gap-1 rounded border border-warn-500 bg-warn-50 px-1.5 text-xs text-warn-800">
-              <TriangleAlert className="h-3 w-3" aria-hidden="true" />
-              Chưa chọn chức vụ
-            </span>
+            <Badge tone="warn" icon={<TriangleAlert />}>Chưa chọn chức vụ</Badge>
             {legacyText(definition, row.data) && <span className="block text-xs text-ink-600">Ghi cũ: {legacyText(definition, row.data)}</span>}
           </span>
         ) : (
@@ -74,20 +74,11 @@ export function RecordTab({ employeeId, definition, readOnly = false, openRecord
         key: 'actions',
         header: 'Thao tác',
         nowrap: true,
+        align: 'center',
         cell: (row) => (
-          <span className="flex items-center gap-3">
-            {canWrite && (
-              <button type="button" aria-label={`Sửa bản ghi ${definition.name} #${row.id}`} className="inline-flex items-center gap-1 text-primary-700 hover:underline" onClick={() => setEditing(row)}>
-                <Pencil className="h-4 w-4" aria-hidden="true" />
-                Sửa
-              </button>
-            )}
-            {canDelete && (
-              <button type="button" aria-label={`Xóa bản ghi ${definition.name} #${row.id}`} className="inline-flex items-center gap-1 text-danger-700 hover:underline" onClick={() => setDeleting(row)}>
-                <Trash2 className="h-4 w-4" aria-hidden="true" />
-                Xóa
-              </button>
-            )}
+          <span className="flex items-center justify-center gap-1">
+            {canWrite && <IconButton label={`Sửa bản ghi ${definition.name} #${row.id}`} icon={<Pencil className="h-4 w-4" aria-hidden="true" />} onClick={() => setEditing(row)} />}
+            {canDelete && <IconButton tone="danger" label={`Xóa bản ghi ${definition.name} #${row.id}`} icon={<Trash2 className="h-4 w-4" aria-hidden="true" />} onClick={() => setDeleting(row)} />}
           </span>
         ),
       });
@@ -104,13 +95,18 @@ export function RecordTab({ employeeId, definition, readOnly = false, openRecord
   return (
     <div className="flex flex-col gap-3">
       {pendingCount > 0 && (
-        <p role="status" className="flex items-start gap-2 rounded border border-warn-500 bg-warn-50 p-3 text-warn-800">
-          <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+        <Callout tone="warn">
           {pendingCount} dòng chưa chọn chức vụ.{readOnly ? '' : ' Bấm Sửa để chọn — '}rà soát tiêu chuẩn chưa tính được các dòng này.
-        </p>
+        </Callout>
       )}
       <div className="flex min-h-9 flex-wrap items-center justify-between gap-2">
-        {!definition.isActive && !readOnly ? <p className="text-ink-600">Chức năng đang tắt, chỉ xem</p> : <span />}
+        <div className="flex flex-wrap items-baseline gap-x-3">
+          <h2 className="text-lg font-semibold">
+            {definition.name}
+            {records.data && <span className="font-normal text-ink-600"> · {records.data.length} bản ghi</span>}
+          </h2>
+          {!definition.isActive && !readOnly && <p className="text-ink-600">Chức năng đang tắt, chỉ xem</p>}
+        </div>
         {addButton}
       </div>
       <Table

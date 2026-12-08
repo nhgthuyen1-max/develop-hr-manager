@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Ellipsis } from 'lucide-react';
+import { Briefcase, ChevronDown, ContactRound, MapPin } from 'lucide-react';
 import { isApiError } from '../../api/client';
 import { employeeQueryKey, fetchEmployee, type EmployeeDetail, type Ref } from '../../api/employees';
 import { useFunctions } from '../../api/functions';
@@ -10,9 +10,9 @@ import { useLoadedRecordLists } from '../../api/records';
 import { useIsAdmin } from '../../auth/AuthProvider';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { Button } from '../../components/ui/Button';
+import { Card, CardHeader } from '../../components/ui/Card';
 import { ConfirmDeleteDialog } from '../../components/ui/ConfirmDeleteDialog';
-import { ErrorState, Skeleton } from '../../components/ui/EmptyState';
-import { PhotoUpload } from '../../components/ui/PhotoUpload';
+import { ErrorState, SkeletonAvatar, SkeletonCard, SkeletonText } from '../../components/ui/EmptyState';
 import { panelId, tabId, Tabs, type TabItem } from '../../components/ui/Tabs';
 import { countPendingPosition } from '../../features/dynamic/pendingPosition';
 import { RecordTab } from '../../features/dynamic/RecordTab';
@@ -21,6 +21,7 @@ import { PlanningTab } from './planning/PlanningTab';
 import { cn } from '../../utils/cn';
 import { isoToDisplay } from '../../utils/date';
 import { ResourceNotFound } from '../errors/ErrorPages';
+import { ProfileHeader } from './ProfileHeader';
 import { EmployeeHistory } from './EmployeeHistory';
 import { INFO_TABS, type EmployeeFieldSpec } from './employeeForm';
 import { linkButtonClass } from './List';
@@ -31,6 +32,12 @@ const HISTORY_TAB = 'history';
 const PLANNING_TAB = 'planning';
 const STATIC_TABS = [INFO_TAB, PLANNING_TAB, HISTORY_TAB] as const;
 const NOT_FOUND_DESCRIPTION = 'Không tìm thấy hồ sơ (có thể đã bị xóa).';
+
+const GROUP_ICON: Record<string, ReactNode> = {
+  'Định danh & công tác': <Briefcase />,
+  'Liên hệ & giấy tờ': <ContactRound />,
+  'Địa chỉ & phân nhóm': <MapPin />,
+};
 
 const Dash = () => (
   <span aria-label="Chưa có dữ liệu" className="text-ink-500">
@@ -77,11 +84,11 @@ function fieldValue(employee: EmployeeDetail, spec: EmployeeFieldSpec): ReactNod
 
 function InfoPanel({ employee }: { employee: EmployeeDetail }) {
   return (
-    <div className="flex flex-col gap-5">
+    <div className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
       {INFO_TABS.flatMap((tab) => tab.groups).map((group, index) => (
-        <section key={group.title} aria-label={group.title}>
-          <h2 className="mb-2 border-b border-line pb-1 font-semibold text-ink-700">{group.title}</h2>
-          <dl className="grid gap-x-6 gap-y-3 md:grid-cols-2 xl:grid-cols-3">
+        <Card key={group.title} role="region" aria-label={group.title}>
+          <CardHeader as="h2" title={group.title} icon={GROUP_ICON[group.title]} divider />
+          <dl className="grid gap-x-6 gap-y-4 px-5 py-4 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
             {index === 0 && (
               <div>
                 <dt className="text-sm text-ink-600">Mã CBVC</dt>
@@ -91,13 +98,13 @@ function InfoPanel({ employee }: { employee: EmployeeDetail }) {
             {group.fields
               .filter((spec) => spec.key !== 'leftDate' || employee.status === 'LEFT')
               .map((spec) => (
-                <div key={spec.key} className={spec.kind === 'multiline' ? 'md:col-span-2' : undefined}>
+                <div key={spec.key} className={cn('min-w-0 break-words', spec.kind === 'multiline' && 'sm:col-span-2 lg:col-span-1 xl:col-span-2')}>
                   <dt className="text-sm text-ink-600">{spec.label}</dt>
                   <dd>{fieldValue(employee, spec)}</dd>
                 </div>
               ))}
           </dl>
-        </section>
+        </Card>
       ))}
     </div>
   );
@@ -118,10 +125,16 @@ export function EmployeeViewPage() {
     return (
       <>
         <PageHeader title="Hồ sơ nhân sự" breadcrumb={[{ label: 'Nhân sự' }, { label: 'Danh sách', to: '/employees' }, { label: 'Hồ sơ nhân sự' }]} />
-        <div role="status" aria-busy="true" className="flex flex-col gap-3">
+        <div role="status" aria-busy="true" className="flex flex-col gap-4">
           <span className="sr-only">Đang tải dữ liệu…</span>
-          <Skeleton className="h-10 w-full" />
-          <Skeleton className="h-64 w-full" />
+          <Card className="flex items-center gap-4 p-5">
+            <SkeletonAvatar size={96} />
+            <SkeletonText lines={3} className="flex-1" />
+          </Card>
+          <div className="grid gap-4 lg:grid-cols-2">
+            <SkeletonCard lines={6} />
+            <SkeletonCard lines={6} />
+          </div>
         </div>
       </>
     );
@@ -160,24 +173,20 @@ function EmployeeView({ employee }: { employee: EmployeeDetail }) {
     ...(isAdmin ? [{ key: HISTORY_TAB, label: 'Lịch sử thay đổi' }] : []),
   ];
   const label = `${employee.staffCode} — ${employee.fullName}`;
-  const working = employee.status === 'WORKING';
 
   return (
     <>
-      <PageHeader
-        title={label}
+      <ProfileHeader
+        employee={employee}
         breadcrumb={[{ label: 'Nhân sự' }, { label: 'Danh sách', to: '/employees' }, { label }]}
         actions={
           <>
-            <span className={cn('rounded-full px-2 py-0.5 text-xs font-medium', working ? 'bg-success-50 text-success-700' : 'bg-canvas text-ink-600')}>
-              {working ? 'Đang làm việc' : 'Đã nghỉ việc'}
-            </span>
             <Link to={`/employees/${employee.id}/edit`} className={linkButtonClass(true)}>
               Sửa hồ sơ
             </Link>
             {isAdmin && (
               <div className="relative">
-                <Button aria-haspopup="menu" aria-expanded={menuOpen} icon={<Ellipsis className="h-4 w-4" aria-hidden="true" />} onClick={() => setMenuOpen((open) => !open)}>
+                <Button aria-haspopup="menu" aria-expanded={menuOpen} icon={<ChevronDown className="h-4 w-4" aria-hidden="true" />} onClick={() => setMenuOpen((open) => !open)}>
                   Thêm
                 </Button>
                 {menuOpen && (
@@ -203,9 +212,8 @@ function EmployeeView({ employee }: { employee: EmployeeDetail }) {
         }
       />
 
-      <div className="flex flex-col gap-4 lg:flex-row">
-        <PhotoUpload employeeId={employee.id} photoUrl={employee.photoUrl} fullName={employee.fullName} readOnly />
-        <div className="min-w-0 flex-1">
+      <div>
+        <div className="min-w-0">
           <Tabs label="Nhóm thông tin hồ sơ" idPrefix={TAB_PREFIX} items={items} value={tab} onChange={changeTab} />
           <div role="tabpanel" id={panelId(TAB_PREFIX, INFO_TAB)} aria-labelledby={tabId(TAB_PREFIX, INFO_TAB)} hidden={tab !== INFO_TAB} className="pt-4">
             <InfoPanel employee={employee} />

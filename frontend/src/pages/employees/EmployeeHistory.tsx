@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { fetchEmployeeAudit, type AuditAction, type AuditRow } from '../../api/audit';
+import { Badge, type BadgeTone } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { Modal } from '../../components/ui/Modal';
@@ -58,6 +59,23 @@ const KEY_LABEL: Record<string, string> = {
   row: 'Dòng lỗi',
   method: 'Cách hoàn tác',
 };
+
+const ACTION_TONE: Record<AuditAction, BadgeTone> = {
+  CREATE: 'success',
+  UPDATE: 'info',
+  DELETE: 'danger',
+  RESTORE: 'success',
+  PURGE: 'danger',
+  IMPORT: 'info',
+  IMPORT_ROLLBACK: 'warn',
+  LOGIN_FAILED: 'warn',
+  BACKUP: 'neutral',
+};
+
+/** Chip hành động nhật ký (tông theo mức nghiêm trọng, luôn có chữ). */
+export function ActionBadge({ action }: { action: AuditAction }) {
+  return <Badge tone={ACTION_TONE[action] ?? 'neutral'}>{ACTION_LABEL[action] ?? action}</Badge>;
+}
 
 const show = (value: unknown): string => (value === null || value === undefined || value === '' ? '—' : typeof value === 'object' ? JSON.stringify(value) : String(value));
 
@@ -130,7 +148,7 @@ export function EmployeeHistory({ employeeId }: { employeeId: number }) {
   const columns: TableColumn<AuditRow>[] = [
     { key: 'time', header: 'Thời điểm', nowrap: true, cell: (row) => formatDateTimeVN(row.createdAt) },
     { key: 'user', header: 'Người thực hiện', cell: (row) => row.userFullName ?? row.username ?? '—' },
-    { key: 'action', header: 'Hành động', cell: (row) => ACTION_LABEL[row.action] ?? row.action },
+    { key: 'action', header: 'Hành động', cell: (row) => <ActionBadge action={row.action} /> },
     { key: 'entity', header: 'Đối tượng', cell: (row) => ENTITY_LABEL[row.entity] ?? row.entity },
     {
       key: 'detail',
