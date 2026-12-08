@@ -11,6 +11,8 @@ export interface BadgeProps {
   /** Chấm tròn 6px đầu chip (trang trí). */
   dot?: boolean;
   className?: string;
+  /** Tooltip giải thích thêm (chữ chính vẫn luôn hiện). */
+  title?: string;
   children: ReactNode;
 }
 
@@ -23,9 +25,10 @@ const TONE: Record<BadgeTone, { box: string; dot: string }> = {
 };
 
 /** Chip trạng thái/nhãn dùng chung: luôn có chữ; có viền trong suốt để còn viền khi forced-colors. */
-export function Badge({ tone = 'neutral', size = 'md', icon, dot = false, className, children }: BadgeProps) {
+export function Badge({ tone = 'neutral', size = 'md', icon, dot = false, className, title, children }: BadgeProps) {
   return (
     <span
+      title={title}
       className={cn(
         'inline-flex items-center gap-1 whitespace-nowrap rounded-full border font-medium',
         size === 'md' ? 'px-2 py-0.5 text-xs' : 'px-1.5 text-xs',

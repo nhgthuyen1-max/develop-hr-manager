@@ -1,11 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Clock, Info, TriangleAlert } from 'lucide-react';
+import type { ComponentType } from 'react';
+import { CircleCheck, Clock, Copy, Equal, Info, Loader2, Plus, RefreshCw, Rows3, XCircle } from 'lucide-react';
 import { isApiError, isGateError } from '../../api/client';
 import { errorMessage } from '../../api/errors';
 import { commitImport, downloadErrorFile, fetchImportDetail, type ImportDetail, type PreviewRow, type PreviewStatus, type ValidateResult } from '../../api/imports';
 import { saveBlob } from '../../api/download';
+import { Badge, type BadgeTone } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
+import { Callout } from '../../components/ui/Callout';
+import { Card } from '../../components/ui/Card';
+import { KpiCard } from '../../components/ui/KpiCard';
 import { Modal } from '../../components/ui/Modal';
 import { useToast } from '../../components/ui/Toast';
 import { formatNumber } from '../../utils/format';
@@ -27,6 +32,8 @@ export const setRecheckDelay = (ms: number): void => {
 export const BACKUP_NOTICE = 'Hệ thống sẽ sao lưu toàn bộ dữ liệu trước khi ghi và tạm dừng thao tác lưu của mọi người trong khoảng ≤ 20 giây.';
 
 const PREVIEW_LABEL: Record<PreviewStatus, string> = { OK: 'Hợp lệ', ERROR: 'Lỗi', DUPLICATE: 'Trùng — bỏ qua', CREATE: 'Thêm mới', UPDATE: 'Cập nhật', UNCHANGED: 'Không đổi' };
+
+const PREVIEW_TONE: Record<PreviewStatus, BadgeTone> = { OK: 'success', ERROR: 'danger', DUPLICATE: 'warn', CREATE: 'info', UPDATE: 'info', UNCHANGED: 'neutral' };
 
 export const progressLabel = (elapsedS: number): string => (elapsedS < BACKUP_PHASE_S ? 'Đang sao lưu dữ liệu…' : 'Đang ghi dữ liệu…');
 const formatClock = (seconds: number): string => `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
@@ -57,20 +64,21 @@ export const rowsToWrite = (result: Pick<ValidateResult, 'target' | 'toCreate' |
   result.target === 'employees' ? result.toCreate + result.toUpdate : result.toCreate;
 
 function StatCards({ result }: { result: ValidateResult }) {
-  const cards: Array<{ label: string; value: number; danger?: boolean }> = [
-    { label: 'Tổng dòng', value: result.totalRows },
-    { label: 'Hợp lệ', value: result.validRows },
-    { label: 'Lỗi', value: result.errorRows, danger: result.errorRows > 0 },
-    { label: 'Trùng', value: result.duplicateRows },
-    { label: 'Thêm mới', value: result.toCreate },
-    ...(result.target === 'employees' ? [{ label: 'Cập nhật', value: result.toUpdate }, { label: 'Không đổi', value: result.unchanged }] : []),
+  const cards: Array<{ label: string; value: number; icon: ComponentType<{ className?: string }>; tone: BadgeTone }> = [
+    { label: 'Tổng dòng', value: result.totalRows, icon: Rows3, tone: 'neutral' },
+    { label: 'Hợp lệ', value: result.validRows, icon: CircleCheck, tone: 'success' },
+    { label: 'Lỗi', value: result.errorRows, icon: XCircle, tone: result.errorRows > 0 ? 'danger' : 'neutral' },
+    { label: 'Trùng', value: result.duplicateRows, icon: Copy, tone: result.duplicateRows > 0 ? 'warn' : 'neutral' },
+    { label: 'Thêm mới', value: result.toCreate, icon: Plus, tone: 'info' },
+    ...(result.target === 'employees'
+      ? [{ label: 'Cập nhật', value: result.toUpdate, icon: RefreshCw, tone: 'info' as const }, { label: 'Không đổi', value: result.unchanged, icon: Equal, tone: 'neutral' as const }]
+      : []),
   ];
   return (
-    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7" aria-label="Số liệu kiểm tra">
+    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4 2xl:grid-cols-7" aria-label="Số liệu kiểm tra">
       {cards.map((card) => (
-        <li key={card.label} className={`rounded-md border p-3 ${card.danger ? 'border-danger-700 bg-danger-50 text-danger-700' : 'border-line bg-surface'}`}>
-          <p className="text-sm">{card.label}</p>
-          <p className="text-xl font-semibold tabular-nums">{formatNumber(card.value)}</p>
+        <li key={card.label}>
+          <KpiCard label={card.label} value={formatNumber(card.value)} icon={card.icon} tone={card.tone} className="h-full !p-4" />
         </li>
       ))}
     </ul>
@@ -81,10 +89,10 @@ function PreviewTable({ rows }: { rows: PreviewRow[] }) {
   if (rows.length === 0) return null;
   const keys = [...new Set(rows.flatMap((row) => Object.keys(row.values)))];
   return (
-    <div className="overflow-x-auto rounded-md border border-line bg-surface">
+    <Card className="overflow-x-auto">
       <table className="w-full text-left text-sm">
         <caption className="p-2 text-left font-medium text-ink-600">Xem trước {rows.length} dòng đầu</caption>
-        <thead className="bg-canvas text-ink-600">
+        <thead className="bg-surface-muted text-xs font-semibold text-ink-600">
           <tr>
             <th scope="col" className="px-2 py-1">Dòng</th>
             <th scope="col" className="px-2 py-1">Trạng thái</th>
@@ -95,13 +103,13 @@ function PreviewTable({ rows }: { rows: PreviewRow[] }) {
           {rows.map((row) => (
             <tr key={row.row} className="border-t border-line align-top">
               <td className="px-2 py-1">{row.row}</td>
-              <td className="px-2 py-1 whitespace-nowrap" title={row.errors.join('; ') || undefined}>{PREVIEW_LABEL[row.status]}</td>
+              <td className="px-2 py-1 whitespace-nowrap"><Badge tone={PREVIEW_TONE[row.status]} title={row.errors.join('; ') || undefined}>{PREVIEW_LABEL[row.status]}</Badge></td>
               {keys.map((key) => <td key={key} className="px-2 py-1">{row.values[key] ?? '—'}</td>)}
             </tr>
           ))}
         </tbody>
       </table>
-    </div>
+    </Card>
   );
 }
 
@@ -131,10 +139,8 @@ function ConfirmDialog({ result, fileName, onCancel, onConfirm }: ConfirmProps) 
           Sẽ thêm mới {formatNumber(result.toCreate)}
           {result.target === 'employees' && <>, cập nhật {formatNumber(result.toUpdate)}</>}, bỏ qua {formatNumber(skipped)} (trùng). Tệp: {fileName}
         </p>
-        <p className="flex items-start gap-2"><Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />{BACKUP_NOTICE}</p>
-        {result.totalRows > LARGE_FILE_ROWS && (
-          <p className="flex items-start gap-2 text-warn-700"><TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />Tệp lớn: nên nhập ngoài giờ cao điểm.</p>
-        )}
+        <Callout tone="info" icon={<Info className="h-5 w-5" />}>{BACKUP_NOTICE}</Callout>
+        {result.totalRows > LARGE_FILE_ROWS && <Callout tone="warn">Tệp lớn: nên nhập ngoài giờ cao điểm.</Callout>}
       </div>
     </Modal>
   );
@@ -281,10 +287,10 @@ export function ImportResult({ result, file, onBack, onResult }: Props) {
 
   if (committing) {
     return (
-      <div role="status" className="flex flex-col items-start gap-2 rounded-md border border-line bg-surface p-6">
-        <p className="text-lg font-semibold">{progressLabel(elapsed)} <span className="font-normal text-ink-600">({elapsed} s)</span></p>
+      <Card role="status" className="flex flex-col items-start gap-2 p-6">
+        <p className="flex items-center gap-2 text-lg font-semibold"><Loader2 className="h-5 w-5 animate-spin text-primary-600" aria-hidden="true" />{progressLabel(elapsed)} <span className="font-normal text-ink-600">({elapsed} s)</span></p>
         <p>Vui lòng không đóng trang này.</p>
-      </div>
+      </Card>
     );
   }
 
@@ -309,10 +315,10 @@ export function ImportResult({ result, file, onBack, onResult }: Props) {
           {expired ? 'Phiên kiểm tra đã hết hạn, hãy tải tệp lên lại.' : `Hết hạn sau ${formatClock(secondsLeft)}`}
         </p>
       </div>
-      {notice && <p role="alert" className="rounded border border-warn-500 bg-warn-50 p-2">{notice}</p>}
+      {notice && <Callout tone="warn" role="alert">{notice}</Callout>}
       <StatCards result={result} />
       {result.warnings.map((warning) => (
-        <p key={warning} className="flex items-start gap-2 rounded border border-warn-500 bg-warn-50 p-2"><TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />{warning}</p>
+        <Callout key={warning} tone="warn">{warning}</Callout>
       ))}
       {result.errors.length > 0 && (
         <section aria-label="Lỗi theo dòng" className="flex flex-col gap-2">
@@ -322,7 +328,7 @@ export function ImportResult({ result, file, onBack, onResult }: Props) {
           </div>
           <p className="text-sm text-ink-600">Tệp lỗi có thêm cột &quot;Lỗi&quot; ở cuối. Sửa xong, tải chính tệp đó lên lại.</p>
           {result.errorsTruncated && <p className="text-sm">Chỉ hiển thị 1.000 lỗi đầu. Hãy sửa rồi kiểm tra lại, hoặc tải tệp lỗi để xem đủ.</p>}
-          {downloadError && <p role="alert" className="text-danger-700">{downloadError}</p>}
+          {downloadError && <Callout tone="danger">{downloadError}</Callout>}
           <ImportErrorsTable errors={result.errors} />
         </section>
       )}

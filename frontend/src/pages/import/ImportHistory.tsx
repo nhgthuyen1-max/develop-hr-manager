@@ -19,41 +19,45 @@ import {
 import { fetchUsers } from '../../api/users';
 import { useIsAdmin } from '../../auth/AuthProvider';
 import { PageHeader } from '../../components/layout/PageHeader';
+import { Badge, type BadgeTone } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
+import { Callout } from '../../components/ui/Callout';
+import { Card } from '../../components/ui/Card';
 import { Combobox } from '../../components/ui/Combobox';
 import { DateInput } from '../../components/ui/DateInput';
 import { EmptyState, ErrorState } from '../../components/ui/EmptyState';
-import { Modal } from '../../components/ui/Modal';
+import { Drawer } from '../../components/ui/Drawer';
 import { Pagination } from '../../components/ui/Pagination';
 import { Select } from '../../components/ui/Select';
 import { Table, type TableColumn } from '../../components/ui/Table';
 import { useToast } from '../../components/ui/Toast';
 import { formatDateTimeVN } from '../../utils/date';
 import { formatNumber } from '../../utils/format';
+import { linkButtonClass } from '../employees/List';
 import { ImportErrorsTable } from './ImportErrorsTable';
 
 const ANY = '';
 const STATUS_OPTIONS = [{ value: ANY, label: 'Tất cả' }, ...(Object.keys(STATUS_LABEL) as ImportStatus[]).map((value) => ({ value, label: STATUS_LABEL[value] }))];
 const TARGET_OPTIONS = [{ value: ANY, label: 'Tất cả' }, { value: 'employees', label: 'Hồ sơ nhân sự' }, { value: 'function', label: 'Chức năng' }];
-const STATUS_TONE: Record<ImportStatus, string> = {
-  VALIDATED: 'bg-primary-50 text-primary-700',
-  COMMITTING: 'bg-warn-50 text-warn-700',
-  COMMITTED: 'bg-success-50 text-success-700',
-  ROLLED_BACK: 'bg-warn-50 text-warn-700',
-  FAILED: 'bg-danger-50 text-danger-700',
-  RESTORE_FAILED: 'bg-danger-50 font-bold text-danger-700',
-  EXPIRED: 'bg-canvas text-ink-600',
+const STATUS_TONE: Record<ImportStatus, BadgeTone> = {
+  VALIDATED: 'info',
+  COMMITTING: 'warn',
+  COMMITTED: 'success',
+  ROLLED_BACK: 'warn',
+  FAILED: 'danger',
+  RESTORE_FAILED: 'danger',
+  EXPIRED: 'neutral',
 };
 const ROLLBACK_METHOD: Record<string, string> = { TRANSACTION: 'Hoàn tác giao dịch', SNAPSHOT: 'Khôi phục từ bản sao lưu' };
 
 export function StatusChip({ status }: { status: ImportStatus }) {
   const hint = status === 'ROLLED_BACK' ? 'Không dòng nào được ghi' : undefined;
-  return <span title={hint} className={`inline-block rounded px-2 py-0.5 text-sm ${STATUS_TONE[status]}`}>{STATUS_LABEL[status]}</span>;
+  return <Badge tone={STATUS_TONE[status]} title={hint} className={status === 'RESTORE_FAILED' ? 'font-bold' : undefined}>{STATUS_LABEL[status]}</Badge>;
 }
 
 const targetName = (row: Pick<ImportHistoryRow, 'target' | 'functionName'>): string => (row.target === 'employees' ? 'Hồ sơ nhân sự' : (row.functionName ?? 'Chức năng'));
 
-/** Chi tiết một phiên nhập (modal). */
+/** Chi tiết một phiên nhập (ngăn kéo bên phải). */
 function DetailDialog({ importId, onClose }: { importId: string; onClose: () => void }) {
   const toast = useToast();
   const detail = useQuery({ queryKey: ['imports', 'detail', importId], queryFn: () => fetchImportDetail(importId, 1, 100) });
@@ -70,13 +74,13 @@ function DetailDialog({ importId, onClose }: { importId: string; onClose: () => 
 
   const notFound = detail.isError && isApiError(detail.error) && detail.error.status === 404;
   return (
-    <Modal title="Chi tiết phiên nhập" size="lg" onClose={onClose} footer={<Button variant="primary" onClick={onClose}>Đóng</Button>}>
+    <Drawer title="Chi tiết phiên nhập" size="lg" onClose={onClose} footer={<Button variant="primary" onClick={onClose}>Đóng</Button>}>
       {detail.isPending && <p role="status">Đang tải…</p>}
-      {notFound && <p role="alert">Không tìm thấy phiên nhập.</p>}
+      {notFound && <Callout tone="danger">Không tìm thấy phiên nhập.</Callout>}
       {detail.isError && !notFound && <ErrorState title="Không tải được chi tiết" error={detail.error} onRetry={() => void detail.refetch()} />}
       {data && (
         <div className="flex flex-col gap-3">
-          <dl className="grid grid-cols-[10rem_1fr] gap-x-3 gap-y-1">
+          <dl className="grid grid-cols-[10rem_1fr] items-baseline gap-x-3 gap-y-2">
             <dt className="text-ink-600">Tên tệp</dt><dd>{data.fileName}</dd>
             <dt className="text-ink-600">Trạng thái</dt><dd><StatusChip status={data.status} /></dd>
             <dt className="text-ink-600">Số dòng</dt><dd>{formatNumber(data.totalRows)} (thêm {formatNumber(data.created)}, cập nhật {formatNumber(data.updated)}, không đổi {formatNumber(data.unchanged)}, bỏ qua {formatNumber(data.skipped)})</dd>
@@ -97,7 +101,7 @@ function DetailDialog({ importId, onClose }: { importId: string; onClose: () => 
           )}
         </div>
       )}
-    </Modal>
+    </Drawer>
   );
 }
 
@@ -149,12 +153,13 @@ export function ImportHistoryPage() {
     { key: 'actions', header: 'Thao tác', cell: (row) => <Button size="sm" variant="ghost" aria-label={`Xem chi tiết ${row.fileName}`} onClick={() => change({ job: row.id }, true)}>Chi tiết</Button> },
   ];
 
-  const newImport = <Link to="/import" className="inline-flex h-9 items-center gap-2 rounded bg-primary-600 px-4 font-medium text-white hover:bg-primary-700"><Plus className="h-4 w-4" aria-hidden="true" />Nhập mới</Link>;
+  const newImport = <Link to="/import" className={linkButtonClass(true)}><Plus className="h-4 w-4" aria-hidden="true" />Nhập mới</Link>;
 
   return (
     <div>
       <PageHeader title="Lịch sử nhập" breadcrumb={[{ label: 'Nhân sự' }, { label: 'Nhập từ Excel', to: '/import' }, { label: 'Lịch sử nhập' }]} actions={newImport} />
-      <form className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5" aria-label="Bộ lọc lịch sử nhập" onSubmit={(event) => event.preventDefault()}>
+      <Card className="overflow-hidden">
+      <form className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-5" aria-label="Bộ lọc lịch sử nhập" onSubmit={(event) => event.preventDefault()}>
         <Select label="Trạng thái" value={filters.status ?? ANY} options={STATUS_OPTIONS} onChange={(value) => change({ status: value || undefined })} />
         <Select label="Đối tượng" value={filters.target ?? ANY} options={TARGET_OPTIONS} onChange={(value) => change({ target: value || undefined })} />
         <DateInput label="Từ ngày" value={filters.from ?? ''} onChange={(value, valid) => { if (valid) change({ from: value || undefined }); }} />
@@ -162,6 +167,7 @@ export function ImportHistoryPage() {
         {isAdmin && <Combobox label="Người nhập" options={userOptions} value={filters.userId ?? null} placeholder="Tất cả" onChange={(value) => change({ userId: value === null ? undefined : String(value) })} />}
       </form>
       <Table
+        bare
         caption="Lịch sử nhập"
         columns={columns}
         rows={history.data?.data ?? []}
@@ -170,10 +176,13 @@ export function ImportHistoryPage() {
         error={history.isError ? history.error : undefined}
         onRetry={() => void history.refetch()}
         empty={<EmptyState title="Chưa có lần nhập nào" action={hasFilter ? undefined : newImport} />}
+        footer={
+          history.data && history.data.total > 0 ? (
+            <Pagination page={page} pageSize={pageSize} total={history.data.total} onChange={(nextPage, nextSize) => change({ page: String(nextPage), pageSize: String(nextSize) }, true)} />
+          ) : undefined
+        }
       />
-      {history.data && history.data.total > 0 && (
-        <Pagination page={page} pageSize={pageSize} total={history.data.total} onChange={(nextPage, nextSize) => change({ page: String(nextPage), pageSize: String(nextSize) }, true)} />
-      )}
+      </Card>
       {opened && <DetailDialog key={opened} importId={opened} onClose={() => change({ job: undefined }, true)} />}
     </div>
   );

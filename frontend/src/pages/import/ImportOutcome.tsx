@@ -1,9 +1,12 @@
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { CheckCircle2, TriangleAlert } from 'lucide-react';
 import type { CommitResult } from '../../api/imports';
 import { useIsAdmin } from '../../auth/AuthProvider';
 import { Button } from '../../components/ui/Button';
+import { Callout } from '../../components/ui/Callout';
 import { CopyButton } from '../../components/ui/CopyButton';
+import { linkButtonClass } from '../employees/List';
 import { formatNumber } from '../../utils/format';
 
 /** Kết quả sau khi bấm xác nhận nhập (UI-SPEC 8.10). */
@@ -28,14 +31,18 @@ interface Props {
   onRecheck: () => void;
 }
 
-function Box({ tone, role, title, children }: { tone: 'ok' | 'warn' | 'danger'; role: 'status' | 'alert'; title: string; children?: React.ReactNode }) {
-  const style = { ok: 'border-success-700 bg-success-50', warn: 'border-warn-500 bg-warn-50', danger: 'border-danger-700 bg-danger-50' }[tone];
-  const Icon = tone === 'ok' ? CheckCircle2 : TriangleAlert;
+/** Khối kết quả lớn (UI-SPEC 19.6.6): thành công `success`, cảnh báo `warn`, lỗi nặng `danger`; lỗi vẫn đọc ngay (`role="alert"`). */
+function Box({ tone, role, title, children }: { tone: 'ok' | 'warn' | 'danger'; role: 'status' | 'alert'; title: string; children?: ReactNode }) {
   return (
-    <div role={role} className={`flex flex-col gap-2 rounded-md border p-4 ${style}`}>
-      <p className="flex items-center gap-2 text-lg font-semibold"><Icon className="h-5 w-5 shrink-0" aria-hidden="true" />{title}</p>
-      {children}
-    </div>
+    <Callout
+      tone={tone === 'ok' ? 'success' : tone}
+      role={role}
+      title={<span className="text-lg">{title}</span>}
+      icon={tone === 'ok' ? <CheckCircle2 className="h-6 w-6" /> : <TriangleAlert className="h-6 w-6" />}
+      className="p-5"
+    >
+      <div className="flex flex-col gap-3">{children}</div>
+    </Callout>
   );
 }
 
@@ -53,7 +60,7 @@ export function ImportOutcomeView({ outcome, target, onRetryCommit, onDownloadEr
             {isAdmin && <> — <Link className="text-primary-700 hover:underline" to="/admin/system?kind=PRE_IMPORT">Xem bản sao lưu</Link></>}
           </p>
           <div className="flex flex-wrap items-center gap-3">
-            <Link to="/employees" className="inline-flex h-9 items-center rounded bg-primary-600 px-4 font-medium text-white hover:bg-primary-700">
+            <Link to="/employees" className={linkButtonClass(true)}>
               {target === 'employees' ? 'Về danh sách nhân sự' : 'Về danh sách nhân sự để xem dữ liệu'}
             </Link>
             <Button onClick={onRecheck}>Nhập tệp khác</Button>

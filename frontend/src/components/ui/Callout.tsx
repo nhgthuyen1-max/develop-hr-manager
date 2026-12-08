@@ -11,6 +11,8 @@ export interface CalloutProps {
   actions?: ReactNode;
   /** Thay icon mặc định theo tông. */
   icon?: ReactNode;
+  /** Ghi đè vai trò mặc định (`alert` cho `danger`, `status` cho tông còn lại), vd lỗi cần đọc ngay dù tông `warn`. */
+  role?: 'alert' | 'status';
   className?: string;
 }
 
@@ -22,10 +24,10 @@ const TONE: Record<CalloutTone, { box: string; Icon: typeof Info }> = {
 };
 
 /** Khối thông báo trong trang. `role="alert"` cho lỗi, `role="status"` cho các tông còn lại. */
-export function Callout({ tone = 'info', title, children, actions, icon, className }: CalloutProps) {
+export function Callout({ tone = 'info', title, children, actions, icon, role, className }: CalloutProps) {
   const { box, Icon } = TONE[tone];
   return (
-    <div role={tone === 'danger' ? 'alert' : 'status'} className={cn('flex items-start gap-3 rounded-md border p-4', box, className)}>
+    <div role={role ?? (tone === 'danger' ? 'alert' : 'status')} className={cn('flex items-start gap-3 rounded-md border p-4', box, className)}>
       <span aria-hidden="true" className="mt-0.5 shrink-0">{icon ?? <Icon className="h-5 w-5" />}</span>
       <div className="min-w-0 flex-1">
         {title && <p className="font-semibold">{title}</p>}

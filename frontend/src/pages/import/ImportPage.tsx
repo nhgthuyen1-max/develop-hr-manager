@@ -14,9 +14,13 @@ import {
 import { useIsAdmin } from '../../auth/AuthProvider';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { Button } from '../../components/ui/Button';
+import { Callout } from '../../components/ui/Callout';
+import { Card, CardBody, CardHeader } from '../../components/ui/Card';
 import { Checkbox } from '../../components/ui/Checkbox';
 import { ErrorState } from '../../components/ui/EmptyState';
+import { Stepper } from '../../components/ui/Stepper';
 import { cn } from '../../utils/cn';
+import { linkButtonClass } from '../employees/List';
 import { FileDropZone } from './FileDropZone';
 import { describeImportError, type ImportErrorView } from './importErrors';
 import { ImportResult } from './ImportResult';
@@ -41,6 +45,12 @@ const RULES = [
 export const functionUnsupported = (fn: FunctionDefinition): boolean =>
   fn.fields.some((field) => field.type === 'file' && field.required) || (fn.fields.length > 0 && fn.fields.every((field) => field.type === 'file'));
 
+const STEPS = [
+  { key: 'choose', label: 'Chọn dữ liệu' },
+  { key: 'upload', label: 'Tải tệp & kiểm tra' },
+  { key: 'confirm', label: 'Xác nhận nhập' },
+];
+
 const targetKey = (target: ImportTarget, functionId: number | null): string => (target === 'employees' ? 'employees' : `fn-${functionId}`);
 
 interface Validated {
@@ -50,16 +60,14 @@ interface Validated {
 
 function ErrorBlock({ error, onRetry }: { error: ImportErrorView; onRetry?: () => void }) {
   return (
-    <div role="alert" className="rounded border border-danger-700 bg-danger-50 p-3 text-danger-700">
-      <p className="font-semibold">{error.message}</p>
+    <Callout tone="danger" title={error.message} actions={error.retryable && onRetry ? <Button onClick={onRetry}>Thử lại</Button> : undefined}>
       {error.details.length > 0 && (
-        <ul className="ml-5 mt-1 list-disc">
+        <ul className="ml-5 list-disc">
           {error.details.map((detail) => <li key={detail}>{detail}</li>)}
         </ul>
       )}
       {error.hint && <p className="mt-1">{error.hint}</p>}
-      {error.retryable && onRetry && <Button className="mt-2" onClick={onRetry}>Thử lại</Button>}
-    </div>
+    </Callout>
   );
 }
 
@@ -119,18 +127,20 @@ export function ImportPage() {
     }
   };
 
+  const stepper = <Stepper items={STEPS} current={validated ? 2 : file ? 1 : 0} label="Các bước nhập dữ liệu" />;
   const header = (
     <PageHeader
       title="Nhập dữ liệu từ Excel"
       breadcrumb={[{ label: 'Nhân sự' }, { label: 'Nhập từ Excel' }]}
-      actions={<Link to="/import/history" className="inline-flex items-center gap-1 text-primary-700 hover:underline"><History className="h-4 w-4" aria-hidden="true" />Lịch sử nhập</Link>}
+      actions={<Link to="/import/history" className={linkButtonClass()}><History className="h-4 w-4" aria-hidden="true" />Lịch sử nhập</Link>}
     />
   );
 
   if (validated) {
     return (
-      <div>
+      <div className="flex flex-col gap-4">
         {header}
+        {stepper}
         <ImportResult
           result={validated.result}
           file={validated.file}
@@ -144,19 +154,23 @@ export function ImportPage() {
   return (
     <div className="flex max-w-4xl flex-col gap-6">
       {header}
-      <section aria-label="Quy tắc nhập" className="rounded-md border border-line bg-surface p-4">
-        <h2 className="mb-1 font-semibold">Quy tắc</h2>
-        <ul id="import-rules" className="ml-5 list-disc text-sm text-ink-600">
-          {RULES.map((rule) => <li key={rule}>{rule}</li>)}
-        </ul>
+      {stepper}
+      <section aria-label="Quy tắc nhập">
+        <Callout tone="info" title="Quy tắc">
+          <ul id="import-rules" className="ml-5 list-disc text-sm">
+            {RULES.map((rule) => <li key={rule}>{rule}</li>)}
+          </ul>
+        </Callout>
       </section>
 
-      <section aria-label="Bước 1: Chọn đối tượng và tải biểu mẫu" className="flex flex-col gap-3">
-        <h2 className="text-lg font-semibold">① Chọn đối tượng &amp; tải biểu mẫu</h2>
+      <section aria-label="Bước 1: Chọn đối tượng và tải biểu mẫu">
+      <Card>
+        <CardHeader title="Chọn đối tượng & tải biểu mẫu" divider />
+        <CardBody className="flex flex-col gap-3">
         <fieldset className="flex flex-col gap-2">
           <legend className="sr-only">Đối tượng nhập</legend>
-          <label className="flex items-center gap-2">
-            <input type="radio" name="import-target" checked={targetKey(target, functionId) === 'employees'} onChange={() => chooseTarget('employees', null)} />
+          <label className="flex min-h-9 items-center gap-2">
+            <input type="radio" className="ctl-radio" name="import-target" checked={targetKey(target, functionId) === 'employees'} onChange={() => chooseTarget('employees', null)} />
             Hồ sơ nhân sự (thông tin chung)
           </label>
           {functions.isPending && <p role="status" className="text-ink-600">Đang tải danh sách chức năng…</p>}
@@ -164,9 +178,10 @@ export function ImportPage() {
           {definitions.map((fn) => {
             const unsupported = isUnsupported(fn);
             return (
-              <label key={fn.id} className={cn('flex flex-wrap items-center gap-2', unsupported && 'opacity-60')}>
+              <label key={fn.id} className={cn('flex min-h-9 flex-wrap items-center gap-2', unsupported && 'opacity-60')}>
                 <input
                   type="radio"
+                  className="ctl-radio"
                   name="import-target"
                   disabled={unsupported}
                   checked={target === 'function' && functionId === fn.id}
@@ -190,17 +205,21 @@ export function ImportPage() {
           )}
           {templateError && <div className="mt-2"><ErrorBlock error={templateError} /></div>}
         </div>
+        </CardBody>
+      </Card>
       </section>
 
-      <section aria-label="Bước 2: Tải tệp lên" className="flex flex-col gap-3" aria-disabled={!canPickTarget || undefined}>
-        <h2 className="text-lg font-semibold">② Tải tệp lên</h2>
+      <section aria-label="Bước 2: Tải tệp lên" aria-disabled={!canPickTarget || undefined}>
+      <Card>
+        <CardHeader title="Tải tệp lên" divider />
+        <CardBody className="flex flex-col gap-3">
         <FileDropZone file={file} maxBytes={MAX_IMPORT_BYTES} disabled={validating || !canPickTarget} describedBy="import-rules" onChange={setFile} />
         {target === 'employees' && (
           <fieldset className="flex flex-col gap-1">
             <legend className="text-sm font-medium text-ink-600">Chế độ nhập hồ sơ</legend>
             {MODE_OPTIONS.filter((option) => isAdmin || !option.adminOnly).map((option) => (
               <label key={option.value} className="flex flex-wrap items-center gap-2">
-                <input type="radio" name="import-mode" checked={mode === option.value} onChange={() => setMode(option.value)} />
+                <input type="radio" className="ctl-radio" name="import-mode" checked={mode === option.value} onChange={() => setMode(option.value)} />
                 {option.label}
                 <span className="text-sm text-ink-600">— {option.description}</span>
               </label>
@@ -227,6 +246,8 @@ export function ImportPage() {
           )}
           {validateError && <ErrorBlock error={validateError} onRetry={() => void runValidate()} />}
         </div>
+        </CardBody>
+      </Card>
       </section>
     </div>
   );
