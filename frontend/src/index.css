@@ -61,9 +61,6 @@
     outline: 2px solid rgb(var(--c-primary-700));
     outline-offset: 2px;
   }
-  .on-dark:focus-visible {
-    outline-color: #fff;
-  }
   @media (forced-colors: active) {
     button,
     [role='button'],
