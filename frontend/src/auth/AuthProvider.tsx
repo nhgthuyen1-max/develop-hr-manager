@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { clearRecentProfiles } from '../utils/recentProfiles';
 import { fetchMe, logout as logoutRequest, type User } from '../api/auth';
 import { isApiError, onApiError } from '../api/client';
 import { useToast } from '../components/ui/Toast';
@@ -58,6 +59,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const clearSession = useCallback(() => {
     queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== ME_QUERY_KEY[0] });
     queryClient.setQueryData(ME_QUERY_KEY, null);
+    clearRecentProfiles();
   }, [queryClient]);
 
   useEffect(

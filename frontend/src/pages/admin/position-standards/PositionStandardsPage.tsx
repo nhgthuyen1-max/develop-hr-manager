@@ -165,7 +165,7 @@ function StandardsPanel({ onDirtyChange, bypass }: { onDirtyChange: (dirty: bool
                   <span className="w-8 tabular-nums">{item.rankLevel}</span>
                   <span className="flex-1">
                     {item.name}
-                    {!item.isActive && ' (đã ẩn)'} <span className="text-xs text-ink-500">{item.code}</span>
+                    {!item.isActive && ' (đã ẩn)'} <span className="text-xs text-ink-600">{item.code}</span>
                   </span>
                   {item.groups.length > 1 && <Badge size="sm">+{item.groups.length - 1} nhóm</Badge>}
                   <Badge tone={item.configured ? 'success' : 'neutral'} size="sm" icon={item.configured ? <Check /> : <Circle />}>

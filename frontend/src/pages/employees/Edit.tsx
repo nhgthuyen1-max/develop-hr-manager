@@ -306,10 +306,10 @@ function EmployeeForm({ mode, initial }: { mode: Mode; initial?: EmployeeDetail 
             )}
             {INFO_TABS.map((info) => (
               <div key={info.key} role="tabpanel" id={panelId(TAB_PREFIX, info.key)} aria-labelledby={tabId(TAB_PREFIX, info.key)} hidden={tab !== info.key} className="flex gap-6">
-                <SectionNav items={info.groups.map((group) => ({ id: group.title, title: group.title, hasError: group.fields.some((spec) => errors[spec.key]) }))} />
+                <SectionNav items={info.groups.map((group, index) => ({ id: `${info.key}-${index}`, title: group.title, hasError: group.fields.some((spec) => errors[spec.key]) }))} />
                 <div className="flex min-w-0 flex-1 flex-col gap-4">
                   {info.groups.map((group, index) => (
-                    <FormSection key={group.title} id={group.title} title={group.title}>
+                    <FormSection key={group.title} id={`${info.key}-${index}`} title={group.title}>
                       <div className={gridClass()}>
                         {info.key === 'info1' && index === 0 && (
                           <Input

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Cake, IdCard, Mail, Phone } from 'lucide-react';
+import { Cake, IdCard, Mail } from 'lucide-react';
 import type { EmployeeDetail } from '../../api/employees';
 import { Breadcrumb, type BreadcrumbItem } from '../../components/layout/Breadcrumb';
 import { usePageTitle } from '../../components/layout/usePageTitle';
@@ -51,7 +51,6 @@ export function ProfileHeader({ employee, breadcrumb, actions }: ProfileHeaderPr
             </div>
             {subtitle && <p className="mt-1 text-ink-600">{subtitle}</p>}
             <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-ink-700">
-              {employee.phone && <QuickInfo icon={<Phone />}>{employee.phone}</QuickInfo>}
               {employee.email && <QuickInfo icon={<Mail />}>{employee.email}</QuickInfo>}
               {employee.dateOfBirth && (
                 <QuickInfo icon={<Cake />}>

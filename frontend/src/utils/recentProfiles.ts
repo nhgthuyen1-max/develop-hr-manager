@@ -31,3 +31,12 @@ export function rememberProfile(profile: RecentProfile): void {
     // localStorage bị chặn: bỏ qua, chỉ mất tính năng "gần đây"
   }
 }
+
+/** Xóa danh sách khi đăng xuất/hết phiên để người dùng kế tiếp trên máy dùng chung không thấy. */
+export function clearRecentProfiles(): void {
+  try {
+    window.localStorage.removeItem(KEY);
+  } catch {
+    // localStorage bị chặn: không có gì để xóa
+  }
+}

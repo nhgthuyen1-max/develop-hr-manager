@@ -37,7 +37,7 @@ export function Stepper({ items, current, label = 'Các bước' }: StepperProps
                 >
                   {done ? <Check className="h-4 w-4" /> : index + 1}
                 </span>
-                <span className={cn('whitespace-nowrap text-base', active ? 'font-semibold text-ink-900' : 'text-ink-600')}>
+                <span className={cn('text-base sm:whitespace-nowrap', active ? 'font-semibold text-ink-900' : 'text-ink-600 max-sm:sr-only')}>
                   {item.label}
                   {done && <span className="sr-only"> (đã xong)</span>}
                 </span>

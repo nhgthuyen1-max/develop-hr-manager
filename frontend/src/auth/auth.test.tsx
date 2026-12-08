@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { adminUser, errorResponse, healthOk, jsonResponse, mockApi, normalUser } from '../test/mockApi';
 import { renderApp } from '../test/renderApp';
+import { readRecentProfiles, rememberProfile } from '../utils/recentProfiles';
 import { safeNextPath } from '../utils/safeNext';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -294,6 +295,33 @@ describe('layout', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/login'));
     expect(router.state.location.search).toBe('');
     expect(calls.some((c) => c.method === 'POST' && c.path === '/auth/logout')).toBe(true);
+  });
+
+  it('nút menu tài khoản luôn có tên truy cập là họ tên (kể cả khi chữ bị ẩn ở màn nhỏ)', async () => {
+    mockApi({ 'GET /auth/me': jsonResponse(200, { user: normalUser }), 'GET /health': health });
+    renderApp('/employees');
+    await screen.findByRole('heading', { name: 'Danh sách nhân sự' });
+
+    const button = screen.getByRole('button', { name: /Cán Bộ Một/ });
+    expect(button).toHaveAttribute('aria-haspopup', 'menu');
+    expect(within(button).getByText('Cán Bộ Một')).toHaveClass('sr-only');
+  });
+
+  it('đăng xuất xóa danh sách "Hồ sơ mở gần đây"', async () => {
+    mockApi({
+      'GET /auth/me': jsonResponse(200, { user: normalUser }),
+      'GET /health': health,
+      'POST /auth/logout': jsonResponse(204),
+    });
+    rememberProfile({ id: 1, staffCode: 'CB001', fullName: 'Nguyễn Văn A' });
+    const user = userEvent.setup();
+    renderApp('/employees');
+    await screen.findByRole('heading', { name: 'Danh sách nhân sự' });
+
+    await user.click(screen.getByRole('button', { name: /Cán Bộ Một/ }));
+    await user.click(screen.getByRole('menuitem', { name: 'Đăng xuất' }));
+
+    await waitFor(() => expect(readRecentProfiles()).toEqual([]));
   });
 });
 

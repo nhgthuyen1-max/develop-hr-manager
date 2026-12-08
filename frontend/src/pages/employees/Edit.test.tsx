@@ -52,6 +52,21 @@ describe('thêm hồ sơ', () => {
     expect(document.activeElement).toBe(screen.getByLabelText(/^Mã CBVC/));
   });
 
+  it('mỗi nhóm trường là vùng có id hợp lệ và aria-labelledby trỏ tới tiêu đề tồn tại', async () => {
+    mockApi(base());
+    renderApp('/employees/new');
+    await screen.findByRole('button', { name: 'Lưu' });
+
+    const regions = document.querySelectorAll('[role="region"][id^="form-section-"]');
+    expect(regions.length).toBeGreaterThan(0);
+    regions.forEach((region) => {
+      expect(region.id).toMatch(/^[A-Za-z0-9_-]+$/);
+      const heading = document.getElementById(region.getAttribute('aria-labelledby') ?? '');
+      expect(heading).not.toBeNull();
+      expect(region).toHaveAccessibleName(heading?.textContent ?? '');
+    });
+  });
+
   it('khoa/phòng lọc theo đơn vị và bị xóa khi đổi đơn vị', async () => {
     const { calls } = mockApi(base());
     const user = userEvent.setup();

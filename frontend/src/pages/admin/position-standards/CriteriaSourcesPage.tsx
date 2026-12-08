@@ -148,7 +148,7 @@ function CatalogSourceCard({ criterion, source, functions }: { criterion: 'PRO' 
               {items.map((item) => (
                 <tr key={item.id} className="border-t border-line">
                   <th scope="row" className="px-3 py-1 font-normal">
-                    {item.name}{!item.isActive && ' (đã ẩn)'} <span className="text-xs text-ink-500">({item.code})</span>
+                    {item.name}{!item.isActive && ' (đã ẩn)'} <span className="text-xs text-ink-600">({item.code})</span>
                   </th>
                   <td className="px-3 py-1">
                     <NumberInput

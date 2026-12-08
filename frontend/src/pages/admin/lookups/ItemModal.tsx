@@ -116,7 +116,7 @@ export function ItemModal({ group, groupLabel, item, unitOptions, defaultUnitId,
         )}
         <div>
           <Switch label="Hiển thị" checked={isActive} disabled={isSystem} title={isSystem ? 'Mục hệ thống, không ẩn được' : undefined} onChange={setIsActive} />
-          <p className="text-xs text-ink-500">Tắt = ẩn khỏi danh sách chọn khi nhập mới; hồ sơ cũ vẫn hiện tên.</p>
+          <p className="text-xs text-ink-600">Tắt = ẩn khỏi danh sách chọn khi nhập mới; hồ sơ cũ vẫn hiện tên.</p>
         </div>
       </form>
     </Modal>

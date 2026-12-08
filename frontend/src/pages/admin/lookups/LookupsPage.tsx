@@ -126,7 +126,7 @@ export function LookupsPage() {
             const selected = groupKey(entry.group) === groupKey(group);
             return (
               <div key={groupKey(entry.group)}>
-                {index === FIXED_GROUPS.length && <p className="mb-1 mt-2 text-xs font-semibold uppercase text-ink-500">Danh mục khác</p>}
+                {index === FIXED_GROUPS.length && <p className="mb-1 mt-2 text-xs font-semibold uppercase text-ink-600">Danh mục khác</p>}
                 <button
                   type="button"
                   aria-current={selected || undefined}

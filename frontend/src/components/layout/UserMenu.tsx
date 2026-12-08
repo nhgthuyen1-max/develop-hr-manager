@@ -49,7 +49,7 @@ export function UserMenu() {
         className="flex h-10 items-center gap-2 rounded-md px-2 hover:bg-surface-muted"
       >
         <Avatar name={user.fullName} seed={user.id} size={32} />
-        <span className="hidden font-medium xl:inline">{user.fullName}</span>
+        <span className="sr-only font-medium xl:not-sr-only xl:inline">{user.fullName}</span>
         <Badge tone={user.role === 'ADMIN' ? 'info' : 'neutral'} className="hidden lg:inline-flex">{ROLE_LABEL[user.role]}</Badge>
         <ChevronDown className="h-4 w-4 text-ink-600" aria-hidden="true" />
       </button>
