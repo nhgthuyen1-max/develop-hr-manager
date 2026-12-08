@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Briefcase, ChevronDown, ContactRound, MapPin } from 'lucide-react';
@@ -20,6 +20,7 @@ import { useDeepLinkTab } from './deepLink';
 import { PlanningTab } from './planning/PlanningTab';
 import { cn } from '../../utils/cn';
 import { isoToDisplay } from '../../utils/date';
+import { rememberProfile } from '../../utils/recentProfiles';
 import { ResourceNotFound } from '../errors/ErrorPages';
 import { ProfileHeader } from './ProfileHeader';
 import { EmployeeHistory } from './EmployeeHistory';
@@ -154,6 +155,10 @@ function EmployeeView({ employee }: { employee: EmployeeDetail }) {
   const [visited, setVisited] = useState<Set<string>>(() => new Set([INFO_TAB]));
   const [menuOpen, setMenuOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
+
+  useEffect(() => {
+    rememberProfile({ id: employee.id, staffCode: employee.staffCode, fullName: employee.fullName });
+  }, [employee.id, employee.staffCode, employee.fullName]);
 
   const changeTab = (key: string) => {
     setTab(key);

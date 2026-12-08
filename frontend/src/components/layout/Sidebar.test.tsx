@@ -23,7 +23,7 @@ describe('sidebar 3 phân hệ', () => {
     renderApp('/planning');
     const menu = await nav();
     expect(within(menu).getAllByRole('heading').map((h) => h.textContent)).toEqual(HEADINGS.slice(0, 2));
-    expect(linksOf(menu, HEADINGS[0])).toEqual(['Danh sách nhân sự', 'Nhập nhân sự từ Excel', 'Thống kê']);
+    expect(linksOf(menu, HEADINGS[0])).toEqual(['Tổng quan', 'Danh sách nhân sự', 'Nhập nhân sự từ Excel', 'Thống kê']);
     expect(linksOf(menu, HEADINGS[1])).toEqual(['Thêm chức vụ quy hoạch', 'Rà soát tiêu chuẩn']);
     expect(within(menu).queryByRole('link', { name: 'Thư viện tệp' })).not.toBeInTheDocument();
     expect(within(menu).queryByRole('link', { name: /Tiêu chuẩn chức vụ/ })).not.toBeInTheDocument();

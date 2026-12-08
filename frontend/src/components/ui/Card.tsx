@@ -1,8 +1,8 @@
 import type { HTMLAttributes, ReactNode } from 'react';
 import { cn } from '../../utils/cn';
 
-export function Card({ className, ...rest }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('rounded-md border border-line bg-surface shadow-sm', className)} {...rest} />;
+export function Card({ as: Tag = 'div', className, ...rest }: HTMLAttributes<HTMLElement> & { as?: 'div' | 'section' }) {
+  return <Tag className={cn('rounded-md border border-line bg-surface shadow-sm', className)} {...rest} />;
 }
 
 export interface CardHeaderProps {

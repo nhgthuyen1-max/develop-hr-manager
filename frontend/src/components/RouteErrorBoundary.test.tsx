@@ -12,6 +12,9 @@ describe('RouteErrorBoundary', () => {
     // Danh sách chứa phần tử null -> trang ném lỗi khi render.
     mockApi({ ...layoutHandlers(), ...referenceHandlers(), 'GET /functions': jsonResponse(200, {}), 'GET /employees': jsonResponse(200, { data: [null], total: 1, page: 1, pageSize: 50 }) });
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    // Lỗi render là chủ ý: chặn jsdom in lại lỗi "Uncaught" ra stderr.
+    const swallow = (event: ErrorEvent) => event.preventDefault();
+    window.addEventListener('error', swallow);
     const reload = vi.fn();
     vi.stubGlobal('location', { ...window.location, reload });
     renderApp('/employees');
@@ -20,5 +23,6 @@ describe('RouteErrorBoundary', () => {
     expect(screen.queryByText(/Unexpected Application Error/i)).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Tải lại trang' }));
     expect(reload).toHaveBeenCalledOnce();
+    window.removeEventListener('error', swallow);
   });
 });

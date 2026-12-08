@@ -47,7 +47,7 @@ describe('trang thống kê', () => {
     expect(within(dept).getByRole('img', { name: 'Khoa Sản: 50 (25,0%)' })).toBeInTheDocument();
     for (const name of ['Theo loại nhân viên', 'Theo giới tính', 'Theo nhóm tuổi']) expect(screen.getByRole('region', { name })).toBeInTheDocument();
     expect(within(screen.getByRole('region', { name: 'Theo nhóm tuổi' })).getAllByRole('row')).toHaveLength(1 + 5 + 1);
-    expect(screen.getByText('Tổng:').parentElement).toHaveTextContent('200');
+    expect(screen.getByText('Tổng nhân sự đang làm việc').parentElement).toHaveTextContent('200');
   });
 
   it('lọc đơn vị gửi unitId cho cả summary và thống kê theo trường', async () => {

@@ -12,6 +12,7 @@ import { LoginPage } from './pages/login/LoginPage';
 import { FunctionDetailPage } from './pages/admin/functions/FunctionDetail';
 import { FunctionListPage } from './pages/admin/functions/FunctionList';
 import { LookupsPage } from './pages/admin/lookups/LookupsPage';
+import { DashboardPage } from './pages/dashboard/DashboardPage';
 import { StatsPage } from './pages/stats/StatsPage';
 import { AuditPage } from './pages/admin/audit/AuditPage';
 import { SystemPage } from './pages/admin/system/SystemPage';
@@ -44,6 +45,7 @@ const appRoutes: RouteObject[] = [
           { path: '/employees/:id/edit', element: <EmployeeEditPage /> },
           { path: '/import', element: <ImportPage /> },
           { path: '/import/history', element: <ImportHistoryPage /> },
+          { path: '/dashboard', element: <DashboardPage /> },
           { path: '/stats', element: <StatsPage /> },
           { path: '/planning', element: <PlanningListPage /> },
           { path: '/planning/pending', element: <PendingWorkHistoryPage /> },
