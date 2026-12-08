@@ -30,7 +30,7 @@ const staffCodeColumn: ImportColumn = {
 };
 
 /**
- * Cột biểu mẫu của một chức năng: Mã CBVC + mọi trường chưa xóa có kiểu khác `file`, theo `sort_order`.
+ * Cột biểu mẫu của một chức năng: Mã CBVC + mọi trường chưa xóa có kiểu khác `file` và `lookup_attr` (chỉ đọc), theo `sort_order`.
  * 409 nếu có trường `file` bắt buộc hoặc không còn trường nhập được (bản ghi nhập sẽ luôn thiếu tệp/không có dữ liệu).
  */
 export function buildFunctionColumns(definition: FunctionDefinition, lookupChoices: readonly LookupChoice[] = []): ImportColumn[] {
@@ -42,7 +42,7 @@ export function buildFunctionColumns(definition: FunctionDefinition, lookupChoic
       'IMPORT_NOT_SUPPORTED',
     );
   }
-  const importable = definition.fields.filter((f) => f.type !== 'file');
+  const importable = definition.fields.filter((f) => f.type !== 'file' && f.type !== 'lookup_attr');
   if (importable.length === 0) {
     throw conflict(
       `Chức năng "${definition.name}" không có trường nào nhập được từ Excel`,

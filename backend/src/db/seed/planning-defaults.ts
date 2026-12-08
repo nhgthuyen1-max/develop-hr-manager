@@ -1,6 +1,6 @@
 import type { Kysely } from 'kysely';
 import type { CriterionCode, Database } from '../schema';
-import { insertFunctionSpec } from './function-insert';
+import { insertFunctionSpec, type CatalogMode } from './function-insert';
 import { PLANNING_FUNCTIONS } from './functions';
 import { DEFAULT_POSITION_RANKS } from './lookups-data';
 
@@ -34,7 +34,7 @@ async function applyDefaultRanks(db: Kysely<Database>): Promise<void> {
   }
 }
 
-async function addPlanningFunctions(db: Kysely<Database>): Promise<void> {
+async function addPlanningFunctions(db: Kysely<Database>, mode: CatalogMode): Promise<void> {
   const existing = await db.selectFrom('functions').select(['code', 'name', 'sort_order']).execute();
   const codes = new Set(existing.map((f) => f.code));
   const names = new Set(existing.map((f) => f.name));
@@ -42,12 +42,12 @@ async function addPlanningFunctions(db: Kysely<Database>): Promise<void> {
   for (const spec of PLANNING_FUNCTIONS) {
     if (codes.has(spec.code) || names.has(spec.name)) continue;
     sortOrder += 1;
-    await insertFunctionSpec(db, spec, sortOrder);
+    await insertFunctionSpec(db, spec, sortOrder, mode);
   }
 }
 
 /** Đặt nguồn tiêu chí còn trống nếu chức năng/trường mặc định còn tồn tại; không ghi đè nguồn đã có. */
-async function addCriteriaSources(db: Kysely<Database>): Promise<void> {
+async function addCriteriaSources(db: Kysely<Database>, mode: CatalogMode): Promise<void> {
   for (const source of DEFAULT_SOURCES) {
     const current = await db.selectFrom('criteria_sources').select('criterion').where('criterion', '=', source.criterion).executeTakeFirst();
     if (current) continue;
@@ -55,14 +55,14 @@ async function addCriteriaSources(db: Kysely<Database>): Promise<void> {
       .innerJoin('functions as f', 'f.id', 'ff.function_id')
       .select(['ff.id as fieldId', 'ff.function_id as functionId', 'ff.options'])
       .where('f.code', '=', source.functionCode).where('f.deleted_at', 'is', null)
-      .where('ff.key', '=', source.fieldKey).where('ff.deleted_at', 'is', null).where('ff.type', '=', 'catalog')
+      .where('ff.key', '=', source.fieldKey).where('ff.deleted_at', 'is', null).where('ff.type', '=', mode === 'UNIFIED' ? 'lookup' : 'catalog')
       .executeTakeFirst();
     if (!field) continue;
     await db.insertInto('criteria_sources').values({ criterion: source.criterion, function_id: field.functionId, field_id: field.fieldId }).execute();
-    const catalogId = (JSON.parse(field.options) as { catalogId?: number }).catalogId;
-    if (catalogId === undefined) continue;
-    const items = await db.selectFrom('function_catalog_items').select(['id', 'code'])
-      .where('catalog_id', '=', catalogId).where('deleted_at', 'is', null).execute();
+    const options = JSON.parse(field.options) as { catalogId?: number; lookupType?: string };
+    const items = mode === 'UNIFIED'
+      ? options.lookupType === undefined ? [] : await db.selectFrom('lookup_items').select(['id', 'code']).where('type', '=', options.lookupType).where('deleted_at', 'is', null).execute()
+      : options.catalogId === undefined ? [] : await db.selectFrom('function_catalog_items').select(['id', 'code']).where('catalog_id', '=', options.catalogId).where('deleted_at', 'is', null).execute();
     const rows = items.filter((i) => i.code in source.ranks)
       .map((i) => ({ criterion: source.criterion, catalog_item_id: i.id, rank_value: source.ranks[i.code] }));
     if (rows.length > 0) await db.insertInto('criteria_item_ranks').values(rows).execute();
@@ -71,11 +71,11 @@ async function addCriteriaSources(db: Kysely<Database>): Promise<void> {
 
 /**
  * Mặc định của Quy hoạch (idempotent): mục "Không", cấp bậc chức vụ seed, 2 chức năng LLCT/Chứng chỉ quản lý,
- * nguồn tiêu chí PRO/POLITICAL (chứng chỉ lấy theo tên chức năng, không có nguồn riêng). Gọi trong `005_planning` (DB cũ) và seed cơ bản (cài mới).
+ * nguồn tiêu chí PRO/POLITICAL (chứng chỉ lấy theo tên chức năng, không có nguồn riêng). Gọi trong `005_planning` (DB cũ, mode LEGACY) và seed cơ bản (cài mới, mode UNIFIED).
  */
-export async function applyPlanningDefaults(db: Kysely<Database>): Promise<void> {
+export async function applyPlanningDefaults(db: Kysely<Database>, mode: CatalogMode = 'LEGACY'): Promise<void> {
   await ensureNoPosition(db);
   await applyDefaultRanks(db);
-  await addPlanningFunctions(db);
-  await addCriteriaSources(db);
+  await addPlanningFunctions(db, mode);
+  await addCriteriaSources(db, mode);
 }

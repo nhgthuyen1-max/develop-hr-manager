@@ -32,14 +32,14 @@ beforeAll(async () => {
     return res.body;
   };
   fn = await post('/api/functions', { name: 'Bằng' });
-  const cat = await post(`/api/functions/${fn.id}/catalogs`, { name: 'Loại' });
+  const cat = await post('/api/lookup-catalogs', { name: 'Loại' });
   items = {
-    ths: (await post(`/api/catalogs/${cat.id}/items`, { code: 'THS', name: 'Thạc sĩ' })).id,
-    dh: (await post(`/api/catalogs/${cat.id}/items`, { code: 'DH', name: 'Đại học' })).id,
+    ths: (await post(`/api/lookups/${cat.code}`, { code: 'THS', name: 'Thạc sĩ' })).id,
+    dh: (await post(`/api/lookups/${cat.code}`, { code: 'DH', name: 'Đại học' })).id,
   };
   const field = (body: object) => post(`/api/functions/${fn.id}/fields`, body);
   fields = {
-    loai: await field({ label: 'Loại', key: 'loai', type: 'catalog', options: { catalogId: cat.id }, filterable: true }),
+    loai: await field({ label: 'Loại', key: 'loai', type: 'lookup', options: { lookupType: cat.code }, filterable: true }),
     nganh: await field({ label: 'Ngành', key: 'nganh', type: 'text', filterable: true }),
     nam: await field({ label: 'Năm', key: 'nam', type: 'number', filterable: true }),
     ngay: await field({ label: 'Ngày', key: 'ngay', type: 'date', filterable: true }),

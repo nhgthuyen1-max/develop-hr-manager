@@ -55,9 +55,12 @@ describe('B18 seed cơ bản', () => {
     for (const { type } of LOOKUP_TYPES) expect(count('lookup_items', `type = '${type}'`), type).toBeGreaterThan(0);
     expect(count('lookup_items', "type = 'ETHNICITY'")).toBe(54);
     expect(count('lookup_items', "type = 'ISSUE_PLACE'")).toBeGreaterThanOrEqual(63);
-    const codes = getSqlite().prepare('SELECT type, code FROM lookup_items').all() as { type: string; code: string }[];
+    const systemTypes = LOOKUP_TYPES.map((t) => `'${t.type}'`).join(',');
+    const codes = getSqlite().prepare(`SELECT type, code FROM lookup_items WHERE type IN (${systemTypes})`).all() as { type: string; code: string }[];
     expect(codes.every((c) => /^[A-Z0-9]+$/.test(c.code))).toBe(true);
     expect(new Set(codes.map((c) => `${c.type}|${c.code}`)).size).toBe(codes.length);
+    // 15 danh mục hệ thống có sẵn (migration 009).
+    expect(count('lookup_catalogs', 'is_system = 1')).toBe(15);
   });
 
   it('9 chức năng mặc định đúng 5.5 (+2 chức năng Quy hoạch): trường, bắt buộc, lọc, danh mục riêng mã in hoa không dấu', async () => {
@@ -74,14 +77,24 @@ describe('B18 seed cơ bản', () => {
     expect(degree.fields.filter((f) => f.required).map((f) => f.key)).toEqual(['loai_bang', 'chuyen_nganh']);
     expect(degree.fields.filter((f) => f.filterable).map((f) => f.key)).toEqual(['loai_bang', 'chuyen_nganh']);
     expect(degree.fields.find((f) => f.key === 'nam_tot_nghiep')?.options).toMatchObject({ integer: true, min: 1950, max: 2100 });
-    const degreeCodes = degree.catalogs.find((c) => c.name === 'Loại bằng')!.items.map((i) => i.code);
+    // Cài mới: danh mục riêng của chức năng tạo thẳng ở danh mục thống nhất (origin FUNCTION), không có dòng ở bảng cũ.
+    expect(count('function_catalogs')).toBe(0);
+    expect(count('function_catalog_items')).toBe(0);
+    expect(count('function_fields', "type = 'catalog'")).toBe(0);
+    const degreeType = degree.fields.find((f) => f.key === 'loai_bang')!;
+    expect(degreeType.type).toBe('lookup');
+    const degreeCatalog = getSqlite().prepare('SELECT code, name, origin, origin_function_id, is_system FROM lookup_catalogs WHERE code = ?').get(degreeType.options.lookupType) as Record<string, unknown>;
+    expect(degreeCatalog).toEqual({ code: 'TRINH_DO_CHUYEN_MON_LOAI_BANG', name: 'Loại bằng', origin: 'FUNCTION', origin_function_id: degree.id, is_system: 0 });
+    const degreeCodes = (getSqlite().prepare('SELECT code FROM lookup_items WHERE type = ? ORDER BY sort_order').all(degreeCatalog.code) as { code: string }[]).map((i) => i.code);
     expect(degreeCodes).toEqual(['TS', 'CKII', 'THS', 'CKI', 'DAIHOC', 'CAODANG', 'TRUNGCAP', 'CHUNGCHI']);
     for (const definition of definitions) {
       // 2 chức năng Quy hoạch dùng mã theo kế hoạch (SO_CAP, QLNN_CV…), không bị ràng buộc "chỉ chữ và số".
       const pattern = PLANNING_FUNCTIONS.some((f) => f.code === definition.code) ? /^[A-Z0-9_]+$/ : /^[A-Z0-9]+$/;
-      for (const catalog of definition.catalogs) expect(catalog.items.every((i) => pattern.test(i.code))).toBe(true);
-      for (const field of definition.fields.filter((f) => f.type === 'catalog')) {
-        expect(definition.catalogs.some((c) => c.id === field.options.catalogId), `${definition.code}.${field.key}`).toBe(true);
+      for (const field of definition.fields.filter((f) => f.type === 'lookup' && !LOOKUP_TYPES.some((t) => t.type === f.options.lookupType))) {
+        const items = getSqlite().prepare('SELECT code FROM lookup_items WHERE type = ?').all(field.options.lookupType) as { code: string }[];
+        expect(items.length, `${definition.code}.${field.key}`).toBeGreaterThan(0);
+        expect(items.every((i) => pattern.test(i.code))).toBe(true);
+        expect(count('lookup_catalogs', `code = '${field.options.lookupType}' AND origin = 'FUNCTION' AND origin_function_id = ${definition.id}`), `${definition.code}.${field.key}`).toBe(1);
       }
       expect(definition.fields.filter((f) => f.filterable).length).toBeLessThanOrEqual(8);
     }

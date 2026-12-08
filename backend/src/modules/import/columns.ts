@@ -1,5 +1,9 @@
 import { createHash } from 'node:crypto';
 
+/** Giới hạn Mã/Tên biểu ghi danh mục (khớp `codeSchema`/`nameSchema`). */
+export const CATALOG_CODE_MAX = 50;
+export const CATALOG_NAME_MAX = 200;
+
 export type ColumnKind = 'text' | 'number' | 'date' | 'catalog' | 'checkbox' | 'gender' | 'lookup';
 
 /** Mục để chọn/ghi ở sheet "Danh mục" (đang hoạt động, chưa xóa). */

@@ -12,6 +12,8 @@ import { currentUser, requireAuth } from '../../middleware/auth';
 import { validateBody, validateParams, validateQuery } from '../../middleware/validate';
 import { isRealDate } from '../audit/service';
 import { listDefinitions } from '../functions/service';
+import { requireAdmin } from '../../middleware/rbac';
+import { requireCatalogById, CATALOG_COLUMNS } from './columns-catalog';
 import { buildEmployeeColumns } from './columns-employee';
 import { buildFunctionColumns, loadLookupChoices } from './columns-function';
 import {
@@ -28,13 +30,18 @@ const functionParams = z.object({
   functionId: z.coerce.number({ error: 'functionId không hợp lệ' }).int('functionId không hợp lệ').positive('functionId không hợp lệ'),
 });
 
+const catalogParams = z.object({
+  catalogId: z.coerce.number({ error: 'catalogId không hợp lệ' }).int('catalogId không hợp lệ').positive('catalogId không hợp lệ'),
+});
+
 const jobParams = z.object({
   id: z.string().regex(/^[A-Za-z0-9-]{1,64}$/, 'Mã phiên nhập không hợp lệ'),
 });
 
 const validateBodySchema = z.object({
-  target: z.enum(['employees', 'function'], { error: 'target phải là employees hoặc function' }),
+  target: z.enum(['employees', 'function', 'catalog'], { error: 'target phải là employees, function hoặc catalog' }),
   functionId: z.coerce.number({ error: 'functionId không hợp lệ' }).int('functionId không hợp lệ').positive('functionId không hợp lệ').optional(),
+  catalogId: z.coerce.number({ error: 'catalogId không hợp lệ' }).int('catalogId không hợp lệ').positive('catalogId không hợp lệ').optional(),
   mode: z.enum(['CREATE', 'UPDATE', 'UPSERT'], { error: 'mode phải là CREATE, UPDATE hoặc UPSERT' }).default('CREATE'),
   duplicatePolicy: z.enum(['SKIP', 'ALLOW'], { error: 'duplicatePolicy phải là SKIP hoặc ALLOW' }).default('SKIP'),
 });
@@ -42,7 +49,7 @@ const validateBodySchema = z.object({
 const dateParam = z.string().refine(isRealDate, 'Ngày phải có dạng YYYY-MM-DD hợp lệ');
 const historyQuerySchema = z.object({
   userId: z.coerce.number().int().positive('userId không hợp lệ').optional(),
-  target: z.enum(['employees', 'function']).optional(),
+  target: z.enum(['employees', 'function', 'catalog']).optional(),
   status: z.enum(['VALIDATED', 'COMMITTING', 'COMMITTED', 'ROLLED_BACK', 'FAILED', 'RESTORE_FAILED', 'EXPIRED']).optional(),
   from: dateParam.optional(),
   to: dateParam.optional(),
@@ -106,6 +113,13 @@ export function createImportsRouter(config: AppConfig, routerDeps: ImportsRouter
     const columns = buildFunctionColumns(definition, await loadLookupChoices(definition));
     const buffer = await buildTemplate({ target: 'function', functionCode: definition.code, columns, maxRows: config.importMaxRows });
     sendTemplate(res, `mau-nhap-${safeFileName(definition.code)}-${compactToday()}.xlsx`, buffer);
+  }));
+
+  router.get('/templates/catalogs/:catalogId', requireAdmin, validateParams(catalogParams), asyncHandler(async (req, res) => {
+    const { catalogId } = req.params as unknown as z.infer<typeof catalogParams>;
+    const catalog = await requireCatalogById(catalogId);
+    const buffer = await buildTemplate({ target: 'catalog', catalogCode: catalog.code, columns: CATALOG_COLUMNS, maxRows: config.importMaxRows });
+    sendTemplate(res, `mau-nhap-danh-muc-${safeFileName(catalog.code.toLowerCase())}-${compactToday()}.xlsx`, buffer);
   }));
 
   router.post(

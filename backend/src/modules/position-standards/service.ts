@@ -4,6 +4,7 @@ import { badRequest, conflict, notFound } from '../../lib/errors';
 import { normalize } from '../../lib/normalize';
 import type { Tx } from '../../lib/soft-delete';
 import { findCertSource } from '../planning/cert-source';
+import { loadLiveItems, type ItemSource } from '../planning/item-source';
 import { findMajorSource } from '../planning/major-source';
 import { DEFAULT_GROUP_NAME, loadGroup, loadGroupsByPosition, type GroupDto } from './groups-store';
 import { assertCertGroups, assertCertItems, assertProOptions, assertRankedItems } from './validation';
@@ -257,9 +258,8 @@ export interface CertSourceDto {
 
 type SourceItem = CertSourceDto['items'][number];
 
-async function catalogItems(tx: Tx, catalogId: number): Promise<SourceItem[]> {
-  const rows = await tx.selectFrom('function_catalog_items').select(['id', 'code', 'name', 'is_active'])
-    .where('catalog_id', '=', catalogId).where('deleted_at', 'is', null).execute();
+async function catalogItems(tx: Tx, source: ItemSource): Promise<SourceItem[]> {
+  const rows = await loadLiveItems(tx, source);
   return rows.map((r) => ({ id: r.id, code: r.code, name: r.name, isActive: r.is_active === 1 })).sort((a, b) => a.name.localeCompare(b.name, 'vi'));
 }
 
@@ -268,7 +268,7 @@ export async function getCertSource(): Promise<CertSourceDto> {
   return getDb().transaction().execute(async (tx) => {
     const source = await findCertSource(tx);
     if (!source) return { functionId: null, fieldId: null, items: [] };
-    return { functionId: source.functionId, fieldId: source.fieldId, items: await catalogItems(tx, source.catalogId) };
+    return { functionId: source.functionId, fieldId: source.fieldId, items: await catalogItems(tx, source.itemSource) };
   });
 }
 
@@ -286,7 +286,7 @@ export interface MajorSourceDto {
 export async function getMajorSource(): Promise<MajorSourceDto> {
   return getDb().transaction().execute(async (tx) => {
     const source = await findMajorSource(tx);
-    const items = source.catalogId === null ? [] : await catalogItems(tx, source.catalogId);
+    const items = source.itemSource === null ? [] : await catalogItems(tx, source.itemSource);
     return { status: source.status, functionId: source.functionId, functionName: source.functionName, fieldId: source.fieldId, catalogId: source.catalogId, items };
   });
 }

@@ -1,15 +1,11 @@
 import { sql } from 'kysely';
-import { auditViewOf } from '../../lib/code-list';
 import { conflict } from '../../lib/errors';
-import {
-  addChild, affected, assertCatalogItemsUnused, blockIfUsed, countOf, deleteRanksOfItems, newOutcome, purgeRecordsWhere,
-} from '../../lib/purge-helpers';
+import { addChild, affected, newOutcome, purgeRecordsWhere } from '../../lib/purge-helpers';
 import { DbRow, PurgeOutcome, registerSoftDeleteEntity, Tx } from '../../lib/soft-delete';
-import { catalogAuditView } from './catalogs-service';
-import { fieldAuditView } from './fields-service';
+import { fieldAuditView, siblingsUsing } from './fields-service';
 import { rebuildFieldIndex } from '../records/indexer';
 import { MAX_FIELDS_PER_FUNCTION, MAX_FILTERABLE_FIELDS } from './schemas';
-import { countRecordsByValue, countRecordsUsingItem, formatCount } from './shared';
+import { countRecordsByValue, formatCount } from './shared';
 import { functionAuditView } from './service';
 import { assertNotCriteriaSource } from '../planning/criteria';
 
@@ -17,24 +13,32 @@ async function oneRow(tx: Tx, query: ReturnType<typeof sql<DbRow>>): Promise<DbR
   return (await query.execute(tx)).rows[0];
 }
 
-async function assertParentAlive(tx: Tx, table: 'functions' | 'function_catalogs', id: number, message: string): Promise<void> {
+async function assertParentAlive(tx: Tx, table: 'functions', id: number, message: string): Promise<void> {
   const row = await oneRow(tx, sql<DbRow>`SELECT deleted_at FROM ${sql.table(table)} WHERE id = ${id}`);
   if (!row || row.deleted_at) throw conflict(message);
 }
 
-const catalogsOf = (functionId: number) => sql`catalog_id IN (SELECT id FROM function_catalogs WHERE function_id = ${functionId})`;
+/** Trường `lookup` chỉ khôi phục được khi danh mục đích còn (chưa xóa). */
+async function assertTargetCatalogAlive(tx: Tx, lookupType: string): Promise<void> {
+  const row = await oneRow(tx, sql<DbRow>`SELECT deleted_at FROM lookup_catalogs WHERE code = ${lookupType}`);
+  if (!row || row.deleted_at) throw conflict('Danh mục của trường đã bị xóa, hãy khôi phục danh mục trước');
+}
 
-/** Xóa vĩnh viễn chức năng: bản ghi (+ giá trị lọc, tệp), trường, mục danh mục, danh mục; phiên nhập giữ lại, bỏ liên kết. */
+const legacyCatalogsOf = (functionId: number) => sql`catalog_id IN (SELECT id FROM function_catalogs WHERE function_id = ${functionId})`;
+
+/**
+ * Xóa vĩnh viễn chức năng: bản ghi (+ giá trị lọc, tệp), trường, dòng danh mục riêng cũ (bảng chỉ đọc sau chuyển đổi); phiên nhập giữ lại,
+ * bỏ liên kết. Danh mục đã chuyển từ chức năng giữ nguyên (chỉ bỏ liên kết nguồn gốc) vì là danh mục độc lập.
+ */
 async function purgeFunction(tx: Tx, row: DbRow): Promise<PurgeOutcome> {
   await assertNotCriteriaSource(tx, { functionId: row.id });
-  await assertCatalogItemsUnused(tx, `Danh mục của chức năng "${row.name}"`, catalogsOf(row.id));
   const outcome = newOutcome();
   await purgeRecordsWhere(tx, outcome, sql`function_id = ${row.id}`);
   addChild(outcome, 'filterValues', await affected(tx, sql`DELETE FROM record_filter_values WHERE field_id IN (SELECT id FROM function_fields WHERE function_id = ${row.id})`));
-  await deleteRanksOfItems(tx, outcome, catalogsOf(row.id));
-  addChild(outcome, 'catalogItems', await affected(tx, sql`DELETE FROM function_catalog_items WHERE ${catalogsOf(row.id)}`));
+  addChild(outcome, 'catalogItems', await affected(tx, sql`DELETE FROM function_catalog_items WHERE ${legacyCatalogsOf(row.id)}`));
   addChild(outcome, 'catalogs', await affected(tx, sql`DELETE FROM function_catalogs WHERE function_id = ${row.id}`));
   addChild(outcome, 'fields', await affected(tx, sql`DELETE FROM function_fields WHERE function_id = ${row.id}`));
+  await sql`UPDATE lookup_catalogs SET origin_function_id = NULL WHERE origin_function_id = ${row.id}`.execute(tx);
   await sql`UPDATE import_jobs SET function_id = NULL WHERE function_id = ${row.id}`.execute(tx);
   return outcome;
 }
@@ -44,27 +48,6 @@ async function purgeField(tx: Tx, row: DbRow): Promise<PurgeOutcome> {
   await assertNotCriteriaSource(tx, { functionId: row.function_id, fieldId: row.id });
   const outcome = newOutcome();
   addChild(outcome, 'filterValues', await affected(tx, sql`DELETE FROM record_filter_values WHERE field_id = ${row.id}`));
-  return outcome;
-}
-
-/** Xóa vĩnh viễn danh mục riêng: chặn khi còn trường (kể cả đã xóa) gắn với nó hoặc mục đang được dùng; xóa các mục của nó. */
-async function purgeCatalog(tx: Tx, row: DbRow): Promise<PurgeOutcome> {
-  const fields = await countOf(tx, sql<{ n: number }>`
-    SELECT COUNT(*) AS n FROM function_fields WHERE type = 'catalog' AND json_extract(options, '$.catalogId') = ${row.id}`);
-  blockIfUsed(`Danh mục "${row.name}"`, [[fields, 'trường (kể cả trường đã xóa)']]);
-  const items = sql`catalog_id = ${row.id}`;
-  await assertCatalogItemsUnused(tx, `Mục của danh mục "${row.name}"`, items, row.id);
-  const outcome = newOutcome();
-  await deleteRanksOfItems(tx, outcome, items);
-  addChild(outcome, 'catalogItems', await affected(tx, sql`DELETE FROM function_catalog_items WHERE ${items}`));
-  return outcome;
-}
-
-async function purgeCatalogItem(tx: Tx, row: DbRow): Promise<PurgeOutcome> {
-  const scope = sql`id = ${row.id}`;
-  await assertCatalogItemsUnused(tx, `Mục danh mục "${row.name}"`, scope, row.catalog_id);
-  const outcome = newOutcome();
-  await deleteRanksOfItems(tx, outcome, scope);
   return outcome;
 }
 
@@ -88,6 +71,12 @@ function registerFunction(): void {
   });
 }
 
+/** Trường đang là nguồn `filter`/`lookup_attr` của trường khác trong chức năng thì không xóa được (409 `FIELD_IN_USE`). */
+async function assertFieldNotReferenced(tx: Tx, row: DbRow): Promise<void> {
+  const users = await siblingsUsing(tx, row.function_id, row.key);
+  if (users.length > 0) throw conflict(`Trường đang được ${users.length} trường khác tham chiếu, không xóa được: ${users.join('; ')}`, { usages: users }, 'FIELD_IN_USE');
+}
+
 function registerField(): void {
   registerSoftDeleteEntity({
     entity: 'field',
@@ -99,6 +88,7 @@ function registerField(): void {
       const n = await countRecordsByValue(tx, row.function_id, row.key, 'present');
       return `Trường "${row.label}" có giá trị ở ${formatCount(n)} bản ghi (giá trị được giữ lại, không hiển thị)`;
     },
+    assertDeletable: assertFieldNotReferenced,
     onDelete: (tx, row) => assertNotCriteriaSource(tx, { functionId: row.function_id, fieldId: row.id }),
     purge: purgeField,
     canRestore: async (tx, row) => {
@@ -113,10 +103,7 @@ function registerField(): void {
       if (row.filterable === 1 && counts.filterable >= MAX_FILTERABLE_FIELDS) {
         throw conflict(`Chức năng đã đủ ${MAX_FILTERABLE_FIELDS} trường cho phép lọc`);
       }
-      if (row.type === 'catalog') {
-        const catalogId = JSON.parse(row.options ?? '{}').catalogId;
-        await assertParentAlive(tx, 'function_catalogs', catalogId, 'Danh mục của trường đã bị xóa, hãy khôi phục danh mục trước');
-      }
+      if (row.type === 'lookup') await assertTargetCatalogAlive(tx, JSON.parse(row.options ?? '{}').lookupType);
       // Bản ghi lưu khi trường đang bị xóa không cập nhật chỉ mục của trường này → dựng lại.
       if (row.filterable === 1) await rebuildFieldIndex(tx, row as Parameters<typeof rebuildFieldIndex>[1], true);
     },
@@ -124,57 +111,8 @@ function registerField(): void {
   });
 }
 
-function registerCatalog(): void {
-  registerSoftDeleteEntity({
-    entity: 'catalog',
-    table: 'function_catalogs',
-    routePath: 'catalogs',
-    label: (row) => row.name,
-    confirmText: (row) => String(row.name),
-    impact: async (tx, row) => {
-      const stats = await oneRow(tx, sql<DbRow>`
-        SELECT COUNT(*) AS n FROM function_catalog_items WHERE catalog_id = ${row.id} AND deleted_at IS NULL`) as DbRow;
-      return `Danh mục "${row.name}" có ${formatCount(stats.n)} mục`;
-    },
-    onDelete: async (tx, row) => {
-      const field = await oneRow(tx, sql<DbRow>`
-        SELECT label FROM function_fields
-        WHERE function_id = ${row.function_id} AND deleted_at IS NULL AND type = 'catalog'
-          AND json_extract(options, '$.catalogId') = ${row.id} LIMIT 1`);
-      if (field) throw conflict(`Đang gắn với trường "${field.label}"`, { catalog: `Đang gắn với trường ${field.label}` });
-    },
-    canRestore: (tx, row) => assertParentAlive(tx, 'functions', row.function_id, 'Chức năng chứa danh mục này đã bị xóa, hãy khôi phục chức năng trước'),
-    purge: purgeCatalog,
-    auditView: catalogAuditView,
-  });
-}
-
-function registerCatalogItem(): void {
-  registerSoftDeleteEntity({
-    entity: 'catalogItem',
-    table: 'function_catalog_items',
-    routePath: 'catalog-items',
-    label: (row) => `${row.code} — ${row.name}`,
-    confirmText: (row) => String(row.code),
-    impact: async (tx, row) => {
-      const catalog = await oneRow(tx, sql<DbRow>`SELECT function_id FROM function_catalogs WHERE id = ${row.catalog_id}`) as DbRow;
-      const { rows: fields } = await sql<DbRow>`
-        SELECT key FROM function_fields
-        WHERE function_id = ${catalog.function_id} AND type = 'catalog' AND json_extract(options, '$.catalogId') = ${row.catalog_id}`.execute(tx);
-      let used = 0;
-      for (const field of fields) used += await countRecordsUsingItem(tx, catalog.function_id, field.key, row.id);
-      return `Mục "${row.name}" đang được ${formatCount(used)} bản ghi sử dụng`;
-    },
-    canRestore: (tx, row) => assertParentAlive(tx, 'function_catalogs', row.catalog_id, 'Danh mục chứa mục này đã bị xóa, hãy khôi phục danh mục trước'),
-    purge: purgeCatalogItem,
-    auditView: (row) => auditViewOf(row, { catalogId: row.catalog_id }),
-  });
-}
-
-/** Chức năng, trường, danh mục riêng và mục danh mục riêng vào khung xóa an toàn (B05). */
+/** Chức năng và trường vào khung xóa an toàn; danh mục riêng cũ đã gộp vào `lookupCatalog` (DM-B06). */
 export function registerFunctionEntities(): void {
   registerFunction();
   registerField();
-  registerCatalog();
-  registerCatalogItem();
 }

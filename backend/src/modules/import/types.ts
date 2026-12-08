@@ -52,6 +52,8 @@ export interface Validation {
   errors: RowIssue[];
   /** Số hàng Excel được đánh dấu trùng (đã kiểm tra hợp lệ). */
   duplicateRowNumbers: number[];
+  /** Lý do trùng theo số hàng (chỉ nhập danh mục) — hiện ở xem trước và tệp lỗi. */
+  duplicateReasons?: Record<string, string>;
   counts: ValidationCounts;
   warnings: string[];
   preview: PreviewRow[];
@@ -75,8 +77,10 @@ export interface TargetHandler {
   columns: ImportColumn[];
   definitionHash: string;
   /** Giá trị `target` trong sheet `_meta` của biểu mẫu. */
-  metaTarget: 'employees' | 'function';
+  metaTarget: 'employees' | 'function' | 'catalog';
   functionCode?: string;
+  /** Mã danh mục (chỉ khi nhập biểu ghi danh mục) để so với `_meta`. */
+  catalogCode?: string;
   mode: ImportMode;
   /** Kiểm tra cấu trúc cột (400 mã riêng khi sai); cột đã ánh xạ về mã kỹ thuật. */
   checkStructure(columns: SheetColumn[]): void;
@@ -98,6 +102,7 @@ export interface StoredResult {
   errors: RowIssue[];
   errorsTruncated: boolean;
   duplicateRows: number[];
+  duplicateReasons?: Record<string, string>;
   warnings: string[];
   preview: PreviewRow[];
   /** Lỗi lúc ghi (B22 ghi khi phiên `ROLLED_BACK`). */

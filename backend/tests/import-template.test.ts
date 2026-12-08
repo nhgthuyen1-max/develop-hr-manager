@@ -53,16 +53,16 @@ const metaOf = (workbook: ExcelJS.Workbook): Record<string, string> => {
 async function createFunction(extraFields: Record<string, unknown>[] = []) {
   seq += 1;
   const fn = (await admin.agent.post('/api/functions').send({ name: `Bằng cấp ${seq}`, code: `bang_cap_${seq}` })).body;
-  const cat = (await admin.agent.post(`/api/functions/${fn.id}/catalogs`).send({ name: 'Loại bằng' })).body;
+  const cat = (await admin.agent.post('/api/lookup-catalogs').send({ name: seq === 1 ? 'Loại bằng' : `Loại bằng ${seq}` })).body;
   const item = (code: string, name: string, extra: Record<string, unknown> = {}) =>
-    admin.agent.post(`/api/catalogs/${cat.id}/items`).send({ code, name, ...extra });
+    admin.agent.post(`/api/lookups/${cat.code}`).send({ code, name, ...extra });
   await item('THACSI', 'Thạc sĩ', { sortOrder: 2 });
   await item('DAIHOC', 'Đại học', { sortOrder: 1 });
   const hidden = (await item('AN', 'Mục ẩn', { sortOrder: 3 })).body;
-  await admin.agent.patch(`/api/catalog-items/${hidden.id}`).send({ isActive: false });
+  await admin.agent.patch(`/api/lookups/${cat.code}/${hidden.id}`).send({ isActive: false });
   const removed = (await item('XOA', 'Mục xóa', { sortOrder: 4 })).body;
-  const token = (await admin.agent.post('/api/delete-requests').send({ entity: 'catalogItem', id: removed.id })).body;
-  await admin.agent.delete(`/api/catalog-items/${removed.id}`).send({ confirmToken: token.token, confirmText: token.confirmText });
+  const token = (await admin.agent.post('/api/delete-requests').send({ entity: 'lookup', id: removed.id })).body;
+  await admin.agent.delete(`/api/lookups/${cat.code}/${removed.id}`).send({ confirmToken: token.token, confirmText: token.confirmText });
   await item('=CMD', '=HYPERLINK("http://x")', { sortOrder: 5 });
   const mk = async (body: Record<string, unknown>) => {
     const res = await admin.agent.post(`/api/functions/${fn.id}/fields`).send(body);
@@ -70,7 +70,7 @@ async function createFunction(extraFields: Record<string, unknown>[] = []) {
     return res.body;
   };
   const fields = {
-    loai: await mk({ label: 'Loại bằng', key: 'loai', type: 'catalog', options: { catalogId: cat.id }, required: true }),
+    loai: await mk({ label: 'Loại bằng', key: 'loai', type: 'lookup', options: { lookupType: cat.code }, required: true }),
     nganh: await mk({ label: 'Chuyên ngành', key: 'nganh', type: 'text', required: true, options: { maxLength: 100 } }),
     noi: await mk({ label: 'Nơi đào tạo', key: 'noi', type: 'text', options: { multiline: true } }),
     nam: await mk({ label: 'Năm tốt nghiệp', key: 'nam', type: 'number', options: { integer: true, min: 1950, max: 2100 } }),

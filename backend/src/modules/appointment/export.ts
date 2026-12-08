@@ -1,7 +1,8 @@
 import { getDb } from '../../db/connection';
 import { todayVN } from '../../lib/age';
 import { addTableSheet, CellValue, createWorkbook, workbookToBuffer } from '../../lib/excel';
-import { reviewPlanning, type ReviewEntryDto, type ReviewOptions, type ReviewPersonDto, type ReviewResult } from './loader';
+import { loadCriteriaItemSources, reviewPlanning, type ReviewEntryDto, type ReviewOptions, type ReviewPersonDto, type ReviewResult } from './loader';
+import { itemNamesIn } from '../planning/item-source';
 import type { GroupDto } from '../position-standards/service';
 import type { CriterionKey, CriterionResult, CriterionStatus, OverallStatus } from './review';
 
@@ -101,8 +102,7 @@ async function standardItemNames(standard: GroupDto): Promise<Map<number, string
     ...standard.certAnyItemIds, ...standard.certAllItemIds,
   ])];
   if (ids.length === 0) return new Map();
-  const rows = await getDb().selectFrom('function_catalog_items').select(['id', 'name']).where('id', 'in', ids).execute();
-  return new Map(rows.map((r) => [r.id, r.name]));
+  return getDb().transaction().execute(async (tx) => itemNamesIn(tx, await loadCriteriaItemSources(tx), ids));
 }
 
 /** Chạy rà soát như API `/review` rồi xuất 2 sheet; tên tệp theo mã chức vụ + mã khoa/phòng. */

@@ -22,9 +22,24 @@ export interface UploadedXlsx {
   buffer: Buffer;
 }
 
+/** Cột định danh bắt buộc của tệp: hồ sơ/chức năng dùng `staffCode`, danh mục dùng `code`. */
+export interface IdentityColumn {
+  key: string;
+  /** Nhãn hàng 1 (không dấu * ) để nhận diện khi tệp chỉ có hàng nhãn. */
+  label: string;
+  /** Tên hiển thị trong thông báo thiếu cột. */
+  displayLabel: string;
+}
+
+export const STAFF_IDENTITY: IdentityColumn = { key: STAFF_CODE_KEY, label: 'Mã CBVC', displayLabel: 'Mã CBVC' };
+export const CATALOG_CODE_KEY = 'code';
+export const CATALOG_IDENTITY: IdentityColumn = { key: CATALOG_CODE_KEY, label: 'Mã', displayLabel: 'Mã' };
+
 export interface ReaderLimits {
   maxRows: number;
   maxBytes: number;
+  /** Mặc định `STAFF_IDENTITY`. */
+  identity?: IdentityColumn;
 }
 
 const invalidFile = (message: string, details?: Record<string, unknown>) =>
@@ -214,16 +229,16 @@ function pickSheet(workbook: ExcelJS.Workbook): ExcelJS.Worksheet {
   return first;
 }
 
-function buildColumns(sheet: ExcelJS.Worksheet): { columns: SheetColumn[]; hasTechnicalRow: boolean } {
+function buildColumns(sheet: ExcelJS.Worksheet, identity: IdentityColumn): { columns: SheetColumn[]; hasTechnicalRow: boolean } {
   const lastColumn = Math.max(sheet.columnCount, sheet.getRow(1).cellCount);
-  const hasTechnicalRow = toText(sheet.getCell(2, 1).value) === STAFF_CODE_KEY;
+  const hasTechnicalRow = toText(sheet.getCell(2, 1).value) === identity.key;
   const columns: SheetColumn[] = [];
   for (let index = 1; index <= lastColumn; index += 1) {
     const label = toText(sheet.getCell(1, index).value);
     const technical = hasTechnicalRow ? toText(sheet.getCell(2, index).value) : '';
     const rawKey = hasTechnicalRow ? technical : normalizeLabel(label);
     if (rawKey === '' && label === '') continue; // cột trống hoàn toàn ở tiêu đề
-    const key = !hasTechnicalRow && rawKey === normalizeLabel('Mã CBVC') ? STAFF_CODE_KEY : rawKey;
+    const key = !hasTechnicalRow && rawKey === normalizeLabel(identity.label) ? identity.key : rawKey;
     // Cột "Lỗi" (`_errors`) của tệp lỗi: bỏ qua.
     if (key === ERRORS_COLUMN_KEY || (!hasTechnicalRow && key === normalizeLabel('Lỗi'))) continue;
     columns.push({ index, key, label });
@@ -231,7 +246,7 @@ function buildColumns(sheet: ExcelJS.Worksheet): { columns: SheetColumn[]; hasTe
   return { columns, hasTechnicalRow };
 }
 
-function checkColumns(columns: SheetColumn[], hasTechnicalRow: boolean): void {
+function checkColumns(columns: SheetColumn[], hasTechnicalRow: boolean, identity: IdentityColumn): void {
   const seen = new Set<string>();
   for (const column of columns) {
     if (column.key === '') {
@@ -246,8 +261,8 @@ function checkColumns(columns: SheetColumn[], hasTechnicalRow: boolean): void {
     }
     seen.add(column.key);
   }
-  if (!seen.has(STAFF_CODE_KEY)) {
-    throw structureError('MISSING_STAFF_CODE_COLUMN', 'Thiếu cột "Mã CBVC"');
+  if (!seen.has(identity.key)) {
+    throw structureError('MISSING_STAFF_CODE_COLUMN', `Thiếu cột "${identity.displayLabel}"`);
   }
   if (columns.length > MAX_COLUMNS) {
     throw structureError('TOO_MANY_COLUMNS', `Tệp có quá ${MAX_COLUMNS} cột`);
@@ -277,7 +292,7 @@ function collectRows(sheet: ExcelJS.Worksheet, columns: SheetColumn[], firstData
 }
 
 /** Bước 5 của 5.9.2 + nhận diện cột + gom dòng. Dòng trống bị bỏ, `rowNumber` giữ số hàng thật. */
-export async function parseWorkbook(buffer: Buffer, limits: Pick<ReaderLimits, 'maxRows'>): Promise<ParsedSheet> {
+export async function parseWorkbook(buffer: Buffer, limits: Pick<ReaderLimits, 'maxRows' | 'identity'>): Promise<ParsedSheet> {
   const workbook = new ExcelJS.Workbook();
   try {
     await workbook.xlsx.load(buffer as unknown as ExcelJS.Buffer);
@@ -285,8 +300,9 @@ export async function parseWorkbook(buffer: Buffer, limits: Pick<ReaderLimits, '
     throw invalidFile('Không đọc được tệp Excel (tệp hỏng hoặc không đúng định dạng .xlsx)');
   }
   const sheet = pickSheet(workbook);
-  const { columns, hasTechnicalRow } = buildColumns(sheet);
-  checkColumns(columns, hasTechnicalRow);
+  const identity = limits.identity ?? STAFF_IDENTITY;
+  const { columns, hasTechnicalRow } = buildColumns(sheet, identity);
+  checkColumns(columns, hasTechnicalRow, identity);
   const rows = collectRows(sheet, columns, hasTechnicalRow ? 3 : 2, limits.maxRows);
   return { sheetName: sheet.name, hasTechnicalRow, columns, rows, meta: readMeta(workbook) };
 }

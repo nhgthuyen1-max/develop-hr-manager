@@ -1,14 +1,15 @@
 import { z } from 'zod';
-import { LOOKUP_TYPES } from '../lookups/types';
+import { lookupAttrOptionsSchema, lookupFieldOptionsSchema } from '../catalogs/schemas';
+import { collectOptionErrors, parseBasicOptions, TEXT_MAX_MULTILINE, TEXT_MAX_SINGLE_LINE } from '../catalogs/field-options';
 import { FUNCTION_CODE_PATTERN, FIELD_KEY_PATTERN } from './slug';
 
-export const FIELD_TYPES = ['text', 'number', 'date', 'catalog', 'checkbox', 'file', 'lookup'] as const;
+export { TEXT_MAX_MULTILINE, TEXT_MAX_SINGLE_LINE };
+
+export const FIELD_TYPES = ['text', 'number', 'date', 'catalog', 'checkbox', 'file', 'lookup', 'lookup_attr'] as const;
 /** Kiểu trường được phép "cho phép lọc" (US-11): không có `file`. */
 export const FILTERABLE_TYPES: ReadonlySet<string> = new Set(['text', 'number', 'date', 'catalog', 'checkbox', 'lookup']);
 export const MAX_FIELDS_PER_FUNCTION = 40;
 export const MAX_FILTERABLE_FIELDS = 8;
-export const TEXT_MAX_SINGLE_LINE = 500;
-export const TEXT_MAX_MULTILINE = 4000;
 
 const id = (label: string) =>
   z.number({ error: `${label} không hợp lệ` }).int(`${label} không hợp lệ`).positive(`${label} không hợp lệ`);
@@ -75,54 +76,31 @@ export const fieldOrderSchema = z.object({
 
 // ---- tùy chọn theo kiểu ----
 
-const textOptions = z.object({
-  multiline: z.boolean({ error: 'multiline phải là true/false' }).optional(),
-  maxLength: z.number({ error: 'maxLength phải là số' }).int('maxLength phải là số nguyên').min(1, 'maxLength phải ≥ 1').optional(),
-});
-const numberOptions = z.object({
-  integer: z.boolean({ error: 'integer phải là true/false' }).optional(),
-  min: z.number({ error: 'min phải là số' }).finite('min phải là số').optional(),
-  max: z.number({ error: 'max phải là số' }).finite('max phải là số').optional(),
-});
-const catalogOptions = z.object({ catalogId: id('Danh mục') });
-const LOOKUP_TYPE_MESSAGE = 'Trường danh mục hệ thống phải chọn một loại danh mục hợp lệ';
-const lookupOptions = z.strictObject(
-  { lookupType: z.enum(LOOKUP_TYPES.map((t) => t.type) as [string, ...string[]], { error: LOOKUP_TYPE_MESSAGE }) },
-  { error: 'Trường danh mục hệ thống chỉ nhận lookupType' },
-);
+export const CATALOG_TYPE_MOVED = 'Kiểu Danh mục riêng đã gộp vào Danh mục — hãy chọn kiểu Danh mục';
 
-export type FieldOptions = { multiline?: boolean; maxLength?: number; integer?: boolean; min?: number; max?: number; catalogId?: number; lookupType?: string };
-
-function optionIssueMessage(type: string, issue: z.core.$ZodIssue): string {
-  if (type === 'catalog' && issue.path[0] === 'catalogId') return 'Trường danh mục phải chọn danh mục của chức năng';
-  if (type === 'lookup' && issue.path.length === 0) return `options không được có ${(issue as { keys?: string[] }).keys?.join(', ') ?? 'khóa lạ'}; chỉ nhận lookupType`;
-  return issue.message;
+export interface FieldOptions {
+  multiline?: boolean;
+  maxLength?: number;
+  integer?: boolean;
+  min?: number;
+  max?: number;
+  /** Chỉ còn ở trường `catalog` cũ (không tạo mới được). */
+  catalogId?: number;
+  lookupType?: string;
+  displayFieldKey?: string;
+  filter?: { sourceFieldKey: string; targetFieldKey: string };
+  sourceFieldKey?: string;
+  targetFieldKey?: string;
 }
 
-/** Kiểm tra + chuẩn hóa `options` theo kiểu; trả lỗi dạng { 'options.x': message } nếu sai. */
+/**
+ * Kiểm tra cấu trúc `options` theo kiểu; trả lỗi dạng { 'options.x': message } nếu sai. Phần kiểm tra theo DB (danh mục đích,
+ * trường hiển thị, lọc phụ thuộc, thông tin theo liên kết) nằm ở `fields-service`. Kiểu `catalog` không còn nhận (400).
+ */
 export function parseFieldOptions(type: string, raw: Record<string, unknown>): { options: FieldOptions } | { errors: Record<string, string> } {
-  const schema = type === 'text' ? textOptions : type === 'number' ? numberOptions : type === 'catalog' ? catalogOptions : type === 'lookup' ? lookupOptions : z.object({});
-  const result = schema.safeParse(raw);
-  if (!result.success) {
-    const errors: Record<string, string> = {};
-    for (const issue of result.error.issues) {
-      const key = `options${issue.path.length ? `.${issue.path.join('.')}` : ''}`;
-      if (!(key in errors)) errors[key] = optionIssueMessage(type, issue);
-    }
-    return { errors };
-  }
-  const options = result.data as FieldOptions;
-  const errors: Record<string, string> = {};
-  if (type === 'text') {
-    const limit = options.multiline ? TEXT_MAX_MULTILINE : TEXT_MAX_SINGLE_LINE;
-    if (options.maxLength !== undefined && options.maxLength > limit) errors['options.maxLength'] = `maxLength tối đa ${limit}`;
-  }
-  if (type === 'number' && options.min !== undefined && options.max !== undefined && options.min > options.max) {
-    errors['options.min'] = 'min không được lớn hơn max';
-  }
-  return Object.keys(errors).length > 0 ? { errors } : { options };
+  if (type === 'catalog') return { errors: { type: CATALOG_TYPE_MOVED } };
+  if (type !== 'lookup' && type !== 'lookup_attr') return parseBasicOptions(type, raw);
+  const result = (type === 'lookup' ? lookupFieldOptionsSchema : lookupAttrOptionsSchema).safeParse(raw);
+  if (!result.success) return { errors: collectOptionErrors(result.error) };
+  return { options: result.data as FieldOptions };
 }
-
-// ---- danh mục riêng ----
-
-export const catalogNameSchema = z.object({ name: name('Tên danh mục', 100) });

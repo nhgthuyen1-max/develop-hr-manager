@@ -85,7 +85,7 @@ async function main(): Promise<void> {
     const employee = sqlite.prepare("SELECT id FROM employees WHERE staff_code = 'LG01500'").get() as { id: number };
     const degree = sqlite.prepare("SELECT id FROM functions WHERE code = 'trinh_do_chuyen_mon'").get() as { id: number };
     const loai = sqlite.prepare(
-      `SELECT i.id FROM function_catalog_items i JOIN function_catalogs c ON c.id = i.catalog_id WHERE c.function_id = ? AND i.code = 'DAIHOC'`,
+      `SELECT i.id FROM lookup_items i JOIN lookup_catalogs c ON c.code = i.type WHERE c.origin_function_id = ? AND i.code = 'DAIHOC'`,
     ).get(degree.id) as { id: number };
     const filterField = sqlite.prepare("SELECT id FROM function_fields WHERE function_id = ? AND key = 'loai_bang'").get(degree.id) as { id: number };
 

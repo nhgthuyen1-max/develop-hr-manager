@@ -128,6 +128,7 @@ function checkValue(field: FieldDef, raw: unknown, ctx: ValidatorContext, existi
     case 'catalog': return checkCatalog(field, raw, ctx, unchanged);
     case 'file': return checkFile(field, raw, ctx, unchanged);
     case 'lookup': return checkLookup(field, raw, ctx, unchanged);
+    case 'lookup_attr': return { error: `${field.label}: trường chỉ đọc` };
   }
 }
 

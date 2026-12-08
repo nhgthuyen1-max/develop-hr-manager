@@ -98,6 +98,48 @@ export interface LookupItemsTable extends AuditColumns {
   is_active: Flag;
   /** Cấp bậc 1–20 (1 thấp nhất), chỉ dùng cho loại POSITION; NULL = không có cấp. */
   rank_level: number | null;
+  /** JSON text { key: value } giá trị trường của danh mục (009). */
+  data: ColumnType<string, string | undefined, string>;
+  search_text: ColumnType<string, string | undefined, string>;
+  version: ColumnType<number, number | undefined, number>;
+}
+
+export type CatalogOrigin = 'SYSTEM' | 'FUNCTION' | 'CUSTOM';
+export type CatalogFieldType = 'text' | 'number' | 'date' | 'checkbox' | 'lookup' | 'lookup_attr';
+
+export interface LookupCatalogsTable extends AuditColumns {
+  id: Generated<number>;
+  /** Mã bất biến, trùng `lookup_items.type`. */
+  code: string;
+  name: string;
+  description: string | null;
+  sort_order: Flag;
+  is_active: Flag;
+  is_system: Flag;
+  /** Cột `employees.*_id` gắn với danh mục hệ thống; NULL với danh mục khác. */
+  employee_column: string | null;
+  origin: ColumnType<CatalogOrigin, CatalogOrigin | undefined, CatalogOrigin>;
+  origin_function_id: number | null;
+  version: ColumnType<number, number | undefined, number>;
+}
+
+export interface LookupCatalogFieldsTable extends AuditColumns {
+  id: Generated<number>;
+  catalog_id: number;
+  key: string;
+  label: string;
+  type: CatalogFieldType;
+  sort_order: Flag;
+  show_in_list: Flag;
+  /** JSON text: multiline, maxLength, integer, min, max, lookupType, displayFieldKey, filter, sourceFieldKey, targetFieldKey. */
+  options: ColumnType<string, string | undefined, string>;
+}
+
+export interface CatalogItemMapTable {
+  old_item_id: number;
+  new_item_id: number;
+  old_catalog_id: number;
+  new_catalog_id: number;
 }
 
 export interface FilesTable {
@@ -172,7 +214,7 @@ export interface StaffCodeHistoryTable {
   changed_at: Timestamp;
 }
 
-export type FieldType = 'text' | 'number' | 'date' | 'catalog' | 'checkbox' | 'file' | 'lookup';
+export type FieldType = 'text' | 'number' | 'date' | 'catalog' | 'checkbox' | 'file' | 'lookup' | 'lookup_attr';
 
 export interface FunctionsTable extends AuditColumns {
   id: Generated<number>;
@@ -232,7 +274,7 @@ export interface RecordFilterValuesTable {
   v_date: string | null;
 }
 
-export type ImportTarget = 'EMPLOYEE' | 'FUNCTION_RECORD';
+export type ImportTarget = 'EMPLOYEE' | 'FUNCTION_RECORD' | 'CATALOG';
 export type ImportMode = 'CREATE' | 'UPDATE' | 'UPSERT';
 export type ImportStatus =
   | 'VALIDATED'
@@ -249,6 +291,7 @@ export interface ImportJobsTable {
   user_id: number;
   target: ImportTarget;
   function_id: number | null;
+  catalog_id: number | null;
   mode: ColumnType<ImportMode, ImportMode | undefined, ImportMode>;
   duplicate_policy: ColumnType<'SKIP' | 'ALLOW', 'SKIP' | 'ALLOW' | undefined, 'SKIP' | 'ALLOW'>;
   original_name: string;
@@ -384,6 +427,9 @@ export interface Database {
   units: UnitsTable;
   departments: DepartmentsTable;
   lookup_items: LookupItemsTable;
+  lookup_catalogs: LookupCatalogsTable;
+  lookup_catalog_fields: LookupCatalogFieldsTable;
+  catalog_item_map: CatalogItemMapTable;
   files: FilesTable;
   employees: EmployeesTable;
   staff_code_history: StaffCodeHistoryTable;

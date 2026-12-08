@@ -47,8 +47,9 @@ const restoreParamsSchema = z.object({
 });
 
 async function listDeleted(def: SoftDeleteEntity): Promise<TrashItem[]> {
+  const extra = def.trashSelect ? sql`, ${sql.raw(def.trashSelect)}` : sql``;
   const { rows } = await sql<Record<string, any>>`
-    SELECT t.*, u.full_name AS deleted_by_name FROM ${sql.table(def.table)} t
+    SELECT t.*, u.full_name AS deleted_by_name ${extra} FROM ${sql.table(def.table)} t
     LEFT JOIN users u ON u.id = t.deleted_by
     WHERE t.deleted_at IS NOT NULL`.execute(getDb());
   return rows.map((row) => ({

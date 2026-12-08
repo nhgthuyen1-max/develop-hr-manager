@@ -188,7 +188,7 @@ describe('US-03 danh mục dùng chung', () => {
     expect((await ctx.anonymous().get('/api/lookups/RELIGION')).status).toBe(401);
   });
 
-  it('xóa 2 bước: impact đếm số hồ sơ dùng, xóa mềm vẫn trả tên với cờ deleted; sai type → 404', async () => {
+  it('xóa 2 bước: mục đang dùng bị chặn ở bước 1 (409), mục không dùng xóa mềm vẫn trả tên với cờ deleted; sai type → 404', async () => {
     const unit = await createUnit('DVLK');
     const dept = await createDepartment(unit.id, 'KLK');
     const type = (await admin.agent.post('/api/lookups/EMPLOYEE_TYPE').send({ code: 'VIENCHUC', name: 'Viên chức' })).body;
@@ -200,13 +200,23 @@ describe('US-03 danh mục dùng chung', () => {
     await insertEmployee('LK1');
     await insertEmployee('LK2');
 
+    // P1 (DM-B07): mục đang được hồ sơ dùng bị chặn ngay ở bước 1, gợi ý Ẩn.
+    const blocked = await admin.agent.post('/api/delete-requests').send({ entity: 'lookup', id: type.id });
+    expect(blocked.status, blocked.text).toBe(409);
+    expect(blocked.body.error.code).toBe('CATALOG_ITEM_IN_USE');
+    expect(blocked.body.error.message).toBe('Đang được dùng: 2 hồ sơ nhân sự. Hãy ẩn thay vì xóa');
+    expect(blocked.body.error.details.usages).toEqual([{ kind: 'employees', label: 'hồ sơ nhân sự', count: 2 }]);
+    expect((await admin.agent.patch(`/api/lookups/EMPLOYEE_TYPE/${type.id}`).send({ isActive: false })).status).toBe(200);
+    await getDb().deleteFrom('employees').where('staff_code', 'in', ['LK1', 'LK2']).execute();
+
     const wrongType = await admin.agent.post('/api/delete-requests').send({ entity: 'lookup', id: type.id });
+    expect(wrongType.status, wrongType.text).toBe(200);
     expect((await admin.agent.delete(`/api/lookups/POSITION/${type.id}`)
       .send({ confirmToken: wrongType.body.token, confirmText: wrongType.body.confirmText })).status).toBe(404);
 
     const { step1, res } = await confirmedDelete(admin.agent, 'lookup', type.id, `/api/lookups/EMPLOYEE_TYPE/${type.id}`);
     expect(step1.confirmText).toBe('VIENCHUC');
-    expect(step1.impact).toContain('Đang được 2 hồ sơ sử dụng');
+    expect(step1.impact).toContain('chưa được hồ sơ, bản ghi hay danh mục nào dùng');
     expect(res.status).toBe(200);
     expect((await user.agent.get('/api/lookups/EMPLOYEE_TYPE')).body.data.some((i: { id: number }) => i.id === type.id)).toBe(false);
     const withDeleted = (await user.agent.get('/api/lookups/EMPLOYEE_TYPE?includeDeleted=true')).body.data;

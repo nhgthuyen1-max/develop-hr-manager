@@ -17,6 +17,7 @@ export interface NewImportJob {
   userId: number;
   target: ImportTarget;
   functionId?: number | null;
+  catalogId?: number | null;
   mode?: ImportMode;
   duplicatePolicy?: 'SKIP' | 'ALLOW';
   originalName: string;
@@ -54,6 +55,7 @@ export async function createImportJob(config: Pick<AppConfig, 'importsDir'>, inp
         user_id: input.userId,
         target: input.target,
         function_id: input.functionId ?? null,
+        catalog_id: input.catalogId ?? null,
         mode: input.mode ?? 'CREATE',
         duplicate_policy: input.duplicatePolicy ?? 'SKIP',
         original_name: input.originalName,

@@ -1,6 +1,7 @@
 import { badRequest } from '../../lib/errors';
 import type { Tx } from '../../lib/soft-delete';
 import { CERT_FUNCTION_NAME, findCertSource } from '../planning/cert-source';
+import { itemSourceOf, loadLiveItems } from '../planning/item-source';
 import { findMajorSource } from '../planning/major-source';
 import type { GroupDto } from './groups-store';
 import type { ProOptionInput } from './schemas';
@@ -12,11 +13,14 @@ const fieldError = (key: string, message: string) => badRequest(message, { [key]
 /** Mục phải thuộc danh mục của trường nguồn và đã được xếp bậc; trả về lỗi theo trường nếu sai. */
 export async function assertRankedItems(tx: Tx, criterion: 'PRO' | 'POLITICAL', label: string, key: string, itemIds: number[]): Promise<void> {
   if (itemIds.length === 0) return;
-  const source = await tx.selectFrom('criteria_sources').select('criterion').where('criterion', '=', criterion).executeTakeFirst();
+  const source = await tx.selectFrom('criteria_sources as s')
+    .leftJoin('function_fields as f', 'f.id', 's.field_id')
+    .select(['f.type as fieldType', 'f.options as fieldOptions']).where('s.criterion', '=', criterion).executeTakeFirst();
   if (!source) throw fieldError(key, `Chưa đặt nguồn tiêu chí "${label}"`);
-  const ranked = await tx.selectFrom('criteria_item_ranks as r')
-    .innerJoin('function_catalog_items as i', 'i.id', 'r.catalog_item_id')
-    .select('r.catalog_item_id').where('r.criterion', '=', criterion).where('i.deleted_at', 'is', null).where('r.catalog_item_id', 'in', itemIds).execute();
+  const itemSource = source.fieldType === null || source.fieldType === undefined ? null : itemSourceOf(source.fieldType, source.fieldOptions ?? null);
+  const live = itemSource === null ? [] : await loadLiveItems(tx, itemSource, itemIds);
+  const ranked = live.length === 0 ? [] : await tx.selectFrom('criteria_item_ranks').select('catalog_item_id')
+    .where('criterion', '=', criterion).where('catalog_item_id', 'in', live.map((i) => i.id)).execute();
   if (ranked.length !== new Set(itemIds).size) throw fieldError(key, 'Chỉ chọn mục đã được xếp bậc');
 }
 
@@ -40,8 +44,7 @@ export async function assertCertItems(tx: Tx, key: string, itemIds: number[], al
   if (itemIds.length === 0) return;
   const source = await findCertSource(tx);
   if (!source) throw fieldError(key, `Chưa có chức năng "${CERT_FUNCTION_NAME}"`);
-  const rows = await tx.selectFrom('function_catalog_items').select(['id', 'is_active'])
-    .where('catalog_id', '=', source.catalogId).where('deleted_at', 'is', null).where('id', 'in', itemIds).execute();
+  const rows = await loadLiveItems(tx, source.itemSource, itemIds);
   if (rows.length !== itemIds.length) throw fieldError(key, 'Chứng chỉ phải thuộc danh mục nguồn và chưa bị xóa');
   if (rows.some((r) => r.is_active !== 1 && !alreadyChosen.has(r.id))) throw fieldError(key, 'Chứng chỉ đang ẩn, không thể chọn thêm');
 }
@@ -53,9 +56,8 @@ async function assertMajors(tx: Tx, key: string, ids: number[], alreadyChosen: R
   if (new Set(ids).size !== ids.length) throw fieldError(key, 'Chuyên ngành bị trùng trong danh sách');
   const source = await findMajorSource(tx);
   if (source.status === 'NO_PRO_SOURCE') throw fieldError(key, 'Chưa đặt nguồn Trình độ chuyên môn');
-  if (source.status === 'NO_MAJOR_FIELD' || source.catalogId === null) throw fieldError(key, 'Chưa có danh mục "Chuyên ngành" trong chức năng nguồn');
-  const rows = await tx.selectFrom('function_catalog_items').select(['id', 'is_active'])
-    .where('catalog_id', '=', source.catalogId).where('deleted_at', 'is', null).where('id', 'in', ids).execute();
+  if (source.status === 'NO_MAJOR_FIELD' || source.itemSource === null) throw fieldError(key, 'Chưa có danh mục "Chuyên ngành" trong chức năng nguồn');
+  const rows = await loadLiveItems(tx, source.itemSource, ids);
   if (rows.length !== ids.length) throw fieldError(key, 'Chuyên ngành phải thuộc danh mục nguồn và chưa bị xóa');
   if (rows.some((r) => r.is_active !== 1 && !alreadyChosen.has(r.id))) throw fieldError(key, 'Chuyên ngành đang ẩn, không thể chọn thêm');
 }

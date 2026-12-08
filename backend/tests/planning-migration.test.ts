@@ -37,6 +37,10 @@ async function migrateTo004(): Promise<void> {
   expect((await migrator.migrateToLatest()).error).toBeUndefined();
 }
 
+/** Id mới (lookup_items) của mục danh mục riêng cũ sau khi 009 chuyển đổi. */
+const mappedItemId = (oldId: number): number =>
+  (getSqlite().prepare('SELECT new_item_id AS id FROM catalog_item_map WHERE old_item_id = ?').get(oldId) as { id: number }).id;
+
 const count = (table: string, where = '1=1'): number =>
   (getSqlite().prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE ${where}`).get() as { n: number }).n;
 
@@ -68,7 +72,7 @@ describe('QH-B01 migration 005_planning', () => {
     await insertLegacyData();
     const legacyFields = "function_id = (SELECT id FROM functions WHERE code = 'qua_trinh_cong_tac')";
     const before = { fields: count('function_fields', legacyFields), rfv: count('record_filter_values') };
-    expect(await migrateToLatest(getDb())).toEqual(['005_planning', '006_cert_groups_purge', '007_cert_from_function', '008_standard_groups']);
+    expect(await migrateToLatest(getDb())).toEqual(['005_planning', '006_cert_groups_purge', '007_cert_from_function', '008_standard_groups', '009_dynamic_catalogs']);
     expect(await migrateToLatest(getDb())).toEqual([]);
 
     expect({ fields: count('function_fields', legacyFields), rfv: count('record_filter_values') }).toEqual(before);
@@ -98,7 +102,7 @@ describe('QH-B01 migration 005_planning', () => {
     const sources = await getDb().selectFrom('criteria_sources').select('criterion').execute();
     // DB cũ này không có chức năng "Trình độ chuyên môn" → chỉ nguồn LLCT được đặt; chứng chỉ không có nguồn riêng.
     expect(sources.map((s) => s.criterion).sort()).toEqual(['POLITICAL']);
-    const political = await getDb().selectFrom('criteria_item_ranks as r').innerJoin('function_catalog_items as i', 'i.id', 'r.catalog_item_id')
+    const political = await getDb().selectFrom('criteria_item_ranks as r').innerJoin('lookup_items as i', 'i.id', 'r.catalog_item_id')
       .select(['i.code', 'r.rank_value']).where('r.criterion', '=', 'POLITICAL').orderBy('r.rank_value').execute();
     expect(political.map((p) => `${p.code}:${p.rank_value}`).sort()).toEqual(['CAO_CAP:3', 'CU_NHAN:3', 'SO_CAP:1', 'TRUNG_CAP:2']);
   });
@@ -109,7 +113,7 @@ describe('QH-B01 migration 005_planning', () => {
     expect(first.functionsAdded).toBe(9);
     const sources = (await getDb().selectFrom('criteria_sources').select('criterion').execute()).map((s) => s.criterion).sort();
     expect(sources).toEqual(['POLITICAL', 'PRO']);
-    const pro = await getDb().selectFrom('criteria_item_ranks as r').innerJoin('function_catalog_items as i', 'i.id', 'r.catalog_item_id')
+    const pro = await getDb().selectFrom('criteria_item_ranks as r').innerJoin('lookup_items as i', 'i.id', 'r.catalog_item_id')
       .select(['i.code', 'r.rank_value']).where('r.criterion', '=', 'PRO').execute();
     expect(Object.fromEntries(pro.map((p) => [p.code, p.rank_value]))).toEqual({ TRUNGCAP: 1, CAODANG: 2, DAIHOC: 3, CKI: 4, THS: 4, CKII: 5, TS: 5 });
     const counts = () => ({ lookups: count('lookup_items'), functions: count('functions'), ranks: count('criteria_item_ranks'), khong: count('lookup_items', "type='POSITION' AND code='KHONG'") });
@@ -291,13 +295,14 @@ describe('CS-B01 migration 006_cert_groups_purge', () => {
     expect(() => insert.run('PURGE', 9)).toThrow(/CHECK/);
     const before = sqlite.prepare('SELECT * FROM audit_logs ORDER BY id').all();
     await migrateToLatest(getDb());
-    expect(sqlite.prepare('SELECT * FROM audit_logs ORDER BY id').all()).toEqual(before);
+    // 009 ghi thêm 1 dòng nhật ký tóm tắt chuyển đổi (entity dataConversion); các dòng cũ giữ nguyên.
+    expect(sqlite.prepare("SELECT * FROM audit_logs WHERE entity <> 'dataConversion' ORDER BY id").all()).toEqual(before);
     const indexes = (sqlite.prepare("SELECT name FROM sqlite_master WHERE type='index' AND tbl_name='audit_logs'").all() as { name: string }[]).map((i) => i.name);
     expect(indexes).toEqual(expect.arrayContaining(['ix_audit_entity', 'ix_audit_employee', 'ix_audit_created_at', 'ix_audit_import_job']));
     insert.run('PURGE', 9);
     expect(() => insert.run('KHAC', 9)).toThrow(/CHECK/);
     const next = sqlite.prepare('SELECT MAX(id) AS id FROM audit_logs').get() as { id: number };
-    expect(next.id).toBe(4);
+    expect(next.id).toBe(5);
     expect(sqlite.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
   });
 
@@ -367,13 +372,14 @@ describe('Đợt 2b migration 007_cert_from_function', () => {
 
   it('nguồn cũ trỏ chức năng seed: đổi tên thành "Chứng chỉ quản lý", xóa nguồn và bậc, giữ tiêu chuẩn; chạy lại không đổi', async () => {
     const legacy = await legacyCertSource();
-    const standards = getSqlite().prepare('SELECT * FROM position_standard_certs ORDER BY position_id, cert_group, catalog_item_id').all();
-    expect(await migrateToLatest(getDb())).toEqual(['007_cert_from_function', '008_standard_groups']);
+    const standards = getSqlite().prepare('SELECT * FROM position_standard_certs ORDER BY position_id, cert_group, catalog_item_id').all() as { position_id: number; cert_group: string; catalog_item_id: number }[];
+    expect(await migrateToLatest(getDb())).toEqual(['007_cert_from_function', '008_standard_groups', '009_dynamic_catalogs']);
     expect(functionName('chung_chi_boi_duong')).toBe('Chứng chỉ quản lý');
     expect(sourceCount()).toBe(0);
     expect(count('criteria_item_ranks', "criterion = 'MGMT_CERT'")).toBe(0);
     expect(getSqlite().prepare(`SELECT g.position_id, c.cert_group, c.catalog_item_id FROM position_standard_certs c
-      JOIN position_standard_groups g ON g.id = c.group_id ORDER BY g.position_id, c.cert_group, c.catalog_item_id`).all()).toEqual(standards);
+      JOIN position_standard_groups g ON g.id = c.group_id ORDER BY g.position_id, c.cert_group, c.catalog_item_id`).all())
+      .toEqual(standards.map((s) => ({ ...s, catalog_item_id: mappedItemId(s.catalog_item_id) })).sort((a, b) => a.position_id - b.position_id || a.cert_group.localeCompare(b.cert_group) || a.catalog_item_id - b.catalog_item_id));
     expect(count('function_catalog_items', `id IN (${legacy.certItems.join(',')})`)).toBe(4);
     expect(getSqlite().prepare('PRAGMA foreign_key_check').all()).toEqual([]);
     expect(await migrateToLatest(getDb())).toEqual([]);
@@ -429,10 +435,11 @@ describe('Đợt 3 migration 008_standard_groups', () => {
 
   it('mỗi tiêu chuẩn cũ → 1 nhóm mặc định, giữ version/LLCT/kinh nghiệm/ghi chú, min_pro_item_id → PA1, chứng chỉ theo nhóm; chạy lại không đổi', async () => {
     const legacy = await legacyStandards();
-    const { positions: [p1, p2, p3, p4], certItems: [x, y, z, w], p5 } = legacy;
+    const { positions: [p1, p2, p3, p4], certItems: [x0, y0, z0, w0], p5 } = legacy;
     const oldUpdatedAt = rows<{ position_id: number; updated_at: string }>('SELECT position_id, updated_at FROM position_standards ORDER BY position_id');
-    expect(await migrateToLatest(getDb())).toEqual(['008_standard_groups']);
+    expect(await migrateToLatest(getDb())).toEqual(['008_standard_groups', '009_dynamic_catalogs']);
     expect(await migrateToLatest(getDb())).toEqual([]);
+    const [x, y, z, w] = [x0, y0, z0, w0].map(mappedItemId);
 
     const groups = rows<{ id: number; position_id: number; is_default: number; name: string; version: number; min_lower_years: number; note: string | null; require_lower_experience: number; min_political_item_id: number | null; updated_at: string }>(
       'SELECT * FROM position_standard_groups ORDER BY position_id');

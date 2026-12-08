@@ -600,3 +600,41 @@ Ghi chú không tính lỗi: (1) giao diện chưa kiểm trên trình duyệt t
 Không bug nào chạm giới hạn 3 lần kiểm, nên KHÔNG có `docs/BLOCKED-*.md`.
 
 **PASS** (không còn Critical/High/Medium; 3-L1, 3-L2 mức Low, không chặn). Điều phối viên có thể đóng gói bản Windows theo CLAUDE.md.
+
+---
+
+## Danh mục tùy biến — Backend (DM-B00..B09)
+
+Ngày: 2026-12-05 | Nhánh `claude/project-thread-m248gn` (commit 1cb83e6..c064777) | Người kiểm: tester | Số lần kiểm lại mỗi bug: 0/3 (phát hiện lần đầu, chưa có vòng sửa).
+
+### Kết quả chạy thật
+| Lệnh | Kết quả |
+|------|---------|
+| `npm ci` | OK |
+| `npx tsc --noEmit -p backend` | sạch |
+| `npm test -w backend` | 60 file / 907 test xanh (887 của coder + 20 test QA mới trong `backend/tests/qa-catalogs-backend.test.ts`) |
+| `npm test -w frontend` | 37 file / 455 test xanh (hồi quy giao diện cũ) |
+| `npm run perf:catalogs -w backend` | tất cả ĐẠT: list 5.000 biểu ghi p95 44 ms (≤300), filter p95 5 ms, đếm nơi dùng 0,01 s, nhập 10.000 dòng kiểm tra 0,17 s / ghi 0,32 s, chuyển đổi seed:large 1,77 s, `foreign_key_check` rỗng |
+
+### Đã kiểm tra và đạt
+- **Phân quyền/CSRF:** mọi route ghi mới (`/lookup-catalogs`, `/:id/fields`, `/fields/order`, `/lookup-fields/:id`, `/lookups/:type` POST/PATCH, tải mẫu, validate nhập) -> USER 403, chưa đăng nhập 401, thiếu header CSRF 403; USER không gọi được `delete-requests`, `trash purge-request/restore` cho entity `lookupCatalog|lookupField|lookup`; `usages` chỉ ADMIN.
+- **SQL injection:** `q`, `filterField`, `:type`, key trường độc hại (`a'b`, `a.b`, `$x`...) không gây 500; `jsonExtract` kiểm khóa `^[A-Za-z0-9_]+$`; mọi truy vấn dùng tham số; bảng không bị ảnh hưởng.
+- **Đầu vào biên (27 dạng `data`, code/name/sortOrder, id params lạ):** không có 500.
+- **Chặn xóa/xóa vĩnh viễn:** xóa danh mục đang có trường trỏ tới -> 409; xóa trường là đích của `lookup_attr`/`displayFieldKey`/`filter` (danh mục và chức năng) -> 409 `FIELD_IN_USE` kèm nơi dùng; token xóa dùng chéo thực thể bị từ chối; khôi phục danh mục khi tên đã bị dùng lại -> 409; danh mục đã xóa -> `/lookups/:code` 404 (đọc và ghi).
+- **Nhập Excel:** USER 403; vào danh mục hệ thống `POSITION` được (rank_level để trống); danh mục bị xóa giữa kiểm tra và xác nhận -> bị chặn 409, không ghi mục; xuất Excel chống công thức (`lib/excel.ts`); mẫu tải về không chứa ô công thức từ tên danh mục.
+- **Migration 009/chuyển đổi:** schema bản cài mới và bản nâng cấp khớp; 5 bảng quy hoạch dựng lại đúng cột/chỉ mục/CHECK/UNIQUE như 008; `position_standard_group_departments` giữ nguyên; rollback tiêm lỗi, chạy lại, NOT_NEEDED, so sánh rà soát trước/sau đã có test của coder và xanh.
+
+### Danh sách phát hiện
+Không có Critical, không có High.
+
+| Mức | Vị trí | Vấn đề | Cách tái hiện | Gợi ý sửa |
+|-----|--------|--------|---------------|-----------|
+| Medium (M1) | `backend/src/db/migrations/009_dynamic_catalogs.ts:~148-195` (dựng lại 5 bảng), `docs/PLAN-DANH-MUC.md` mục 2 + DM-US6 "FK trỏ `lookup_items(id)`" | Mất toàn vẹn tham chiếu: `criteria_item_ranks.catalog_item_id`, `position_standard_groups.min_political_item_id`, `position_standard_pro_options.min_item_id`, `position_standard_pro_majors.catalog_item_id`, `position_standard_certs.catalog_item_id` KHÔNG còn FK nào (trước 009 có FK tới `function_catalog_items`); lệch kế hoạch đã được coder ghi nhận (B02a, B06a) nhưng tiêu chí "Xong khi" chưa đạt. Hiện chỉ được bù bằng kiểm tra tầng ứng dụng + chặn xóa vĩnh viễn theo nơi dùng. | `PRAGMA foreign_key_list(position_standard_certs)` trên DB mới/đã nâng cấp: chỉ còn FK `group_id`. `INSERT INTO position_standard_certs VALUES (1,'ANY',999999)` thành công. | Thêm migration 010 dựng lại 5 bảng với `REFERENCES lookup_items(id)` (nay không còn đường ghi id `function_catalog_items` vì kiểu `catalog` đã bị 400), hoặc ghi rõ chấp nhận rủi ro vào PLAN và thêm test `foreign_key_check`-tương đương cho các cột này. |
+| Medium (M2) | `backend/src/modules/catalogs/items-service.ts` (PATCH `data`), ghi chú DM-B05(b) | `PATCH /api/lookups/:type/:id {data:{…}}` là thay thế TOÀN BỘ `data`: client chỉ gửi trường đổi sẽ xóa im lặng mọi trường khác (không cảnh báo, không lỗi). Dễ gây mất dữ liệu nếu frontend/Excel/API ngoài gửi một phần. | Tạo danh mục 2 trường text, biểu ghi `{ten1:'a',ten2:'b'}`; `PATCH {data:{ten1:'z'}}` -> trả `data={"ten1":"z"}` (ten2 mất). Test: `qa-catalogs-backend.test.ts` "PATCH data một phần". | Gộp (merge) theo khóa gửi lên, hoặc bắt buộc `version` khi gửi `data` và ghi rõ trong UI-SPEC/ADMIN-GUIDE; frontend DM-F05 phải luôn gửi đủ `data`. |
+| Low (L1) | `catalogs/service.ts`, `items-service.ts` | `version` tùy chọn ở PATCH danh mục/biểu ghi -> bỏ qua kiểm khóa lạc quan, hai ADMIN sửa đồng thời sẽ ghi đè nhau. Có chủ đích (tương thích UI cũ). | PATCH không gửi `version` -> 200 dù đã có người sửa. | Sau khi frontend mới (DM-F) gửi `version`, bắt buộc trường này. |
+| Low (L2) | `backend/src/modules/import/service.ts` (revalidate/commit) | Danh mục bị xóa sau bước kiểm tra, commit trả 409 `IMPORT_DEFINITION_CHANGED` "Định nghĩa chức năng đã thay đổi" — nội dung nhắc "chức năng" gây hiểu nhầm với nhập danh mục. An toàn dữ liệu vẫn đạt (không ghi). | Validate nhập danh mục, xóa danh mục (2 bước), commit. | Thông báo riêng cho target `catalog` ("Danh mục đã bị xóa hoặc thay đổi"). |
+| Low (L3) | `catalogs/routes.ts:25-34` (`includeDeleted=true`), `lookups/routes.ts` (`includeDeleted`) | USER (không phải ADMIN) liệt kê được danh mục/biểu ghi đã xóa (Thùng rác) qua `includeDeleted=true`. Chỉ lộ tên/mã, không ghi được. | USER `GET /api/lookup-catalogs?includeDeleted=true` -> 200, có danh mục đã xóa. | Chỉ chấp nhận `includeDeleted` cho ADMIN (USER -> bỏ qua hoặc 403). |
+| Low (L4) | `catalogs/usages.ts`, DM-B07 | Khôi phục bản ghi/biểu ghi đã xóa mềm sau khi mục nó liên kết đã bị xóa -> trỏ tới mục "(đã xóa)" (dangling mềm). Đúng thiết kế P1 (hiển thị "(đã xóa)") nhưng không cảnh báo khi khôi phục. | Biểu ghi X liên kết A2; xóa X, xóa A2 (cho phép vì X đã xóa), khôi phục X -> 200. | Tùy chọn: cảnh báo trong kết quả khôi phục (`warnings`). |
+| Info | Hồi quy | Giao diện cũ (frontend) chưa đổi (P4): 455 test frontend xanh nhưng màn hình Nguồn tiêu chí/FieldModal chưa dùng được trường mới; route danh mục riêng cũ trả 410/`[]` — đúng kế hoạch, cần DM-F. | — | Làm giai đoạn 3. |
+
+### Kết luận: **PASS** (không còn Critical/High). Khuyến nghị coder xử lý M1 và M2 trước/trong giai đoạn frontend; L1-L4 tùy chọn.

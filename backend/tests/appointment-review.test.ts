@@ -406,9 +406,9 @@ beforeAll(async () => {
   const qtctFn = (await post('/api/functions', { name: 'Công tác nguồn' })).id;
   const item: Record<string, number> = {};
   const catalogField = async (fnId: number, label: string, items: string[]) => {
-    const cat = (await post(`/api/functions/${fnId}/catalogs`, { name: label })).id;
-    for (const code of items) item[code] = (await post(`/api/catalogs/${cat}/items`, { code, name: code })).id;
-    const field = await post(`/api/functions/${fnId}/fields`, { label, type: 'catalog', options: { catalogId: cat } });
+    const cat = await post('/api/lookup-catalogs', { name: label });
+    for (const code of items) item[code] = (await post(`/api/lookups/${cat.code}`, { code, name: code })).id;
+    const field = await post(`/api/functions/${fnId}/fields`, { label, type: 'lookup', options: { lookupType: cat.code } });
     return { field, cat };
   };
   const pro = await catalogField(hrFn, 'Chuyên môn', ['CD', 'DH']);

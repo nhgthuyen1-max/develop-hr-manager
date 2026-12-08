@@ -28,12 +28,12 @@ describe('QA 2b: cert-source', () => {
   });
   it('tên không dấu/hoa thường khớp; mục xóa mềm không hiện; xóa mềm chức năng → rỗng, khôi phục → có lại', async () => {
     const fnId = (await post('/api/functions', { name: 'CHUNG CHI quan LY' })).id;
-    const cat = (await post(`/api/functions/${fnId}/catalogs`, { name: 'Loại' })).id;
-    const a = await post(`/api/catalogs/${cat}/items`, { code: 'A', name: 'A' });
-    const b = await post(`/api/catalogs/${cat}/items`, { code: 'B', name: 'B' });
-    await post(`/api/functions/${fnId}/fields`, { label: 'Loại', type: 'catalog', options: { catalogId: cat } });
+    const cat = await post('/api/lookup-catalogs', { name: 'Loại' });
+    const a = await post(`/api/lookups/${cat.code}`, { code: 'A', name: 'A' });
+    const b = await post(`/api/lookups/${cat.code}`, { code: 'B', name: 'B' });
+    await post(`/api/functions/${fnId}/fields`, { label: 'Loại', type: 'lookup', options: { lookupType: cat.code } });
     const db = getDb();
-    await db.updateTable('function_catalog_items').set({ deleted_at: new Date().toISOString() }).where('id', '=', b.id).execute();
+    await db.updateTable('lookup_items').set({ deleted_at: new Date().toISOString() }).where('id', '=', b.id).execute();
     const live = await get();
     expect(live.functionId).toBe(fnId);
     expect(live.items.map((i) => i.id)).toEqual([a.id]);

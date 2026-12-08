@@ -8,6 +8,7 @@ import { badRequest, conflict, notFound } from '../../lib/errors';
 import type { DbRow, Tx } from '../../lib/soft-delete';
 import { untyped } from '../../lib/untyped-db';
 import {
+  CATALOG_TYPE_MOVED,
   FieldOptions,
   FILTERABLE_TYPES,
   MAX_FIELDS_PER_FUNCTION,
@@ -15,6 +16,7 @@ import {
   parseFieldOptions,
 } from './schemas';
 import type { createFieldSchema, updateFieldSchema } from './schemas';
+import { checkLookupAttrOptions, checkLookupOptions } from '../catalogs/fields-service';
 import { rebuildFieldIndex } from '../records/indexer';
 import { countRecordsByValue } from './shared';
 import { isReservedKey, slugify, uniqueSlug } from './slug';
@@ -63,19 +65,29 @@ async function liveFields(tx: Tx, functionId: number): Promise<DbRow[]> {
   return rows;
 }
 
-/** Danh mục của trường phải thuộc chính chức năng này và chưa xóa (US-06). */
-async function assertCatalogBelongs(tx: Tx, functionId: number, catalogId: number): Promise<void> {
-  const { rows } = await sql<DbRow>`SELECT function_id, deleted_at FROM function_catalogs WHERE id = ${catalogId}`.execute(tx);
-  if (rows.length === 0 || rows[0].deleted_at || rows[0].function_id !== functionId) {
-    throw badRequest('Danh mục không thuộc chức năng này', { 'options.catalogId': 'Danh mục phải là danh mục của chính chức năng' });
-  }
-}
-
-async function validatedOptions(tx: Tx, functionId: number, type: string, raw: Record<string, unknown>): Promise<FieldOptions> {
+async function validatedOptions(tx: Tx, functionId: number, selfKey: string, type: string, raw: Record<string, unknown>, requireActiveTarget: boolean): Promise<FieldOptions> {
+  if (type === 'catalog') throw badRequest(CATALOG_TYPE_MOVED, { type: CATALOG_TYPE_MOVED });
   const parsed = parseFieldOptions(type, raw);
   if ('errors' in parsed) throw badRequest('Dữ liệu không hợp lệ', parsed.errors);
-  if (type === 'catalog') await assertCatalogBelongs(tx, functionId, parsed.options.catalogId as number);
-  return parsed.options;
+  if (type !== 'lookup' && type !== 'lookup_attr') return parsed.options;
+  const ctx = { tx, ownerCatalogId: null, selfKey, fields: await liveFields(tx, functionId), requireActiveTarget };
+  const checked = type === 'lookup' ? await checkLookupOptions(ctx, parsed.options as Record<string, unknown>) : await checkLookupAttrOptions(ctx, parsed.options as Record<string, unknown>);
+  return checked as FieldOptions;
+}
+
+/** Trường khác cùng chức năng đang lọc/đọc thông tin theo trường `key` (chặn đổi kiểu/đích). */
+export async function siblingsUsing(tx: Tx, functionId: number, key: string): Promise<string[]> {
+  return (await liveFields(tx, functionId))
+    .filter((f) => f.key !== key)
+    .filter((f) => {
+      const options = JSON.parse(f.options ?? '{}') as FieldOptions;
+      return (f.type === 'lookup' && options.filter?.sourceFieldKey === key) || (f.type === 'lookup_attr' && options.sourceFieldKey === key);
+    })
+    .map((f) => f.label as string);
+}
+
+function assertAttrFlags(type: string, required: boolean): void {
+  if (type === 'lookup_attr' && required) throw badRequest('Trường thông tin theo liên kết không bắt buộc được', { required: 'Trường chỉ đọc không đặt bắt buộc được' });
 }
 
 function assertFilterAllowed(type: string, filterable: boolean, others: DbRow[]): void {
@@ -112,9 +124,10 @@ export async function createField(actorId: number, functionId: number, input: z.
         if (existing.length >= MAX_FIELDS_PER_FUNCTION) {
           throw badRequest(`Tối đa ${MAX_FIELDS_PER_FUNCTION} trường mỗi chức năng`, { label: `Tối đa ${MAX_FIELDS_PER_FUNCTION} trường mỗi chức năng` });
         }
-        const options = await validatedOptions(tx, functionId, input.type, input.options ?? {});
-        assertFilterAllowed(input.type, input.filterable === true, existing);
         const key = pickKey(input.key, input.label, existing);
+        const options = await validatedOptions(tx, functionId, key, input.type, input.options ?? {}, true);
+        assertAttrFlags(input.type, input.required === true);
+        assertFilterAllowed(input.type, input.filterable === true, existing);
         const nextOrder = existing.reduce((max, f) => Math.max(max, f.sort_order), -1) + 1;
         const row = await untyped(tx)
           .insertInto('function_fields')
@@ -160,14 +173,20 @@ async function planUpdate(tx: Tx, row: DbRow, input: z.infer<typeof updateFieldS
   }
   let options = current;
   if (typeChanged || input.options !== undefined) {
-    options = await validatedOptions(tx, row.function_id, type, input.options ?? (typeChanged ? {} : (current as Record<string, unknown>)));
-    if (!typeChanged && hasData && options.catalogId !== current.catalogId) {
-      throw conflict('Trường đã có dữ liệu, không đổi danh mục được. Hãy tạo trường mới', { 'options.catalogId': 'Hãy tạo trường mới' }, FIELD_TYPE_LOCKED);
+    const raw = input.options ?? (typeChanged ? {} : (current as Record<string, unknown>));
+    const retargeted = !typeChanged && type === 'lookup' && input.options !== undefined && input.options.lookupType !== current.lookupType;
+    if (typeChanged || retargeted) {
+      const users = await siblingsUsing(tx, row.function_id, row.key);
+      if (users.length > 0) {
+        throw conflict(`Trường đang được ${users.length} trường khác tham chiếu, không đổi ${typeChanged ? 'kiểu' : 'danh mục đích'} được: ${users.join('; ')}`, { usages: users }, 'FIELD_IN_USE');
+      }
     }
-    if (!typeChanged && hasData && options.lookupType !== current.lookupType) {
+    options = await validatedOptions(tx, row.function_id, row.key, type, raw, typeChanged || retargeted);
+    if (retargeted && hasData) {
       throw conflict('Trường đã có dữ liệu, không đổi loại danh mục được. Hãy tạo trường mới', { 'options.lookupType': 'Hãy tạo trường mới' }, FIELD_TYPE_LOCKED);
     }
   }
+  assertAttrFlags(type, input.required ?? row.required === 1);
   const filterable = input.filterable ?? row.filterable === 1;
   if (filterable && (input.filterable !== undefined || typeChanged)) {
     const others = (await liveFields(tx, row.function_id)).filter((f) => f.id !== row.id);

@@ -41,22 +41,23 @@ describe('Đợt 2b: tìm nguồn chứng chỉ theo tên chức năng', () => {
 
   it('ưu tiên trường có tên chứa "chứng chỉ", nếu không có thì trường danh mục đầu tiên', async () => {
     const fn = await getDb().selectFrom('functions').select('id').where('name', '=', 'CHUNG CHI QUAN LY').executeTakeFirstOrThrow();
-    const catalog = async (name: string) => (await post(`/api/functions/${fn.id}/catalogs`, { name })).id;
-    const first = await post(`/api/functions/${fn.id}/fields`, { label: 'Nơi cấp', type: 'catalog', options: { catalogId: await catalog('Nơi cấp') } });
+    const catalog = async (name: string) => post('/api/lookup-catalogs', { name });
+    const first = await post(`/api/functions/${fn.id}/fields`, { label: 'Nơi cấp', type: 'lookup', options: { lookupType: (await catalog('Nơi cấp')).code } });
     expect(await find()).toMatchObject({ functionId: fn.id, fieldId: first.id });
     const certCatalog = await catalog('Loại');
-    const cert = await post(`/api/functions/${fn.id}/fields`, { label: 'Loại CHỨNG CHỈ', type: 'catalog', options: { catalogId: certCatalog } });
-    expect(await find()).toMatchObject({ functionId: fn.id, fieldId: cert.id, catalogId: certCatalog, fieldKey: cert.key });
+    const cert = await post(`/api/functions/${fn.id}/fields`, { label: 'Loại CHỨNG CHỈ', type: 'lookup', options: { lookupType: certCatalog.code } });
+    expect(await find()).toMatchObject({ functionId: fn.id, fieldId: cert.id, catalogId: certCatalog.id, fieldKey: cert.key });
   });
 
   it('mục thuộc danh mục của trường nguồn lưu được; mục của danh mục khác → 400', async () => {
     const source = (await find())!;
-    const item = await post(`/api/catalogs/${source.catalogId}/items`, { code: 'A', name: 'A' });
+    const sourceCatalog = await getDb().selectFrom('lookup_catalogs').select('code').where('id', '=', source.catalogId).executeTakeFirstOrThrow();
+    const item = await post(`/api/lookups/${sourceCatalog.code}`, { code: 'A', name: 'A' });
     const ok = await admin.agent.put(`/api/position-standards/${position}`).send({ ...base, certAnyItemIds: [item.id] });
     expect(ok.status, ok.text).toBe(200);
     const otherFn = (await post('/api/functions', { name: 'Khác' })).id;
-    const otherCatalog = (await post(`/api/functions/${otherFn}/catalogs`, { name: 'K' })).id;
-    const other = await post(`/api/catalogs/${otherCatalog}/items`, { code: 'B', name: 'B' });
+    const otherCatalog = await post('/api/lookup-catalogs', { name: 'Khác' });
+    const other = await post(`/api/lookups/${otherCatalog.code}`, { code: 'B', name: 'B' });
     const bad = await admin.agent.put(`/api/position-standards/${position}`).send({ ...base, certAnyItemIds: [other.id] });
     expect(bad.status).toBe(400);
   });

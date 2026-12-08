@@ -149,11 +149,11 @@ afterAll(async () => {
 async function setup() {
   seq += 1;
   const fn = (await admin.agent.post('/api/functions').send({ name: `Bằng cấp ${seq}` })).body;
-  const cat = (await admin.agent.post(`/api/functions/${fn.id}/catalogs`).send({ name: 'Loại' })).body;
-  const item = async (code: string, name: string) => (await admin.agent.post(`/api/catalogs/${cat.id}/items`).send({ code, name })).body;
+  const cat = (await admin.agent.post('/api/lookup-catalogs').send({ name: `Loại ${seq}` })).body;
+  const item = async (code: string, name: string) => (await admin.agent.post(`/api/lookups/${cat.code}`).send({ code, name })).body;
   const [ths, dh] = [await item('THS', 'Thạc sĩ'), await item('DH', 'Đại học')];
   const mk = async (body: Record<string, unknown>) => (await admin.agent.post(`/api/functions/${fn.id}/fields`).send(body)).body;
-  const loai = await mk({ label: 'Loại bằng', key: 'loai', type: 'catalog', options: { catalogId: cat.id }, required: true, filterable: true });
+  const loai = await mk({ label: 'Loại bằng', key: 'loai', type: 'lookup', options: { lookupType: cat.code }, required: true, filterable: true });
   const nganh = await mk({ label: 'Chuyên ngành', key: 'nganh', type: 'text', required: true, filterable: true });
   const ngay = await mk({ label: 'Ngày cấp', key: 'ngay', type: 'date' });
   const tep = await mk({ label: 'Tệp', key: 'tep', type: 'file' });
@@ -240,7 +240,7 @@ describe('B10 API bản ghi chức năng', () => {
   it('giá trị cũ của mục đã ẩn được giữ khi không đổi, nhưng không chọn mới được', async () => {
     const s = await setup();
     const created = (await user.agent.post(url()).send({ functionId: s.fn.id, data: { loai: s.ths.id, nganh: 'A' } })).body;
-    await admin.agent.patch(`/api/catalog-items/${s.ths.id}`).send({ isActive: false });
+    await admin.agent.patch(`/api/lookups/${s.cat.code}/${s.ths.id}`).send({ isActive: false });
     const keep = await user.agent.patch(url(employeeId, `/${created.id}`)).send({ data: { loai: s.ths.id, nganh: 'B' }, version: 1 });
     expect(keep.status, keep.text).toBe(200);
     const again = await user.agent.post(url()).send({ functionId: s.fn.id, data: { loai: s.ths.id, nganh: 'C' } });

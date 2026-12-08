@@ -8,6 +8,7 @@ import type { RecordData } from '../records/dynamic-validator';
 import { findGroupFor, getStandard, type GroupDto } from '../position-standards/service';
 import { findCertSource } from '../planning/cert-source';
 import { findMajorSource } from '../planning/major-source';
+import { itemNamesIn, itemSourceOf, type ItemSource } from '../planning/item-source';
 import type { ExperienceFieldMap } from '../planning/criteria';
 import {
   evaluateCandidate, type CandidateFacts, type CandidateVerdict, type CatalogSourceState, type CriterionResult,
@@ -82,6 +83,8 @@ interface ResolvedSources {
   catalogKeys: Partial<Record<CatalogCriterion, { functionId: number; key: string }>>;
   /** Khóa trường Chuyên ngành trong bản ghi của chức năng PRO; null khi nguồn chuyên ngành không dùng được. */
   majorKey: string | null;
+  /** Nguồn mục (danh mục riêng cũ hoặc danh mục thống nhất) của các trường nguồn — để đọc tên mục. */
+  itemSources: ItemSource[];
   experience: { functionId: number; map: ExperienceFieldMap; keys: { from: string; to: string; position: string; type: string | null } } | null;
 }
 
@@ -107,6 +110,10 @@ async function liveFunctionIds(tx: Tx, ids: number[]): Promise<Set<number>> {
   return new Set(rows.map((r) => r.id));
 }
 
+/** Trường danh mục dùng làm nguồn: `catalog` (cũ) hoặc `lookup` trỏ danh mục thống nhất. */
+const isLiveSourceField = (f: FieldRef | undefined, functionId: number): f is FieldRef =>
+  f !== undefined && f.deleted_at === null && f.function_id === functionId && itemSourceOf(f.type, f.options) !== null;
+
 const isLiveField = (f: FieldRef | undefined, functionId: number, type: string, lookupType?: string): f is FieldRef => {
   if (!f || f.deleted_at !== null || f.function_id !== functionId || f.type !== type) return false;
   return lookupType === undefined || (JSON.parse(f.options || '{}') as { lookupType?: string }).lookupType === lookupType;
@@ -125,7 +132,7 @@ async function resolveSources(tx: Tx): Promise<ResolvedSources> {
   const liveFunctions = await liveFunctionIds(tx, sources.map((s) => s.function_id));
 
   const rules: ResolvedSources['rules'] = { pro: unusable(), major: { usable: false }, political: unusable(), cert: unusable(), experience: { usable: false, excludedTypeItemIds: new Set() } };
-  const out: ResolvedSources = { rules, catalogKeys: {}, majorKey: null, experience: null };
+  const out: ResolvedSources = { rules, catalogKeys: {}, majorKey: null, itemSources: [], experience: null };
   const slot = { PRO: 'pro', POLITICAL: 'political' } as const;
 
   sources.forEach((s, i) => {
@@ -136,45 +143,51 @@ async function resolveSources(tx: Tx): Promise<ResolvedSources> {
       const from = fields.get(m.fromFieldId); const to = fields.get(m.toFieldId); const pos = fields.get(m.positionFieldId);
       const type = m.typeFieldId ? fields.get(m.typeFieldId) : undefined;
       const ok = isLiveField(from, s.function_id, 'date') && isLiveField(to, s.function_id, 'date')
-        && isLiveField(pos, s.function_id, 'lookup', 'POSITION') && (m.typeFieldId === null || isLiveField(type, s.function_id, 'catalog'));
+        && isLiveField(pos, s.function_id, 'lookup', 'POSITION') && (m.typeFieldId === null || isLiveSourceField(type, s.function_id));
       if (!ok) return;
       rules.experience = { usable: true, excludedTypeItemIds: new Set(m.excludedTypeItemIds) };
       out.experience = { functionId: s.function_id, map: m, keys: { from: from.key, to: to.key, position: pos.key, type: type?.key ?? null } };
       return;
     }
     const field = s.field_id === null ? undefined : fields.get(s.field_id);
-    if (!isLiveField(field, s.function_id, 'catalog')) return;
+    if (!isLiveSourceField(field, s.function_id)) return;
+    out.itemSources.push(itemSourceOf(field.type, field.options) as ItemSource);
     rules[slot[s.criterion]] = { usable: true, ranks: new Map(ranks.filter((r) => r.criterion === s.criterion).map((r) => [r.catalog_item_id, r.rank_value])) };
     out.catalogKeys[s.criterion] = { functionId: s.function_id, key: field.key };
   });
   const major = await findMajorSource(tx);
   if (major.status === 'OK' && out.catalogKeys.PRO?.functionId === major.functionId) {
     rules.major = { usable: true };
+    if (major.itemSource) out.itemSources.push(major.itemSource);
     out.majorKey = major.fieldKey;
   }
   const cert = await findCertSource(tx);
   if (cert) {
     rules.cert = { usable: true, ranks: new Map() };
+    out.itemSources.push(cert.itemSource);
     out.catalogKeys.MGMT_CERT = { functionId: cert.functionId, key: cert.fieldKey };
   }
   return out;
 }
 
-async function loadItemNames(tx: Tx, standard: GroupDto, rules: ResolvedSources['rules']): Promise<Map<number, string>> {
+/** Nguồn mục của các tiêu chí đang dùng được (để đọc tên mục trong tiêu chuẩn khi xuất báo cáo). */
+export async function loadCriteriaItemSources(tx: Tx): Promise<ItemSource[]> {
+  return (await resolveSources(tx)).itemSources;
+}
+
+async function loadItemNames(tx: Tx, standard: GroupDto, resolved: ResolvedSources): Promise<Map<number, string>> {
+  const { rules } = resolved;
   const proIds = standard.proOptions.flatMap((o) => [o.minItemId, ...o.majorItemIds]);
   const ids = new Set<number>([...proIds, ...(standard.minPoliticalItemId ? [standard.minPoliticalItemId] : []), ...standard.certAnyItemIds, ...standard.certAllItemIds]);
   for (const source of [rules.pro, rules.political, rules.cert]) for (const id of source.ranks.keys()) ids.add(id);
-  if (ids.size === 0) return new Map();
-  const rows = await tx.selectFrom('function_catalog_items').select(['id', 'name']).where('id', 'in', [...ids]).execute();
-  return new Map(rows.map((r) => [r.id, r.name]));
+  return itemNamesIn(tx, resolved.itemSources, [...ids]);
 }
 
 /** Chứng chỉ và chuyên ngành không có bậc nên tên của mục nhân sự đang có phải được nạp riêng. */
-async function addMissingNames(tx: Tx, names: Map<number, string>, itemIds: number[]): Promise<void> {
+async function addMissingNames(tx: Tx, names: Map<number, string>, itemIds: number[], itemSources: readonly ItemSource[]): Promise<void> {
   const missing = [...new Set(itemIds)].filter((id) => !names.has(id));
   if (missing.length === 0) return;
-  const rows = await tx.selectFrom('function_catalog_items').select(['id', 'name']).where('id', 'in', missing).execute();
-  for (const row of rows) names.set(row.id, row.name);
+  for (const [id, name] of await itemNamesIn(tx, itemSources, missing)) names.set(id, name);
 }
 
 async function loadCandidateRows(tx: Tx, opts: ReviewOptions, rankLevel: number, year: number): Promise<CandidateRow[]> {
@@ -285,7 +298,7 @@ export async function reviewPlanning(opts: ReviewOptions): Promise<ReviewResult>
     const standard = await findGroupFor(tx, opts.positionId, opts.departmentId);
     const positions = await loadPositions(tx);
     const sources = await resolveSources(tx);
-    const itemNames = await loadItemNames(tx, standard, sources.rules);
+    const itemNames = await loadItemNames(tx, standard, sources);
     const rules: ReviewRules = {
       rankLevel: position.rankLevel, today, standard: standard.configured ? toStandardRule(standard) : null, ...sources.rules,
       itemNames, positions,
@@ -305,7 +318,7 @@ export async function reviewPlanning(opts: ReviewOptions): Promise<ReviewResult>
       experienceRows: experienceRows(sources, records, employeeId),
     });
     const candidateFacts = candidates.map((c) => factsOf(c.row.employee_id, c.row.current_position_id));
-    await addMissingNames(tx, itemNames, candidateFacts.flatMap((f) => [...f.certItemIds, ...f.proRecords.flatMap((r) => (r.majorItemId === null ? [] : [r.majorItemId]))]));
+    await addMissingNames(tx, itemNames, candidateFacts.flatMap((f) => [...f.certItemIds, ...f.proRecords.flatMap((r) => (r.majorItemId === null ? [] : [r.majorItemId]))]), sources.itemSources);
     for (const [index, c] of candidates.entries()) {
       const facts = candidateFacts[index];
       const verdict = evaluateCandidate(facts, rules);

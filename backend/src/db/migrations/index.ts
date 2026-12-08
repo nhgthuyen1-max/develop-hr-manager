@@ -7,6 +7,7 @@ import { migration005Planning } from './005_planning';
 import { migration006CertGroupsPurge } from './006_cert_groups_purge';
 import { migration007CertFromFunction } from './007_cert_from_function';
 import { migration008StandardGroups } from './008_standard_groups';
+import { migration009DynamicCatalogs } from './009_dynamic_catalogs';
 
 /** Tên migration tăng dần theo thứ tự chữ cái; thêm migration mới vào cuối. */
 const migrations: Record<string, Migration> = {
@@ -18,6 +19,7 @@ const migrations: Record<string, Migration> = {
   '006_cert_groups_purge': migration006CertGroupsPurge,
   '007_cert_from_function': migration007CertFromFunction,
   '008_standard_groups': migration008StandardGroups,
+  '009_dynamic_catalogs': migration009DynamicCatalogs,
 };
 
 const provider: MigrationProvider = {

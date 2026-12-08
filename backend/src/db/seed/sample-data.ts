@@ -5,7 +5,7 @@ import { EMPLOYEE_FIELDS, EmployeeValues } from '../../modules/employees/schemas
 import { buildSearchText } from '../../modules/employees/service';
 import { listDefinitions } from '../../modules/functions/service';
 import type { FunctionDefinition } from '../../modules/functions/service';
-import type { CatalogItemInfo, FieldDef, RecordData } from '../../modules/records/dynamic-validator';
+import type { CatalogItemInfo, FieldDef, LookupItemInfo, RecordData } from '../../modules/records/dynamic-validator';
 import { buildFilterRows, buildRecordSearchText } from '../../modules/records/indexer';
 import { LOOKUP_EMPLOYEE_FIELDS } from '../../modules/lookups/columns';
 import { LOOKUP_TYPES } from '../../modules/lookups/types';
@@ -120,13 +120,24 @@ interface FunctionPlan {
   itemIdsByCatalog: Map<number, number[]>;
   /** Mã mục danh mục chung dùng được theo loại, cho trường kiểu `lookup`. */
   lookupIds: Map<string, number[]>;
+  /** Tên mục của danh mục riêng của chức năng (ngoài 15 loại hệ thống) để dựng `search_text`. */
+  functionLookups: Map<number, LookupItemInfo>;
+}
+
+async function loadFunctionLookups(): Promise<Map<number, LookupItemInfo>> {
+  const rows = await getDb().selectFrom('lookup_items').select(['id', 'type', 'name']).where('deleted_at', 'is', null).where('is_active', '=', 1)
+    .where('type', 'not in', LOOKUP_TYPES.map((t) => t.type)).execute();
+  return new Map(rows.map((r) => [r.id, { type: r.type, name: r.name, usable: true }]));
 }
 
 /** Chức năng dùng được cho dữ liệu mẫu: đang bật và không có trường tệp bắt buộc. */
 async function loadFunctionPlans(lookupIds: Map<string, number[]>): Promise<FunctionPlan[]> {
   const plans: FunctionPlan[] = [];
-  for (const definition of await listDefinitions({ includeInactive: false })) {
+  const functionLookups = await loadFunctionLookups();
+  for (const definition of await listDefinitions({ includeInactive: false, legacyCatalogs: true })) {
     if (definition.fields.some((f) => f.type === 'file' && f.required)) continue;
+    // Trường chỉ đọc/lọc phụ thuộc cần giá trị nhất quán giữa các ô; dữ liệu ngẫu nhiên sẽ vi phạm.
+    if (definition.fields.some((f) => f.type === 'lookup_attr')) continue;
     const items = new Map<number, CatalogItemInfo>();
     const itemIdsByCatalog = new Map<number, number[]>();
     for (const catalog of definition.catalogs) {
@@ -137,7 +148,7 @@ async function loadFunctionPlans(lookupIds: Map<string, number[]>): Promise<Func
     const fields: FieldDef[] = definition.fields.map((f) => ({
       id: f.id, key: f.key, label: f.label, type: f.type, required: f.required, filterable: f.filterable, options: f.options, deleted: false,
     }));
-    plans.push({ definition, fields, items, itemIdsByCatalog, lookupIds });
+    plans.push({ definition, fields, items, itemIdsByCatalog, lookupIds, functionLookups });
   }
   return plans;
 }
@@ -215,7 +226,7 @@ export async function seedSampleEmployees(options: SampleOptions): Promise<Sampl
       for (let r = 0; r < count; r += 1) {
         const plan = rng.pick(plans);
         const data = recordData(rng, plan);
-        const searchText = buildRecordSearchText(plan.fields, data, plan.items, new Map());
+        const searchText = buildRecordSearchText(plan.fields, data, plan.items, new Map(), plan.functionLookups);
         const recordId = Number(insertRecord.run(plan.definition.id, employeeId, JSON.stringify(data), searchText).lastInsertRowid);
         for (const filter of buildFilterRows(plan.fields, data)) {
           insertFilter.run(recordId, filter.field_id, employeeId, filter.v_text, filter.v_num, filter.v_date);

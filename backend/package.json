@@ -10,6 +10,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "perf:import": "tsx tests/perf/import.ts",
+    "perf:catalogs": "tsx tests/perf/catalogs.ts",
     "seed": "tsx src/cli.ts seed",
     "seed:demo": "tsx src/cli.ts seed demo",
     "seed:large": "tsx src/cli.ts seed large",

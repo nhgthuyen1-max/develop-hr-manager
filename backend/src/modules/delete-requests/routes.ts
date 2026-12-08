@@ -68,6 +68,7 @@ export function createDeleteRequestsRouter(): Router {
         .execute(async (tx) => {
           const row = await loadRow(tx, def, id, false);
           def.guardDelete?.(row);
+          await def.assertDeletable?.(tx, row);
           const confirmText = def.confirmText(row);
           const token = await issueConfirmToken(tx, { userId: currentUser(req).id, entity, entityId: id }, confirmText);
           return { token, confirmText, impact: await def.impact(tx, row) };

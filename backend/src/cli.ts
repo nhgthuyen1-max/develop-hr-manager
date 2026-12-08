@@ -1,13 +1,15 @@
 import { ConfigError, loadConfigFromProcess } from './config';
 import { closeDb, openDb } from './db/connection';
 import { migrateWithBackup } from './db/migrate-safely';
+import { formatUnifyReport } from './conversions/catalog-unify';
+import { dryRunCatalogUnify } from './conversions/catalog-unify-dry-run';
 import { dryRunQtctConversion, formatConversionReport } from './conversions/qtct-chuc-vu';
 import { backup } from './lib/backup';
 import { restoreOffline } from './lib/offline-restore';
 import { auditBackup } from './modules/system/backup-service';
 import { isSeedMode, runSeed, SeedMode } from './db/seed';
 
-const USAGE = 'Cách dùng: node dist/cli.js <backup|migrate|seed [demo|large]|restore <tệp.db>|convert-qtct --dry-run>\n';
+const USAGE = 'Cách dùng: node dist/cli.js <backup|migrate|seed [demo|large]|restore <tệp.db>|convert-qtct --dry-run|convert-catalogs --dry-run>\n';
 
 async function runBackup(config: ReturnType<typeof loadConfigFromProcess>): Promise<void> {
   const result = await backup(config, { kind: 'MANUAL' });
@@ -33,6 +35,11 @@ async function runConvertQtctDryRun(): Promise<void> {
   for (const line of formatConversionReport(await dryRunQtctConversion())) process.stdout.write(`${line}\n`);
 }
 
+/** Báo cáo trước khi nâng cấp lên danh mục thống nhất: chạy thử trên bản sao trong bộ nhớ, không ghi vào CSDL thật. */
+async function runConvertCatalogsDryRun(): Promise<void> {
+  for (const line of formatUnifyReport(await dryRunCatalogUnify())) process.stdout.write(`${line}\n`);
+}
+
 /** Khôi phục khi dịch vụ đã dừng: không mở kết nối CSDL của ứng dụng (restore.cmd gọi lệnh này). */
 function runRestore(config: ReturnType<typeof loadConfigFromProcess>, backupFile: string): void {
   const result = restoreOffline(config, backupFile);
@@ -42,7 +49,7 @@ function runRestore(config: ReturnType<typeof loadConfigFromProcess>, backupFile
 }
 
 async function main(command: string | undefined, argument: string | undefined): Promise<number> {
-  if (command !== 'backup' && command !== 'migrate' && command !== 'seed' && command !== 'restore' && command !== 'convert-qtct') {
+  if (command !== 'backup' && command !== 'migrate' && command !== 'seed' && command !== 'restore' && command !== 'convert-qtct' && command !== 'convert-catalogs') {
     process.stderr.write(USAGE);
     return 2;
   }
@@ -54,7 +61,7 @@ async function main(command: string | undefined, argument: string | undefined): 
     process.stderr.write(USAGE);
     return 2;
   }
-  if (command === 'convert-qtct' && argument !== '--dry-run') {
+  if ((command === 'convert-qtct' || command === 'convert-catalogs') && argument !== '--dry-run') {
     process.stderr.write(USAGE);
     return 2;
   }
@@ -67,6 +74,7 @@ async function main(command: string | undefined, argument: string | undefined): 
   try {
     if (command === 'migrate') await runMigrate(config);
     else if (command === 'convert-qtct') await runConvertQtctDryRun();
+    else if (command === 'convert-catalogs') await runConvertCatalogsDryRun();
     else if (command === 'seed') await runSeedCommand(config, (argument ?? 'base') as SeedMode);
     else await runBackup(config);
     return 0;

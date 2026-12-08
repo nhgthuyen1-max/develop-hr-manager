@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getDb } from '../src/db/connection';
+import { normalize } from '../src/lib/normalize';
 import { createTestContext, TestContext } from './helpers';
 
 /** CS3-B02: nguồn chuyên ngành = trường Danh mục trong chức năng nguồn PRO; GET /api/position-standards/major-source. */
@@ -10,12 +11,21 @@ let user: Awaited<ReturnType<TestContext['loginAs']>>;
 const post = async (path: string, body: object) => {
   const res = await admin.agent.post(path).send(body);
   expect(res.status, res.text).toBe(201);
-  return res.body as { id: number; key: string };
+  return res.body as { id: number; key: string; code?: string };
+};
+let catalogSeq = 0;
+/** Tên danh mục là duy nhất toàn hệ thống (so không dấu): đổi tên danh mục cũ trùng tên của các ca trước để tạo được danh mục mới. */
+const freeCatalogName = async (name: string) => {
+  const existing = await getDb().selectFrom('lookup_catalogs').select(['id', 'name']).execute();
+  for (const row of existing.filter((c) => normalize(c.name) === normalize(name))) {
+    await getDb().updateTable('lookup_catalogs').set({ name: `${row.name} (cũ ${row.id})` }).where('id', '=', row.id).execute();
+  }
 };
 const catalogField = async (fnId: number, label: string, catalogName: string) => {
-  const catalog = await post(`/api/functions/${fnId}/catalogs`, { name: catalogName });
-  const field = await post(`/api/functions/${fnId}/fields`, { label, type: 'catalog', options: { catalogId: catalog.id } });
-  return { catalogId: catalog.id, fieldId: field.id };
+  await freeCatalogName(catalogName);
+  const catalog = await post('/api/lookup-catalogs', { name: catalogName, code: `DM${(catalogSeq += 1)}` });
+  const field = await post(`/api/functions/${fnId}/fields`, { label, type: 'lookup', options: { lookupType: catalog.code } });
+  return { catalogId: catalog.id, catalogCode: catalog.code as string, fieldId: field.id };
 };
 const setProSource = async (functionId: number, fieldId: number) => {
   const res = await admin.agent.put('/api/planning/criteria-sources/PRO').send({ functionId, fieldId, ranks: [] });
@@ -55,11 +65,11 @@ describe('CS3-B02 GET /api/position-standards/major-source', () => {
   it('danh mục tên "Chuyên ngành" (khác dấu/hoa thường) → OK; mục ẩn có, mục xóa không, sắp theo tên; USER đọc được', async () => {
     const fn = (await getDb().selectFrom('functions').select('id').where('name', '=', 'Bằng cấp').executeTakeFirstOrThrow()).id;
     const major = await catalogField(fn, 'Ngành học', 'CHUYÊN NGÀNH');
-    const b = await post(`/api/catalogs/${major.catalogId}/items`, { code: 'B', name: 'Bê' });
-    const a = await post(`/api/catalogs/${major.catalogId}/items`, { code: 'A', name: 'Á' });
-    const gone = await post(`/api/catalogs/${major.catalogId}/items`, { code: 'G', name: 'Gone' });
-    await getDb().updateTable('function_catalog_items').set({ is_active: 0 }).where('id', '=', b.id).execute();
-    await getDb().updateTable('function_catalog_items').set({ deleted_at: new Date().toISOString() }).where('id', '=', gone.id).execute();
+    const b = await post(`/api/lookups/${major.catalogCode}`, { code: 'B', name: 'Bê' });
+    const a = await post(`/api/lookups/${major.catalogCode}`, { code: 'A', name: 'Á' });
+    const gone = await post(`/api/lookups/${major.catalogCode}`, { code: 'G', name: 'Gone' });
+    await getDb().updateTable('lookup_items').set({ is_active: 0 }).where('id', '=', b.id).execute();
+    await getDb().updateTable('lookup_items').set({ deleted_at: new Date().toISOString() }).where('id', '=', gone.id).execute();
     const res = await read();
     expect(res).toMatchObject({ status: 'OK', fieldId: major.fieldId, catalogId: major.catalogId });
     expect(res.items).toEqual([{ id: a.id, code: 'A', name: 'Á', isActive: true }, { id: b.id, code: 'B', name: 'Bê', isActive: false }]);

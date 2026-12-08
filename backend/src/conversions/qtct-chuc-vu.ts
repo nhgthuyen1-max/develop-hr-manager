@@ -10,6 +10,7 @@ import type { DbRow, Tx } from '../lib/soft-delete';
 import { untyped } from '../lib/untyped-db';
 import { fieldAuditView } from '../modules/functions/fields-service';
 import { uniqueSlug } from '../modules/functions/slug';
+import { itemSourceOf, loadLiveItems } from '../modules/planning/item-source';
 import type { RecordData } from '../modules/records/dynamic-validator';
 import { buildRecordSearchText, rebuildFieldIndex } from '../modules/records/indexer';
 import { loadRecordContext } from '../modules/records/service';
@@ -230,13 +231,9 @@ async function setExperienceSource(tx: Tx, functionId: number, positionFieldId: 
   const to = byKey.get('den_ngay');
   if (from?.type !== 'date' || to?.type !== 'date') return false;
   const type = byKey.get('loai');
-  let excluded: number[] = [];
-  if (type?.type === 'catalog') {
-    const items = await tx.selectFrom('function_catalog_items').select('id')
-      .where('catalog_id', '=', parseOptions(type).catalogId as number).where('code', '=', EXCLUDED_TYPE_CODE).where('deleted_at', 'is', null).execute();
-    excluded = items.map((i) => i.id);
-  }
-  const fieldMap = { fromFieldId: from.id, toFieldId: to.id, positionFieldId, ...(type?.type === 'catalog' ? { typeFieldId: type.id } : {}), excludedTypeItemIds: excluded };
+  const typeSource = type ? itemSourceOf(type.type, type.options ?? null) : null;
+  const excluded = typeSource ? (await loadLiveItems(tx, typeSource)).filter((i) => i.code === EXCLUDED_TYPE_CODE).map((i) => i.id) : [];
+  const fieldMap = { fromFieldId: from.id, toFieldId: to.id, positionFieldId, ...(typeSource ? { typeFieldId: type?.id } : {}), excludedTypeItemIds: excluded };
   await tx.insertInto('criteria_sources').values({ criterion: 'EXPERIENCE', function_id: functionId, field_id: null, field_map: JSON.stringify(fieldMap), updated_by: null }).execute();
   return true;
 }
