@@ -686,3 +686,30 @@ Phạm vi: nhánh `claude/project-thread-0sr1vk` (16 commit UI-R01–R16) so v�
 - Chưa kiểm thủ công Esc/focus trap/trả focus của Modal-Drawer bằng bàn phím trên trình duyệt (chỉ có RTL và axe).
 
 ### Kết luận: **FAIL** (còn 3 lỗi High: H1, H2, H3; backend không đổi, 462 test đơn vị xanh). Giao coder sửa H1–H3, nên kèm M1–M2; tester kiểm lại (lần kiểm 2/3).
+
+---
+
+### Làm mới giao diện v2 — lần kiểm 2/3 (sau commit 84e5421)
+
+Người kiểm: tester, 2026-12-08. Số lần kiểm các lỗi H1, H2, H3, M1, M2, L1, L3: **2/3** (không lỗi nào chạm giới hạn, không có `BLOCKED-*.md`).
+
+| Lệnh / kiểm tra | Kết quả |
+|-----------------|---------|
+| `cd frontend && npm run typecheck && npm run lint && npm test && npm run build` | sạch; 38 file / **465** test xanh (thêm 3 test RTL của H2, H3, L3); build OK (cảnh báo chunk 751 kB có từ trước) |
+| `git diff origin/main...HEAD -- backend` | **rỗng** (0 tệp) |
+| Quét axe-core (wcag2a/aa + best-practice; API giả, `vite preview` bản build mới) | Hồ sơ `/employees/1` 1366px: 0 lỗi. `/admin/lookups`, `/admin/position-standards` 1366px: 0 lỗi. `/import` 390px: 0 lỗi, không cuộn ngang. `/dashboard` 390/800/1024px (UserMenu): 0 lỗi (hết `button-name` critical). Form `/employees/new`, `/employees/:id/edit` (1366 và 390px): **hết** `aria-valid-attr-value` và `landmark-unique`; còn `aria-allowed-role` minor (2) và `scrollable-region-focusable` moderate (1 ở form sửa), đều thuộc L5 đã ghi, không ảnh hưởng người dùng |
+| e2e `smoke.spec.ts:220` (bản sao tạm bỏ serial, dựng sẵn 2 hồ sơ NV001/NV002 bằng giao diện, thân kịch bản giữ nguyên, đã xóa, KHÔNG commit) | **ĐẠT** (`getByText('0912345678')` chỉ còn 1 phần tử). Chạy cả tệp smoke bỏ serial thì 7 kịch bản hỏng dây chuyền từ `:49` (lỗi có sẵn trên `main`, mục DM-U), không liên quan thay đổi lần này |
+
+| Lỗi | Kết quả lần kiểm 2/3 | Bằng chứng |
+|-----|----------------------|------------|
+| H1 (điện thoại trùng ở ProfileHeader) | **ĐẠT** | Kịch bản :220 đạt; axe hồ sơ sạch |
+| H2 (UserMenu thiếu tên truy cập) | **ĐẠT** | axe 390/800/1024px: 0 `button-name`; họ tên `sr-only` dưới xl |
+| H3 (id FormSection có dấu cách) | **ĐẠT** | axe form mới/sửa: hết `aria-valid-attr-value`, `landmark-unique` |
+| M1 (tương phản ink-500) | **ĐẠT** | Đổi sang `ink-600` (`LookupsPage`, `PositionStandardsPage`, `CriteriaSourcesPage`, `ItemModal`); tính tương phản 7,0:1 trên canvas và 6,78:1 trên primary-50 (axe trang với dữ liệu giả rỗng không có phần tử này nên xác nhận bằng tính toán + đọc mã) |
+| M2 (Stepper bị cắt ở 390px) | **ĐẠT** | Ảnh chụp `/import` 390px: 3 bước vừa khung, chỉ hiện nhãn bước hiện tại |
+| L1 (placeholder Mã CBVC bị cắt) | **ĐẠT** | Placeholder "VD: CB001" hiển thị đủ trên ảnh 390px |
+| L3 (Hồ sơ mở gần đây còn sau đăng xuất) | **ĐẠT** | `AuthProvider.tsx` xóa khóa khi đăng xuất/hết phiên; test RTL mới trong `auth.test.tsx` xanh (chưa thử tay trên trình duyệt) |
+
+Lỗi mới do commit 84e5421: **không có**. Còn lại như cũ, không chặn: L2, L4, L5 (Low), và lỗi có sẵn trên `main` (DM-U: `sourceItems.ts`, e2e `smoke:49`, `planning:96/144/169/195`).
+
+### Kết luận (lần kiểm 2/3): **PASS** (không còn Critical/High; H1–H3, M1, M2, L1, L3 đều đạt; backend không đổi; 465 test xanh). Bộ e2e nguyên vẹn chỉ xanh sau khi làm xong DM-U01–U03.
