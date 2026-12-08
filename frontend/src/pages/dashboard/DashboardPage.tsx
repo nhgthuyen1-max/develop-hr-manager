@@ -142,7 +142,7 @@ function KpiRow({ summary, total, femalePercent }: { summary: ReturnType<typeof 
   return (
     <div className="mb-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <KpiCard icon={Users} label="Đang làm việc" value={ready ? formatNumber(total) : '—'} />
-      <KpiCard icon={UserRound} tone="info" label="Nữ / Nam" value={ready ? femalePercent : '—'} />
+      <KpiCard icon={UserRound} tone="info" label="Nữ / Nam" value={<span className="whitespace-nowrap text-2xl">{ready ? femalePercent : '—'}</span>} />
       <KpiCard to="/planning/pending" icon={Wrench} tone="warn" label="Chuỗi cũ chờ chuẩn hóa" value={pending.isSuccess ? formatNumber(pending.data ?? 0) : '—'} />
       <KpiCard icon={ShieldCheck} tone={gate === undefined || gate === 'OPEN' ? 'success' : 'warn'} label="Cổng ghi dữ liệu" value={<span className="text-xl">{gate ? GATE_LABEL[gate] ?? gate : '—'}</span>} />
     </div>

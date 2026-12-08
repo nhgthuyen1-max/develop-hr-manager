@@ -1,3 +1,4 @@
+import { Badge } from '../../../components/ui/Badge';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
@@ -25,7 +26,7 @@ export function FunctionListPage() {
     { key: 'code', header: 'Mã', cell: (row) => <span className="font-mono text-sm">{row.code}</span> },
     { key: 'fields', header: 'Trường', align: 'right', cell: (row) => row.fields.length },
     { key: 'catalogs', header: 'Danh mục', align: 'right', cell: (row) => row.catalogs.length },
-    { key: 'status', header: 'Trạng thái', cell: (row) => (row.isActive ? 'Đang dùng' : 'Đang tắt') },
+    { key: 'status', header: 'Trạng thái', cell: (row) => <Badge tone={row.isActive ? 'success' : 'neutral'}>{row.isActive ? 'Đang dùng' : 'Đang tắt'}</Badge> },
     {
       key: 'actions',
       header: 'Thao tác',

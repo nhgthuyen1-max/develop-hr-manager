@@ -267,7 +267,7 @@ export function EmployeeListPage() {
       <Card className="mb-4 overflow-hidden">
         <section aria-label="Tìm kiếm và bộ lọc" className="flex flex-col gap-3 p-4">
           <div className="flex flex-wrap items-start gap-3">
-            <div className="min-w-64 flex-1 basis-80">
+            <div className="min-w-56 flex-1 basis-56">
               <Input
                 label="Tìm kiếm"
                 type="search"
@@ -280,7 +280,7 @@ export function EmployeeListPage() {
             </div>
             <Combobox
               label="Đơn vị"
-              className="w-52"
+              className="w-44"
               options={unitOptions}
               value={unitId}
               loading={units.isLoading}
@@ -288,7 +288,7 @@ export function EmployeeListPage() {
             />
             <Combobox
               label="Khoa/phòng"
-              className="w-52"
+              className="w-44"
               options={departmentOptions}
               value={intParam(params.departmentId)}
               disabled={unitId === null}
@@ -296,7 +296,7 @@ export function EmployeeListPage() {
               loading={departments.isLoading}
               onChange={(value) => updateParams({ departmentId: value === null ? undefined : String(value) })}
             />
-            <Select label="Trạng thái" wrapperClassName="w-44" options={STATUS_OPTIONS} value={status} onChange={(value) => updateParams({ status: value === 'WORKING' ? undefined : value })} />
+            <Select label="Trạng thái" wrapperClassName="w-40" options={STATUS_OPTIONS} value={status} onChange={(value) => updateParams({ status: value === 'WORKING' ? undefined : value })} />
           </div>
 
           <div className="flex flex-wrap items-center gap-2">

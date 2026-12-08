@@ -16,7 +16,7 @@ export function RadioGroup({ label, options, value, onChange, required, disabled
   const autoId = useId();
   const name = id ?? autoId;
   return (
-    <fieldset className="flex flex-col gap-1" aria-required={required || undefined} aria-invalid={error ? true : undefined}>
+    <fieldset role="radiogroup" className="flex flex-col gap-1" aria-required={required || undefined} aria-invalid={error ? true : undefined}>
       <legend className="text-sm font-medium text-ink-600">
         {label}
         {required && <span className="ml-0.5 text-danger-700" aria-hidden="true">*</span>}
