@@ -36,8 +36,8 @@ const STATUS_OPTIONS = [{ value: 'WORKING', label: 'Đang làm việc' }, { valu
 
 export const linkButtonClass = (primary = false): string =>
   cn(
-    'inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded border px-4 font-medium',
-    primary ? 'border-transparent bg-primary-600 text-white hover:bg-primary-700' : 'border-line-strong bg-surface text-ink-900 hover:bg-canvas',
+    'inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded border px-4 font-medium transition-colors',
+    primary ? 'border-transparent bg-primary-600 text-white hover:bg-primary-700' : 'border-line-strong bg-surface text-ink-900 hover:border-ink-500 hover:bg-surface-muted',
   );
 
 const intParam = (value: string | undefined): number | null => (value && /^\d+$/.test(value) ? Number(value) : null);

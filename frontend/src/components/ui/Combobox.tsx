@@ -1,5 +1,5 @@
 import { useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { ChevronDown, X } from 'lucide-react';
+import { Check, ChevronDown, X } from 'lucide-react';
 import { normalizeText } from '../../utils/normalize';
 import { cn } from '../../utils/cn';
 import { describedBy, FieldShell, inputClass } from './Input';
@@ -135,7 +135,7 @@ export function Combobox({ id, label, options, value, onChange, clearable = true
             <button
               type="button"
               aria-label={`Xóa lựa chọn ${label}`}
-              className="rounded p-1 text-ink-500 hover:text-ink-900"
+              className="rounded p-1 text-ink-600 hover:text-ink-900"
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => {
                 onChange(null);
@@ -153,7 +153,7 @@ export function Combobox({ id, label, options, value, onChange, clearable = true
             id={listId}
             role="listbox"
             aria-label={label}
-            className="absolute z-popover mt-1 max-h-60 w-full overflow-auto rounded-md border border-line bg-surface py-1 shadow-lg"
+            className="absolute z-popover mt-1 max-h-60 w-full overflow-auto rounded-md border border-line bg-surface py-1 shadow-md"
           >
             {loading ? (
               <li role="presentation" className="px-3 py-2 text-sm text-ink-500">Đang tải…</li>
@@ -166,14 +166,22 @@ export function Combobox({ id, label, options, value, onChange, clearable = true
                   id={`${inputId}-opt-${option.value}`}
                   role="option"
                   aria-selected={option.value === value}
-                  className={cn('cursor-pointer px-3 py-1.5', index === activeIndex && 'bg-primary-50', option.value === value && 'font-semibold')}
+                  className={cn(
+                    'flex min-h-9 cursor-pointer items-center justify-between gap-2 px-3 py-1.5',
+                    index === activeIndex && 'bg-primary-50',
+                    option.value === value && 'font-semibold',
+                    (option.isActive === false || option.deleted) && 'italic text-ink-600',
+                  )}
                   onMouseDown={(event) => event.preventDefault()}
                   onMouseEnter={() => setActiveIndex(index)}
                   onClick={() => choose(option)}
                 >
-                  {option.code && <span className="mr-2 font-mono text-xs text-ink-600">{option.code}</span>}
-                  {option.label}
-                  {option.description && <span className="ml-2 text-xs text-ink-600">{option.description}</span>}
+                  <span>
+                    {option.code && <span className="mr-2 font-mono text-xs text-ink-600">{option.code}</span>}
+                    {option.label}
+                    {option.description && <span className="ml-2 text-xs text-ink-600">{option.description}</span>}
+                  </span>
+                  {option.value === value && <Check className="h-4 w-4 shrink-0 text-primary-700" aria-hidden="true" />}
                 </li>
               ))
             )}

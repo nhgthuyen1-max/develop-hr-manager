@@ -23,10 +23,11 @@ export function RadioGroup({ label, options, value, onChange, required, disabled
       </legend>
       <div className="flex h-9 items-center gap-4">
         {options.map((option, index) => (
-          <label key={option.value} className="flex items-center gap-1.5">
+          <label key={option.value} className="flex min-h-9 items-center gap-2">
             <input
               id={index === 0 ? name : undefined}
               type="radio"
+              className="ctl-radio"
               name={name}
               value={option.value}
               checked={value === option.value}

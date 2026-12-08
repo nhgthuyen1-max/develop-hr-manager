@@ -85,3 +85,31 @@
     }
   }
 }
+
+@layer components {
+  /* Select native: mũi tên tùy biến (SVG nhúng, offline). */
+  .select-arrow {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23475569' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 8 5 5 5-5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+    background-size: 16px 16px;
+  }
+  /* Checkbox / radio: hộp 18px viền line-strong, chọn nền primary-600. */
+  .ctl-check,
+  .ctl-radio {
+    @apply h-[18px] w-[18px] shrink-0 cursor-pointer appearance-none border border-line-strong bg-surface bg-center bg-no-repeat checked:border-primary-600 checked:bg-primary-600 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .ctl-check {
+    @apply rounded;
+  }
+  .ctl-check:checked {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3.5 8.5 3 3 6-7'/%3E%3C/svg%3E");
+    background-size: 14px 14px;
+  }
+  .ctl-radio {
+    @apply rounded-full;
+  }
+  .ctl-radio:checked {
+    background-image: radial-gradient(circle, #fff 0 3.5px, transparent 4px);
+  }
+}

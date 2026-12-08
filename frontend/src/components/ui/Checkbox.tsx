@@ -13,10 +13,11 @@ export function Checkbox({ id, label, checked, onChange, error, required, ...res
   const inputId = id ?? autoId;
   return (
     <div className="flex flex-col gap-1">
-      <label htmlFor={inputId} className="flex h-9 items-center gap-2">
+      <label htmlFor={inputId} className="flex min-h-9 items-center gap-2">
         <input
           id={inputId}
           type="checkbox"
+          className="ctl-check"
           checked={checked}
           aria-required={required || undefined}
           aria-invalid={error ? true : undefined}

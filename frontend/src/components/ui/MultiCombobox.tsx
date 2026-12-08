@@ -193,7 +193,7 @@ export function MultiCombobox({
             role="listbox"
             aria-label={label}
             aria-multiselectable="true"
-            className="absolute z-popover mt-1 max-h-60 w-full overflow-auto rounded-md border border-line bg-surface py-1 shadow-lg"
+            className="absolute z-popover mt-1 max-h-60 w-full overflow-auto rounded-md border border-line bg-surface py-1 shadow-md"
           >
             {loading ? (
               <li role="presentation" className="px-3 py-2 text-sm text-ink-500">Đang tải…</li>
@@ -212,7 +212,7 @@ export function MultiCombobox({
                       aria-selected={selected}
                       aria-disabled={option.disabled || undefined}
                       className={cn(
-                        'flex cursor-pointer items-baseline gap-2 px-3 py-1.5',
+                        'flex min-h-9 cursor-pointer items-center gap-2 px-3 py-1.5',
                         index === activeIndex && 'bg-primary-50',
                         selected && 'font-semibold',
                         option.disabled && 'cursor-not-allowed text-ink-500',
