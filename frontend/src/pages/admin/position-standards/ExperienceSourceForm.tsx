@@ -5,6 +5,7 @@ import { GATE_SAVE_MESSAGE, isGateError } from '../../../api/client';
 import type { FunctionDefinition, FunctionField } from '../../../api/functions';
 import { CRITERIA_SOURCES_QUERY_KEY, saveExperienceSource, type CriterionSource } from '../../../api/planning';
 import { Button } from '../../../components/ui/Button';
+import { Callout } from '../../../components/ui/Callout';
 import { Checkbox } from '../../../components/ui/Checkbox';
 import { Combobox } from '../../../components/ui/Combobox';
 import { useToast } from '../../../components/ui/Toast';
@@ -107,7 +108,7 @@ export function ExperienceSourceForm({ source, functions }: { source: CriterionS
   const functionOptions = functions.filter((fn) => fn.fields.some((field) => field.type === 'date') && fn.fields.some(isPositionLookup)).map((fn) => ({ value: fn.id, label: fn.name, code: fn.code, isActive: fn.isActive }));
 
   return (
-    <section aria-labelledby="source-EXPERIENCE" className="flex flex-col gap-3 rounded-md border border-line bg-surface p-4">
+    <section aria-labelledby="source-EXPERIENCE" className="flex flex-col gap-3 rounded-md border border-line bg-surface p-5 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="source-EXPERIENCE" className="flex items-center gap-2 text-lg font-semibold">
           {title} <StatusChip configured={configured} />
@@ -115,11 +116,11 @@ export function ExperienceSourceForm({ source, functions }: { source: CriterionS
         {source.updatedAt && <span className="text-sm text-ink-600">Cập nhật {formatDateTimeVN(source.updatedAt)}</span>}
       </div>
       {broken && (
-        <p role="status" className="rounded border border-warn-500 bg-warn-50 p-3 text-warn-800">
+        <Callout tone="warn">
           Nguồn dữ liệu đang không dùng được — rà soát sẽ báo &quot;Chưa cấu hình nguồn kinh nghiệm&quot;. Hãy chọn lại.
-        </p>
+        </Callout>
       )}
-      {general && <p role="alert" className="rounded border border-danger-700 bg-danger-50 p-3 text-danger-700">{general}</p>}
+      {general && <Callout tone="danger">{general}</Callout>}
       <Combobox
         label="Chức năng"
         required

@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { Check, Circle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { GATE_SAVE_MESSAGE, isGateError } from '../../../api/client';
@@ -8,7 +9,10 @@ import {
   POSITION_STANDARDS_QUERY_KEY, createGroup, deleteGroup, saveDefaultGroup, updateGroup, DEFAULT_GROUP_NAME, MAX_CUSTOM_GROUPS,
   type CertSource, type CriteriaInput, type PositionStandard, type StandardGroup,
 } from '../../../api/positionStandards';
+import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
+import { Callout } from '../../../components/ui/Callout';
+import { Card } from '../../../components/ui/Card';
 import { Combobox } from '../../../components/ui/Combobox';
 import { Input } from '../../../components/ui/Input';
 import { Modal } from '../../../components/ui/Modal';
@@ -269,19 +273,20 @@ export function StandardForm({ standard, group, positions, sources, functions, c
     <form
       noValidate
       aria-label={`Tiêu chuẩn ${standard.name}`}
-      className="flex flex-col gap-4 rounded-md border border-line bg-surface p-4"
+      className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
         void submit();
       }}
     >
+      <Card className="flex flex-col gap-4 p-5">
       <h2 id="std-panel-title" tabIndex={-1} className="flex flex-wrap items-center gap-2 text-lg font-semibold focus:outline-none">
         {standard.name}
         <RankBadge rankLevel={standard.rankLevel} />
-        <span className="text-sm font-normal text-ink-600">{standard.configured ? '✓ Đã khai báo' : '○ Chưa khai báo'}</span>
+        <Badge tone={standard.configured ? 'success' : 'neutral'} icon={standard.configured ? <Check /> : <Circle />}>{standard.configured ? 'Đã khai báo' : 'Chưa khai báo'}</Badge>
       </h2>
       {error?.fields.name?.includes('tối đa') && error.fields.name.includes(String(MAX_CUSTOM_GROUPS)) && (
-        <p role="alert" className="rounded border border-danger-700 bg-danger-50 p-3 text-danger-700">Tối đa {MAX_CUSTOM_GROUPS} nhóm cho mỗi chức vụ</p>
+        <Callout tone="danger">Tối đa {MAX_CUSTOM_GROUPS} nhóm cho mỗi chức vụ</Callout>
       )}
       {isCustom ? (
         <>
@@ -309,14 +314,15 @@ export function StandardForm({ standard, group, positions, sources, functions, c
         </div>
       )}
       {noRank && (
-        <p role="alert" className="rounded border border-danger-700 bg-danger-50 p-3 text-danger-700">
+        <Callout tone="danger">
           Chức vụ chưa có cấp bậc, hãy gán cấp bậc trước khi khai báo tiêu chuẩn.{' '}
           <Link className="underline" to="/admin/lookups">Mở Danh mục › Chức vụ</Link>
-        </p>
+        </Callout>
       )}
-      {general && <p role="alert" className="rounded border border-danger-700 bg-danger-50 p-3 text-danger-700">{general}</p>}
-      <ProOptions state={form.pro} items={proItems} hasSource={hasSource('PRO')} major={major} errors={proErrors} onChange={(pro) => set({ pro })} />
-      <div>
+      {general && <Callout tone="danger">{general}</Callout>}
+      </Card>
+      <Card className="p-5"><ProOptions state={form.pro} items={proItems} hasSource={hasSource('PRO')} major={major} errors={proErrors} onChange={(pro) => set({ pro })} /></Card>
+      <Card className="p-5">
         <Combobox
           id="std-political"
           label="Lý luận chính trị tối thiểu"
@@ -329,9 +335,9 @@ export function StandardForm({ standard, group, positions, sources, functions, c
           onChange={(next) => set({ political: next === null ? null : Number(next) })}
         />
         {sourceLink('minPoliticalItemId')}
-      </div>
+      </Card>
 
-      <CertGroups
+      <Card className="p-5"><CertGroups
         any={form.certAny}
         all={form.certAll}
         items={certs}
@@ -339,10 +345,10 @@ export function StandardForm({ standard, group, positions, sources, functions, c
         errors={{ certAnyItemIds: fieldError('certAnyItemIds'), certAllItemIds: fieldError('certAllItemIds') }}
         onAnyChange={(certAny) => set({ certAny })}
         onAllChange={(certAll) => set({ certAll })}
-      />
+      /></Card>
 
-      <fieldset className="flex flex-col gap-2">
-        <legend className="text-sm font-medium text-ink-600">Kinh nghiệm giữ chức vụ cấp thấp liền kề</legend>
+      <Card className="p-5"><fieldset className="flex flex-col gap-2">
+        <legend className="text-base font-semibold">Kinh nghiệm giữ chức vụ cấp thấp liền kề</legend>
         <div className="flex flex-wrap items-end gap-4">
           <Switch
             label="Yêu cầu"
@@ -365,11 +371,11 @@ export function StandardForm({ standard, group, positions, sources, functions, c
             ? 'Chức vụ này đang ở cấp thấp nhất — tiêu chí kinh nghiệm không áp dụng.'
             : `Cấp liền kề thấp hơn: cấp ${lowerRank} (${lowerNames.join(', ')}). Giữ chức vụ cấp ${lowerRank} trở lên đều được tính.`}
         </p>
-      </fieldset>
+      </fieldset></Card>
 
-      <TextArea label="Ghi chú" rows={2} value={form.note} error={fieldError('note')} hint={`${form.note.length}/${NOTE_MAX}`} onChange={(event) => set({ note: event.target.value })} />
+      <Card className="p-5"><TextArea label="Ghi chú" rows={2} value={form.note} error={fieldError('note')} hint={`${form.note.length}/${NOTE_MAX}`} onChange={(event) => set({ note: event.target.value })} /></Card>
 
-      <div className="flex flex-wrap justify-end gap-2">
+      <div className="sticky bottom-3 z-10 flex flex-wrap justify-end gap-2 rounded-lg border border-line bg-surface px-4 py-3 shadow-md">
         {isCustom && !isNew && (
           <Button variant="danger" className="mr-auto" disabled={busy} onClick={() => setConfirmingDelete(true)}>Xóa nhóm</Button>
         )}

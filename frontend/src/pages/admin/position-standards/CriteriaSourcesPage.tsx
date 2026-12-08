@@ -5,6 +5,7 @@ import { useFunctions, type FunctionDefinition } from '../../../api/functions';
 import { CRITERIA_SOURCES_QUERY_KEY, saveCatalogSource, useCriteriaSources, type CriterionSource } from '../../../api/planning';
 import { PageHeader } from '../../../components/layout/PageHeader';
 import { Button } from '../../../components/ui/Button';
+import { Callout } from '../../../components/ui/Callout';
 import { Combobox } from '../../../components/ui/Combobox';
 import { ErrorState, Skeleton } from '../../../components/ui/EmptyState';
 import { Modal } from '../../../components/ui/Modal';
@@ -92,15 +93,15 @@ function CatalogSourceCard({ criterion, source, functions }: { criterion: 'PRO' 
   const general = error && Object.keys(error.fields).every((key) => !['functionId', 'fieldId', 'ranks'].includes(key)) ? error.message : null;
 
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-3 rounded-md border border-line bg-surface p-4">
+    <section aria-labelledby={headingId} className="flex flex-col gap-3 rounded-md border border-line bg-surface p-5 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id={headingId} className="flex items-center gap-2 text-lg font-semibold">
           {title} <StatusChip configured={configured} />
         </h2>
         {source.updatedAt && <span className="text-sm text-ink-600">Cập nhật {formatDateTimeVN(source.updatedAt)}</span>}
       </div>
-      {broken && <p role="status" className="rounded border border-warn-500 bg-warn-50 p-3 text-warn-800">Nguồn dữ liệu đang không dùng được — hãy chọn lại chức năng và trường.</p>}
-      {general && <p role="alert" className="rounded border border-danger-700 bg-danger-50 p-3 text-danger-700">{general}</p>}
+      {broken && <Callout tone="warn">Nguồn dữ liệu đang không dùng được — hãy chọn lại chức năng và trường.</Callout>}
+      {general && <Callout tone="danger">{general}</Callout>}
       <div className="grid gap-3 md:grid-cols-2">
         <Combobox
           label="Chức năng"

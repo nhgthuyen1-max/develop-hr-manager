@@ -1,5 +1,6 @@
 import { AlertCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { Callout } from '../../../components/ui/Callout';
 import { Checkbox } from '../../../components/ui/Checkbox';
 import { Combobox, type ComboboxOption } from '../../../components/ui/Combobox';
 import type { CertItem } from './sourceItems';
@@ -110,11 +111,11 @@ export function CertGroups({ any, all, items, sourceFunctionId, errors, onAnyCha
     );
   return (
     <fieldset className="flex flex-col gap-2">
-      <legend className="text-sm font-medium text-ink-600">Chứng chỉ quản lý</legend>
+      <legend className="text-base font-semibold">Chứng chỉ quản lý</legend>
       <p className="text-sm text-ink-600">
         Đạt khi thỏa cả hai nhóm đã bật: có ít nhất 1 chứng chỉ ở nhóm &quot;Có 1 trong…&quot; và có đủ mọi chứng chỉ ở nhóm &quot;Phải có đủ…&quot;. Không tick ô nào nghĩa là không yêu cầu chứng chỉ.
       </p>
-      {locked && (any.on || all.on) && <p role="status" className="rounded border border-warn-500 bg-warn-50 p-2 text-sm text-warn-800">{emptyNotice}</p>}
+      {locked && (any.on || all.on) && <Callout tone="warn">{emptyNotice}</Callout>}
       <CertGroup groupKey="certAnyItemIds" title="Có 1 trong các chứng chỉ sau" state={any} otherIds={certGroupIds(all)} items={items} locked={locked} error={errors.certAnyItemIds} onChange={onAnyChange} />
       <CertGroup groupKey="certAllItemIds" title="Phải có đủ các chứng chỉ sau" state={all} otherIds={certGroupIds(any)} items={items} locked={locked} error={errors.certAllItemIds} onChange={onAllChange} />
     </fieldset>
