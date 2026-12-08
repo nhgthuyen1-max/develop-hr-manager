@@ -70,6 +70,16 @@ export default {
         md: '0 8px 24px rgb(15 23 42 / 0.12)',
         lg: '0 20px 48px rgb(15 23 42 / 0.20)',
       },
+      keyframes: {
+        'fade-in': { from: { opacity: '0', transform: 'translateY(8px)' }, to: { opacity: '1', transform: 'translateY(0)' } },
+        'slide-in-right': { from: { transform: 'translateX(8px)', opacity: '0' }, to: { transform: 'translateX(0)', opacity: '1' } },
+        'toast-progress': { from: { transform: 'scaleX(1)' }, to: { transform: 'scaleX(0)' } },
+      },
+      animation: {
+        'fade-in': 'fade-in 150ms ease-out',
+        'slide-in-right': 'slide-in-right 150ms ease-out',
+        'toast-progress': 'toast-progress linear forwards',
+      },
       zIndex: {
         sidebar: '20',
         topbar: '30',

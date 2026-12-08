@@ -1,13 +1,16 @@
-import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { useId, useRef, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
+import { X } from 'lucide-react';
 import { cn } from '../../utils/cn';
+import { IconButton } from './IconButton';
+import { useFocusTrap } from './useFocusTrap';
 
 export interface ModalProps {
   title: string;
   children: ReactNode;
   /** Nút ở chân hộp thoại (nút chính đặt bên phải). */
   footer?: ReactNode;
-  size?: 'sm' | 'md' | 'lg';
+  size?: 'sm' | 'md' | 'lg' | 'xl';
   onClose: () => void;
   closeOnOverlay?: boolean;
   /** Đang gửi: Esc không đóng được. */
@@ -18,22 +21,13 @@ export interface ModalProps {
   initialFocusRef?: RefObject<HTMLElement>;
 }
 
-const SIZE = { sm: 'max-w-md', md: 'max-w-xl', lg: 'max-w-3xl' };
-const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+const SIZE = { sm: 'sm:max-w-[440px]', md: 'sm:max-w-xl', lg: 'sm:max-w-3xl', xl: 'sm:max-w-[960px]' };
 
 export function Modal({ title, children, footer, size = 'md', onClose, closeOnOverlay = false, busy = false, role = 'dialog', initialFocusRef }: ModalProps) {
   const titleId = useId();
   const bodyId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const previous = document.activeElement as HTMLElement | null;
-    const target = initialFocusRef?.current ?? panelRef.current?.querySelector<HTMLElement>(FOCUSABLE) ?? panelRef.current;
-    target?.focus();
-    return () => previous?.focus?.();
-    // Chỉ chạy khi mở hộp thoại.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const trapTab = useFocusTrap(panelRef, initialFocusRef);
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === 'Escape' && !busy) {
@@ -41,23 +35,14 @@ export function Modal({ title, children, footer, size = 'md', onClose, closeOnOv
       onClose();
       return;
     }
-    if (event.key !== 'Tab' || !panelRef.current) return;
-    const items = Array.from(panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE));
-    if (items.length === 0) return;
-    const first = items[0];
-    const last = items[items.length - 1];
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault();
-      first.focus();
-    }
+    trapTab(event);
   };
 
+  // < 640px: toàn màn hình; hộp nhỏ (xác nhận) thành bottom sheet.
+  const compact = size === 'sm';
   return createPortal(
     <div
-      className="fixed inset-0 z-modal flex items-center justify-center bg-black/40 p-4"
+      className="fixed inset-0 z-modal flex animate-fade-in items-end justify-center bg-slate-900/50 sm:items-center sm:p-4"
       onMouseDown={(event) => {
         if (closeOnOverlay && !busy && event.target === event.currentTarget) onClose();
       }}
@@ -70,11 +55,18 @@ export function Modal({ title, children, footer, size = 'md', onClose, closeOnOv
         aria-labelledby={titleId}
         aria-describedby={bodyId}
         tabIndex={-1}
-        className={cn('flex max-h-full w-full flex-col rounded-lg bg-surface shadow-lg', SIZE[size])}
+        className={cn(
+          'flex w-full flex-col bg-surface shadow-lg sm:max-h-full sm:rounded-lg',
+          compact ? 'max-h-[90%] rounded-t-lg' : 'h-full sm:h-auto',
+          SIZE[size],
+        )}
       >
-        <h2 id={titleId} className="border-b border-line px-6 py-4 text-lg font-semibold">{title}</h2>
-        <div id={bodyId} className="overflow-y-auto px-6 py-4">{children}</div>
-        {footer && <div className="flex justify-end gap-2 border-t border-line px-6 py-3">{footer}</div>}
+        <div className="flex items-start justify-between gap-4 border-b border-line px-6 py-4">
+          <h2 id={titleId} className="text-xl font-semibold">{title}</h2>
+          <IconButton label="Đóng hộp thoại" icon={<X className="h-5 w-5" />} disabled={busy} tabIndex={-1} onClick={onClose} className="-mr-2 -mt-1" />
+        </div>
+        <div id={bodyId} className="flex-1 overflow-y-auto px-6 py-4">{children}</div>
+        {footer && <div className="flex justify-end gap-2 rounded-b-lg border-t border-line bg-surface-muted px-6 py-3">{footer}</div>}
       </div>
     </div>,
     document.body,

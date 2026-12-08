@@ -68,7 +68,7 @@ export function SystemStatusBanner() {
 
   if (data.writeGate === 'RESTORE_FAILED') {
     return (
-      <div role="alert" className="mb-4 rounded-md border border-danger-700 bg-danger-50 p-3 text-danger-700">
+      <div role="alert" className="sticky top-0 z-banner mb-4 rounded-md border border-danger-200 bg-danger-50 p-3 text-danger-700 shadow-sm">
         <p className="flex items-center gap-2 font-semibold">
           <TriangleAlert className="h-5 w-5 shrink-0" aria-hidden="true" />
           Hệ thống đang bảo trì do lỗi khôi phục dữ liệu. Vui lòng liên hệ quản trị.
@@ -87,7 +87,7 @@ export function SystemStatusBanner() {
   if (ownImport) return null;
 
   return (
-    <div role="status" className="mb-4 flex items-center gap-2 rounded-md border border-warn-500 bg-warn-50 p-3">
+    <div role="status" className="sticky top-0 z-banner mb-4 flex items-center gap-2 rounded-md border border-warn-200 bg-warn-50 p-3 text-warn-800 shadow-sm">
       <Clock className="h-5 w-5 shrink-0" aria-hidden="true" />
       {data.writeGate === 'IMPORTING' ? (
         <p>
