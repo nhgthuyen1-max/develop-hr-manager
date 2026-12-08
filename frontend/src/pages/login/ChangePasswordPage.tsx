@@ -123,7 +123,7 @@ export function ChangePasswordPage() {
   if (forced) {
     return (
       <AuthCard>
-        <h1 className="mb-3 text-xl font-semibold">Đổi mật khẩu</h1>
+        <h1 className="mb-3 text-2xl font-semibold">Đổi mật khẩu</h1>
         <ChangePasswordForm forced onChanged={() => setChanged(true)} />
       </AuthCard>
     );

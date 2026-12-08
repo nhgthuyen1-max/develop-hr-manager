@@ -10,7 +10,7 @@ function ErrorPage({ icon: Icon, title, description }: { icon: typeof Ban; title
   return (
     <main className="flex min-h-full flex-col items-center justify-center gap-3 bg-canvas p-6 text-center">
       <Icon className="h-12 w-12 text-ink-500" aria-hidden="true" />
-      <h1 className="text-xl font-semibold">{title}</h1>
+      <h1 className="text-2xl font-semibold">{title}</h1>
       <p className="max-w-md text-ink-600">{description}</p>
       <Link
         to={user ? '/employees' : '/login'}
@@ -42,7 +42,7 @@ export function ResourceNotFound({ title, description, to = '/employees', action
   return (
     <div role="alert" className="flex flex-col items-center gap-3 px-4 py-16 text-center">
       <SearchX className="h-12 w-12 text-ink-500" aria-hidden="true" />
-      <h1 tabIndex={-1} className="text-xl font-semibold focus:outline-none">{title}</h1>
+      <h1 tabIndex={-1} className="text-2xl font-semibold focus:outline-none">{title}</h1>
       <p className="max-w-md text-ink-600">{description}</p>
       <Link to={to} className="inline-flex h-9 items-center rounded bg-primary-600 px-4 font-medium text-white hover:bg-primary-700">
         {actionLabel}

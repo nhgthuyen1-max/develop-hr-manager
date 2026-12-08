@@ -88,7 +88,7 @@ export function LoginPage() {
 
   return (
     <AuthCard>
-      <h1 className="mb-3 text-xl font-semibold">Đăng nhập</h1>
+      <h1 className="mb-3 text-2xl font-semibold">Đăng nhập</h1>
       <form onSubmit={submit} noValidate className="flex flex-col gap-4">
         {formError && (
           <p role="alert" className="rounded border border-danger-700 bg-danger-50 p-3 text-danger-700">

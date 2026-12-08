@@ -22,7 +22,7 @@ export function FieldShell({ id, label, required, error, hint, counter, children
           {label}
           {required && <span className="ml-0.5 text-danger-700" aria-hidden="true">*</span>}
         </label>
-        {counter && <span className="text-xs text-ink-500">{counter}</span>}
+        {counter && <span className="text-xs text-ink-600">{counter}</span>}
       </div>
       {children}
       {error ? (
@@ -34,7 +34,7 @@ export function FieldShell({ id, label, required, error, hint, counter, children
           </span>
         </p>
       ) : hint ? (
-        <p id={`${id}-hint`} className="text-xs text-ink-500">{hint}</p>
+        <p id={`${id}-hint`} className="text-xs text-ink-600">{hint}</p>
       ) : null}
     </div>
   );
