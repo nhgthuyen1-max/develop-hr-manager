@@ -47,11 +47,13 @@ export interface TableProps<Row> {
   stickyFirstColumn?: boolean;
   /** Thanh dưới bảng nằm trong cùng thẻ (vd phân trang). */
   footer?: ReactNode;
+  /** Không vẽ viền/bóng ngoài: dùng khi bảng nằm trong một `Card` đã bọc toolbar. */
+  bare?: boolean;
 }
 
 const DEFAULT_SKELETON_ROWS = 8;
 
-export function Table<Row>({ caption, columns, rows, rowKey, loading, error, onRetry, empty, sort, onSort, onRowClick, skeletonRows = DEFAULT_SKELETON_ROWS, rowClassName, density = 'compact', stickyFirstColumn = false, footer }: TableProps<Row>) {
+export function Table<Row>({ caption, columns, rows, rowKey, loading, error, onRetry, empty, sort, onSort, onRowClick, skeletonRows = DEFAULT_SKELETON_ROWS, rowClassName, density = 'compact', stickyFirstColumn = false, footer, bare = false }: TableProps<Row>) {
   const rowHeight = density === 'comfortable' ? 'h-[52px]' : 'h-10';
   const cellClass = (column: TableColumn<Row>, index: number) =>
     cn(
@@ -65,7 +67,7 @@ export function Table<Row>({ caption, columns, rows, rowKey, loading, error, onR
   if (!loading && rows.length === 0 && empty) return <>{empty}</>;
 
   return (
-    <div className="overflow-hidden rounded-md border border-line bg-surface shadow-sm">
+    <div className={cn('bg-surface', !bare && 'overflow-hidden rounded-md border border-line shadow-sm')}>
       <div className="overflow-x-auto" tabIndex={0} aria-label={`Bảng ${caption}`}>
         <table className="w-full border-collapse text-left" aria-busy={loading || undefined}>
           <caption className="sr-only">{caption}</caption>

@@ -1,14 +1,19 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Download, Pencil, Plus, Search, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, Download, Pencil, Plus, Search, SlidersHorizontal, X } from 'lucide-react';
 import { DEFAULT_PAGE_SIZE, fetchEmployees, type EmployeeSummary, type ListParams } from '../../api/employees';
 import { useFunctions } from '../../api/functions';
 import { toOptions, useDepartments, useLookupItems, useUnits } from '../../api/lookups';
 import { PageHeader } from '../../components/layout/PageHeader';
+import { Avatar } from '../../components/ui/Avatar';
+import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
-import { Combobox } from '../../components/ui/Combobox';
+import { Card } from '../../components/ui/Card';
+import { Checkbox } from '../../components/ui/Checkbox';
+import { Combobox, type ComboboxOption } from '../../components/ui/Combobox';
 import { EmptyState } from '../../components/ui/EmptyState';
+import { DensityToggle, useDensity } from '../../components/ui/DensityToggle';
 import { Input } from '../../components/ui/Input';
 import { Pagination } from '../../components/ui/Pagination';
 import { Select } from '../../components/ui/Select';
@@ -45,32 +50,25 @@ const intParam = (value: string | undefined): number | null => (value && /^\d+$/
 function StatusChip({ status }: { status: EmployeeSummary['status'] }) {
   const working = status === 'WORKING';
   return (
-    <span className={cn('inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium', working ? 'bg-success-50 text-success-700' : 'bg-canvas text-ink-600')}>
+    <Badge tone={working ? 'success' : 'neutral'} dot={working}>
       {working ? 'Đang làm việc' : 'Đã nghỉ việc'}
-    </span>
-  );
-}
-
-function Avatar({ employee }: { employee: EmployeeSummary }) {
-  const initial = employee.fullName.trim().charAt(0).toUpperCase();
-  if (employee.photoUrl) return <img src={employee.photoUrl} alt="" className="h-7 w-7 shrink-0 rounded-full object-cover" />;
-  return (
-    <span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary-50 text-xs font-semibold text-primary-700">
-      {initial}
-    </span>
+    </Badge>
   );
 }
 
 const columns: TableColumn<EmployeeSummary>[] = [
-  { key: 'code', header: 'Mã CBVC', sortKey: 'code', nowrap: true, cell: (e) => <span className="font-mono">{e.staffCode}</span> },
   {
     key: 'name',
-    header: 'Họ tên',
+    header: 'Họ tên / Mã CBVC',
     sortKey: 'name',
+    skeleton: 'avatar',
     cell: (e) => (
-      <span className="flex items-center gap-2">
-        <Avatar employee={e} />
-        {e.fullName}
+      <span className="flex items-center gap-3">
+        <Avatar name={e.fullName} src={e.photoUrl} seed={e.id} size={32} />
+        <span className="flex flex-col leading-tight">
+          <span className="font-medium">{e.fullName}</span>
+          <span className="font-mono text-xs text-ink-600">{e.staffCode}</span>
+        </span>
       </span>
     ),
   },
@@ -83,7 +81,7 @@ const columns: TableColumn<EmployeeSummary>[] = [
     cell: (e) => (
       <span className="flex flex-col leading-tight">
         {isoToDisplay(e.dateOfBirth)}
-        <span className="text-xs text-ink-500">{e.age} tuổi</span>
+        <span className="text-xs text-ink-600">{e.age} tuổi</span>
       </span>
     ),
   },
@@ -93,7 +91,7 @@ const columns: TableColumn<EmployeeSummary>[] = [
     cell: (e) => (
       <span className="flex flex-col leading-tight">
         {e.unit?.name ?? '—'}
-        <span className="text-xs text-ink-500">{e.department?.name ?? '—'}</span>
+        <span className="text-xs text-ink-600">{e.department?.name ?? '—'}</span>
       </span>
     ),
   },
@@ -103,20 +101,30 @@ const columns: TableColumn<EmployeeSummary>[] = [
   {
     key: 'actions',
     header: 'Thao tác',
+    align: 'center',
     cell: (e) => (
       <Link
         to={`/employees/${e.id}/edit`}
         aria-label={`Sửa hồ sơ ${e.staffCode}`}
-        className="inline-flex items-center gap-1 text-primary-700 hover:underline"
+        title="Sửa"
+        className="inline-flex h-8 w-8 items-center justify-center rounded text-ink-600 transition-colors hover:bg-primary-50 hover:text-primary-700"
         onClick={(event) => event.stopPropagation()}
         onKeyDown={(event) => event.stopPropagation()}
       >
         <Pencil className="h-4 w-4" aria-hidden="true" />
-        Sửa
       </Link>
     ),
   },
 ];
+
+interface ActiveChip {
+  id: string;
+  label: string;
+  /** Khóa URL bỏ đi khi bấm ✕. */
+  keys: string[];
+}
+
+const nameOf = (options: ComboboxOption[], id: number | null): string => options.find((option) => option.value === id)?.label ?? String(id ?? '');
 
 export function EmployeeListPage() {
   const navigate = useNavigate();
@@ -124,6 +132,7 @@ export function EmployeeListPage() {
   const params = useMemo(() => Object.fromEntries(searchParams) as Record<string, string>, [searchParams]);
   const [searchText, setSearchText] = useState(params.q ?? '');
   const [exporting, setExporting] = useState(false);
+  const [density, setDensity] = useDensity();
 
   /** Cập nhật URL; đổi bộ lọc thì về trang 1 (trừ khi chính `patch` đặt `page`). */
   const updateParams = (patch: Record<string, string | undefined>, options: { keepPage?: boolean } = {}) => {
@@ -183,6 +192,30 @@ export function EmployeeListPage() {
   const pageSize = intParam(params.pageSize) ?? DEFAULT_PAGE_SIZE;
   const total = list.data?.total ?? 0;
 
+  const unitOptions = toOptions(units.data);
+  const departmentOptions = toOptions(departments.data);
+  const typeOptions = toOptions(employeeTypes.data);
+  const positionOptions = toOptions(positions.data);
+  const titleOptions = toOptions(titles.data);
+  const advancedCount =
+    (['employeeTypeId', 'positionId', 'professionalTitleId', 'gender', 'inRecords'] as const).filter((key) => (params[key] ?? '') !== '').length +
+    (params.ageFrom || params.ageTo ? 1 : 0);
+  const [advancedOpen, setAdvancedOpen] = useState(advancedCount > 0);
+
+  const quickChips: ActiveChip[] = [];
+  const addQuickChip = (id: string, label: string, keys: string[]) => quickChips.push({ id, label, keys });
+  if (params.q) addQuickChip('q', `Tìm: ${params.q}`, ['q']);
+  if (unitId !== null) addQuickChip('unit', `Đơn vị: ${nameOf(unitOptions, unitId)}`, ['unitId', 'departmentId']);
+  if (intParam(params.departmentId) !== null) addQuickChip('department', `Khoa/phòng: ${nameOf(departmentOptions, intParam(params.departmentId))}`, ['departmentId']);
+  if (status !== 'WORKING') addQuickChip('status', `Trạng thái: ${STATUS_OPTIONS.find((option) => option.value === status)?.label ?? status}`, ['status']);
+  if (intParam(params.employeeTypeId) !== null) addQuickChip('type', `Loại nhân viên: ${nameOf(typeOptions, intParam(params.employeeTypeId))}`, ['employeeTypeId']);
+  if (intParam(params.positionId) !== null) addQuickChip('position', `Chức vụ: ${nameOf(positionOptions, intParam(params.positionId))}`, ['positionId']);
+  if (intParam(params.professionalTitleId) !== null) addQuickChip('title', `Chức danh: ${nameOf(titleOptions, intParam(params.professionalTitleId))}`, ['professionalTitleId']);
+  if (params.gender) addQuickChip('gender', `Giới tính: ${GENDER_OPTIONS.find((option) => option.value === params.gender)?.label ?? params.gender}`, ['gender']);
+  if (params.ageFrom || params.ageTo) addQuickChip('age', `Tuổi: ${params.ageFrom || '…'}–${params.ageTo || '…'}`, ['ageFrom', 'ageTo']);
+  if (params.inRecords === '1') addQuickChip('inRecords', 'Tìm cả trong dữ liệu chức năng', ['inRecords']);
+  const activeChips: ActiveChip[] = [...quickChips, ...chips.map((chip) => ({ id: `ff-${chip.fieldId}`, label: chip.label, keys: chip.keys }))];
+
   const clearFilters = () => {
     setSearchText('');
     const next = new URLSearchParams();
@@ -190,7 +223,10 @@ export function EmployeeListPage() {
     setSearchParams(next);
   };
   const addFieldFilter = (added: FieldFilterParams) => updateParams(added);
-  const removeChip = (keys: string[]) => updateParams(Object.fromEntries(keys.map((key) => [key, undefined])));
+  const removeChip = (keys: string[]) => {
+    if (keys.includes('q')) setSearchText('');
+    updateParams(Object.fromEntries(keys.map((key) => [key, undefined])));
+  };
   const toggleSort = (key: string) => updateParams({ sort: sortKey === key && !sort.startsWith('-') ? `-${key}` : key }, { keepPage: true });
   const fieldFilterParams = Object.keys(params).filter((key) => key.startsWith(FF_PREFIX));
 
@@ -228,131 +264,156 @@ export function EmployeeListPage() {
         }
       />
 
-      <section aria-label="Tìm kiếm và bộ lọc" className="mb-4 flex flex-col gap-3 rounded-md border border-line bg-surface p-3 shadow-sm">
-        <div className="flex flex-wrap items-start gap-4">
-          <div className="min-w-64 flex-1">
-            <Input
-              label="Tìm kiếm"
-              type="search"
-              value={searchText}
-              onChange={(event) => setSearchText(event.target.value)}
-              placeholder="Họ tên, Mã CBVC, điện thoại, CCCD…"
-              hint="Gõ không dấu cũng được. Gõ đúng Mã CBVC để đưa người đó lên đầu."
+      <Card className="mb-4 overflow-hidden">
+        <section aria-label="Tìm kiếm và bộ lọc" className="flex flex-col gap-3 p-4">
+          <div className="flex flex-wrap items-start gap-3">
+            <div className="min-w-64 flex-1 basis-80">
+              <Input
+                label="Tìm kiếm"
+                type="search"
+                leading={<Search className="h-4 w-4" aria-hidden="true" />}
+                value={searchText}
+                onChange={(event) => setSearchText(event.target.value)}
+                placeholder="Họ tên, Mã CBVC, điện thoại, CCCD…"
+                title="Gõ không dấu cũng được. Gõ đúng Mã CBVC để đưa người đó lên đầu."
+              />
+            </div>
+            <Combobox
+              label="Đơn vị"
+              className="w-52"
+              options={unitOptions}
+              value={unitId}
+              loading={units.isLoading}
+              onChange={(value) => updateParams({ unitId: value === null ? undefined : String(value), departmentId: undefined })}
             />
+            <Combobox
+              label="Khoa/phòng"
+              className="w-52"
+              options={departmentOptions}
+              value={intParam(params.departmentId)}
+              disabled={unitId === null}
+              hint={unitId === null ? 'Chọn đơn vị trước' : undefined}
+              loading={departments.isLoading}
+              onChange={(value) => updateParams({ departmentId: value === null ? undefined : String(value) })}
+            />
+            <Select label="Trạng thái" wrapperClassName="w-44" options={STATUS_OPTIONS} value={status} onChange={(value) => updateParams({ status: value === 'WORKING' ? undefined : value })} />
           </div>
-          <div className="pt-6">
-            <label className="flex items-center gap-2">
-              <input type="checkbox" checked={params.inRecords === '1'} onChange={(event) => updateParams({ inRecords: event.target.checked ? '1' : undefined })} />
-              Tìm cả trong dữ liệu chức năng
-            </label>
-            {params.inRecords === '1' && <p className="text-xs text-ink-500">Có thể chậm hơn</p>}
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              aria-expanded={advancedOpen}
+              aria-controls="advanced-filters"
+              icon={<SlidersHorizontal className="h-4 w-4" aria-hidden="true" />}
+              onClick={() => setAdvancedOpen((open) => !open)}
+            >
+              Bộ lọc nâng cao{advancedCount > 0 ? ` (${advancedCount})` : ''}
+              {advancedOpen ? <ChevronUp className="h-4 w-4" aria-hidden="true" /> : <ChevronDown className="h-4 w-4" aria-hidden="true" />}
+            </Button>
+            {functions.data && functions.data.length > 0 && <FunctionFilter definitions={functions.data} onAdd={addFieldFilter} />}
+            <Select label="Sắp xếp" options={SORT_OPTIONS} value={sort} onChange={(value) => updateParams({ sort: value }, { keepPage: true })} wrapperClassName="ml-auto w-52" />
+          </div>
+
+          {advancedOpen && (
+            <div id="advanced-filters" className="grid gap-3 rounded-md border border-line bg-surface-muted p-3 sm:grid-cols-2 lg:grid-cols-4">
+              <Combobox
+                label="Loại nhân viên"
+                options={typeOptions}
+                value={intParam(params.employeeTypeId)}
+                loading={employeeTypes.isLoading}
+                onChange={(value) => updateParams({ employeeTypeId: value === null ? undefined : String(value) })}
+              />
+              <Combobox
+                label="Chức vụ"
+                options={positionOptions}
+                value={intParam(params.positionId)}
+                loading={positions.isLoading}
+                onChange={(value) => updateParams({ positionId: value === null ? undefined : String(value) })}
+              />
+              <Combobox
+                label="Chức danh nghề nghiệp"
+                options={titleOptions}
+                value={intParam(params.professionalTitleId)}
+                loading={titles.isLoading}
+                onChange={(value) => updateParams({ professionalTitleId: value === null ? undefined : String(value) })}
+              />
+              <Select label="Giới tính" options={GENDER_OPTIONS} value={params.gender ?? ''} onChange={(value) => updateParams({ gender: value })} />
+              <div className="grid grid-cols-2 gap-2">
+                <Input
+                  label="Tuổi từ"
+                  inputMode="numeric"
+                  maxLength={3}
+                  value={params.ageFrom ?? ''}
+                  error={ageInvalid ? AGE_ORDER_MESSAGE : undefined}
+                  onChange={(event) => updateParams({ ageFrom: event.target.value.replace(/\D/g, '') })}
+                />
+                <Input label="Tuổi đến" inputMode="numeric" maxLength={3} value={params.ageTo ?? ''} onChange={(event) => updateParams({ ageTo: event.target.value.replace(/\D/g, '') })} />
+              </div>
+              <div className="sm:col-span-2">
+                <Checkbox label="Tìm cả trong dữ liệu chức năng" checked={params.inRecords === '1'} onChange={(checked) => updateParams({ inRecords: checked ? '1' : undefined })} />
+                {params.inRecords === '1' && <p className="text-xs text-ink-600">Có thể chậm hơn</p>}
+              </div>
+            </div>
+          )}
+
+          {activeChips.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm text-ink-600">Đang lọc:</span>
+              <ul aria-label="Điều kiện lọc đang bật" className="flex flex-wrap gap-2">
+                {activeChips.map((chip) => (
+                  <li key={chip.id} className="inline-flex items-center gap-1 rounded-full border border-primary-200 bg-primary-50 py-0.5 pl-3 pr-1 text-sm text-primary-700">
+                    {chip.label}
+                    <button type="button" aria-label={`Bỏ điều kiện ${chip.label}`} className="rounded-full p-1 hover:bg-surface" onClick={() => removeChip(chip.keys)}>
+                      <X className="h-3 w-3" aria-hidden="true" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {filtering && <Button variant="ghost" size="sm" onClick={clearFilters}>Xóa bộ lọc</Button>}
+            </div>
+          )}
+          {fieldFilterParams.length > 0 && chips.length > 0 && <p className="text-xs text-ink-600">Nhân sự có ít nhất 1 bản ghi thỏa điều kiện chức năng.</p>}
+        </section>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-2">
+          <div className="flex items-center gap-3">
+            <p aria-live="polite" className="font-medium">{list.data ? `${formatNumber(total)} nhân sự` : ' '}</p>
             {list.isFetching && params.q && (
-              <p role="status" className="flex items-center gap-1 text-xs text-ink-500">
+              <p role="status" className="flex items-center gap-1 text-xs text-ink-600">
                 <Search className="h-3 w-3 animate-pulse" aria-hidden="true" />
                 Đang tìm…
               </p>
             )}
           </div>
+          <DensityToggle value={density} onChange={setDensity} />
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          <Combobox
-            label="Đơn vị"
-            options={toOptions(units.data)}
-            value={unitId}
-            loading={units.isLoading}
-            onChange={(value) => updateParams({ unitId: value === null ? undefined : String(value), departmentId: undefined })}
-          />
-          <Combobox
-            label="Khoa/phòng"
-            options={toOptions(departments.data)}
-            value={intParam(params.departmentId)}
-            disabled={unitId === null}
-            hint={unitId === null ? 'Chọn đơn vị trước' : undefined}
-            loading={departments.isLoading}
-            onChange={(value) => updateParams({ departmentId: value === null ? undefined : String(value) })}
-          />
-          <Combobox
-            label="Loại nhân viên"
-            options={toOptions(employeeTypes.data)}
-            value={intParam(params.employeeTypeId)}
-            loading={employeeTypes.isLoading}
-            onChange={(value) => updateParams({ employeeTypeId: value === null ? undefined : String(value) })}
-          />
-          <Combobox
-            label="Chức vụ"
-            options={toOptions(positions.data)}
-            value={intParam(params.positionId)}
-            loading={positions.isLoading}
-            onChange={(value) => updateParams({ positionId: value === null ? undefined : String(value) })}
-          />
-          <Combobox
-            label="Chức danh nghề nghiệp"
-            options={toOptions(titles.data)}
-            value={intParam(params.professionalTitleId)}
-            loading={titles.isLoading}
-            onChange={(value) => updateParams({ professionalTitleId: value === null ? undefined : String(value) })}
-          />
-          <Select label="Giới tính" options={GENDER_OPTIONS} value={params.gender ?? ''} onChange={(value) => updateParams({ gender: value })} />
-          <Select label="Trạng thái" options={STATUS_OPTIONS} value={status} onChange={(value) => updateParams({ status: value === 'WORKING' ? undefined : value })} />
-          <div className="grid grid-cols-2 gap-2">
-            <Input
-              label="Tuổi từ"
-              inputMode="numeric"
-              maxLength={3}
-              value={params.ageFrom ?? ''}
-              error={ageInvalid ? AGE_ORDER_MESSAGE : undefined}
-              onChange={(event) => updateParams({ ageFrom: event.target.value.replace(/\D/g, '') })}
-            />
-            <Input label="Tuổi đến" inputMode="numeric" maxLength={3} value={params.ageTo ?? ''} onChange={(event) => updateParams({ ageTo: event.target.value.replace(/\D/g, '') })} />
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {functions.data && functions.data.length > 0 && <FunctionFilter definitions={functions.data} onAdd={addFieldFilter} />}
-          {filtering && <Button variant="ghost" onClick={clearFilters}>Xóa bộ lọc</Button>}
-        </div>
-        {chips.length > 0 && (
-          <ul aria-label="Điều kiện lọc theo chức năng" className="flex flex-wrap gap-2">
-            {chips.map((chip) => (
-              <li key={chip.fieldId} className="inline-flex items-center gap-1 rounded-full bg-primary-50 py-1 pl-3 pr-1 text-sm text-primary-700">
-                {chip.label}
-                <button type="button" aria-label={`Bỏ điều kiện ${chip.label}`} className="rounded-full p-1 hover:bg-white" onClick={() => removeChip(chip.keys)}>
-                  <X className="h-3 w-3" aria-hidden="true" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        {fieldFilterParams.length > 0 && chips.length > 0 && <p className="text-xs text-ink-500">Nhân sự có ít nhất 1 bản ghi thỏa điều kiện.</p>}
-      </section>
-
-      <div className="mb-2 flex flex-wrap items-end justify-between gap-3">
-        <p aria-live="polite" className="font-medium">{list.data ? `${formatNumber(total)} nhân sự` : ' '}</p>
-        <Select label="Sắp xếp" options={SORT_OPTIONS} value={sort} onChange={(value) => updateParams({ sort: value }, { keepPage: true })} wrapperClassName="w-52" />
-      </div>
-
-      <Table
-        caption="Danh sách nhân sự"
-        columns={columns}
-        rows={list.data?.data ?? []}
-        rowKey={(row) => row.id}
-        loading={list.isPending || list.isPlaceholderData}
-        error={list.isError ? list.error : undefined}
-        onRetry={() => void list.refetch()}
-        empty={empty}
-        sort={{ key: sortKey, direction: sort.startsWith('-') ? 'desc' : 'asc' }}
-        onSort={toggleSort}
-        onRowClick={(row) => navigate(`/employees/${row.id}`)}
-      />
-      {list.data && total > 0 && (
-        <Pagination
-          page={page}
-          pageSize={pageSize}
-          total={total}
-          onChange={(nextPage, nextSize) => updateParams({ page: nextPage === 1 ? undefined : String(nextPage), pageSize: nextSize === DEFAULT_PAGE_SIZE ? undefined : String(nextSize) }, { keepPage: true })}
+        <Table
+          bare
+          density={density}
+          stickyFirstColumn
+          caption="Danh sách nhân sự"
+          columns={columns}
+          rows={list.data?.data ?? []}
+          rowKey={(row) => row.id}
+          loading={list.isPending || list.isPlaceholderData}
+          error={list.isError ? list.error : undefined}
+          onRetry={() => void list.refetch()}
+          empty={empty}
+          sort={{ key: sortKey, direction: sort.startsWith('-') ? 'desc' : 'asc' }}
+          onSort={toggleSort}
+          onRowClick={(row) => navigate(`/employees/${row.id}`)}
+          footer={
+            list.data && total > 0 ? (
+              <Pagination
+                page={page}
+                pageSize={pageSize}
+                total={total}
+                onChange={(nextPage, nextSize) => updateParams({ page: nextPage === 1 ? undefined : String(nextPage), pageSize: nextSize === DEFAULT_PAGE_SIZE ? undefined : String(nextSize) }, { keepPage: true })}
+              />
+            ) : undefined
+          }
         />
-      )}
+      </Card>
       {exporting && <ExportDialog params={queryParams} total={total} definitions={functions.data ?? []} onClose={() => setExporting(false)} />}
     </>
   );

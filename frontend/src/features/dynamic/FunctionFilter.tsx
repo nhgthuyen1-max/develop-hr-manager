@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useQueries } from '@tanstack/react-query';
 import { Filter, X } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
+import { IconButton } from '../../components/ui/IconButton';
 import { Combobox } from '../../components/ui/Combobox';
 import { DateInput } from '../../components/ui/DateInput';
 import { Input } from '../../components/ui/Input';
@@ -139,12 +140,10 @@ export function FunctionFilter({ definitions, onAdd }: FunctionFilterProps) {
 
   const catalog = definition && field?.type === 'catalog' ? catalogOf(definition, field) : undefined;
   return (
-    <section aria-label="Lọc theo chức năng" className="w-full rounded-md border border-line bg-surface p-3 shadow-sm">
+    <section aria-label="Lọc theo chức năng" className="w-full rounded-md border border-line bg-surface-muted p-3">
       <div className="flex items-start justify-between gap-2">
         <p className="text-sm text-ink-600">Nhân sự có ít nhất 1 bản ghi thỏa điều kiện. Nhiều điều kiện = AND.</p>
-        <button type="button" aria-label="Đóng bộ lọc chức năng" className="rounded p-1 text-ink-500 hover:text-ink-900" onClick={() => { reset(); setOpen(false); }}>
-          <X className="h-4 w-4" aria-hidden="true" />
-        </button>
+        <IconButton label="Đóng bộ lọc chức năng" icon={<X className="h-4 w-4" aria-hidden="true" />} onClick={() => { reset(); setOpen(false); }} />
       </div>
       <div className="mt-2 grid gap-3 md:grid-cols-3">
         <Combobox
