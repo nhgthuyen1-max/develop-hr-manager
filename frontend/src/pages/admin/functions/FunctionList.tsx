@@ -42,7 +42,7 @@ export function FunctionListPage() {
 
   return (
     <div>
-      <PageHeader title="Chức năng" actions={addButton} />
+      <PageHeader title="Chức năng" breadcrumb={[{ label: 'Quản trị' }, { label: 'Chức năng' }]} actions={addButton} />
       <Table
         caption="Danh sách chức năng"
         columns={columns}

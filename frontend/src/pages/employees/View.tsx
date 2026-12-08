@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Ellipsis } from 'lucide-react';
+import { Ellipsis } from 'lucide-react';
 import { isApiError } from '../../api/client';
 import { employeeQueryKey, fetchEmployee, type EmployeeDetail, type Ref } from '../../api/employees';
 import { useFunctions } from '../../api/functions';
@@ -117,7 +117,7 @@ export function EmployeeViewPage() {
   if (!query.data) {
     return (
       <>
-        <PageHeader title="Hồ sơ nhân sự" />
+        <PageHeader title="Hồ sơ nhân sự" breadcrumb={[{ label: 'Nhân sự' }, { label: 'Danh sách', to: '/employees' }, { label: 'Hồ sơ nhân sự' }]} />
         <div role="status" aria-busy="true" className="flex flex-col gap-3">
           <span className="sr-only">Đang tải dữ liệu…</span>
           <Skeleton className="h-10 w-full" />
@@ -164,12 +164,9 @@ function EmployeeView({ employee }: { employee: EmployeeDetail }) {
 
   return (
     <>
-      <Link to="/employees" className="mb-2 inline-flex items-center gap-1 text-primary-700 hover:underline">
-        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-        Danh sách
-      </Link>
       <PageHeader
         title={label}
+        breadcrumb={[{ label: 'Nhân sự' }, { label: 'Danh sách', to: '/employees' }, { label }]}
         actions={
           <>
             <span className={cn('rounded-full px-2 py-0.5 text-xs font-medium', working ? 'bg-success-50 text-success-700' : 'bg-canvas text-ink-600')}>

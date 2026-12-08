@@ -121,7 +121,7 @@ export function LookupsPage() {
 
   return (
     <div>
-      <PageHeader title="Danh mục chung" />
+      <PageHeader title="Danh mục chung" breadcrumb={[{ label: 'Quản trị' }, { label: 'Danh mục' }]} />
       <div className="grid gap-4 lg:grid-cols-[14rem_1fr]">
         <nav aria-label="Nhóm danh mục" className="flex flex-col gap-1">
           {groups.map((entry, index) => {

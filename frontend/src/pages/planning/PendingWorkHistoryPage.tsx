@@ -362,7 +362,7 @@ export function PendingWorkHistoryPage() {
 
   return (
     <>
-      <PageHeader title="Chuẩn hóa chức vụ cũ" />
+      <PageHeader title="Chuẩn hóa chức vụ cũ" breadcrumb={[{ label: 'Quy hoạch – Tiêu chuẩn' }, { label: 'Chuẩn hóa chức vụ cũ' }]} />
       <p className="mb-3 text-ink-600">Những dòng Quá trình công tác chưa chọn được chức vụ từ danh mục. Gán chức vụ để rà soát tính được kinh nghiệm.</p>
       <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
         <ModeSwitch view={view} onChange={switchView} />

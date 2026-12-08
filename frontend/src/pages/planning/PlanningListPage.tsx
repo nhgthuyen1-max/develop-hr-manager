@@ -151,7 +151,7 @@ export function PlanningListPage() {
 
   return (
     <>
-      <PageHeader title="Thêm chức vụ quy hoạch" actions={addButton} />
+      <PageHeader title="Thêm chức vụ quy hoạch" breadcrumb={[{ label: 'Quy hoạch – Tiêu chuẩn' }, { label: 'Thêm chức vụ quy hoạch' }]} actions={addButton} />
       <p className="mb-3 text-ink-600">Mỗi nhân sự tối đa 3 chức vụ quy hoạch.</p>
       <section aria-label="Bộ lọc" className="mb-4 rounded-md border border-line bg-surface p-3">
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">

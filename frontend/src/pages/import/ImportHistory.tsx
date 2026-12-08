@@ -153,7 +153,7 @@ export function ImportHistoryPage() {
 
   return (
     <div>
-      <PageHeader title="Lịch sử nhập" actions={newImport} />
+      <PageHeader title="Lịch sử nhập" breadcrumb={[{ label: 'Nhân sự' }, { label: 'Nhập từ Excel', to: '/import' }, { label: 'Lịch sử nhập' }]} actions={newImport} />
       <form className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5" aria-label="Bộ lọc lịch sử nhập" onSubmit={(event) => event.preventDefault()}>
         <Select label="Trạng thái" value={filters.status ?? ANY} options={STATUS_OPTIONS} onChange={(value) => change({ status: value || undefined })} />
         <Select label="Đối tượng" value={filters.target ?? ANY} options={TARGET_OPTIONS} onChange={(value) => change({ target: value || undefined })} />

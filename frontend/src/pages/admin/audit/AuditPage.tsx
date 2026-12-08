@@ -108,7 +108,7 @@ export function AuditPage() {
 
   return (
     <div>
-      <PageHeader title="Nhật ký" />
+      <PageHeader title="Nhật ký" breadcrumb={[{ label: 'Quản trị' }, { label: 'Nhật ký' }]} />
       <form className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Bộ lọc nhật ký" onSubmit={(event) => event.preventDefault()}>
         <Select label="Đối tượng" value={filters.entity ?? ANY} options={ENTITY_OPTIONS} onChange={(value) => update({ entity: value || undefined })} />
         <Select label="Hành động" value={filters.action ?? ANY} options={ACTION_OPTIONS} onChange={(value) => update({ action: value || undefined })} />

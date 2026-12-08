@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft } from 'lucide-react';
 import { FormProvider, useForm, type Resolver } from 'react-hook-form';
 import { GATE_SAVE_MESSAGE, isApiError, isGateError } from '../../api/client';
 import { createEmployee, employeeQueryKey, fetchEmployee, updateEmployee, type EmployeeDetail } from '../../api/employees';
@@ -65,7 +64,7 @@ function EmployeeEditLoader({ id }: { id: number }) {
   if (!query.data) {
     return (
       <>
-        <PageHeader title="Sửa hồ sơ nhân sự" />
+        <PageHeader title="Sửa hồ sơ nhân sự" breadcrumb={[{ label: 'Nhân sự' }, { label: 'Danh sách' }, { label: 'Chỉnh sửa' }]} />
         <div role="status" aria-busy="true" className="flex flex-col gap-3">
           <span className="sr-only">Đang tải dữ liệu…</span>
           <Skeleton className="h-10 w-full" />
@@ -242,11 +241,14 @@ function EmployeeForm({ mode, initial }: { mode: Mode; initial?: EmployeeDetail 
 
   return (
     <FormProvider {...form}>
-      <Link to="/employees" className="mb-2 inline-flex items-center gap-1 text-primary-700 hover:underline">
-        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-        Danh sách
-      </Link>
-      <PageHeader title={title} />
+      <PageHeader
+        title={title}
+        breadcrumb={
+          editing && employee
+            ? [{ label: 'Nhân sự' }, { label: 'Danh sách', to: '/employees' }, { label: title, to: `/employees/${employee.id}` }, { label: 'Chỉnh sửa' }]
+            : [{ label: 'Nhân sự' }, { label: 'Danh sách', to: '/employees' }, { label: 'Thêm nhân sự' }]
+        }
+      />
       <div className="flex flex-col gap-4 lg:flex-row">
         <PhotoUpload
           employeeId={employee?.id ?? null}

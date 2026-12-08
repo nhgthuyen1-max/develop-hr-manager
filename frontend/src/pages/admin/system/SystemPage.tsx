@@ -119,7 +119,7 @@ export function SystemPage() {
 
   return (
     <div>
-      <PageHeader title="Hệ thống" />
+      <PageHeader title="Hệ thống" breadcrumb={[{ label: 'Quản trị' }, { label: 'Hệ thống' }]} />
       <GateCard status={status.data} />
       <ConversionsCard />
       <div className="mb-3 flex flex-wrap items-end justify-between gap-3">

@@ -59,6 +59,7 @@ export function FunctionDetailPage() {
     <div>
       <PageHeader
         title={definition.name}
+        breadcrumb={[{ label: 'Quản trị' }, { label: 'Chức năng', to: '/admin/functions' }, { label: definition.name }]}
         actions={
           <>
             <span className="font-mono text-sm text-ink-600">{definition.code}</span>

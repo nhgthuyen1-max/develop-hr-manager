@@ -122,6 +122,7 @@ export function ImportPage() {
   const header = (
     <PageHeader
       title="Nhập dữ liệu từ Excel"
+      breadcrumb={[{ label: 'Nhân sự' }, { label: 'Nhập từ Excel' }]}
       actions={<Link to="/import/history" className="inline-flex items-center gap-1 text-primary-700 hover:underline"><History className="h-4 w-4" aria-hidden="true" />Lịch sử nhập</Link>}
     />
   );

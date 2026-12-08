@@ -295,6 +295,7 @@ export function ReviewPage() {
     <>
       <PageHeader
         title="Rà soát tiêu chuẩn quy hoạch"
+        breadcrumb={[{ label: 'Quy hoạch – Tiêu chuẩn' }, { label: 'Rà soát tiêu chuẩn' }]}
         actions={
           <Button icon={<Download className="h-4 w-4" aria-hidden="true" />} disabled={!result || review.isFetching} loading={exporting} loadingText="Đang xuất…" onClick={() => void exportExcel()}>
             Xuất Excel

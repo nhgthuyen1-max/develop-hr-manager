@@ -213,6 +213,7 @@ export function EmployeeListPage() {
     <>
       <PageHeader
         title="Danh sách nhân sự"
+        breadcrumb={[{ label: 'Nhân sự' }, { label: 'Danh sách' }]}
         actions={
           <>
             <Link to="/import" className={linkButtonClass()}>Nhập từ Excel</Link>

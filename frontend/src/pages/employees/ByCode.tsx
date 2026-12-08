@@ -40,7 +40,7 @@ export function EmployeeByCodePage() {
   if (query.isError) return <ErrorState title={`Không tìm được hồ sơ ${code}`} error={query.error} onRetry={() => void query.refetch()} />;
   return (
     <>
-      <PageHeader title="Mở hồ sơ theo Mã CBVC" />
+      <PageHeader title="Mở hồ sơ theo Mã CBVC" breadcrumb={[{ label: 'Nhân sự' }, { label: 'Danh sách', to: '/employees' }, { label: 'Mở theo Mã CBVC' }]} />
       <p role="status">Đang tìm hồ sơ {code}…</p>
     </>
   );

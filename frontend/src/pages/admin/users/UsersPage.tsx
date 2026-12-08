@@ -72,6 +72,7 @@ export function UsersPage() {
     <div>
       <PageHeader
         title="Tài khoản"
+        breadcrumb={[{ label: 'Quản trị' }, { label: 'Tài khoản' }]}
         actions={
           <>
             <Input label="Tìm tài khoản" placeholder="Tìm…" value={searchText} onChange={(event) => setSearchText(event.target.value)} />

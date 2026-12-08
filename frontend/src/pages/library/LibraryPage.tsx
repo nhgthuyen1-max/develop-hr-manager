@@ -303,7 +303,7 @@ export function LibraryPage() {
 
   return (
     <div>
-      <PageHeader title="Thư viện tệp" actions={uploadButton} />
+      <PageHeader title="Thư viện tệp" breadcrumb={[{ label: 'Quản trị' }, { label: 'Thư viện tệp' }]} actions={uploadButton} />
       <input
         ref={inputRef}
         type="file"

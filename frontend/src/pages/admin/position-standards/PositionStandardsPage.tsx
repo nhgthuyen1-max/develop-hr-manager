@@ -222,7 +222,7 @@ export function PositionStandardsPage() {
 
   return (
     <>
-      <PageHeader title="Tiêu chuẩn chức vụ" />
+      <PageHeader title="Tiêu chuẩn chức vụ" breadcrumb={[{ label: 'Quy hoạch – Tiêu chuẩn' }, { label: 'Tiêu chuẩn chức vụ' }]} />
       <StandardsPanel onDirtyChange={setDirty} bypass={guard.bypass} />
       {guard.dialog}
     </>

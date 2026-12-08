@@ -59,6 +59,7 @@ export function StatsPage() {
     <div>
       <PageHeader
         title="Thống kê nhân sự đang làm việc"
+        breadcrumb={[{ label: 'Nhân sự' }, { label: 'Thống kê' }]}
         actions={<Combobox label="Đơn vị" className="w-64" placeholder="Tất cả" options={options} value={unitId} onChange={(value) => setUnitId(value === null ? null : Number(value))} />}
       />
       {summary.isSuccess && total === 0 && (

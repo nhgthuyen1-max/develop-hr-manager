@@ -217,7 +217,7 @@ export function CriteriaSourcesPage() {
 
   return (
     <>
-      <PageHeader title="Nguồn dữ liệu tiêu chí" />
+      <PageHeader title="Nguồn dữ liệu tiêu chí" breadcrumb={[{ label: 'Quy hoạch – Tiêu chuẩn' }, { label: 'Nguồn dữ liệu tiêu chí' }]} />
       {sources.isError || functions.isError ? (
         <ErrorState title="Không tải được nguồn tiêu chí" error={sources.error ?? functions.error} onRetry={() => { void sources.refetch(); void functions.refetch(); }} />
       ) : !sources.data || !functions.data ? (
