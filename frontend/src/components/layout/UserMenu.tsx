@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronDown } from 'lucide-react';
 import { useAuth } from '../../auth/AuthProvider';
+import { Avatar } from '../ui/Avatar';
+import { Badge } from '../ui/Badge';
 import { useToast } from '../ui/Toast';
 
 const ROLE_LABEL = { ADMIN: 'Quản trị viên', USER: 'Cán bộ' } as const;
@@ -44,18 +46,24 @@ export function UserMenu() {
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
-        className="flex h-9 items-center gap-2 rounded px-2 hover:bg-canvas"
+        className="flex h-10 items-center gap-2 rounded-md px-2 hover:bg-surface-muted"
       >
-        <span className="font-medium">{user.fullName}</span>
-        <span className="rounded bg-primary-50 px-2 py-0.5 text-xs text-primary-700">{ROLE_LABEL[user.role]}</span>
-        <ChevronDown className="h-4 w-4" aria-hidden="true" />
+        <Avatar name={user.fullName} seed={user.id} size={32} />
+        <span className="sr-only font-medium xl:not-sr-only xl:inline">{user.fullName}</span>
+        <Badge tone={user.role === 'ADMIN' ? 'info' : 'neutral'} className="hidden lg:inline-flex">{ROLE_LABEL[user.role]}</Badge>
+        <ChevronDown className="h-4 w-4 text-ink-600" aria-hidden="true" />
       </button>
       {open && (
-        <div role="menu" className="absolute right-0 z-popover mt-1 w-48 rounded-md border border-line bg-surface py-1 shadow-lg">
-          <Link role="menuitem" to="/change-password" onClick={() => setOpen(false)} className="block px-4 py-2 hover:bg-canvas">
+        <div role="menu" className="absolute right-0 z-popover mt-1 w-56 rounded-md border border-line bg-surface py-1 shadow-md">
+          <div className="border-b border-line px-4 py-2">
+            <p className="font-medium">{user.fullName}</p>
+            <p className="text-xs text-ink-600">{user.username} · {ROLE_LABEL[user.role]}</p>
+          </div>
+          <Link role="menuitem" to="/change-password" onClick={() => setOpen(false)} className="block px-4 py-2 hover:bg-surface-muted">
             Đổi mật khẩu
           </Link>
-          <button type="button" role="menuitem" onClick={signOut} className="block w-full px-4 py-2 text-left hover:bg-canvas">
+          <div role="separator" className="my-1 border-t border-line" />
+          <button type="button" role="menuitem" onClick={signOut} className="block w-full px-4 py-2 text-left hover:bg-surface-muted">
             Đăng xuất
           </button>
         </div>

@@ -62,8 +62,8 @@ export function Tabs({ items, value, onChange, label, idPrefix = 'tabs' }: TabsP
             tabIndex={selected ? 0 : -1}
             onClick={() => onChange(item.key)}
             className={cn(
-              'relative whitespace-nowrap border-b-2 px-4 py-2 font-medium disabled:cursor-not-allowed disabled:text-ink-500',
-              selected ? 'border-primary-600 text-primary-700' : 'border-transparent text-ink-600 hover:text-ink-900',
+              'relative -mb-px whitespace-nowrap border-b-2 px-4 py-2.5 font-medium transition-colors disabled:cursor-not-allowed disabled:text-ink-600 disabled:opacity-60',
+              selected ? 'border-primary-600 font-semibold text-primary-700' : 'border-transparent text-ink-600 hover:border-line-strong hover:text-ink-900',
             )}
           >
             {item.label}

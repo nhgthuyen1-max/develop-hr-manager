@@ -4,7 +4,9 @@ import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { useLookupItems } from '../../../api/lookups';
 import { PLANNING_MAX_ENTRIES, PLANNING_QUERY_KEY, useEmployeePlanning, type PlanningEntry } from '../../../api/planning';
 import { useIsAdmin } from '../../../auth/AuthProvider';
+import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
+import { Callout } from '../../../components/ui/Callout';
 import { ConfirmDeleteDialog } from '../../../components/ui/ConfirmDeleteDialog';
 import { EmptyState, Skeleton } from '../../../components/ui/EmptyState';
 import { FileStatusLink } from '../../../components/ui/FileStatusLink';
@@ -134,13 +136,13 @@ export function PlanningTab({ employee, readOnly = false }: { employee: Planning
   return (
     <div className="flex flex-col gap-4">
       <CurrentPosition employee={employee} />
-      {left && !readOnly && <p role="status" className="rounded border border-primary-600 bg-primary-50 p-3 text-primary-700">{LEFT_MESSAGE}</p>}
+      {left && !readOnly && <Callout tone="info">{LEFT_MESSAGE}</Callout>}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="flex items-center gap-2 text-lg font-semibold">
           Chức vụ quy hoạch
           {entries.isSuccess && (
-            <span aria-label={`Đã có ${list.length} trong tối đa ${PLANNING_MAX_ENTRIES} chức vụ quy hoạch`} className="rounded-full border border-line-strong bg-canvas px-2 text-sm font-medium">
-              {list.length}/{PLANNING_MAX_ENTRIES} chức vụ
+            <span aria-label={`Đã có ${list.length} trong tối đa ${PLANNING_MAX_ENTRIES} chức vụ quy hoạch`}>
+              <Badge tone="neutral">{list.length}/{PLANNING_MAX_ENTRIES} chức vụ</Badge>
             </span>
           )}
         </h3>

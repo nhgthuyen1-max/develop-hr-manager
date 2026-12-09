@@ -638,3 +638,78 @@ Không có Critical, không có High.
 | Info | Hồi quy | Giao diện cũ (frontend) chưa đổi (P4): 455 test frontend xanh nhưng màn hình Nguồn tiêu chí/FieldModal chưa dùng được trường mới; route danh mục riêng cũ trả 410/`[]` — đúng kế hoạch, cần DM-F. | — | Làm giai đoạn 3. |
 
 ### Kết luận: **PASS** (không còn Critical/High). Khuyến nghị coder xử lý M1 và M2 trước/trong giai đoạn frontend; L1-L4 tùy chọn.
+
+---
+
+## Làm mới giao diện v2 (UI-R01–R16, UI-SPEC mục 19) — lần kiểm 1
+
+Phạm vi: nhánh `claude/project-thread-0sr1vk` (16 commit UI-R01–R16) so với `origin/main` (3cb56ad; nhánh `main` cục bộ đã cũ nên không dùng làm mốc). Người kiểm: tester, ngày 2026-12-08. Số lần kiểm mỗi lỗi bên dưới: **1/3** (chưa lỗi nào chạm giới hạn, không có `BLOCKED-*.md`).
+
+### Kết quả chạy thật
+
+| Lệnh | Kết quả |
+|------|---------|
+| `cd frontend && npm run typecheck` | sạch |
+| `npm run lint` | sạch |
+| `npm test` | 38 file / 462 test xanh |
+| `npm run build` | OK (cảnh báo chunk 751 kB, đã có từ trước) |
+| `git diff origin/main...HEAD -- backend` | **rỗng** (không đổi backend). Ngoài `frontend/src` chỉ đổi `frontend/tailwind.config.ts`, `docs/FRONTEND-NOTES.md`, zip phát hành. `frontend/e2e/**` không bị sửa (đúng 19.13 mục 3) |
+| e2e Playwright, chạy nguyên bộ (serial) | 18 kịch bản: 1 đạt, 2 hỏng (`planning.spec.ts:96`, `smoke.spec.ts:49`), 15 không chạy do serial. Hai kịch bản hỏng này **hỏng y hệt trên `origin/main`** (đã dựng worktree main, build, chạy lại: cùng lỗi) |
+| e2e bản sao tạm (bỏ serial, KHÔNG commit, đã xóa) | `smoke.spec.ts`: 9/9 đạt sau khi vá tạm 2 chỗ (kịch bản :49 dựng chức năng bằng API vì UI/backend danh mục đã đổi; :220 thêm `.first()`, xem H1). `planning.spec.ts`: 5/9 đạt (:85, nhóm tệp/tạo người, thư viện tệp, Thùng rác + xóa vĩnh viễn, 403); 4 hỏng cùng gốc ở mục "Có sẵn trên main" |
+| Quét axe-core (1366/1024/390 px × 22 trang) | thêm kết quả ở H2, H3, M1, M2; không có cuộn ngang toàn trang ở trang nào |
+
+Đã xác nhận đạt (không hồi quy): nhập Excel chức năng (chặn .csv, lỗi đúng dòng/cột, sao lưu "Trước khi nhập"), nhập hồ sơ chế độ "Chỉ cập nhật", đổi Mã CBVC (bản ghi còn nguyên), xóa trường 2 bước + khôi phục từ Thùng rác, xóa mềm hồ sơ rồi xóa vĩnh viễn + Nhật ký, USER không thấy menu quản trị/nút xóa/Đổi mã/403, mã trùng khác hoa/thường, ô "Mở hồ sơ theo Mã CBVC", lọc theo chức năng + xuất Excel + thống kê, hộp xóa 2 bước. Token trong `tailwind.config.ts`/`index.css` khớp 19.4; sidebar 256/72px, mặc định thu gọn 1024–1279 (`AppLayout.tsx:20`), `aria-label="Menu chính"`, chuỗi `QUẢN TRỊ PHẦN MỀM` còn trong DOM chỉ với ADMIN; `Callout` giữ `role` alert/status; không còn ký tự `▲▼` trong test; `data-testid="import-file-input"` còn nguyên.
+
+### Danh sách phát hiện (do giao diện v2)
+
+| Mức | Vị trí | Vấn đề | Cách tái hiện | Gợi ý sửa |
+|-----|--------|--------|---------------|-----------|
+| **High (H1)** — lần kiểm 1/3 | `frontend/src/pages/employees/ProfileHeader.tsx:54` (và `InfoPanel` "Liên hệ & giấy tờ" trong `View.tsx`) | ProfileHeader mới hiện Điện thoại ngay đầu trang, trùng với giá trị trong thẻ "Liên hệ & giấy tờ" nên `getByText('0912345678')` ra 2 phần tử, **vi phạm strict mode**. Kịch bản `smoke.spec.ts:220` (nhập hồ sơ chế độ "Chỉ cập nhật") hỏng, trái điều kiện 19.13(3) "e2e xanh, không sửa e2e". Chức năng nhập vẫn đúng (đã kiểm giá trị đổi) | Mở hồ sơ có điện thoại (sau khi nhập `phone: 0912345678`) rồi chạy `smoke.spec.ts:201`; hoặc `getByText('0912345678').count()` = 2 ở `/employees/<id>` | Bỏ điện thoại (và email nếu cùng lỗi với e2e khác) khỏi QuickInfo của header, hoặc đặt giá trị dạng không trùng văn bản (vd gắn `aria-label`/chỉ hiện icon + `title`), không sửa e2e |
+| **High (H2)** — 1/3 | `frontend/src/components/layout/UserMenu.tsx:44-55` | Nút menu người dùng không có tên truy cập khi < 1024 px: họ tên `hidden xl:inline`, vai trò `hidden lg:inline-flex`, avatar `aria-hidden`. axe: `button-name` mức **critical** trên mọi trang ở 390 px; ở 1024–1279 tên chỉ còn "Quản trị viên" (vai trò) chứ không phải tên người. Không đạt tiêu chí nghiệm thu R16 (không lỗi serious/critical) | Mở bất kỳ trang đăng nhập ở viewport 390×844, chạy axe, hoặc xem cây truy cập của nút `aria-haspopup="menu"` | Thêm `aria-label={`Tài khoản ${user.fullName}`}` (kiểm tra không phá tên mà e2e/RTL đang dùng: ở ≥ 1280 tên hiện là "Quản trị viên Quản trị viên") hoặc dùng `sr-only` thay `hidden` cho họ tên |
+| **High (H3)** — 1/3 | `frontend/src/pages/employees/Edit.tsx:312` (`<FormSection id={group.title}>`), `frontend/src/pages/employees/FormSection.tsx:14,18,40` | `id` DOM lấy trực tiếp tiêu đề nhóm có dấu cách và `&` (`form-section-Định danh & công tác`, `…-title`). `aria-labelledby` tách theo khoảng trắng nên trỏ vào id không tồn tại: axe `aria-valid-attr-value` **critical** (3 nút), `landmark-unique`; vùng `region` mất tên truy cập; liên kết `href="#form-section-…"` của mục lục cũng sai chuẩn. Xảy ra ở `/employees/new` và `/employees/:id/edit` mọi cỡ màn hình | Mở `/employees/new`, chạy axe `aria-valid-attr-value` | Sinh id từ khóa nhóm không dấu cách (slug hoặc chỉ số: `form-section-${index}`), giữ tiêu đề riêng cho hiển thị |
+| Medium (M1) — 1/3 | `frontend/src/pages/admin/lookups/LookupsPage.tsx` (nhãn "Danh mục khác", `text-ink-500 text-xs` trên nền canvas) và danh sách chức vụ ở `PositionStandardsPage.tsx` (mã chức vụ `text-xs text-ink-500` trên `bg-primary-50`) | Tương phản 4,39:1 và 4,25:1 (< 4,5:1; axe `color-contrast` serious). UI-SPEC 19.4/19.1 #13 nói `ink-500` chỉ dùng trên nền trắng | `/admin/lookups` và `/admin/position-standards` ở 1366 px, chạy axe `color-contrast` | Dùng `ink-600` cho chữ nhỏ trên nền canvas/primary-50 |
+| Medium (M2) — 1/3 | `frontend/src/components/ui/Stepper.tsx:40` (`whitespace-nowrap`) | Ở 390 px bước 3 "Xác nhận nhập" và nhãn bị cắt ngoài mép phải (Stepper tràn, không cuộn, không rút gọn). Thấy trên `/import` (ảnh tự chụp 390×844) | `/import` ở 390 px | Ở < `sm` chỉ hiện nhãn bước hiện tại (các bước khác chỉ số), hoặc cho phép xuống dòng/`overflow-x-auto` |
+| Low (L1) | `frontend/src/components/layout/StaffCodeBox.tsx:41` | Placeholder "Mở hồ sơ theo Mã CBVC — VD: CB001" bị cắt thành "…VD: C" ở mọi cỡ (ảnh 01–19 ở 1366/1024/683) | Xem thanh trên bất kỳ trang | Rút placeholder ("VD: CB001") hoặc tăng bề rộng; tên truy cập vẫn do `aria-label` |
+| Low (L2) | `frontend/src/pages/employees/List.tsx` (bảng ở ≤ 683 px; ảnh `03-employees-683.png`) | Cột "Đơn vị / Khoa-phòng", "Chức vụ", "Loại NV" bị ép hẹp, chữ xuống 3–4 dòng; nên đặt `min-width` cột và cho cuộn ngang | `/employees` ở 683 px | Đặt `min-w` cho cột, cuộn ngang trong vùng bảng |
+| Low (L3) | `frontend/src/utils/recentProfiles.ts`, `AuthProvider.tsx:58` (`clearSession`) | "Hồ sơ mở gần đây" lưu Mã + Họ tên trong `localStorage` (`hr.recentProfiles`), không xóa khi đăng xuất: người dùng kế tiếp trên máy dùng chung thấy danh sách này ở Tổng quan | Mở hồ sơ, đăng xuất, đăng nhập tài khoản khác, vào `/dashboard` | Xóa khóa khi đăng xuất/hết phiên, hoặc gắn theo `user.id` |
+| Low (L4) | `frontend/src/pages/admin/system/SystemPage.tsx` (mục "Sao lưu", ảnh `17-system-1366.png`) | Tiêu đề "Sao lưu" và bảng nằm ngoài thẻ, lệch với "Trạng thái ghi"/"Chuyển đổi dữ liệu" đã thành thẻ | `/admin/system` | Đưa phần Sao lưu vào `Card` cho đồng bộ |
+| Low (L5) | `/404` (`ErrorPages.tsx`, chữ "404" trang trí `text-primary-100`); `FileDropZone` / `/library` (`input[type=file]` `sr-only tabindex=-1`) | axe báo `color-contrast` (1,23:1, chữ `aria-hidden` trang trí) và `scrollable-region-focusable` (moderate, phần tử ẩn); `fieldset` bị `aria-allowed-role` (minor, 2 chỗ ở form hồ sơ) | Chạy axe ở các trang trên | Đánh dấu trang trí đúng cách / bỏ `role` thừa trên `fieldset`; không ảnh hưởng người dùng thực |
+
+### Có sẵn trên `main` (KHÔNG do v2; đã xác nhận bằng worktree `origin/main`)
+
+| Mức | Vị trí | Vấn đề | Ghi chú |
+|-----|--------|--------|---------|
+| High (có sẵn) | `frontend/src/pages/admin/position-standards/sourceItems.ts:18-28` (`rankedItemsOf` đọc `definition.catalogs`), tương tự tên chứng chỉ ở `ReviewPage.tsx` | Backend DM đã chuyển danh mục riêng sang `lookup_catalogs` (`GET /functions` trả `catalogs: []`), nhưng frontend vẫn đọc mục từ `definition.catalogs`: ô "Trình độ chuyên môn tối thiểu" ở Tiêu chuẩn chức vụ "Không có kết quả" (không đặt được tiêu chuẩn Trình độ), Rà soát hiện "Mục #294" thay tên chứng chỉ, `FieldModal` kiểu "Danh mục" bị backend từ chối (`CATALOG_TYPE_MOVED`) và tab "Danh mục" của chức năng không tạo được danh mục | Đã nêu ở mục DM-B "Info: giao diện cũ chưa đổi (P4)"; cần task DM-U01–U03 (UI-SPEC mục 20). Gây ra các kịch bản e2e hỏng: `smoke.spec.ts:49`, `planning.spec.ts:96`, và hệ quả `planning.spec.ts:144`, `:169`, `:195` (không có tiêu chuẩn Trình độ nên cả hai người đều "đạt"; tên chứng chỉ "Mục #…"). Không chặn nghiệm thu v2 nhưng chặn bộ e2e xanh |
+
+### Hạn chế của đợt kiểm
+- Ba kịch bản rà soát (`planning.spec.ts:144/169/195`) chưa kiểm được phần giao diện v2 của trang Rà soát/Tiêu chuẩn đến cùng do hỏng ở dữ liệu nền nêu trên; mới kiểm bằng ảnh chụp, RTL (462 test xanh) và axe (không lỗi riêng ở `/appointment/review`, `/admin/position-standards` ngoài M1). Cần chạy lại khi DM-U xong.
+- Chưa kiểm thủ công Esc/focus trap/trả focus của Modal-Drawer bằng bàn phím trên trình duyệt (chỉ có RTL và axe).
+
+### Kết luận: **FAIL** (còn 3 lỗi High: H1, H2, H3; backend không đổi, 462 test đơn vị xanh). Giao coder sửa H1–H3, nên kèm M1–M2; tester kiểm lại (lần kiểm 2/3).
+
+---
+
+### Làm mới giao diện v2 — lần kiểm 2/3 (sau commit 84e5421)
+
+Người kiểm: tester, 2026-12-08. Số lần kiểm các lỗi H1, H2, H3, M1, M2, L1, L3: **2/3** (không lỗi nào chạm giới hạn, không có `BLOCKED-*.md`).
+
+| Lệnh / kiểm tra | Kết quả |
+|-----------------|---------|
+| `cd frontend && npm run typecheck && npm run lint && npm test && npm run build` | sạch; 38 file / **465** test xanh (thêm 3 test RTL của H2, H3, L3); build OK (cảnh báo chunk 751 kB có từ trước) |
+| `git diff origin/main...HEAD -- backend` | **rỗng** (0 tệp) |
+| Quét axe-core (wcag2a/aa + best-practice; API giả, `vite preview` bản build mới) | Hồ sơ `/employees/1` 1366px: 0 lỗi. `/admin/lookups`, `/admin/position-standards` 1366px: 0 lỗi. `/import` 390px: 0 lỗi, không cuộn ngang. `/dashboard` 390/800/1024px (UserMenu): 0 lỗi (hết `button-name` critical). Form `/employees/new`, `/employees/:id/edit` (1366 và 390px): **hết** `aria-valid-attr-value` và `landmark-unique`; còn `aria-allowed-role` minor (2) và `scrollable-region-focusable` moderate (1 ở form sửa), đều thuộc L5 đã ghi, không ảnh hưởng người dùng |
+| e2e `smoke.spec.ts:220` (bản sao tạm bỏ serial, dựng sẵn 2 hồ sơ NV001/NV002 bằng giao diện, thân kịch bản giữ nguyên, đã xóa, KHÔNG commit) | **ĐẠT** (`getByText('0912345678')` chỉ còn 1 phần tử). Chạy cả tệp smoke bỏ serial thì 7 kịch bản hỏng dây chuyền từ `:49` (lỗi có sẵn trên `main`, mục DM-U), không liên quan thay đổi lần này |
+
+| Lỗi | Kết quả lần kiểm 2/3 | Bằng chứng |
+|-----|----------------------|------------|
+| H1 (điện thoại trùng ở ProfileHeader) | **ĐẠT** | Kịch bản :220 đạt; axe hồ sơ sạch |
+| H2 (UserMenu thiếu tên truy cập) | **ĐẠT** | axe 390/800/1024px: 0 `button-name`; họ tên `sr-only` dưới xl |
+| H3 (id FormSection có dấu cách) | **ĐẠT** | axe form mới/sửa: hết `aria-valid-attr-value`, `landmark-unique` |
+| M1 (tương phản ink-500) | **ĐẠT** | Đổi sang `ink-600` (`LookupsPage`, `PositionStandardsPage`, `CriteriaSourcesPage`, `ItemModal`); tính tương phản 7,0:1 trên canvas và 6,78:1 trên primary-50 (axe trang với dữ liệu giả rỗng không có phần tử này nên xác nhận bằng tính toán + đọc mã) |
+| M2 (Stepper bị cắt ở 390px) | **ĐẠT** | Ảnh chụp `/import` 390px: 3 bước vừa khung, chỉ hiện nhãn bước hiện tại |
+| L1 (placeholder Mã CBVC bị cắt) | **ĐẠT** | Placeholder "VD: CB001" hiển thị đủ trên ảnh 390px |
+| L3 (Hồ sơ mở gần đây còn sau đăng xuất) | **ĐẠT** | `AuthProvider.tsx` xóa khóa khi đăng xuất/hết phiên; test RTL mới trong `auth.test.tsx` xanh (chưa thử tay trên trình duyệt) |
+
+Lỗi mới do commit 84e5421: **không có**. Còn lại như cũ, không chặn: L2, L4, L5 (Low), và lỗi có sẵn trên `main` (DM-U: `sourceItems.ts`, e2e `smoke:49`, `planning:96/144/169/195`).
+
+### Kết luận (lần kiểm 2/3): **PASS** (không còn Critical/High; H1–H3, M1, M2, L1, L3 đều đạt; backend không đổi; 465 test xanh). Bộ e2e nguyên vẹn chỉ xanh sau khi làm xong DM-U01–U03.

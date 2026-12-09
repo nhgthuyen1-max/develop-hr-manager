@@ -108,7 +108,7 @@ export function TrashPage() {
 
   return (
     <div>
-      <PageHeader title="Thùng rác" actions={<Select label="Loại" value={entity} options={FILTER_OPTIONS} onChange={(value) => change({ entity: value, page: '' })} />} />
+      <PageHeader title="Thùng rác" breadcrumb={[{ label: 'Quản trị' }, { label: 'Thùng rác' }]} actions={<Select label="Loại" value={entity} options={FILTER_OPTIONS} onChange={(value) => change({ entity: value, page: '' })} />} />
       <Table
         caption="Mục đã xóa"
         columns={columns}

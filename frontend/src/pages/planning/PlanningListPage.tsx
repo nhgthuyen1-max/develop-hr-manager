@@ -4,7 +4,9 @@ import { Plus } from 'lucide-react';
 import { useUnits, toOptions } from '../../api/lookups';
 import { usePlanningEntries, type PlanningEntry } from '../../api/planning';
 import { PageHeader } from '../../components/layout/PageHeader';
+import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
+import { Card } from '../../components/ui/Card';
 import { Checkbox } from '../../components/ui/Checkbox';
 import { Combobox } from '../../components/ui/Combobox';
 import { DepartmentCombobox } from '../../components/ui/DepartmentCombobox';
@@ -92,7 +94,7 @@ export function PlanningListPage() {
       cell: (row) => (
         <span className="flex flex-wrap items-center gap-2">
           {row.employeeName}
-          {row.employeeStatus === 'LEFT' && <span className="rounded bg-canvas px-1.5 text-xs text-ink-600">Đã nghỉ việc</span>}
+          {row.employeeStatus === 'LEFT' && <Badge>Đã nghỉ việc</Badge>}
         </span>
       ),
     },
@@ -151,60 +153,63 @@ export function PlanningListPage() {
 
   return (
     <>
-      <PageHeader title="Thêm chức vụ quy hoạch" actions={addButton} />
-      <p className="mb-3 text-ink-600">Mỗi nhân sự tối đa 3 chức vụ quy hoạch.</p>
-      <section aria-label="Bộ lọc" className="mb-4 rounded-md border border-line bg-surface p-3">
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-          <Input label="Họ tên hoặc Mã CBVC" value={searchText} autoComplete="off" onChange={(event) => setSearchText(event.target.value)} />
-          <Combobox
-            label="Đơn vị"
-            options={toOptions(units.data)}
-            value={unitId ?? null}
-            loading={units.isLoading}
-            clearable
-            onChange={(value) => update({ unitId: value === null ? undefined : String(value), departmentId: undefined })}
-          />
-          <DepartmentCombobox
-            label="Khoa/phòng quy hoạch"
-            value={departmentId ?? null}
-            unitId={unitId ?? null}
-            onChange={(value) => update({ departmentId: value === null ? undefined : String(value) })}
-          />
-          <PositionCombobox
-            label="Chức vụ quy hoạch"
-            mode="ranked"
-            value={positionId ?? null}
-            onChange={(value) => update({ positionId: value === null ? undefined : String(value) })}
+      <PageHeader title="Thêm chức vụ quy hoạch" breadcrumb={[{ label: 'Quy hoạch – Tiêu chuẩn' }, { label: 'Thêm chức vụ quy hoạch' }]} actions={addButton} />
+      <Card className="overflow-hidden">
+        <section aria-label="Bộ lọc" className="flex flex-col gap-3 p-4">
+          <p className="text-ink-600">Mỗi nhân sự tối đa 3 chức vụ quy hoạch.</p>
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+            <Input label="Họ tên hoặc Mã CBVC" value={searchText} autoComplete="off" onChange={(event) => setSearchText(event.target.value)} />
+            <Combobox
+              label="Đơn vị"
+              options={toOptions(units.data)}
+              value={unitId ?? null}
+              loading={units.isLoading}
+              clearable
+              onChange={(value) => update({ unitId: value === null ? undefined : String(value), departmentId: undefined })}
+            />
+            <DepartmentCombobox
+              label="Khoa/phòng quy hoạch"
+              value={departmentId ?? null}
+              unitId={unitId ?? null}
+              onChange={(value) => update({ departmentId: value === null ? undefined : String(value) })}
+            />
+            <PositionCombobox
+              label="Chức vụ quy hoạch"
+              mode="ranked"
+              value={positionId ?? null}
+              onChange={(value) => update({ positionId: value === null ? undefined : String(value) })}
+            />
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Checkbox
+              label="Chỉ còn hiệu lực (đang làm việc, chưa hết nhiệm kỳ)"
+              checked={activeOnly}
+              onChange={(checked) => update({ activeOnly: checked ? undefined : '0' })}
+            />
+            <Button variant="ghost" size="sm" onClick={clear} disabled={!filtered}>
+              Xóa bộ lọc
+            </Button>
+          </div>
+        </section>
+        <p aria-live="polite" className="border-t border-line px-4 py-2 font-medium">
+          {list.data ? `${formatNumber(total)} mục quy hoạch` : ' '}
+        </p>
+        <div className={list.isFetching && list.data ? 'opacity-60' : undefined}>
+          <Table
+            bare
+            caption="Danh sách quy hoạch"
+            columns={columns}
+            rows={list.data?.data ?? []}
+            rowKey={(row) => row.id}
+            loading={list.isPending}
+            error={list.isError && !list.data ? list.error : undefined}
+            onRetry={() => void list.refetch()}
+            empty={empty}
+            onRowClick={openProfile}
+            footer={list.data && total > 0 ? <Pagination page={page} pageSize={PAGE_SIZE} total={total} pageSizes={[PAGE_SIZE]} onChange={(next) => update({ page: next > 1 ? String(next) : undefined }, true)} /> : undefined}
           />
         </div>
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-          <Checkbox
-            label="Chỉ còn hiệu lực (đang làm việc, chưa hết nhiệm kỳ)"
-            checked={activeOnly}
-            onChange={(checked) => update({ activeOnly: checked ? undefined : '0' })}
-          />
-          <Button size="sm" onClick={clear} disabled={!filtered}>
-            Xóa bộ lọc
-          </Button>
-        </div>
-      </section>
-      <p aria-live="polite" className="mb-2 text-sm text-ink-600">
-        {list.data ? `${formatNumber(total)} mục quy hoạch` : ''}
-      </p>
-      <div className={list.isFetching && list.data ? 'opacity-60' : undefined}>
-        <Table
-          caption="Danh sách quy hoạch"
-          columns={columns}
-          rows={list.data?.data ?? []}
-          rowKey={(row) => row.id}
-          loading={list.isPending}
-          error={list.isError && !list.data ? list.error : undefined}
-          onRetry={() => void list.refetch()}
-          empty={empty}
-          onRowClick={openProfile}
-        />
-      </div>
-      {list.data && total > 0 && <Pagination page={page} pageSize={PAGE_SIZE} total={total} pageSizes={[PAGE_SIZE]} onChange={(next) => update({ page: next > 1 ? String(next) : undefined }, true)} />}
+      </Card>
       {picking && (
         <StaffPickerDialog
           onClose={() => setPicking(false)}

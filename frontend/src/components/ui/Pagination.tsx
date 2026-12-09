@@ -1,3 +1,4 @@
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { formatNumber } from '../../utils/format';
 import { cn } from '../../utils/cn';
 
@@ -22,7 +23,8 @@ export function pageWindow(page: number, pageCount: number): Array<number | 'gap
   return result;
 }
 
-const pageButton = 'h-8 min-w-8 rounded border px-2 text-sm disabled:cursor-not-allowed disabled:opacity-50';
+const pageButton = 'inline-flex h-8 min-w-8 items-center justify-center gap-1 rounded border px-2 text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50';
+const idleButton = 'border-line-strong bg-surface hover:bg-surface-muted';
 
 export function Pagination({ page, pageSize, total, onChange, pageSizes = [25, 50, 100] }: PaginationProps) {
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
@@ -35,33 +37,35 @@ export function Pagination({ page, pageSize, total, onChange, pageSizes = [25, 5
         Hiển thị {formatNumber(from)}–{formatNumber(to)} / {formatNumber(total)}
       </p>
       <nav aria-label="Phân trang" className="flex items-center gap-1">
-        <button type="button" className={cn(pageButton, 'border-line-strong bg-surface')} disabled={page <= 1} onClick={() => onChange(page - 1, pageSize)}>
+        <button type="button" className={cn(pageButton, idleButton)} disabled={page <= 1} onClick={() => onChange(page - 1, pageSize)}>
+          <ChevronLeft className="h-4 w-4" aria-hidden="true" />
           Trước
         </button>
         {pageWindow(page, pageCount).map((item, index) =>
           item === 'gap' ? (
-            <span key={`gap-${index}`} aria-hidden="true" className="px-1 text-ink-500">…</span>
+            <span key={`gap-${index}`} aria-hidden="true" className="px-1 text-ink-600">…</span>
           ) : (
             <button
               key={item}
               type="button"
               aria-label={`Trang ${item}`}
               aria-current={item === page ? 'page' : undefined}
-              className={cn(pageButton, item === page ? 'border-primary-600 bg-primary-600 text-white' : 'border-line-strong bg-surface')}
+              className={cn(pageButton, item === page ? 'border-primary-600 bg-primary-600 text-white' : idleButton)}
               onClick={() => onChange(item, pageSize)}
             >
               {item}
             </button>
           ),
         )}
-        <button type="button" className={cn(pageButton, 'border-line-strong bg-surface')} disabled={page >= pageCount} onClick={() => onChange(page + 1, pageSize)}>
+        <button type="button" className={cn(pageButton, idleButton)} disabled={page >= pageCount} onClick={() => onChange(page + 1, pageSize)}>
           Sau
+          <ChevronRight className="h-4 w-4" aria-hidden="true" />
         </button>
       </nav>
       <label className="flex items-center gap-2 text-ink-600">
         Mỗi trang
         <select
-          className="h-8 rounded border border-line-strong bg-surface px-2 text-ink-900"
+          className="select-arrow h-8 appearance-none rounded border border-line-strong bg-surface pl-2 pr-8 text-ink-900"
           value={pageSize}
           onChange={(event) => onChange(1, Number(event.target.value))}
         >

@@ -1,11 +1,12 @@
 import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { Loader2 } from 'lucide-react';
 import { cn } from '../../utils/cn';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
+export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'danger-ghost';
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
-  size?: 'md' | 'sm';
+  size?: 'lg' | 'md' | 'sm';
   /** Đang gửi: vô hiệu hóa và hiện `loadingText`. */
   loading?: boolean;
   loadingText?: string;
@@ -14,9 +15,16 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const VARIANT: Record<ButtonVariant, string> = {
   primary: 'bg-primary-600 text-white hover:bg-primary-700 border-transparent',
-  secondary: 'bg-surface text-ink-900 border-line-strong hover:bg-canvas',
+  secondary: 'bg-surface text-ink-900 border-line-strong hover:border-ink-500 hover:bg-surface-muted',
   ghost: 'bg-transparent text-primary-700 border-transparent hover:bg-primary-50',
   danger: 'bg-danger-700 text-white border-transparent hover:bg-red-800',
+  'danger-ghost': 'bg-transparent text-danger-700 border-transparent hover:bg-danger-50',
+};
+
+const SIZE: Record<NonNullable<ButtonProps['size']>, string> = {
+  lg: 'h-11 px-5',
+  md: 'h-9 px-4 text-base',
+  sm: 'h-8 px-3 text-sm',
 };
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
@@ -31,13 +39,13 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       aria-disabled={disabled || loading || undefined}
       className={cn(
         'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded border font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50',
-        size === 'md' ? 'h-9 px-4' : 'h-7 px-3 text-sm',
+        SIZE[size],
         VARIANT[variant],
         className,
       )}
       {...rest}
     >
-      {!loading && icon}
+      {loading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : icon}
       {loading ? loadingText : children}
     </button>
   );

@@ -118,7 +118,7 @@ export function PurgeDialog({ item, onClose, onDone }: Props) {
         }
       >
         <div className="flex gap-3">
-          <TriangleAlert className="h-6 w-6 shrink-0 text-danger-700" aria-hidden="true" />
+          <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-danger-50"><TriangleAlert className="h-5 w-5 text-danger-700" /></span>
           <div className="space-y-2">
             {error && (
               <p role="alert" className="text-danger-700">
@@ -129,7 +129,7 @@ export function PurgeDialog({ item, onClose, onDone }: Props) {
             {request && (
               <>
                 <p><span className="font-semibold">Tác động:</span> {request.impact}</p>
-                <p role="alert" className="rounded border border-danger-700 bg-danger-50 p-2 text-danger-700"><strong>Không thể hoàn tác.</strong> Mục sẽ bị xóa hẳn khỏi hệ thống. Dữ liệu chỉ còn trong các bản sao lưu cũ.</p>
+                <p role="alert" className="rounded border border-danger-200 bg-danger-50 p-2 text-danger-700"><strong>Không thể hoàn tác.</strong> Mục sẽ bị xóa hẳn khỏi hệ thống. Dữ liệu chỉ còn trong các bản sao lưu cũ.</p>
               </>
             )}
           </div>
@@ -162,7 +162,7 @@ export function PurgeDialog({ item, onClose, onDone }: Props) {
     >
       <div className="space-y-3">
         <p>
-          Gõ lại <code className="rounded bg-canvas px-1 font-mono font-semibold">{request?.confirmText}</code> để xác nhận.
+          Gõ lại <code className="rounded bg-surface-muted px-1.5 py-0.5 font-mono font-semibold">{request?.confirmText}</code> để xác nhận.
         </p>
         <Input
           ref={confirmInputRef}
@@ -172,7 +172,7 @@ export function PurgeDialog({ item, onClose, onDone }: Props) {
           disabled={phase === 'submitting' || blocked}
           onChange={(event) => setTyped(event.target.value)}
         />
-        <p className="text-xs text-ink-500" aria-live="off">
+        <p className="text-xs text-ink-600" aria-live="off">
           {expired ? 'Phiên xác nhận đã hết hạn.' : `Hết hạn sau ${formatCountdown(secondsLeft)}`}
         </p>
         {(error || expired) && (

@@ -16,17 +16,18 @@ export function RadioGroup({ label, options, value, onChange, required, disabled
   const autoId = useId();
   const name = id ?? autoId;
   return (
-    <fieldset className="flex flex-col gap-1" aria-required={required || undefined} aria-invalid={error ? true : undefined}>
+    <fieldset role="radiogroup" className="flex flex-col gap-1" aria-required={required || undefined} aria-invalid={error ? true : undefined}>
       <legend className="text-sm font-medium text-ink-600">
         {label}
         {required && <span className="ml-0.5 text-danger-700" aria-hidden="true">*</span>}
       </legend>
       <div className="flex h-9 items-center gap-4">
         {options.map((option, index) => (
-          <label key={option.value} className="flex items-center gap-1.5">
+          <label key={option.value} className="flex min-h-9 items-center gap-2">
             <input
               id={index === 0 ? name : undefined}
               type="radio"
+              className="ctl-radio"
               name={name}
               value={option.value}
               checked={value === option.value}

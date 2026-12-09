@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import type { ReviewPerson } from '../../api/appointment';
+import { Badge } from '../../components/ui/Badge';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { Table, type TableColumn } from '../../components/ui/Table';
 import { TermChip } from '../../components/ui/TermChip';
@@ -44,7 +45,7 @@ const identityColumns: TableColumn<ReviewPerson>[] = [
     cell: (person) => (
       <span className="flex flex-wrap items-center gap-2">
         {person.fullName}
-        {person.employeeStatus === 'LEFT' && <span className="rounded bg-canvas px-1.5 text-xs text-ink-600">Đã nghỉ việc</span>}
+        {person.employeeStatus === 'LEFT' && <Badge>Đã nghỉ việc</Badge>}
       </span>
     ),
   },

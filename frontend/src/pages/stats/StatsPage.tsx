@@ -1,9 +1,12 @@
+import { Users } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useFunctions, type FunctionDefinition, type FunctionField } from '../../api/functions';
 import { toOptions, useUnits } from '../../api/lookups';
 import { useFunctionFieldStats, useSummary } from '../../api/stats';
 import { PageHeader } from '../../components/layout/PageHeader';
+import { Callout } from '../../components/ui/Callout';
 import { Combobox } from '../../components/ui/Combobox';
+import { KpiCard } from '../../components/ui/KpiCard';
 import { Select } from '../../components/ui/Select';
 import { formatNumber } from '../../utils/format';
 import { StatCard } from './StatCard';
@@ -59,16 +62,14 @@ export function StatsPage() {
     <div>
       <PageHeader
         title="Thống kê nhân sự đang làm việc"
+        breadcrumb={[{ label: 'Nhân sự' }, { label: 'Thống kê' }]}
         actions={<Combobox label="Đơn vị" className="w-64" placeholder="Tất cả" options={options} value={unitId} onChange={(value) => setUnitId(value === null ? null : Number(value))} />}
       />
       {summary.isSuccess && total === 0 && (
-        <p role="status" className="mb-4 rounded border border-line bg-surface p-3 text-ink-600">Chưa có nhân sự đang làm việc{unitId !== null ? ' trong đơn vị này' : ''}.</p>
+        <Callout tone="info" className="mb-4">Chưa có nhân sự đang làm việc{unitId !== null ? ' trong đơn vị này' : ''}.</Callout>
       )}
-      <div className="mb-4 inline-block rounded-md border border-line bg-surface px-4 py-2 shadow-sm">
-        <span className="text-ink-600">Tổng: </span>
-        <strong className="text-xl tabular-nums">{summary.isSuccess ? formatNumber(total) : '—'}</strong>
-      </div>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <KpiCard className="mb-4 max-w-sm" icon={Users} label="Tổng nhân sự đang làm việc" value={summary.isSuccess ? formatNumber(total) : '—'} />
+      <div className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
         <StatCard title="Theo khoa/phòng" {...common} rows={summary.data?.byDepartment.map((row) => ({ key: row.id, name: row.name, count: row.count }))} />
         <StatCard title="Theo loại nhân viên" {...common} rows={summary.data?.byEmployeeType.map((row) => ({ key: row.id, name: row.name, count: row.count }))} />
         <StatCard title="Theo giới tính" {...common} rows={summary.data?.byGender.map((row) => ({ key: row.gender, name: row.label, count: row.count }))} />

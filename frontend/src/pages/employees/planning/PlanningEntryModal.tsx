@@ -9,6 +9,7 @@ import {
   type PlanningEntry,
   type PlanningEntryInput,
 } from '../../../api/planning';
+import { Callout } from '../../../components/ui/Callout';
 import { Button } from '../../../components/ui/Button';
 import { DepartmentCombobox } from '../../../components/ui/DepartmentCombobox';
 import { Input } from '../../../components/ui/Input';
@@ -210,7 +211,7 @@ export function PlanningEntryModal({ employee, entry, onClose }: Props) {
           }}
         >
           <p className="text-sm text-ink-600">Trường có dấu <span className="text-danger-700">*</span> là bắt buộc.</p>
-          {general && <p role="alert" className="rounded border border-danger-700 bg-danger-50 p-3 text-danger-700">{general}</p>}
+          {general && <Callout tone="danger">{general}</Callout>}
           <PositionCombobox label="Chức vụ quy hoạch" mode="ranked" required clearable={false} value={form.positionId} error={fieldError('positionId')} onChange={(positionId) => set({ positionId })} />
           <DepartmentCombobox label="Khoa/phòng quy hoạch" required clearable={false} value={form.departmentId} error={fieldError('departmentId')} onChange={(departmentId) => set({ departmentId })} />
           <YearRangeInput

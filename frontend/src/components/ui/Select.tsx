@@ -1,4 +1,5 @@
 import { useId, type ReactNode, type SelectHTMLAttributes } from 'react';
+import { cn } from '../../utils/cn';
 import { describedBy, FieldShell, inputClass } from './Input';
 
 export interface SelectOption {
@@ -30,7 +31,7 @@ export function Select({ id, label, options, value, onChange, error, hint, requi
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy(selectId, error, hint)}
         onChange={(event) => onChange(event.target.value)}
-        className={inputClass(error, className)}
+        className={inputClass(error, cn('select-arrow appearance-none pr-9', className))}
         {...rest}
       >
         {options.map((option) => (

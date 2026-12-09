@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Lock, Plus } from 'lucide-react';
+import { Badge } from '../../../components/ui/Badge';
 import { useToast } from '../../../components/ui/Toast';
 import { errorMessage } from '../../../api/errors';
 import { groupKey, updateGroupItem, useGroupItems, useInvalidateLookups, useLookupTypes, type LookupGroup } from '../../../api/lookupAdmin';
@@ -64,12 +65,9 @@ export function LookupsPage() {
       cell: (row) => (
         <>
           {row.name}
-          {!row.isActive && <span className="ml-2 rounded bg-line px-1.5 text-xs text-ink-600">Đã ẩn</span>}
+          {!row.isActive && <Badge className="ml-2">Đã ẩn</Badge>}
           {row.isSystem && (
-            <span className="ml-2 inline-flex items-center gap-1 rounded border border-line px-1.5 text-xs text-ink-600">
-              <Lock className="h-3 w-3" aria-hidden="true" />
-              Mục hệ thống
-            </span>
+            <Badge className="ml-2" icon={<Lock />}>Mục hệ thống</Badge>
           )}
         </>
       ),
@@ -121,14 +119,14 @@ export function LookupsPage() {
 
   return (
     <div>
-      <PageHeader title="Danh mục chung" />
+      <PageHeader title="Danh mục chung" breadcrumb={[{ label: 'Quản trị' }, { label: 'Danh mục' }]} />
       <div className="grid gap-4 lg:grid-cols-[14rem_1fr]">
         <nav aria-label="Nhóm danh mục" className="flex flex-col gap-1">
           {groups.map((entry, index) => {
             const selected = groupKey(entry.group) === groupKey(group);
             return (
               <div key={groupKey(entry.group)}>
-                {index === FIXED_GROUPS.length && <p className="mb-1 mt-2 text-xs font-semibold uppercase text-ink-500">Danh mục khác</p>}
+                {index === FIXED_GROUPS.length && <p className="mb-1 mt-2 text-xs font-semibold uppercase text-ink-600">Danh mục khác</p>}
                 <button
                   type="button"
                   aria-current={selected || undefined}

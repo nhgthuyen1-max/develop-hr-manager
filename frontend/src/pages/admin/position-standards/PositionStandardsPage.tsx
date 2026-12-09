@@ -6,9 +6,13 @@ import { useFunctions } from '../../../api/functions';
 import { useCriteriaSources } from '../../../api/planning';
 import { POSITION_STANDARDS_QUERY_KEY, useCertSource, useMajorSource, usePositionStandards, type PositionStandard } from '../../../api/positionStandards';
 import { PageHeader } from '../../../components/layout/PageHeader';
+import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
+import { Callout } from '../../../components/ui/Callout';
+import { Card } from '../../../components/ui/Card';
 import { Checkbox } from '../../../components/ui/Checkbox';
 import { EmptyState, ErrorState, Skeleton } from '../../../components/ui/EmptyState';
+import { Combobox } from '../../../components/ui/Combobox';
 import { Input } from '../../../components/ui/Input';
 import { Modal } from '../../../components/ui/Modal';
 import { useUnsavedChangesGuard } from '../../../components/ui/UnsavedChangesGuard';
@@ -119,13 +123,21 @@ function StandardsPanel({ onDirtyChange, bypass }: { onDirtyChange: (dirty: bool
     <div className="flex flex-col gap-3">
       <p className="text-ink-600">Chức vụ có cấp bậc, từ cấp thấp đến cao. Chức vụ chưa có cấp bậc không có tiêu chuẩn (đặt cấp ở Danh mục).</p>
       {missingSources.length > 0 && (
-        <p role="status" className="rounded border border-warn-500 bg-warn-50 p-3 text-warn-800">
+        <Callout tone="warn">
           Chưa chọn nguồn dữ liệu cho một số tiêu chí — cấu hình ở tab{' '}
           <Link className="underline" to="/admin/criteria-sources">Nguồn dữ liệu tiêu chí</Link>.
-        </p>
+        </Callout>
       )}
-      <div className="grid gap-4 lg:grid-cols-[360px_1fr]">
-        <section aria-label="Danh sách chức vụ" className="flex flex-col gap-2">
+      <div className="grid gap-4 xl:grid-cols-[360px_1fr]">
+        <Combobox
+          label="Chức vụ"
+          className="xl:hidden"
+          clearable={false}
+          options={list.map((item) => ({ value: item.positionId, label: `Cấp ${item.rankLevel} · ${item.name}${item.configured ? '' : ' (chưa khai báo)'}` }))}
+          value={selectedId}
+          onChange={(value) => value !== null && select(Number(value))}
+        />
+        <Card as="section" aria-label="Danh sách chức vụ" className="hidden flex-col gap-2 self-start p-3 xl:flex">
           <Input label="Tìm chức vụ" value={search} autoComplete="off" onChange={(event) => setSearch(event.target.value)} />
           <Checkbox label="Chỉ chưa khai báo" checked={onlyMissing} onChange={setOnlyMissing} />
           <ul role="listbox" aria-label="Chức vụ có cấp bậc" className="max-h-[60vh] overflow-y-auto rounded-md border border-line bg-surface">
@@ -138,7 +150,7 @@ function StandardsPanel({ onDirtyChange, bypass }: { onDirtyChange: (dirty: bool
                   role="option"
                   aria-selected={active}
                   tabIndex={0}
-                  className={cn('flex cursor-pointer items-center gap-2 border-b border-line px-3 py-2 last:border-b-0 hover:bg-primary-50', active && 'bg-primary-50')}
+                  className={cn('flex cursor-pointer items-center gap-2 border-b border-line px-3 py-2 last:border-b-0 hover:bg-primary-50', active && 'bg-primary-50 text-primary-700')}
                   onClick={() => select(item.positionId)}
                   onKeyDown={(event) => {
                     const siblings = event.currentTarget.parentElement?.querySelectorAll<HTMLElement>('[role="option"]');
@@ -153,18 +165,17 @@ function StandardsPanel({ onDirtyChange, bypass }: { onDirtyChange: (dirty: bool
                   <span className="w-8 tabular-nums">{item.rankLevel}</span>
                   <span className="flex-1">
                     {item.name}
-                    {!item.isActive && ' (đã ẩn)'} <span className="text-xs text-ink-500">{item.code}</span>
+                    {!item.isActive && ' (đã ẩn)'} <span className="text-xs text-ink-600">{item.code}</span>
                   </span>
-                  {item.groups.length > 1 && <span className="whitespace-nowrap rounded border border-line px-1.5 text-xs text-ink-600">+{item.groups.length - 1} nhóm</span>}
-                  <span className="inline-flex items-center gap-1 whitespace-nowrap text-sm text-ink-600">
-                    {item.configured ? <Check className="h-4 w-4 text-success-700" aria-hidden="true" /> : <Circle className="h-4 w-4" aria-hidden="true" />}
+                  {item.groups.length > 1 && <Badge size="sm">+{item.groups.length - 1} nhóm</Badge>}
+                  <Badge tone={item.configured ? 'success' : 'neutral'} size="sm" icon={item.configured ? <Check /> : <Circle />}>
                     {item.configured ? 'Đã khai báo' : 'Chưa khai báo'}
-                  </span>
+                  </Badge>
                 </li>
               );
             })}
           </ul>
-        </section>
+        </Card>
         <div>
           {sources.isError || functions.isError || certSource.isError ? (
             <ErrorState
@@ -222,7 +233,7 @@ export function PositionStandardsPage() {
 
   return (
     <>
-      <PageHeader title="Tiêu chuẩn chức vụ" />
+      <PageHeader title="Tiêu chuẩn chức vụ" breadcrumb={[{ label: 'Quy hoạch – Tiêu chuẩn' }, { label: 'Tiêu chuẩn chức vụ' }]} />
       <StandardsPanel onDirtyChange={setDirty} bypass={guard.bypass} />
       {guard.dialog}
     </>

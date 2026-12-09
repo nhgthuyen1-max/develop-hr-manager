@@ -1,6 +1,9 @@
 import { useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
-import { Upload, X } from 'lucide-react';
+import { UploadCloud, X } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
+import { Callout } from '../../components/ui/Callout';
+import { FileTypeIcon } from '../../components/ui/FileTypeIcon';
+import { cn } from '../../utils/cn';
 import { formatBytes } from '../../utils/format';
 import { checkChosenFile } from './importErrors';
 
@@ -54,10 +57,15 @@ export function FileDropZone({ file, maxBytes, disabled, describedBy, onChange }
         }}
         onDragLeave={() => setDragging(false)}
         onDrop={handleDrop}
-        className={`flex flex-col items-center gap-1 rounded-md border-2 border-dashed p-6 text-center ${dragging ? 'border-primary-600 bg-primary-50' : 'border-line-strong'} ${disabled ? 'opacity-50' : 'cursor-pointer'}`}
+        className={cn(
+          'flex flex-col items-center gap-1 rounded-lg border-2 border-dashed p-8 text-center transition-colors',
+          dragging ? 'border-primary-600 bg-primary-50' : 'border-line-strong bg-surface-muted',
+          disabled ? 'opacity-50' : 'cursor-pointer hover:border-primary-600',
+        )}
       >
-        <Upload className="h-6 w-6 text-ink-500" aria-hidden="true" />
+        <UploadCloud className="h-10 w-10 text-ink-500" aria-hidden="true" />
         <p>Kéo thả tệp .xlsx vào đây hoặc <span className="font-semibold text-primary-700">Chọn tệp</span></p>
+        <p className="text-sm text-ink-600">Tối đa {formatBytes(maxBytes)}</p>
         <input
           ref={inputRef}
           type="file"
@@ -70,12 +78,13 @@ export function FileDropZone({ file, maxBytes, disabled, describedBy, onChange }
           }}
         />
       </div>
-      {error && <p role="alert" className="text-danger-700">{error}</p>}
+      {error && <Callout tone="danger">{error}</Callout>}
       {file && (
-        <p className="flex items-center gap-2">
+        <p className="flex flex-wrap items-center gap-2 rounded-md border border-line bg-surface px-3 py-2">
+          <FileTypeIcon name={file.name} className="h-5 w-5 shrink-0 text-success-700" />
           <span className="font-medium">{file.name}</span>
           <span className="text-ink-600">({formatBytes(file.size)})</span>
-          <Button size="sm" variant="ghost" icon={<X className="h-4 w-4" aria-hidden="true" />} disabled={disabled} onClick={() => { setError(null); onChange(null); }}>Bỏ chọn</Button>
+          <Button size="sm" variant="ghost" className="ml-auto" icon={<X className="h-4 w-4" aria-hidden="true" />} disabled={disabled} onClick={() => { setError(null); onChange(null); }}>Bỏ chọn</Button>
         </p>
       )}
     </div>

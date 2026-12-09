@@ -1,9 +1,10 @@
 import { useState, type ReactNode } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { fetchEmployeeAudit, type AuditAction, type AuditRow } from '../../api/audit';
+import { Badge, type BadgeTone } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { EmptyState } from '../../components/ui/EmptyState';
-import { Modal } from '../../components/ui/Modal';
+import { Drawer } from '../../components/ui/Drawer';
 import { Pagination } from '../../components/ui/Pagination';
 import { Table, type TableColumn } from '../../components/ui/Table';
 import { formatDateTimeVN } from '../../utils/date';
@@ -59,6 +60,23 @@ const KEY_LABEL: Record<string, string> = {
   method: 'Cách hoàn tác',
 };
 
+const ACTION_TONE: Record<AuditAction, BadgeTone> = {
+  CREATE: 'success',
+  UPDATE: 'info',
+  DELETE: 'danger',
+  RESTORE: 'success',
+  PURGE: 'danger',
+  IMPORT: 'info',
+  IMPORT_ROLLBACK: 'warn',
+  LOGIN_FAILED: 'warn',
+  BACKUP: 'neutral',
+};
+
+/** Chip hành động nhật ký (tông theo mức nghiêm trọng, luôn có chữ). */
+export function ActionBadge({ action }: { action: AuditAction }) {
+  return <Badge tone={ACTION_TONE[action] ?? 'neutral'}>{ACTION_LABEL[action] ?? action}</Badge>;
+}
+
 const show = (value: unknown): string => (value === null || value === undefined || value === '' ? '—' : typeof value === 'object' ? JSON.stringify(value) : String(value));
 
 export interface ChangedValue {
@@ -87,7 +105,7 @@ export function staffCodeChange(row: AuditRow): string | null {
 export function DiffDialog({ row, onClose, extra }: { row: AuditRow; onClose: () => void; extra?: ReactNode }) {
   const changes = changedValues(row);
   return (
-    <Modal title="Thay đổi" size="md" onClose={onClose} footer={<Button variant="primary" onClick={onClose}>Đóng</Button>}>
+    <Drawer title="Thay đổi" size="md" onClose={onClose} footer={<Button variant="primary" onClick={onClose}>Đóng</Button>}>
       {extra}
       {changes.length === 0 ? (
         <p>Không có chi tiết thay đổi.</p>
@@ -112,7 +130,7 @@ export function DiffDialog({ row, onClose, extra }: { row: AuditRow; onClose: ()
           </tbody>
         </table>
       )}
-    </Modal>
+    </Drawer>
   );
 }
 
@@ -130,7 +148,7 @@ export function EmployeeHistory({ employeeId }: { employeeId: number }) {
   const columns: TableColumn<AuditRow>[] = [
     { key: 'time', header: 'Thời điểm', nowrap: true, cell: (row) => formatDateTimeVN(row.createdAt) },
     { key: 'user', header: 'Người thực hiện', cell: (row) => row.userFullName ?? row.username ?? '—' },
-    { key: 'action', header: 'Hành động', cell: (row) => ACTION_LABEL[row.action] ?? row.action },
+    { key: 'action', header: 'Hành động', cell: (row) => <ActionBadge action={row.action} /> },
     { key: 'entity', header: 'Đối tượng', cell: (row) => ENTITY_LABEL[row.entity] ?? row.entity },
     {
       key: 'detail',

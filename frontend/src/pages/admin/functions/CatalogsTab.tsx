@@ -4,6 +4,7 @@ import { Plus } from 'lucide-react';
 import { createCatalog, createCatalogItem, renameCatalog, updateCatalogItem } from '../../../api/functionAdmin';
 import { errorMessage } from '../../../api/errors';
 import { FUNCTIONS_QUERY_KEY, type Catalog, type CatalogItem, type FunctionDefinition } from '../../../api/functions';
+import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { ConfirmDeleteDialog } from '../../../components/ui/ConfirmDeleteDialog';
 import { EmptyState } from '../../../components/ui/EmptyState';
@@ -197,7 +198,7 @@ export function CatalogsTab({ definition }: { definition: FunctionDefinition }) 
                       <td className="px-3 font-mono text-sm">{item.code}</td>
                       <td className="px-3">
                         {item.name}
-                        {!item.isActive && <span className="ml-2 rounded bg-line px-1.5 text-xs text-ink-600">Đã ẩn</span>}
+                        {!item.isActive && <Badge className="ml-2">Đã ẩn</Badge>}
                       </td>
                       <td className="px-3 text-right tabular-nums">{item.sortOrder}</td>
                       <td className="px-3"><Switch hideLabel label={`Hiển thị ${item.name}`} checked={item.isActive} onChange={(value) => void toggleActive(item, value)} /></td>

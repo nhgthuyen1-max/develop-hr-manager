@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Search } from 'lucide-react';
 import { normalizeStaffCode } from '../../utils/format';
 
 const STAFF_CODE_MAX = 20;
@@ -32,8 +33,8 @@ export function StaffCodeBox() {
   };
 
   return (
-    <form onSubmit={submit} role="search" className="flex items-center gap-2">
-      <label htmlFor="open-by-staff-code" className="hidden text-sm text-ink-600 md:block">Mở theo Mã CBVC:</label>
+    <form onSubmit={submit} role="search" className="relative">
+      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-500" aria-hidden="true" />
       <input
         ref={inputRef}
         id="open-by-staff-code"
@@ -44,8 +45,11 @@ export function StaffCodeBox() {
         autoComplete="off"
         placeholder="VD: CB001"
         onChange={(event) => setCode(event.target.value.toUpperCase())}
-        className="h-9 w-36 rounded border border-line-strong bg-surface px-3 font-mono uppercase placeholder:font-sans placeholder:normal-case sm:w-44"
+        className="h-9 w-44 rounded-md border border-line-strong bg-surface-muted pl-9 pr-8 font-mono uppercase placeholder:font-sans placeholder:normal-case placeholder:text-ink-600 focus:border-primary-600 focus:bg-surface sm:w-72"
       />
+      {code === '' && (
+        <kbd aria-hidden="true" className="pointer-events-none absolute right-2 top-1/2 hidden -translate-y-1/2 rounded border border-line bg-surface px-1.5 font-mono text-xs text-ink-600 sm:block">/</kbd>
+      )}
     </form>
   );
 }

@@ -1,7 +1,7 @@
 import { useEffect, useState, type ComponentProps } from 'react';
-import { TriangleAlert } from 'lucide-react';
 import { DEFAULT_GROUP_NAME, MAX_CUSTOM_GROUPS, type PositionStandard, type StandardGroup } from '../../../api/positionStandards';
 import { Button } from '../../../components/ui/Button';
+import { Callout } from '../../../components/ui/Callout';
 import { tabId, panelId, Tabs } from '../../../components/ui/Tabs';
 import { useToast } from '../../../components/ui/Toast';
 import { StandardForm } from './StandardForm';
@@ -97,10 +97,9 @@ export function StandardGroups({ standard, groupParam, requestChange, navigateGr
         {atLimit && <p className="text-sm text-ink-600">Tối đa {MAX_CUSTOM_GROUPS} nhóm cho mỗi chức vụ</p>}
         {customGroups.length === 0 && !draft && <p className="text-sm text-ink-600">Chưa có nhóm riêng. Mọi khoa/phòng dùng nhóm &quot;{DEFAULT_GROUP_NAME}&quot;.</p>}
         {!defaultGroup.configured && customGroups.length > 0 && (
-          <p role="status" className="flex items-start gap-2 rounded border border-warn-500 bg-warn-50 p-3 text-warn-800">
-            <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <Callout tone="warn">
             Chưa khai báo nhóm &quot;{DEFAULT_GROUP_NAME}&quot;, nên các khoa/phòng ngoài nhóm tự đặt chưa được xét tiêu chuẩn.
-          </p>
+          </Callout>
         )}
       </section>
       <div role="tabpanel" id={panelId(ID_PREFIX, activeKey)} aria-labelledby={tabId(ID_PREFIX, activeKey)}>

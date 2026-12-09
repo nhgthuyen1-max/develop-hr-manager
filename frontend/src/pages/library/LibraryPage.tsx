@@ -17,6 +17,7 @@ import {
 } from '../../api/library';
 import { useIsAdmin } from '../../auth/AuthProvider';
 import { PageHeader } from '../../components/layout/PageHeader';
+import { Callout } from '../../components/ui/Callout';
 import { Button } from '../../components/ui/Button';
 import { ConfirmDeleteDialog } from '../../components/ui/ConfirmDeleteDialog';
 import { EmptyState } from '../../components/ui/EmptyState';
@@ -303,7 +304,7 @@ export function LibraryPage() {
 
   return (
     <div>
-      <PageHeader title="Thư viện tệp" actions={uploadButton} />
+      <PageHeader title="Thư viện tệp" breadcrumb={[{ label: 'Quản trị' }, { label: 'Thư viện tệp' }]} actions={uploadButton} />
       <input
         ref={inputRef}
         type="file"
@@ -329,7 +330,7 @@ export function LibraryPage() {
         />
         <p className="text-sm text-ink-600">PDF, DOC, DOCX, XLS, XLSX, JPG, PNG · tối đa 10 MB</p>
       </div>
-      {uploadError && <p role="alert" className="mb-3 rounded border border-danger-700 bg-danger-50 p-3 text-danger-700">{uploadError}</p>}
+      {uploadError && <Callout tone="danger" className="mb-3">{uploadError}</Callout>}
       <div
         className={cn('rounded-md', dragging && 'ring-2 ring-primary-600')}
         onDragOver={(event) => { event.preventDefault(); setDragging(true); }}

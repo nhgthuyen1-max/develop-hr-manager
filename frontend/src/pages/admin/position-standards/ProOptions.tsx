@@ -1,7 +1,8 @@
-import { AlertCircle, TriangleAlert } from 'lucide-react';
+import { AlertCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { MAX_MAJORS_PER_OPTION, type MajorSource, type ProOption } from '../../../api/positionStandards';
 import { Button } from '../../../components/ui/Button';
+import { Callout } from '../../../components/ui/Callout';
 import { Checkbox } from '../../../components/ui/Checkbox';
 import { Combobox } from '../../../components/ui/Combobox';
 import { Skeleton } from '../../../components/ui/EmptyState';
@@ -68,10 +69,9 @@ function MajorNotice({ source }: { source: MajorSourceState }) {
   const { data } = source;
   if (source.failed) {
     return (
-      <p role="alert" className="flex flex-wrap items-center gap-2 rounded border border-danger-700 bg-danger-50 p-2 text-sm text-danger-700">
+      <Callout tone="danger" actions={<Button size="sm" onClick={source.onRetry}>Thử lại</Button>}>
         Không tải được danh mục Chuyên ngành
-        <Button size="sm" onClick={source.onRetry}>Thử lại</Button>
-      </p>
+      </Callout>
     );
   }
   if (!data || (data.status === 'OK' && data.items.length > 0)) return null;
@@ -84,10 +84,7 @@ function MajorNotice({ source }: { source: MajorSourceState }) {
       <>Danh mục Chuyên ngành chưa có mục nào. <Link className={link} to={`/admin/functions/${data.functionId}`}>Mở chức năng</Link></>
     );
   return (
-    <p role="status" className="flex items-start gap-1 rounded border border-warn-500 bg-warn-50 p-2 text-sm text-warn-800">
-      <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-      <span>{body}</span>
-    </p>
+    <Callout tone="warn">{body}</Callout>
   );
 }
 
@@ -170,7 +167,7 @@ export function ProOptions({ state, items, hasSource, major, errors, onChange }:
   const canTick = state.first.minItemId !== null || state.alt;
   return (
     <fieldset className="flex flex-col gap-3" aria-invalid={errors.group ? true : undefined}>
-      <legend className="text-sm font-medium text-ink-600">Trình độ chuyên môn</legend>
+      <legend className="text-base font-semibold">Trình độ chuyên môn</legend>
       <SlotFields
         n={1}
         slot={state.first}

@@ -16,6 +16,7 @@ import {
 import { useIsAdmin } from '../../auth/AuthProvider';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { Button } from '../../components/ui/Button';
+import { Callout } from '../../components/ui/Callout';
 import { Combobox } from '../../components/ui/Combobox';
 import { DepartmentCombobox } from '../../components/ui/DepartmentCombobox';
 import { EmptyState, ErrorState } from '../../components/ui/EmptyState';
@@ -94,11 +95,11 @@ function BulkAssignModal({ group, onClose, onMismatch }: { group: PendingGroup; 
     >
       <div className="flex flex-col gap-3">
         <p>Sẽ gán cho {group.rowCount} dòng của {group.employeeCount} người.</p>
-        {error && <p role="alert" className="rounded border border-danger-700 bg-danger-50 p-3 text-danger-700">{error}</p>}
+        {error && <Callout tone="danger">{error}</Callout>}
         <PositionCombobox label="Chức vụ" mode="all" required clearable={false} value={positionId} error={fieldError ?? undefined} onChange={(value) => { setPositionId(value); setFieldError(null); }} />
-        <p className="rounded border border-warn-500 bg-warn-50 p-3 text-warn-800">
+        <Callout tone="warn" role="status">
           Thao tác ghi thẳng vào hồ sơ của {group.employeeCount} người và có ghi nhật ký. Văn bản gốc vẫn được giữ ở &quot;Chức vụ (ghi cũ)&quot; để đối chiếu.
-        </p>
+        </Callout>
         {chosen?.isSystem && <p className="text-sm text-ink-600">Chọn &quot;Không&quot; nghĩa là những dòng này không giữ chức vụ nào.</p>}
       </div>
     </Modal>
@@ -362,8 +363,8 @@ export function PendingWorkHistoryPage() {
 
   return (
     <>
-      <PageHeader title="Chuẩn hóa chức vụ cũ" />
-      <p className="mb-3 text-ink-600">Những dòng Quá trình công tác chưa chọn được chức vụ từ danh mục. Gán chức vụ để rà soát tính được kinh nghiệm.</p>
+      <PageHeader title="Chuẩn hóa chức vụ cũ" breadcrumb={[{ label: 'Quy hoạch – Tiêu chuẩn' }, { label: 'Chuẩn hóa chức vụ cũ' }]} />
+      <Callout tone="info" className="mb-4">Những dòng Quá trình công tác chưa chọn được chức vụ từ danh mục. Gán chức vụ để rà soát tính được kinh nghiệm.</Callout>
       <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
         <ModeSwitch view={view} onChange={switchView} />
         {view === 'text' && <Input label="Tìm ghi cũ" value={searchText} autoComplete="off" wrapperClassName="w-72" onChange={(event) => setSearchText(event.target.value)} />}

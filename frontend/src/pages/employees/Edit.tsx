@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft } from 'lucide-react';
 import { FormProvider, useForm, type Resolver } from 'react-hook-form';
 import { GATE_SAVE_MESSAGE, isApiError, isGateError } from '../../api/client';
 import { createEmployee, employeeQueryKey, fetchEmployee, updateEmployee, type EmployeeDetail } from '../../api/employees';
@@ -11,9 +10,12 @@ import { useFunctions } from '../../api/functions';
 import { PLANNING_MAX_ENTRIES, useLoadedPlanningCount } from '../../api/planning';
 import { useLoadedRecordLists } from '../../api/records';
 import { useIsAdmin } from '../../auth/AuthProvider';
+import { Badge } from '../../components/ui/Badge';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { Button } from '../../components/ui/Button';
-import { ErrorState, Skeleton } from '../../components/ui/EmptyState';
+import { Callout } from '../../components/ui/Callout';
+import { Card } from '../../components/ui/Card';
+import { ErrorState, SkeletonCard } from '../../components/ui/EmptyState';
 import { Input } from '../../components/ui/Input';
 import { PhotoUpload } from '../../components/ui/PhotoUpload';
 import { panelId, tabId, Tabs, type TabItem } from '../../components/ui/Tabs';
@@ -26,6 +28,7 @@ import { ResourceNotFound } from '../errors/ErrorPages';
 import { ChangeStaffCodeDialog } from './ChangeStaffCodeDialog';
 import { useDeepLinkTab } from './deepLink';
 import { EmployeeField, fieldDomId, gridClass } from './EmployeeFields';
+import { FormSection, SectionNav } from './FormSection';
 import { PlanningTab } from './planning/PlanningTab';
 import {
   ALL_FIELDS,
@@ -65,11 +68,12 @@ function EmployeeEditLoader({ id }: { id: number }) {
   if (!query.data) {
     return (
       <>
-        <PageHeader title="Sửa hồ sơ nhân sự" />
-        <div role="status" aria-busy="true" className="flex flex-col gap-3">
+        <PageHeader title="Sửa hồ sơ nhân sự" breadcrumb={[{ label: 'Nhân sự' }, { label: 'Danh sách' }, { label: 'Chỉnh sửa' }]} />
+        <div role="status" aria-busy="true" className="flex flex-col gap-4">
           <span className="sr-only">Đang tải dữ liệu…</span>
-          <Skeleton className="h-10 w-full" />
-          <Skeleton className="h-64 w-full" />
+          <SkeletonCard lines={2} />
+          <SkeletonCard lines={6} />
+          <SkeletonCard lines={6} />
         </div>
       </>
     );
@@ -242,18 +246,32 @@ function EmployeeForm({ mode, initial }: { mode: Mode; initial?: EmployeeDetail 
 
   return (
     <FormProvider {...form}>
-      <Link to="/employees" className="mb-2 inline-flex items-center gap-1 text-primary-700 hover:underline">
-        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-        Danh sách
-      </Link>
-      <PageHeader title={title} />
-      <div className="flex flex-col gap-4 lg:flex-row">
+      <PageHeader
+        title={title}
+        breadcrumb={
+          editing && employee
+            ? [{ label: 'Nhân sự' }, { label: 'Danh sách', to: '/employees' }, { label: title, to: `/employees/${employee.id}` }, { label: 'Chỉnh sửa' }]
+            : [{ label: 'Nhân sự' }, { label: 'Danh sách', to: '/employees' }, { label: 'Thêm nhân sự' }]
+        }
+        meta={editing && employee && <Badge tone={employee.status === 'WORKING' ? 'success' : 'neutral'} dot={employee.status === 'WORKING'}>{employee.status === 'WORKING' ? 'Đang làm việc' : 'Đã nghỉ việc'}</Badge>}
+        actions={
+          editing && isAdmin ? (
+            <Button onClick={() => setChangingCode(true)}>
+              Đổi mã
+            </Button>
+          ) : undefined
+        }
+      />
+      <Card className="mb-4 p-4">
         <PhotoUpload
+          layout="avatar"
           employeeId={employee?.id ?? null}
           photoUrl={employee?.photoUrl ?? null}
           fullName={fullNameValue ?? ''}
           onUploaded={() => employee && void queryClient.invalidateQueries({ queryKey: employeeQueryKey(employee.id) })}
         />
+      </Card>
+      <div>
         <div className="min-w-0 flex-1">
           <Tabs label="Nhóm thông tin hồ sơ" idPrefix={TAB_PREFIX} items={tabItems} value={tab} onChange={changeTab} />
 
@@ -270,15 +288,10 @@ function EmployeeForm({ mode, initial }: { mode: Mode; initial?: EmployeeDetail 
               }
             }}
           >
-            <p className="my-3 text-sm text-ink-600">Trường có dấu <span className="text-danger-700">*</span> là bắt buộc.</p>
-            {generalError && (
-              <p role="alert" className="mb-3 rounded border border-danger-700 bg-danger-50 p-3 text-danger-700">
-                {generalError}
-              </p>
-            )}
+            <div className="flex flex-col gap-4 pt-4">
+            {generalError && <Callout tone="danger">{generalError}</Callout>}
             {errorKeys.length > 0 && (
-              <div role="alert" className="mb-3 rounded border border-danger-700 bg-danger-50 p-3 text-danger-700">
-                <p className="font-semibold">Có {errorKeys.length} lỗi cần sửa</p>
+              <Callout tone="danger" title={`Có ${errorKeys.length} lỗi cần sửa`}>
                 <ul className="mt-1 list-inside list-disc">
                   {errorKeys.map((key) => (
                     <li key={key}>
@@ -289,58 +302,54 @@ function EmployeeForm({ mode, initial }: { mode: Mode; initial?: EmployeeDetail 
                     </li>
                   ))}
                 </ul>
-              </div>
+              </Callout>
             )}
             {INFO_TABS.map((info) => (
-              <div key={info.key} role="tabpanel" id={panelId(TAB_PREFIX, info.key)} aria-labelledby={tabId(TAB_PREFIX, info.key)} hidden={tab !== info.key}>
-                {info.groups.map((group, index) => (
-                  <fieldset key={group.title} className="mb-5 min-w-0">
-                    <legend className="mb-2 border-b border-line pb-1 font-semibold text-ink-700">{group.title}</legend>
-                    <div className={gridClass()}>
-                      {info.key === 'info1' && index === 0 && (
-                        <div className="flex flex-col gap-1">
-                          <div className="flex items-end gap-2">
-                            <Input
-                              {...register('staffCode', { onBlur: (event) => setValue('staffCode', cleanStaffCode(event.target.value), { shouldDirty: true }) })}
-                              id={fieldDomId('staffCode')}
-                              label="Mã CBVC"
-                              required
-                              maxLength={STAFF_CODE_MAX}
-                              showCounter={!editing}
-                              value={staffCodeValue ?? ''}
-                              readOnly={editing}
-                              error={staffCodeError}
-                              hint={editing ? (isAdmin ? undefined : 'Chỉ quản trị viên được đổi Mã CBVC.') : 'Duy nhất, không phân biệt hoa/thường, không dùng lại kể cả khi hồ sơ đã xóa.'}
-                              wrapperClassName="flex-1"
-                              className="font-mono uppercase"
-                            />
-                            {editing && isAdmin && (
-                              <Button onClick={() => setChangingCode(true)} className="mb-px">
-                                Đổi mã
-                              </Button>
-                            )}
-                          </div>
-                          {staffCodeError?.includes('Thùng rác') && isAdmin && (
-                            <Link to="/admin/trash?entity=employee" className="text-primary-700 hover:underline">
-                              Mở Thùng rác
-                            </Link>
-                          )}
-                        </div>
-                      )}
-                      {group.fields.map((spec) => (
-                        <EmployeeField key={spec.key} spec={spec} onDateValidity={onDateValidity} />
-                      ))}
-                    </div>
-                  </fieldset>
-                ))}
+              <div key={info.key} role="tabpanel" id={panelId(TAB_PREFIX, info.key)} aria-labelledby={tabId(TAB_PREFIX, info.key)} hidden={tab !== info.key} className="flex gap-6">
+                <SectionNav items={info.groups.map((group, index) => ({ id: `${info.key}-${index}`, title: group.title, hasError: group.fields.some((spec) => errors[spec.key]) }))} />
+                <div className="flex min-w-0 flex-1 flex-col gap-4">
+                  {info.groups.map((group, index) => (
+                    <FormSection key={group.title} id={`${info.key}-${index}`} title={group.title}>
+                      <div className={gridClass()}>
+                        {info.key === 'info1' && index === 0 && (
+                          <Input
+                            {...register('staffCode', { onBlur: (event) => setValue('staffCode', cleanStaffCode(event.target.value), { shouldDirty: true }) })}
+                            id={fieldDomId('staffCode')}
+                            label="Mã CBVC"
+                            required
+                            maxLength={STAFF_CODE_MAX}
+                            showCounter={!editing}
+                            value={staffCodeValue ?? ''}
+                            readOnly={editing}
+                            error={staffCodeError}
+                            hint={editing ? (isAdmin ? undefined : 'Chỉ quản trị viên được đổi Mã CBVC.') : 'Duy nhất, không phân biệt hoa/thường, không dùng lại kể cả khi hồ sơ đã xóa.'}
+                            className="font-mono uppercase"
+                          />
+                        )}
+                        {info.key === 'info1' && index === 0 && staffCodeError?.includes('Thùng rác') && isAdmin && (
+                          <Link to="/admin/trash?entity=employee" className="self-end pb-2 text-primary-700 hover:underline">
+                            Mở Thùng rác
+                          </Link>
+                        )}
+                        {group.fields.map((spec) => (
+                          <EmployeeField key={spec.key} spec={spec} onDateValidity={onDateValidity} />
+                        ))}
+                      </div>
+                    </FormSection>
+                  ))}
+                </div>
               </div>
             ))}
-            <div className="sticky bottom-0 z-10 mt-4 flex flex-wrap justify-end gap-2 border-t border-line bg-surface py-3">
-              <Button onClick={() => navigate('/employees')}>Hủy</Button>
-              {editing && employee && <Button onClick={() => navigate(`/employees/${employee.id}`)}>Xem hồ sơ</Button>}
-              <Button type="submit" variant="primary" loading={isSubmitting} loadingText="Đang lưu…">
-                Lưu
-              </Button>
+            <div className="sticky bottom-3 z-10 flex min-h-14 flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-surface px-4 py-2 shadow-md">
+              <p className="text-sm text-ink-600 max-sm:hidden">Trường có dấu <span className="text-danger-700">*</span> là bắt buộc.</p>
+              <div className="flex gap-2 max-sm:w-full [&>*]:max-sm:flex-1">
+                <Button onClick={() => navigate('/employees')}>Hủy</Button>
+                {editing && employee && <Button onClick={() => navigate(`/employees/${employee.id}`)}>Xem hồ sơ</Button>}
+                <Button type="submit" variant="primary" loading={isSubmitting} loadingText="Đang lưu…">
+                  Lưu
+                </Button>
+              </div>
+            </div>
             </div>
           </form>
 

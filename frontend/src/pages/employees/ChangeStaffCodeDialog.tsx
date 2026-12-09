@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { TriangleAlert } from 'lucide-react';
 import { isApiError } from '../../api/client';
 import { errorMessage } from '../../api/errors';
 import { updateEmployee, type EmployeeDetail } from '../../api/employees';
 import { Button } from '../../components/ui/Button';
+import { Callout } from '../../components/ui/Callout';
 import { Input } from '../../components/ui/Input';
 import { Modal } from '../../components/ui/Modal';
 import { cleanStaffCode, isVersionConflict, STAFF_CODE_MAX } from './employeeForm';
@@ -84,12 +84,9 @@ export function ChangeStaffCodeDialog({ employee, onClose, onChanged, onVersionC
           Mở Thùng rác
         </Link>
       )}
-      <p className="mt-3 flex items-start gap-2 rounded border border-warn-500 bg-warn-50 p-2 text-sm">
-        <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-        <span>
-          Mã cũ sẽ <strong>không được cấp lại</strong> cho hồ sơ khác. Bản ghi chức năng, ảnh, tệp và nhật ký vẫn gắn với đúng người.
-        </span>
-      </p>
+      <Callout tone="warn" className="mt-3">
+        Mã cũ sẽ <strong>không được cấp lại</strong> cho hồ sơ khác. Bản ghi chức năng, ảnh, tệp và nhật ký vẫn gắn với đúng người.
+      </Callout>
     </Modal>
   );
 }

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Card, CardBody, CardHeader } from '../../components/ui/Card';
 import { ErrorState, Skeleton } from '../../components/ui/EmptyState';
 import { formatNumber } from '../../utils/format';
 
@@ -31,8 +32,9 @@ export function StatCard({ title, rows, total, loading, error, onRetry, controls
   const max = Math.max(1, ...(rows ?? []).map((row) => row.count));
   const summary = (rows ?? []).map((row) => `${row.name} ${formatNumber(row.count)}`).join(', ');
   return (
-    <section aria-label={title} className="rounded-md border border-line bg-surface p-4 shadow-sm">
-      <h2 className="mb-2 font-semibold">{title}</h2>
+    <Card as="section" aria-label={title}>
+      <CardHeader title={title} />
+      <CardBody className="pt-0">
       {controls && <div className="mb-3">{controls}</div>}
       {error !== undefined && error !== null ? (
         <ErrorState title={`Không tải được ${title.toLowerCase()}`} error={error} onRetry={onRetry} />
@@ -46,23 +48,23 @@ export function StatCard({ title, rows, total, loading, error, onRetry, controls
       ) : (
         <table className="w-full text-left">
           <caption className="sr-only">{title}</caption>
-          <thead className="text-sm text-ink-600">
+          <thead className="text-xs font-medium uppercase tracking-wide text-ink-600">
             <tr>
-              <th scope="col" className="py-1 pr-2">Tên</th>
-              <th scope="col" className="py-1 pr-2 text-right">Số lượng</th>
-              <th scope="col" className="py-1 pr-2 text-right">Tỉ lệ</th>
-              <th scope="col" className="w-1/3 py-1"><span className="sr-only">Biểu đồ</span></th>
+              <th scope="col" className="py-1.5 pr-2">Tên</th>
+              <th scope="col" className="py-1.5 pr-2 text-right">Số lượng</th>
+              <th scope="col" className="py-1.5 pr-2 text-right">Tỉ lệ</th>
+              <th scope="col" className="w-2/5 py-1.5"><span className="sr-only">Biểu đồ</span></th>
             </tr>
           </thead>
           <tbody>
             {rows.map((row) => (
               <tr key={row.key} className="border-t border-line">
-                <th scope="row" className="py-1 pr-2 font-normal">{row.name}</th>
-                <td className="py-1 pr-2 text-right tabular-nums">{formatNumber(row.count)}</td>
-                <td className="py-1 pr-2 text-right tabular-nums">{formatPercent(row.count, total)}</td>
-                <td className="py-1">
-                  <div role="img" aria-label={`${row.name}: ${formatNumber(row.count)} (${formatPercent(row.count, total)})`} className="h-3 rounded bg-canvas">
-                    <div className="h-3 rounded bg-primary-600" style={{ width: `${(row.count / max) * 100}%` }} />
+                <th scope="row" className="py-1.5 pr-2 font-normal">{row.name}</th>
+                <td className="py-1.5 pr-2 text-right tabular-nums">{formatNumber(row.count)}</td>
+                <td className="py-1.5 pr-2 text-right tabular-nums">{formatPercent(row.count, total)}</td>
+                <td className="py-1.5">
+                  <div role="img" aria-label={`${row.name}: ${formatNumber(row.count)} (${formatPercent(row.count, total)})`} className="h-2.5 rounded-full bg-neutral-chip">
+                    <div className="h-2.5 rounded-full bg-primary-600" style={{ width: `${(row.count / max) * 100}%` }} />
                   </div>
                 </td>
               </tr>
@@ -70,14 +72,15 @@ export function StatCard({ title, rows, total, loading, error, onRetry, controls
           </tbody>
           <tfoot>
             <tr className="border-t border-line-strong font-semibold">
-              <th scope="row" className="py-1 pr-2">Tổng</th>
-              <td className="py-1 pr-2 text-right tabular-nums">{formatNumber(total)}</td>
+              <th scope="row" className="py-1.5 pr-2">Tổng</th>
+              <td className="py-1.5 pr-2 text-right tabular-nums">{formatNumber(total)}</td>
               <td colSpan={2} />
             </tr>
           </tfoot>
         </table>
       )}
       {rows && rows.length > 0 && <p className="sr-only">Tóm tắt: {summary}</p>}
-    </section>
+      </CardBody>
+    </Card>
   );
 }

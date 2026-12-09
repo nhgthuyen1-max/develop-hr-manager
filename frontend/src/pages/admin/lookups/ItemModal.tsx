@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { createGroupItem, updateGroupItem, type LookupGroup } from '../../../api/lookupAdmin';
 import type { CodeItem } from '../../../api/lookups';
+import { Callout } from '../../../components/ui/Callout';
 import { Button } from '../../../components/ui/Button';
 import { Combobox, type ComboboxOption } from '../../../components/ui/Combobox';
 import { Input } from '../../../components/ui/Input';
@@ -107,15 +108,15 @@ export function ItemModal({ group, groupLabel, item, unitOptions, defaultUnitId,
               }
             />
             {hadRank && rankLevel.trim() === '' && !isSystem && (
-              <p role="status" className="mt-1 rounded border border-warn-500 bg-warn-50 p-2 text-sm text-warn-800">
+              <Callout tone="warn" className="mt-1">
                 Chức vụ không còn cấp bậc sẽ không chọn được khi quy hoạch/rà soát; các mục quy hoạch cũ vẫn giữ.
-              </p>
+              </Callout>
             )}
           </div>
         )}
         <div>
           <Switch label="Hiển thị" checked={isActive} disabled={isSystem} title={isSystem ? 'Mục hệ thống, không ẩn được' : undefined} onChange={setIsActive} />
-          <p className="text-xs text-ink-500">Tắt = ẩn khỏi danh sách chọn khi nhập mới; hồ sơ cũ vẫn hiện tên.</p>
+          <p className="text-xs text-ink-600">Tắt = ẩn khỏi danh sách chọn khi nhập mới; hồ sơ cũ vẫn hiện tên.</p>
         </div>
       </form>
     </Modal>

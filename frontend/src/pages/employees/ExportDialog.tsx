@@ -4,6 +4,8 @@ import { saveBlob } from '../../api/download';
 import { errorMessage } from '../../api/errors';
 import type { FunctionDefinition } from '../../api/functions';
 import { Button } from '../../components/ui/Button';
+import { Callout } from '../../components/ui/Callout';
+import { Checkbox } from '../../components/ui/Checkbox';
 import { Modal } from '../../components/ui/Modal';
 import { useToast } from '../../components/ui/Toast';
 import { todayCompact } from '../../utils/date';
@@ -59,11 +61,11 @@ export function ExportDialog({ params, total, definitions, onClose }: ExportDial
     >
       <p className="font-medium">Xuất danh sách đang lọc ({formatNumber(total)} nhân sự)</p>
       {tooMany && (
-        <p role="alert" className="mt-2 rounded border border-danger-700 bg-danger-50 p-2 text-danger-700">
+        <Callout tone="danger" className="mt-2">
           Có {formatNumber(total)} nhân sự, vượt giới hạn {formatNumber(EXPORT_MAX_EMPLOYEES)}. {EXPORT_TOO_MANY_MESSAGE}.
-        </p>
+        </Callout>
       )}
-      {error && <p role="alert" className="mt-2 rounded border border-danger-700 bg-danger-50 p-2 text-danger-700">{error}</p>}
+      {error && <Callout tone="danger" className="mt-2">{error}</Callout>}
       <fieldset className="mt-3">
         <legend className="text-sm font-medium text-ink-600">Kèm dữ liệu chức năng (tối đa {EXPORT_MAX_FUNCTIONS})</legend>
         {definitions.length === 0 ? (
@@ -74,15 +76,12 @@ export function ExportDialog({ params, total, definitions, onClose }: ExportDial
               const checked = selected.includes(definition.id);
               return (
                 <li key={definition.id}>
-                  <label className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      disabled={!checked && selected.length >= EXPORT_MAX_FUNCTIONS}
-                      onChange={() => toggle(definition.id)}
-                    />
-                    {definition.name}
-                  </label>
+                  <Checkbox
+                    label={definition.name}
+                    checked={checked}
+                    disabled={!checked && selected.length >= EXPORT_MAX_FUNCTIONS}
+                    onChange={() => toggle(definition.id)}
+                  />
                 </li>
               );
             })}

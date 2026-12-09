@@ -22,7 +22,7 @@ export function FieldShell({ id, label, required, error, hint, counter, children
           {label}
           {required && <span className="ml-0.5 text-danger-700" aria-hidden="true">*</span>}
         </label>
-        {counter && <span className="text-xs text-ink-500">{counter}</span>}
+        {counter && <span className="text-xs text-ink-600">{counter}</span>}
       </div>
       {children}
       {error ? (
@@ -34,7 +34,7 @@ export function FieldShell({ id, label, required, error, hint, counter, children
           </span>
         </p>
       ) : hint ? (
-        <p id={`${id}-hint`} className="text-xs text-ink-500">{hint}</p>
+        <p id={`${id}-hint`} className="text-xs text-ink-600">{hint}</p>
       ) : null}
     </div>
   );
@@ -45,8 +45,8 @@ export const describedBy = (id: string, error?: string, hint?: ReactNode): strin
 
 export const inputClass = (error?: string, extra?: string): string =>
   cn(
-    'h-9 w-full rounded border bg-surface px-3 text-ink-900 placeholder:text-ink-500 read-only:bg-canvas disabled:bg-canvas disabled:text-ink-500',
-    error ? 'border-danger-700' : 'border-line-strong',
+    'h-9 w-full rounded border bg-surface px-3 text-ink-900 placeholder:text-ink-500 focus:border-primary-600 read-only:bg-surface-muted read-only:text-ink-600 disabled:cursor-not-allowed disabled:bg-surface-muted disabled:text-ink-600',
+    error ? 'border-danger-700 bg-danger-50/40' : 'border-line-strong',
     extra,
   );
 
@@ -58,10 +58,14 @@ export interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 
   /** Hiện bộ đếm ký tự khi có `maxLength` và `value` điều khiển được. */
   showCounter?: boolean;
   wrapperClassName?: string;
+  /** Icon hoặc chữ đặt bên trong ô, phía trái. */
+  leading?: ReactNode;
+  /** Icon, chữ hoặc nút đặt bên trong ô, phía phải. */
+  trailing?: ReactNode;
 }
 
 export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
-  { id, label, error, hint, required, maxLength, showCounter, value, className, wrapperClassName, ...rest },
+  { id, label, error, hint, required, maxLength, showCounter, value, className, wrapperClassName, leading, trailing, ...rest },
   ref,
 ) {
   const autoId = useId();
@@ -69,17 +73,21 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
   const counter = showCounter && maxLength !== undefined && typeof value === 'string' ? `${value.length}/${maxLength}` : undefined;
   return (
     <FieldShell id={inputId} label={label} required={required} error={error} hint={hint} counter={counter} className={wrapperClassName}>
-      <input
-        ref={ref}
-        id={inputId}
-        value={value}
-        maxLength={maxLength}
-        aria-required={required || undefined}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={describedBy(inputId, error, hint)}
-        className={inputClass(error, className)}
-        {...rest}
-      />
+      <div className="relative">
+        {leading && <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-ink-500">{leading}</span>}
+        <input
+          ref={ref}
+          id={inputId}
+          value={value}
+          maxLength={maxLength}
+          aria-required={required || undefined}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy(inputId, error, hint)}
+          className={inputClass(error, cn(leading ? 'pl-9' : undefined, trailing ? 'pr-10' : undefined, className))}
+          {...rest}
+        />
+        {trailing && <span className="absolute inset-y-0 right-1 flex items-center text-ink-600">{trailing}</span>}
+      </div>
     </FieldShell>
   );
 });

@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Download, TriangleAlert } from 'lucide-react';
+import { Download } from 'lucide-react';
 import { downloadReviewExport, fetchReview, type ReviewParams, type ReviewResult } from '../../api/appointment';
 import type { ProOption } from '../../api/positionStandards';
 import { isApiError } from '../../api/client';
@@ -12,6 +12,7 @@ import { useLookupItems } from '../../api/lookups';
 import { useIsAdmin } from '../../auth/AuthProvider';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { Button } from '../../components/ui/Button';
+import { Callout } from '../../components/ui/Callout';
 import { Checkbox } from '../../components/ui/Checkbox';
 import { DepartmentCombobox } from '../../components/ui/DepartmentCombobox';
 import { EmptyState, ErrorState, Skeleton } from '../../components/ui/EmptyState';
@@ -31,13 +32,8 @@ const positiveInt = (value: string | null): number | null => (value && /^\d+$/.t
 const sameParams = (a: ReviewParams | null, b: ReviewParams | null): boolean =>
   a !== null && b !== null && a.positionId === b.positionId && a.departmentId === b.departmentId && a.includeExpired === b.includeExpired && a.includeLeft === b.includeLeft;
 
-function Banner({ children }: { children: React.ReactNode }) {
-  return (
-    <p role="status" className="mb-2 flex items-start gap-2 rounded border border-warn-500 bg-warn-50 p-3 text-warn-800">
-      <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-      <span>{children}</span>
-    </p>
-  );
+function Banner({ children }: { children: ReactNode }) {
+  return <Callout tone="warn" className="mb-2">{children}</Callout>;
 }
 
 /** "Tiêu chuẩn áp dụng" (thu gọn): tên mục tra từ danh mục của các chức năng. */
@@ -186,14 +182,14 @@ export function ReviewPage() {
     const error = review.error;
     if (isApiError(error) && error.status === 409 && error.code === 'POSITION_NO_RANK') {
       return (
-        <p role="alert" className="rounded border border-danger-700 bg-danger-50 p-3 text-danger-700">
+        <Callout tone="danger">
           Chức vụ này chưa có cấp bậc nên không rà soát được.{' '}
           {isAdmin && <Link className="underline" to="/admin/lookups">Đặt cấp bậc ở Danh mục</Link>}
-        </p>
+        </Callout>
       );
     }
     if (isApiError(error) && error.status === 404) {
-      return <p role="alert" className="rounded border border-danger-700 bg-danger-50 p-3 text-danger-700">Chức vụ hoặc khoa/phòng không còn tồn tại. Hãy chọn lại.</p>;
+      return <Callout tone="danger">Chức vụ hoặc khoa/phòng không còn tồn tại. Hãy chọn lại.</Callout>;
     }
     return <ErrorState title="Không rà soát được" error={error} onRetry={() => void review.refetch()} />;
   };
@@ -295,13 +291,14 @@ export function ReviewPage() {
     <>
       <PageHeader
         title="Rà soát tiêu chuẩn quy hoạch"
+        breadcrumb={[{ label: 'Quy hoạch – Tiêu chuẩn' }, { label: 'Rà soát tiêu chuẩn' }]}
         actions={
           <Button icon={<Download className="h-4 w-4" aria-hidden="true" />} disabled={!result || review.isFetching} loading={exporting} loadingText="Đang xuất…" onClick={() => void exportExcel()}>
             Xuất Excel
           </Button>
         }
       />
-      <form aria-label="Chọn đối tượng rà soát" className="mb-4 flex flex-col gap-3 rounded-md border border-line bg-surface p-4" onSubmit={run}>
+      <form aria-label="Chọn đối tượng rà soát" className="mb-4 flex flex-col gap-3 rounded-md border border-line bg-surface p-4 shadow-sm" onSubmit={run}>
         <div className="grid gap-3 md:grid-cols-2">
           <PositionCombobox label="Chức vụ" mode="ranked" required clearable={false} value={positionId} hint={positionHint} error={errors.position} onChange={(value) => { setPositionId(value); setErrors((current) => ({ ...current, position: undefined })); }} />
           <DepartmentCombobox label="Khoa/phòng" required clearable={false} value={departmentId} error={errors.department} onChange={(value) => { setDepartmentId(value); setErrors((current) => ({ ...current, department: undefined })); }} />
@@ -316,7 +313,7 @@ export function ReviewPage() {
           </Button>
         </div>
       </form>
-      <div aria-busy={review.isFetching || undefined}>{renderResult()}</div>
+      <div aria-busy={review.isFetching || undefined} className={submitted === null ? undefined : 'rounded-md border border-line bg-surface p-5 shadow-sm'}>{renderResult()}</div>
     </>
   );
 }

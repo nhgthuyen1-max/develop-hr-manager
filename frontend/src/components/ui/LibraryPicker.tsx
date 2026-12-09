@@ -13,6 +13,7 @@ import {
 import { formatDateTimeVN } from '../../utils/date';
 import { formatBytes } from '../../utils/format';
 import { useDebouncedValue } from '../../utils/useDebouncedValue';
+import { Badge } from './Badge';
 import { Button } from './Button';
 import { ErrorState, Skeleton } from './EmptyState';
 import { FileStatusLink } from './FileStatusLink';
@@ -272,10 +273,7 @@ export function LibraryPicker({ value, onChange, label = 'Tệp quyết định'
           </>
         ) : missing ? (
           <>
-            <span className="inline-flex items-center gap-1 rounded border border-warn-500 bg-warn-50 px-2 py-1 text-sm text-warn-800">
-              <TriangleAlert className="h-4 w-4" aria-hidden="true" />
-              Tệp đã bị xóa khỏi thư viện
-            </span>
+            <Badge tone="warn" icon={<TriangleAlert />}>Tệp đã bị xóa khỏi thư viện</Badge>
             {openButton('Chọn tệp khác')}
           </>
         ) : (

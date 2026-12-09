@@ -48,7 +48,7 @@ export function useUnsavedChangesGuard(when: boolean): UnsavedChangesGuard {
         onClose={() => blocker.reset()}
         footer={
           <>
-            <Button className="text-danger-700" onClick={() => blocker.proceed()}>Rời trang</Button>
+            <Button variant="danger-ghost" onClick={() => blocker.proceed()}>Rời trang</Button>
             <Button variant="primary" onClick={() => blocker.reset()}>Ở lại</Button>
           </>
         }
