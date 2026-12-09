@@ -25,7 +25,7 @@ const setup = (extra: Handlers = {}) =>
 describe('danh mục chung (admin)', () => {
   it('nhóm bên trái gồm Đơn vị, Khoa/phòng và các loại từ /lookups/types; mặc định hiện đơn vị, ẩn mục đã ẩn', async () => {
     setup();
-    renderApp('/admin/lookups');
+    renderApp('/admin/catalogs');
     const nav = await screen.findByRole('navigation', { name: 'Nhóm danh mục' });
     await waitFor(() => expect(within(nav).getAllByRole('button').map((b) => b.textContent)).toEqual(['Đơn vị', 'Khoa/phòng', 'Chức vụ', 'Dân tộc']));
     const table = await screen.findByRole('table', { name: 'Danh sách Đơn vị' });
@@ -36,7 +36,7 @@ describe('danh mục chung (admin)', () => {
   it('"Hiện mục đã ẩn" hiện thêm mục có chip "Đã ẩn"', async () => {
     const user = userEvent.setup();
     setup();
-    renderApp('/admin/lookups');
+    renderApp('/admin/catalogs');
     await screen.findByText('Bệnh viện A');
     await user.click(screen.getByLabelText('Hiện mục đã ẩn'));
     expect(screen.getByText('Bệnh viện B')).toBeInTheDocument();
@@ -46,7 +46,7 @@ describe('danh mục chung (admin)', () => {
   it('đổi nhóm sang Chức vụ gọi /lookups/POSITION; rỗng hiện "Nhóm này chưa có mục nào"', async () => {
     const user = userEvent.setup();
     const { calls } = setup({ 'GET /lookups/ETHNICITY': list([]) });
-    renderApp('/admin/lookups');
+    renderApp('/admin/catalogs');
     await user.click(await screen.findByRole('button', { name: 'Chức vụ' }));
     expect(await screen.findByText('Điều dưỡng')).toBeInTheDocument();
     expect(calls.some((c) => c.path === '/lookups/POSITION')).toBe(true);
@@ -57,7 +57,7 @@ describe('danh mục chung (admin)', () => {
   it('Khoa/phòng: phải chọn đơn vị mới xem/thêm, gọi /departments?unitId=', async () => {
     const user = userEvent.setup();
     const { calls } = setup();
-    renderApp('/admin/lookups');
+    renderApp('/admin/catalogs');
     await user.click(await screen.findByRole('button', { name: 'Khoa/phòng' }));
     expect(await screen.findByText('Chọn đơn vị để xem khoa/phòng')).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Thêm' }).every((b) => b.hasAttribute('disabled'))).toBe(true);
@@ -70,7 +70,7 @@ describe('danh mục chung (admin)', () => {
   it('thêm mục: validate thiếu mã/tên; gửi POST đúng thân; 409 mã trùng hiện dưới ô Mã', async () => {
     const user = userEvent.setup();
     const { calls } = setup({ 'POST /units': errorResponse(409, 'CONFLICT', 'Mã "BVA" đã tồn tại', { code: 'Mã đã tồn tại (có thể nằm trong Thùng rác)' }) });
-    renderApp('/admin/lookups');
+    renderApp('/admin/catalogs');
     await screen.findByText('Bệnh viện A');
     await user.click(screen.getAllByRole('button', { name: 'Thêm' })[0]);
     const dialog = await screen.findByRole('dialog');
@@ -89,7 +89,7 @@ describe('danh mục chung (admin)', () => {
   it('sửa: mã bị khóa, PATCH chỉ gửi tên/thứ tự/isActive', async () => {
     const user = userEvent.setup();
     const { calls } = setup({ 'PATCH /units/1': jsonResponse(200, item(1, 'BVA', 'Bệnh viện A2')) });
-    renderApp('/admin/lookups');
+    renderApp('/admin/catalogs');
     await user.click(await screen.findByRole('button', { name: 'Sửa Bệnh viện A' }));
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByLabelText(/^Mã/)).toHaveAttribute('readonly');
@@ -102,7 +102,7 @@ describe('danh mục chung (admin)', () => {
   it('switch Hiển thị gửi PATCH isActive', async () => {
     const user = userEvent.setup();
     const { calls } = setup({ 'PATCH /units/1': jsonResponse(200, item(1, 'BVA', 'Bệnh viện A', { isActive: false })) });
-    renderApp('/admin/lookups');
+    renderApp('/admin/catalogs');
     await user.click(await screen.findByRole('switch', { name: 'Hiển thị Bệnh viện A' }));
     await waitFor(() => expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ isActive: false }));
   });
@@ -110,7 +110,7 @@ describe('danh mục chung (admin)', () => {
   it('xóa mục danh mục chung: delete-request entity lookup (2 bước) và lỗi 409 hiển thị rõ', async () => {
     const user = userEvent.setup();
     const { calls } = setup({ 'POST /delete-requests': errorResponse(409, 'CONFLICT', 'Đơn vị còn 2 khoa/phòng chưa xóa, hãy xóa các khoa/phòng trước') });
-    renderApp('/admin/lookups');
+    renderApp('/admin/catalogs');
     await user.click(await screen.findByRole('button', { name: 'Xóa Bệnh viện A' }));
     expect(await screen.findByText(/Đơn vị còn 2 khoa\/phòng chưa xóa/)).toBeInTheDocument();
     expect(calls.find((c) => c.path === '/delete-requests')?.body).toEqual({ entity: 'unit', id: 1 });
@@ -120,7 +120,7 @@ describe('danh mục chung (admin)', () => {
   it('xóa mục Chức vụ gửi entity lookup', async () => {
     const user = userEvent.setup();
     const { calls } = setup({ 'POST /delete-requests': jsonResponse(200, { token: 't', confirmText: 'DD', impact: 'Đang được 5 hồ sơ sử dụng' }) });
-    renderApp('/admin/lookups');
+    renderApp('/admin/catalogs');
     await user.click(await screen.findByRole('button', { name: 'Chức vụ' }));
     await user.click(await screen.findByRole('button', { name: 'Xóa Điều dưỡng' }));
     expect(await screen.findByText(/Đang được 5 hồ sơ sử dụng/)).toBeInTheDocument();
@@ -129,7 +129,7 @@ describe('danh mục chung (admin)', () => {
 
   it('lỗi tải: hiện thông báo và nút Thử lại', async () => {
     setup({ 'GET /units': errorResponse(500, 'INTERNAL', 'Hệ thống gặp lỗi') });
-    renderApp('/admin/lookups');
+    renderApp('/admin/catalogs');
     expect(await screen.findByRole('button', { name: 'Thử lại' })).toBeInTheDocument();
   });
 });
@@ -142,7 +142,7 @@ describe('danh mục Chức vụ: cấp bậc và mục hệ thống "Không"', 
   ];
   const openPositions = async (user: ReturnType<typeof userEvent.setup>, extra: Handlers = {}) => {
     const mocks = setup({ 'GET /lookups/POSITION': list(positions), ...extra });
-    renderApp('/admin/lookups');
+    renderApp('/admin/catalogs');
     await user.click(await screen.findByRole('button', { name: 'Chức vụ' }));
     await screen.findByText('Trưởng khoa');
     return mocks;

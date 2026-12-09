@@ -12,6 +12,7 @@ import { LoginPage } from './pages/login/LoginPage';
 import { FunctionDetailPage } from './pages/admin/functions/FunctionDetail';
 import { FunctionListPage } from './pages/admin/functions/FunctionList';
 import { LookupsPage } from './pages/admin/lookups/LookupsPage';
+import { LookupsRedirect } from './pages/admin/lookups/LookupsRedirect';
 import { DashboardPage } from './pages/dashboard/DashboardPage';
 import { StatsPage } from './pages/stats/StatsPage';
 import { AuditPage } from './pages/admin/audit/AuditPage';
@@ -58,7 +59,8 @@ const appRoutes: RouteObject[] = [
             children: [
               { path: '/admin/functions', element: <FunctionListPage /> },
               { path: '/admin/functions/:id', element: <FunctionDetailPage /> },
-              { path: '/admin/lookups', element: <LookupsPage /> },
+              { path: '/admin/catalogs', element: <LookupsPage /> },
+              { path: '/admin/lookups', element: <LookupsRedirect /> },
               { path: '/admin/position-standards', element: <PositionStandardsPage /> },
               { path: '/admin/criteria-sources', element: <CriteriaSourcesPage /> },
               { path: '/admin/users', element: <UsersPage /> },

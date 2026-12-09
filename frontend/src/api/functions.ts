@@ -12,6 +12,13 @@ export interface FieldOptions {
   catalogId?: number;
   /** Kiểu `lookup`: loại danh mục hệ thống (`POSITION`, `PROFESSIONAL_TITLE`…). */
   lookupType?: string;
+  /** Kiểu `lookup`: trường của danh mục đích dùng làm nội dung hiển thị (mặc định Tên). */
+  displayFieldKey?: string;
+  /** Kiểu `lookup`: chỉ hiện mục đích có `targetFieldKey` = giá trị của trường `sourceFieldKey` trong cùng chức năng. */
+  filter?: { sourceFieldKey: string; targetFieldKey: string };
+  /** Kiểu `lookup_attr`: trường liên kết cùng chức năng và trường cần lấy từ biểu ghi được liên kết. */
+  sourceFieldKey?: string;
+  targetFieldKey?: string;
 }
 
 export interface FunctionField {

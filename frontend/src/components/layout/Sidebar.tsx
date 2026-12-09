@@ -34,7 +34,7 @@ const PENDING_ITEM: NavItem = { to: '/planning/pending', label: 'Chuẩn hóa ch
 
 const ADMIN_ITEMS: NavItem[] = [
   { to: '/admin/functions', label: 'Chức năng', icon: LayoutList },
-  { to: '/admin/lookups', label: 'Danh mục', icon: BookOpen },
+  { to: '/admin/catalogs', label: 'Danh mục', icon: BookOpen },
   { to: '/admin/criteria-sources', label: 'Nguồn dữ liệu tiêu chí', icon: Database },
   { to: '/library', label: 'Thư viện tệp', icon: FolderOpen },
   { to: '/admin/users', label: 'Tài khoản', icon: UserCog },

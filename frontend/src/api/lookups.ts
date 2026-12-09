@@ -16,11 +16,30 @@ export interface CodeItem {
   isSystem?: boolean;
 }
 
+/** Biểu ghi liên kết do backend nạp sẵn (`refs[khóa trường]`). */
+export interface LinkedRef {
+  id: number;
+  code: string;
+  name: string;
+  /** Giá trị hiển thị theo `displayFieldKey` của trường (mặc định = tên). */
+  display: string;
+  isActive: boolean;
+  deleted: boolean;
+}
+
+/** Biểu ghi danh mục động (`/lookups/:type`): thêm giá trị trường, liên kết, thông tin theo liên kết, phiên bản. */
+export interface LookupItem extends CodeItem {
+  data: Record<string, unknown>;
+  refs: Record<string, LinkedRef>;
+  attrs: Record<string, unknown>;
+  version: number;
+}
+
 export interface Department extends CodeItem {
   unitId: number;
 }
 
-/** Loại danh mục chung dùng trong form hồ sơ (khớp `LOOKUP_TYPES` của backend). */
+/** 15 loại danh mục hệ thống gắn với cột hồ sơ; danh mục tùy biến có mã tự do nên `LookupType | string` ở mọi API. */
 export type LookupType =
   | 'POSITION'
   | 'PROFESSIONAL_TITLE'

@@ -316,7 +316,7 @@ export function StandardForm({ standard, group, positions, sources, functions, c
       {noRank && (
         <Callout tone="danger">
           Chức vụ chưa có cấp bậc, hãy gán cấp bậc trước khi khai báo tiêu chuẩn.{' '}
-          <Link className="underline" to="/admin/lookups">Mở Danh mục › Chức vụ</Link>
+          <Link className="underline" to="/admin/catalogs?c=POSITION">Mở Danh mục › Chức vụ</Link>
         </Callout>
       )}
       {general && <Callout tone="danger">{general}</Callout>}

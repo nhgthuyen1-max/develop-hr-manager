@@ -254,7 +254,7 @@ describe('trang Rà soát', () => {
     setup({ 'GET /appointment/review': errorResponse(409, 'POSITION_NO_RANK', 'Chức vụ chưa có cấp bậc') });
     const a = renderApp(URL_OK);
     expect(await screen.findByText(/Chức vụ này chưa có cấp bậc nên không rà soát được/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Đặt cấp bậc ở Danh mục' })).toHaveAttribute('href', '/admin/lookups');
+    expect(screen.getByRole('link', { name: 'Đặt cấp bậc ở Danh mục' })).toHaveAttribute('href', '/admin/catalogs?c=POSITION');
     a.unmount();
     setup({ 'GET /appointment/review': errorResponse(404, 'NOT_FOUND', 'Không tìm thấy khoa/phòng') });
     const b = renderApp(URL_OK);

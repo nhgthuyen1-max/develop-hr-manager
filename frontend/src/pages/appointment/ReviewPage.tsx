@@ -184,7 +184,7 @@ export function ReviewPage() {
       return (
         <Callout tone="danger">
           Chức vụ này chưa có cấp bậc nên không rà soát được.{' '}
-          {isAdmin && <Link className="underline" to="/admin/lookups">Đặt cấp bậc ở Danh mục</Link>}
+          {isAdmin && <Link className="underline" to="/admin/catalogs?c=POSITION">Đặt cấp bậc ở Danh mục</Link>}
         </Callout>
       );
     }

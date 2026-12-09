@@ -13,6 +13,8 @@ export class ApiError extends Error {
     public readonly details: Record<string, string> = {},
     /** Giá trị header `Retry-After` (giây) nếu server gửi. */
     public readonly retryAfterS?: number,
+    /** `details` nguyên bản của backend (có thể lồng, vd `usages` của 409 xóa danh mục). */
+    public readonly rawDetails?: unknown,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -82,6 +84,7 @@ function buildApiError(status: number, payload: ErrorPayload, retryAfterS?: numb
     error?.message ?? 'Hệ thống gặp lỗi. Thử lại sau; nếu vẫn lỗi hãy báo bộ phận IT.',
     stringifyDetails(error?.details),
     retryAfterS,
+    error?.details,
   );
 }
 

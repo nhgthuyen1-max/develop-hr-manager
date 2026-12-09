@@ -295,7 +295,7 @@ describe('trang Tiêu chuẩn chức vụ', () => {
     mode = 'rank';
     await user.click(form.getByRole('button', { name: 'Lưu tiêu chuẩn' }));
     expect(await form.findByText(/Chức vụ chưa có cấp bậc, hãy gán cấp bậc trước/)).toBeInTheDocument();
-    expect(form.getByRole('link', { name: 'Mở Danh mục › Chức vụ' })).toHaveAttribute('href', '/admin/lookups');
+    expect(form.getByRole('link', { name: 'Mở Danh mục › Chức vụ' })).toHaveAttribute('href', '/admin/catalogs?c=POSITION');
   });
 
   it('409 VERSION_CONFLICT: hộp "Tiêu chuẩn đã được người khác cập nhật"; tải lại nạp phiên bản mới', async () => {

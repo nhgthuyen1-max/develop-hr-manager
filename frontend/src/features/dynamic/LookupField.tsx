@@ -55,7 +55,7 @@ export function LookupInput({ field, value, onChange, id, error, disabled }: Loo
         <p className="mt-1 text-sm text-ink-600">
           Danh mục này chưa có mục nào.{' '}
           {isAdmin && (
-            <Link to="/admin/lookups" className="text-primary-700 hover:underline">
+            <Link to={`/admin/catalogs?c=${encodeURIComponent(lookupType)}`} className="text-primary-700 hover:underline">
               Mở Danh mục
             </Link>
           )}
