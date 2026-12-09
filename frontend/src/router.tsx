@@ -27,6 +27,8 @@ import { LibraryPage } from './pages/library/LibraryPage';
 import { PendingWorkHistoryPage } from './pages/planning/PendingWorkHistoryPage';
 import { PlanningListPage } from './pages/planning/PlanningListPage';
 import { CriteriaSourcesPage } from './pages/admin/position-standards/CriteriaSourcesPage';
+import { TrainingLinksPage } from './pages/admin/training-links/TrainingLinksPage';
+import { TrainingListPage } from './pages/training/TrainingListPage';
 import { PositionStandardsPage } from './pages/admin/position-standards/PositionStandardsPage';
 
 /** Cây route theo UI-SPEC 4.1. */
@@ -50,6 +52,7 @@ const appRoutes: RouteObject[] = [
           { path: '/import/history', element: <ImportHistoryPage /> },
           { path: '/dashboard', element: <DashboardPage /> },
           { path: '/stats', element: <StatsPage /> },
+          { path: '/training', element: <TrainingListPage /> },
           { path: '/planning', element: <PlanningListPage /> },
           { path: '/planning/pending', element: <PendingWorkHistoryPage /> },
           { path: '/appointment/review', element: <ReviewPage /> },
@@ -63,6 +66,7 @@ const appRoutes: RouteObject[] = [
               { path: '/admin/lookups', element: <LookupsRedirect /> },
               { path: '/admin/position-standards', element: <PositionStandardsPage /> },
               { path: '/admin/criteria-sources', element: <CriteriaSourcesPage /> },
+              { path: '/admin/training-links', element: <TrainingLinksPage /> },
               { path: '/admin/users', element: <UsersPage /> },
               { path: '/admin/audit', element: <AuditPage /> },
               { path: '/admin/trash', element: <TrashPage /> },

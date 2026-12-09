@@ -1,5 +1,5 @@
 import { matchPath } from 'react-router-dom';
-import { BookOpen, ChartColumn, ClipboardCheck, ClipboardList, Database, FileSpreadsheet, FolderOpen, History, LayoutDashboard, LayoutList, ListChecks, Scale, Server, Trash2, UserCog, Users, Wrench, type LucideIcon } from 'lucide-react';
+import { BookOpen, ChartColumn, ClipboardCheck, ClipboardList, Database, FileSpreadsheet, FolderOpen, GraduationCap, History, LayoutDashboard, LayoutList, Link2, ListChecks, Scale, Server, Trash2, UserCog, Users, Wrench, type LucideIcon } from 'lucide-react';
 
 export interface NavItem {
   to: string;
@@ -36,6 +36,8 @@ const PERSONNEL_ITEMS: NavItem[] = [
   { to: '/stats', label: 'Thống kê', icon: ChartColumn },
 ];
 
+const TRAINING_ITEMS: NavItem[] = [{ to: '/training', label: 'Thông tin đào tạo, bồi dưỡng', icon: GraduationCap }];
+
 const PLANNING_ADD_ITEM: NavItem = { to: '/planning', label: 'Thêm chức vụ quy hoạch', icon: ListChecks, end: true };
 const STANDARDS_ITEM: NavItem = { to: '/admin/position-standards', label: 'Tiêu chuẩn chức vụ', icon: Scale };
 const PLANNING_TAIL_ITEMS: NavItem[] = [{ to: '/appointment/review', label: 'Rà soát tiêu chuẩn', icon: ClipboardCheck }];
@@ -44,6 +46,7 @@ const ADMIN_ITEMS: NavItem[] = [
   { to: '/admin/functions', label: 'Chức năng', icon: LayoutList },
   { to: '/admin/catalogs', label: 'Danh mục', icon: BookOpen },
   { to: '/admin/criteria-sources', label: 'Nguồn dữ liệu tiêu chí', icon: Database },
+  { to: '/admin/training-links', label: 'Liên kết đào tạo', icon: Link2 },
   { to: '/library', label: 'Thư viện tệp', icon: FolderOpen },
   { to: '/admin/users', label: 'Tài khoản', icon: UserCog },
   { to: '/admin/audit', label: 'Nhật ký', icon: History },
@@ -54,6 +57,7 @@ const ADMIN_ITEMS: NavItem[] = [
 /** Các phân hệ theo thứ tự hiển thị; thêm phân hệ mới chỉ cần thêm một phần tử. */
 export const NAV_GROUPS: NavGroupDef[] = [
   { id: 'personnel', title: 'QUẢN LÝ THÔNG TIN NHÂN SỰ', items: () => PERSONNEL_ITEMS },
+  { id: 'training', title: 'ĐÀO TẠO, BỒI DƯỠNG', items: () => TRAINING_ITEMS },
   {
     id: 'planning',
     title: 'QUY HOẠCH – TIÊU CHUẨN CHỨC VỤ',

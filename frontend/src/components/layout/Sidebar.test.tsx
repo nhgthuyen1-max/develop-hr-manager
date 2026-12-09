@@ -15,30 +15,31 @@ const setup = (user: { role: 'ADMIN' | 'USER' } & Record<string, unknown>, pendi
 
 const nav = async () => screen.findByRole('navigation', { name: 'Menu chính' });
 
-const HEADINGS = ['QUẢN LÝ THÔNG TIN NHÂN SỰ', 'QUY HOẠCH – TIÊU CHUẨN CHỨC VỤ', 'QUẢN TRỊ PHẦN MỀM'];
+const HEADINGS = ['QUẢN LÝ THÔNG TIN NHÂN SỰ', 'ĐÀO TẠO, BỒI DƯỠNG', 'QUY HOẠCH – TIÊU CHUẨN CHỨC VỤ', 'QUẢN TRỊ PHẦN MỀM'];
 const linksOf = (menu: HTMLElement, heading: string) =>
   within(within(menu).getByRole('heading', { name: heading }).closest('section') as HTMLElement).getAllByRole('link').map((link) => link.textContent);
 
-describe('sidebar 3 phân hệ', () => {
-  it('USER thấy phân hệ 1 và 2 (không có Tiêu chuẩn chức vụ), không thấy phân hệ 3', async () => {
+describe('sidebar 4 phân hệ', () => {
+  it('USER thấy 3 phân hệ đầu (không có Tiêu chuẩn chức vụ), không thấy Quản trị', async () => {
     setup(normalUser, errorResponse(409, 'CONFLICT', 'Chưa chuyển đổi'));
     renderApp('/planning');
     const menu = await nav();
-    expect(within(menu).getAllByRole('heading').map((h) => h.textContent)).toEqual(HEADINGS.slice(0, 2));
+    expect(within(menu).getAllByRole('heading').map((h) => h.textContent)).toEqual(HEADINGS.slice(0, 3));
     expect(linksOf(menu, HEADINGS[0])).toEqual(['Tổng quan', 'Danh sách nhân sự', 'Nhập nhân sự từ Excel', 'Rà soát thông tin còn thiếu', 'Thống kê']);
-    expect(linksOf(menu, HEADINGS[1])).toEqual(['Thêm chức vụ quy hoạch', 'Rà soát tiêu chuẩn']);
+    expect(linksOf(menu, HEADINGS[1])).toEqual(['Thông tin đào tạo, bồi dưỡng']);
+    expect(linksOf(menu, HEADINGS[2])).toEqual(['Thêm chức vụ quy hoạch', 'Rà soát tiêu chuẩn']);
     expect(within(menu).queryByRole('link', { name: 'Thư viện tệp' })).not.toBeInTheDocument();
     expect(within(menu).queryByRole('link', { name: /Tiêu chuẩn chức vụ/ })).not.toBeInTheDocument();
   });
 
-  it('ADMIN thấy đủ 3 phân hệ đúng thứ tự; Tiêu chuẩn chức vụ nằm ở phân hệ 2 và sáng khi đang mở', async () => {
+  it('ADMIN thấy đủ 4 phân hệ đúng thứ tự; Tiêu chuẩn chức vụ nằm ở phân hệ 2 và sáng khi đang mở', async () => {
     setup(adminUser, jsonResponse(200, { data: [group], total: 12, page: 1, pageSize: 1 }));
     renderApp('/admin/position-standards');
     const menu = await nav();
     expect(within(menu).getAllByRole('heading').map((h) => h.textContent)).toEqual(HEADINGS);
     await within(menu).findByRole('link', { name: /Chuẩn hóa chức vụ cũ/ });
-    expect(linksOf(menu, HEADINGS[1])).toEqual(['Thêm chức vụ quy hoạch', 'Tiêu chuẩn chức vụ', 'Rà soát tiêu chuẩn', 'Chuẩn hóa chức vụ cũ12']);
-    expect(linksOf(menu, HEADINGS[2])).toEqual(['Chức năng', 'Danh mục', 'Nguồn dữ liệu tiêu chí', 'Thư viện tệp', 'Tài khoản', 'Nhật ký', 'Thùng rác', 'Hệ thống']);
+    expect(linksOf(menu, HEADINGS[2])).toEqual(['Thêm chức vụ quy hoạch', 'Tiêu chuẩn chức vụ', 'Rà soát tiêu chuẩn', 'Chuẩn hóa chức vụ cũ12']);
+    expect(linksOf(menu, HEADINGS[3])).toEqual(['Chức năng', 'Danh mục', 'Nguồn dữ liệu tiêu chí', 'Liên kết đào tạo', 'Thư viện tệp', 'Tài khoản', 'Nhật ký', 'Thùng rác', 'Hệ thống']);
     expect(within(menu).getByRole('link', { name: 'Tiêu chuẩn chức vụ' })).toHaveAttribute('aria-current', 'page');
     expect(within(menu).getByRole('link', { name: 'Thêm chức vụ quy hoạch' })).not.toHaveAttribute('aria-current');
   });
@@ -76,6 +77,35 @@ describe('mục Rà soát thông tin còn thiếu', () => {
     const menu = await nav();
     expect(within(menu).getByRole('link', { name: 'Rà soát thông tin còn thiếu' })).toHaveAttribute('aria-current', 'page');
     expect(within(menu).getByRole('link', { name: 'Danh sách nhân sự' })).not.toHaveAttribute('aria-current');
+  });
+});
+
+describe('phân hệ Đào tạo, bồi dưỡng (DT-F02)', () => {
+  it('USER và ADMIN đều vào được /training; mục menu sáng; phân hệ nằm giữa Nhân sự và Quy hoạch', async () => {
+    for (const user of [normalUser, adminUser]) {
+      setup(user, errorResponse(409, 'CONFLICT', 'x'));
+      const view = renderApp('/training');
+      expect(await screen.findByRole('heading', { level: 1, name: 'Thông tin đào tạo, bồi dưỡng' })).toBeInTheDocument();
+      const menu = await nav();
+      expect(within(menu).getByRole('link', { name: 'Thông tin đào tạo, bồi dưỡng' })).toHaveAttribute('aria-current', 'page');
+      const headings = within(menu).getAllByRole('heading').map((h) => h.textContent);
+      expect(headings.indexOf('ĐÀO TẠO, BỒI DƯỠNG')).toBe(1);
+      view.unmount();
+    }
+  });
+
+  it('/admin/training-links: ADMIN mở được và thấy mục "Liên kết đào tạo"; USER không thấy mục và bị đưa tới /403', async () => {
+    setup(adminUser, errorResponse(409, 'CONFLICT', 'x'));
+    const admin = renderApp('/admin/training-links');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Liên kết đào tạo' })).toBeInTheDocument();
+    expect(within(await nav()).getByRole('link', { name: 'Liên kết đào tạo' })).toHaveAttribute('aria-current', 'page');
+    admin.unmount();
+
+    setup(normalUser, errorResponse(409, 'CONFLICT', 'x'));
+    const { router } = renderApp('/admin/training-links');
+    expect(await screen.findByRole('heading', { name: 'Không có quyền truy cập' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/403');
+    expect(screen.queryByRole('link', { name: 'Liên kết đào tạo' })).not.toBeInTheDocument();
   });
 });
 
@@ -118,7 +148,7 @@ describe('route khung của Quy hoạch', () => {
 
 describe('phân hệ thu gọn/bung (NAV-F01)', () => {
   const KEY = 'hr.nav.collapsed';
-  const PLANNING = HEADINGS[1];
+  const PLANNING = HEADINGS[2];
   const headerButton = (menu: HTMLElement, title: string) => within(menu).getByRole('button', { name: title });
   const stored = () => window.localStorage.getItem(KEY);
   const pendingResponse = jsonResponse(200, { data: [group], total: 12, page: 1, pageSize: 1 });
@@ -129,7 +159,7 @@ describe('phân hệ thu gọn/bung (NAV-F01)', () => {
     const menu = await nav();
     await within(menu).findByRole('link', { name: /Chuẩn hóa chức vụ cũ/ });
     for (const title of HEADINGS) expect(headerButton(menu, title)).toHaveAttribute('aria-expanded', 'true');
-    expect(within(menu).getAllByRole('link')).toHaveLength(5 + 4 + 8);
+    expect(within(menu).getAllByRole('link')).toHaveLength(5 + 1 + 4 + 9);
     expect(stored()).toBeNull();
   });
 
@@ -177,17 +207,17 @@ describe('phân hệ thu gọn/bung (NAV-F01)', () => {
     setup(adminUser, errorResponse(409, 'CONFLICT', 'x'));
     const { router } = renderApp('/admin/users');
     const menu = await nav();
-    expect(headerButton(menu, HEADINGS[2])).toHaveAttribute('aria-expanded', 'true');
+    expect(headerButton(menu, HEADINGS[3])).toHaveAttribute('aria-expanded', 'true');
     expect(stored()).toBe('[]');
 
-    await user.click(headerButton(menu, HEADINGS[2]));
+    await user.click(headerButton(menu, HEADINGS[3]));
     expect(stored()).toBe('["admin"]');
-    expect(linksOf(menu, HEADINGS[2])).toEqual(['Tài khoản']);
+    expect(linksOf(menu, HEADINGS[3])).toEqual(['Tài khoản']);
     await user.click(within(menu).getByRole('link', { name: 'Tổng quan' }));
     expect(router.state.location.pathname).toBe('/dashboard');
-    expect(headerButton(menu, HEADINGS[2])).toHaveAttribute('aria-expanded', 'false');
+    expect(headerButton(menu, HEADINGS[3])).toHaveAttribute('aria-expanded', 'false');
     await router.navigate('/admin/audit');
-    await vi.waitFor(() => expect(headerButton(menu, HEADINGS[2])).toHaveAttribute('aria-expanded', 'true'));
+    await vi.waitFor(() => expect(headerButton(menu, HEADINGS[3])).toHaveAttribute('aria-expanded', 'true'));
   });
 
   it('huy hiệu số chuỗi chờ hiện ở tiêu đề khi thu, nằm ngoài h2', async () => {
@@ -214,7 +244,7 @@ describe('phân hệ thu gọn/bung (NAV-F01)', () => {
     for (const title of HEADINGS) expect(headerButton(menu, title)).toHaveAttribute('aria-expanded', 'false');
     expect(within(menu).getAllByRole('link').map((link) => link.textContent)).toEqual(['Danh sách nhân sự']);
     expect(screen.getByRole('status')).toHaveTextContent('Đã thu gọn tất cả phân hệ');
-    expect(stored()).toBe('["personnel","planning","admin"]');
+    expect(stored()).toBe('["personnel","training","planning","admin"]');
     await user.click(screen.getByRole('button', { name: 'Bung tất cả phân hệ' }));
     for (const title of HEADINGS) expect(headerButton(menu, title)).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByRole('status')).toHaveTextContent('Đã bung tất cả phân hệ');
@@ -226,9 +256,9 @@ describe('phân hệ thu gọn/bung (NAV-F01)', () => {
     setup(normalUser, errorResponse(409, 'CONFLICT', 'x'));
     renderApp('/employees');
     const menu = await nav();
-    expect(within(menu).queryByRole('button', { name: HEADINGS[2] })).not.toBeInTheDocument();
+    expect(within(menu).queryByRole('button', { name: HEADINGS[3] })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Thu gọn tất cả phân hệ' }));
-    expect(stored()).toBe('["personnel","planning"]');
+    expect(stored()).toBe('["personnel","training","planning"]');
     expect(screen.getByRole('button', { name: 'Bung tất cả phân hệ' })).toBeInTheDocument();
   });
 
@@ -237,7 +267,7 @@ describe('phân hệ thu gọn/bung (NAV-F01)', () => {
     setup(normalUser, errorResponse(409, 'CONFLICT', 'x'));
     renderApp('/employees');
     const menu = await nav();
-    for (const title of HEADINGS.slice(0, 2)) expect(headerButton(menu, title)).toHaveAttribute('aria-expanded', 'true');
+    for (const title of HEADINGS.slice(0, 3)) expect(headerButton(menu, title)).toHaveAttribute('aria-expanded', 'true');
   });
 
   it('localStorage.setItem ném lỗi → thu/bung vẫn chạy trong phiên', async () => {
