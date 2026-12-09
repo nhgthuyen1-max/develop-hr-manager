@@ -959,3 +959,37 @@ Không có Critical/High.
 - Q1/Q2 của Đào tạo backend: đã sửa từ trước (Medium, không thuộc đợt này).
 
 **Kết quả kiểm sau khi sửa (Node 22, chạy tuần tự):** frontend `npm test` 55 tệp / 699 test xanh; `npx tsc --noEmit` và `npx eslint .` (ở cả gốc và `frontend/`) sạch; `npm test -w backend` 72 tệp / 1057 test xanh (không còn expected fail); `npm run build -w backend`, `npm run build` đạt; Playwright 38/38 xanh.
+
+
+---
+# Kiểm thử và review: bỏ đóng gói zip + sửa Low (commit 172c4fa, 347be4f) — 2026-12-09
+
+Lần kiểm 1/3 cho các mục dưới đây. Không có bug nào bị kiểm quá 1 lần, không có `docs/BLOCKED-*.md`.
+
+## Kết quả chạy thật (tuần tự, Node 22)
+| Lệnh | Kết quả |
+|---|---|
+| frontend `npm test` | 55 tệp / 699 test xanh |
+| frontend `npx tsc --noEmit` | sạch |
+| frontend `npx eslint .` và gốc `npm run lint` | sạch (không lỗi, không cảnh báo) |
+| `npm test -w backend` | 72 tệp / 1057 test xanh |
+| `npm run build -w backend`, `npm run build` | đạt |
+| `git archive HEAD` ra thư mục sạch, `npm ci --ignore-scripts && npm run build` | đạt (package-lock nhất quán, có `backend/dist/server.js`, `frontend/dist/index.html`) |
+| frontend `npx playwright test --trace off` | 38/38 xanh |
+
+## Đối chiếu yêu cầu
+1. Tham chiếu hỏng: không còn `build-release|build-exe|verify-release|launcher.js|HUONG-DAN` ở mã/script/package.json. `scripts/windows/` còn `chay.cmd`, `cap-nhat.cmd`, `install/uninstall/restore/backup-now/nssm-install.cmd`; `_common.cmd` chỉ đổi thông báo. `jszip` còn ở backend (devDependency, dùng trong `backend/tests/import-helpers.ts`) nên đúng; khỏi gốc đã đúng. Phát hiện ở bảng dưới.
+2. Sửa Low: Q4 (`records/service.ts:256-263`, bắt 400 rồi `assertRecordNotLinked` trước khi ném; bỏ qua khi `bypassTrainingGuard`; có test mới `training-guard.test.ts:64-67` trả 409 `RECORD_LINKED_TRAINING`) đúng. safeCell tiêu đề (`lib/excel.ts:42`) đúng; chỉ tác động khi tiêu đề bắt đầu bằng `= + - @`. `departmentIds .max(500)` (`position-standards/schemas.ts:43`) đúng. Responsive /training (`TrainingFilters.tsx` nút Bộ lọc `sm:hidden` + khối lọc ẩn/hiện; `TrainingListPage.tsx` ẩn cột liên kết ở dưới xl, hiện dưới cột Hoàn thành) có test; unit và E2E xanh, không regression. ESLint gốc (`eslint.config.mjs`) thay `frontend/eslint.config.js`, chạy được từ gốc và từ `frontend/`, backend nay được lint. `toRows` trả sớm khi rỗng, `definitionChangedMessage` cho danh mục: đúng.
+
+## Lỗi và điểm lệch
+| Mức | Vị trí | Vấn đề | Cách tái hiện | Gợi ý sửa |
+|---|---|---|---|---|
+| Medium | `scripts/windows/install.cmd:55`, `scripts/windows/service-install.js:5`, `uninstall.cmd:10` | `service-install.js` làm `require('node-windows')`, nhưng gói này trước đây chỉ được `build-release.mjs` chèn vào bản zip; không có trong `package.json`/`package-lock.json` nào (đã grep) và `node_modules/node-windows` không tồn tại sau `npm ci`. Cài bằng git rồi chạy `install.cmd` sẽ lỗi `MODULE_NOT_FOUND` và rơi vào nhánh "Cài service thất bại". Trước đây zip che lỗi này; nay bỏ zip thì thành hồi quy cho đường cài duy nhất (chưa chạy trên Windows thật, kết luận từ đọc mã và kiểm `node_modules`). | Thư mục sạch: `npm ci --ignore-scripts`; `ls node_modules/node-windows` (không có); `node scripts/windows/service-install.js` | Thêm `node-windows` vào `dependencies`/`optionalDependencies` của gốc rồi cập nhật lock; hoặc đổi `install.cmd` sang NSSM; hoặc ghi rõ trong hướng dẫn rằng cài service dùng `nssm-install.cmd` và dùng `chay.cmd`. Cần Thuyen chọn hướng. | **Đã sửa (2026-12-09)**: thêm `node-windows@1.0.0-beta.8` vào `dependencies` gốc + cập nhật lock.
+| Low | `docs/INSTALL-WINDOWS.md:212, 228` | Còn nhắc "bản release". Mục 202-207 đã ghi chú là lịch sử, hai dòng này thì chưa. | `grep -n "bản release" docs/INSTALL-WINDOWS.md` | Đổi thành "bản cài từ git" hoặc đánh dấu lịch sử. | **Đã sửa (2026-12-09)**: bỏ nhắc bản release / gắn ghi chú "đã bỏ"; FRONTEND-NOTES, .gitignore cũng đã cập nhật.
+| Low | `docs/FRONTEND-NOTES.md:32` | Nói ESLint chỉ cho `frontend/eslint.config.js` và backend chưa có ESLint; nay sai. | Mở dòng 32; `ls frontend/eslint.config.js` (không còn) | Cập nhật: cấu hình duy nhất ở `eslint.config.mjs` gốc, bao cả backend. |
+| Low | `docs/PLAN.md:369,555,557`, `docs/PLAN-QUY-HOACH.md:479,671`, `docs/UI-SPEC.md:79-80,2453` | Còn hướng dẫn `npm run release`, `release:exe`, `build-release.mjs`, "đóng gói theo CLAUDE.md" (quy tắc đã bỏ). | `git grep -n "release:exe\|build-release" docs` | Gắn ghi chú "đã bỏ (2026-12-09)" hoặc xóa; nếu coi là lịch sử kế hoạch thì chấp nhận được. | **Đã sửa (2026-12-09)**: bỏ nhắc bản release / gắn ghi chú "đã bỏ"; FRONTEND-NOTES, .gitignore cũng đã cập nhật.
+| Low | `.gitignore:6`, `eslint.config.mjs` ignores `release` | Thư mục `release/` không còn dùng. | Xem `.gitignore` | Có thể giữ để an toàn; dọn khi tiện. |
+
+CLAUDE.md đã cập nhật đúng quy tắc mới, không còn nhắc zip theo kiểu bắt buộc.
+
+## Kết luận (lần kiểm 1/3): **PASS** (không Critical/High). 1 Medium (node-windows thiếu khi cài từ git) cần coder hoặc Thuyen quyết; 4 Low là tài liệu.

@@ -3,7 +3,6 @@ node_modules/
 *.db
 *.db-*
 *.db.*
-release/
 dist/
 coverage/
 # Dữ liệu chạy thật

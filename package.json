@@ -19,6 +19,9 @@
     "lint": "eslint .",
     "test:e2e": "npm run build && npm run test:e2e -w frontend"
   },
+  "dependencies": {
+    "node-windows": "1.0.0-beta.8"
+  },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "concurrently": "^10.1.0",

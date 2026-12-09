@@ -29,7 +29,7 @@ Backend đã có sẵn (`backend/src/app.ts`): `express.static(frontend/dist)` +
 
 - Vite 8, Vitest 5 (jsdom), React 18.3, React Router 6.30 (data router, `createBrowserRouter`), TanStack Query 5, Tailwind 3.4, RHF + `@hookform/resolvers` + Zod 4, `lucide-react` (icon, đóng gói trong bundle).
 - **TypeScript:** `typescript-eslint` cần JS API của TypeScript, TypeScript 7 (backend dùng `^7.0.2`) không có. Thêm `typescript@^6` vào devDependencies của gốc và `frontend` → hoisted ở gốc; backend vẫn chạy TS 7 (nằm ở `backend/node_modules/typescript`, `tsc -v` = 7.0.2). Đừng bỏ dòng này khi dọn package.json.
-- ESLint chỉ cấu hình cho `frontend` (`frontend/eslint.config.js`). **Backend chưa có ESLint** (PLAN mục 4 nói "ESLint sạch" cho cả hai) — `npm run lint` gốc hiện chỉ chạy frontend; backend chỉ có `typecheck`. Cần quyết định có bổ sung ESLint cho backend ở F14 hay không.
+- ESLint cấu hình ở thư mục gốc (`eslint.config.mjs`), `npm run lint` (`eslint .`) quét cả frontend và backend.
 
 ## Lệnh
 
