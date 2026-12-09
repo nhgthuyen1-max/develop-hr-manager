@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { GATE_SAVE_MESSAGE, isGateError } from '../../../api/client';
 import type { FunctionDefinition, FunctionField } from '../../../api/functions';
+import { useLookupItems } from '../../../api/lookups';
 import { CRITERIA_SOURCES_QUERY_KEY, saveExperienceSource, type CriterionSource } from '../../../api/planning';
 import { Button } from '../../../components/ui/Button';
 import { Callout } from '../../../components/ui/Callout';
@@ -12,7 +13,7 @@ import { useToast } from '../../../components/ui/Toast';
 import { formatDateTimeVN } from '../../../utils/date';
 import { toSubmitError, type SubmitError } from '../formErrors';
 import { StatusChip } from './StatusChip';
-import { CRITERION_TITLES } from './sourceItems';
+import { CRITERION_TITLES, isSourceField, lookupTypeOf } from './sourceItems';
 
 const isPositionLookup = (field: FunctionField): boolean => field.type === 'lookup' && field.options.lookupType === 'POSITION';
 
@@ -47,9 +48,9 @@ export function ExperienceSourceForm({ source, functions }: { source: CriterionS
   const fields = definition?.fields ?? [];
   const dateFields = fields.filter((field) => field.type === 'date');
   const positionFields = fields.filter(isPositionLookup);
-  const typeFields = fields.filter((field) => field.type === 'catalog');
+  const typeFields = fields.filter(isSourceField);
   const typeField = typeFields.find((field) => field.id === selection.type);
-  const typeCatalog = definition?.catalogs.find((catalog) => catalog.id === typeField?.options.catalogId);
+  const typeItems = useLookupItems(lookupTypeOf(typeField) ?? '');
 
   const sourceDefinition = functions.find((fn) => fn.id === source.functionId);
   const mapIds = source.fieldMap ? [source.fieldMap.fromFieldId, source.fieldMap.toFieldId, source.fieldMap.positionFieldId, ...(source.fieldMap.typeFieldId ? [source.fieldMap.typeFieldId] : [])] : [];
@@ -140,10 +141,10 @@ export function ExperienceSourceForm({ source, functions }: { source: CriterionS
         <legend className="text-sm font-medium text-ink-600">Loại bị loại</legend>
         {selection.type === null && <p className="text-sm text-ink-600">Chọn trường Loại để chọn các loại bị loại.</p>}
         <div className="flex flex-wrap gap-x-4">
-          {(typeCatalog?.items ?? []).filter((item) => !item.deleted).map((item) => (
+          {(typeItems.data ?? []).filter((item) => !item.deleted).map((item) => (
             <Checkbox
               key={item.id}
-              label={item.name}
+              label={item.isActive ? item.name : `${item.name} (đã ẩn)`}
               checked={selection.excluded.includes(item.id)}
               onChange={(checked) => set({ excluded: checked ? [...selection.excluded, item.id] : selection.excluded.filter((id) => id !== item.id) })}
             />

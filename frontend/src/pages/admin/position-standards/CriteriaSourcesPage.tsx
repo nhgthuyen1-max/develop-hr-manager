@@ -1,7 +1,10 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
+import { useCatalogs } from '../../../api/catalogs';
 import { GATE_SAVE_MESSAGE, isGateError } from '../../../api/client';
 import { useFunctions, type FunctionDefinition } from '../../../api/functions';
+import { useLookupItems } from '../../../api/lookups';
 import { CRITERIA_SOURCES_QUERY_KEY, saveCatalogSource, useCriteriaSources, type CriterionSource } from '../../../api/planning';
 import { PageHeader } from '../../../components/layout/PageHeader';
 import { Button } from '../../../components/ui/Button';
@@ -14,7 +17,7 @@ import { useToast } from '../../../components/ui/Toast';
 import { formatDateTimeVN } from '../../../utils/date';
 import { toSubmitError, type SubmitError } from '../formErrors';
 import { ExperienceSourceForm } from './ExperienceSourceForm';
-import { CRITERION_TITLES, catalogFieldsOf } from './sourceItems';
+import { CRITERION_TITLES, isSourceField, lookupTypeOf } from './sourceItems';
 import { StatusChip } from './StatusChip';
 
 const RANK_MIN = 1;
@@ -39,11 +42,20 @@ function CatalogSourceCard({ criterion, source, functions }: { criterion: 'PRO' 
   const configured = source.functionId !== null;
   const definition = functions.find((fn) => fn.id === functionId);
   const field = definition?.fields.find((candidate) => candidate.id === fieldId);
-  const catalog = definition?.catalogs.find((candidate) => candidate.id === field?.options.catalogId);
-  const items = (catalog?.items ?? []).filter((item) => !item.deleted);
+  const lookupType = lookupTypeOf(field);
+  const lookupItems = useLookupItems(lookupType ?? '');
+  const catalogs = useCatalogs();
+  const items = (lookupItems.data ?? []).filter((item) => !item.deleted);
   const broken = configured && (!functions.find((fn) => fn.id === source.functionId)?.fields.some((candidate) => candidate.id === source.fieldId));
-  const functionOptions = functions.filter((fn) => catalogFieldsOf(fn).length > 0).map((fn) => ({ value: fn.id, label: fn.name, code: fn.code, isActive: fn.isActive }));
-  const fieldOptions = catalogFieldsOf(definition).map((candidate) => ({ value: candidate.id, label: candidate.label }));
+  // Giữ lại trường đã lưu dù không còn đủ điều kiện, để cấu hình cũ vẫn hiện đúng.
+  const eligible = (fn: FunctionDefinition) => fn.fields.filter((candidate) => isSourceField(candidate) || (fn.id === source.functionId && candidate.id === source.fieldId && lookupTypeOf(candidate) !== undefined));
+  const functionOptions = functions.filter((fn) => eligible(fn).length > 0).map((fn) => ({ value: fn.id, label: fn.name, code: fn.code, isActive: fn.isActive }));
+  const catalogOf = (type: string | undefined) => catalogs.data?.find((candidate) => candidate.code === type);
+  const targetLabel = (type: string | undefined): string => {
+    const target = catalogOf(type);
+    return `Danh mục: ${target?.name ?? type ?? '—'}${target && !target.isActive ? ' (đã ẩn)' : ''}`;
+  };
+  const fieldOptions = (definition ? eligible(definition) : []).map((candidate) => ({ value: candidate.id, label: candidate.label, description: targetLabel(lookupTypeOf(candidate)) }));
   const fieldError = (key: string): string | undefined => local[key] ?? error?.fields[key];
 
   const validate = (): boolean => {
@@ -123,7 +135,11 @@ function CatalogSourceCard({ criterion, source, functions }: { criterion: 'PRO' 
           options={fieldOptions}
           value={fieldId}
           disabled={functionId === null}
-          hint="Chỉ trường kiểu Danh mục riêng. Đổi trường sẽ xóa các bậc đang nhập."
+          hint={
+            functionId !== null && fieldOptions.length === 0
+              ? undefined
+              : 'Chỉ trường kiểu Danh mục. Đổi trường sẽ xóa các bậc đang nhập.'
+          }
           error={fieldError('fieldId')}
           onChange={(next) => {
             setFieldId(next === null ? null : Number(next));
@@ -131,7 +147,19 @@ function CatalogSourceCard({ criterion, source, functions }: { criterion: 'PRO' 
           }}
         />
       </div>
-      {catalog ? (
+      {functionId !== null && fieldOptions.length === 0 && (
+        <p className="text-sm text-ink-600">
+          Chưa có trường kiểu Danh mục trong chức năng này.{' '}
+          <Link className="text-primary-700 hover:underline" to={`/admin/functions/${functionId}`}>Mở thiết kế chức năng</Link>
+        </p>
+      )}
+      {lookupItems.isError && (
+        <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-danger-700">
+          Không tải được danh mục của trường.
+          <Button size="sm" onClick={() => void lookupItems.refetch()}>Thử lại</Button>
+        </div>
+      )}
+      {lookupType !== undefined && !lookupItems.isError ? (
         <div className="overflow-x-auto">
           <p className="mb-1 text-sm text-ink-600">
             Xếp bậc các mục (bậc cao hơn = trình độ cao hơn; cho phép bằng nhau). Để trống = không xếp bậc, mục đó không dùng được làm tiêu chuẩn.
@@ -163,14 +191,14 @@ function CatalogSourceCard({ criterion, source, functions }: { criterion: 'PRO' 
                 </tr>
               ))}
               {items.length === 0 && (
-                <tr><td colSpan={2} className="px-3 py-3 text-ink-600">Danh mục của trường này chưa có mục nào.</td></tr>
+                <tr><td colSpan={2} className="px-3 py-3 text-ink-600">{lookupItems.isLoading ? 'Đang tải danh mục…' : 'Danh mục của trường này chưa có mục nào.'}</td></tr>
               )}
             </tbody>
           </table>
           {fieldError('ranks') && <p role="alert" className="mt-1 text-sm text-danger-700">{fieldError('ranks')}</p>}
         </div>
       ) : (
-        <p className="text-sm text-ink-600">Chọn chức năng và trường để xếp bậc các mục.</p>
+        !lookupItems.isError && fieldOptions.length > 0 && <p className="text-sm text-ink-600">Chọn chức năng và trường để xếp bậc các mục.</p>
       )}
       <div className="flex justify-end">
         <Button variant="primary" loading={busy} loadingText="Đang lưu…" onClick={save}>

@@ -62,7 +62,11 @@ const setup = (extra: Handlers = {}, user: { role: 'ADMIN' | 'USER' } = adminUse
     'GET /lookups/POSITION': jsonResponse(200, { data: positions, total: 3 }),
     'GET /departments': jsonResponse(200, { data: [{ ...lookup(1, 'KN', 'Khoa Nội'), unitId: 1 }, { ...lookup(2, 'KNG', 'Khoa Ngoại'), unitId: 1 }], total: 2 }),
     'GET /units': jsonResponse(200, { data: [lookup(1, 'BVA', 'BV A')], total: 1 }),
-    'GET /functions': jsonResponse(200, { data: [{ id: 1, code: 'x', name: 'x', description: null, sortOrder: 1, isActive: true, fields: [], catalogs: [{ id: 1, name: 'c', items: [{ id: 71, code: 'DH', name: 'Đại học', sortOrder: 1, isActive: true, deleted: false }, { id: 80, code: 'A', name: 'QLNN CV', sortOrder: 2, isActive: true, deleted: false }, { id: 81, code: 'B', name: 'QL BV', sortOrder: 3, isActive: true, deleted: false }, { id: 82, code: 'C', name: 'QL Dược', sortOrder: 4, isActive: true, deleted: false }, { id: 90, code: 'THS', name: 'Thạc sĩ', sortOrder: 5, isActive: true, deleted: false }, { id: 91, code: 'CKII', name: 'CKII', sortOrder: 6, isActive: true, deleted: false }, { id: 92, code: 'QLBV', name: 'QLBV', sortOrder: 7, isActive: true, deleted: false }, { id: 93, code: 'YTCC', name: 'YTCC', sortOrder: 8, isActive: true, deleted: false }, { id: 94, code: 'NK', name: 'Nội khoa', sortOrder: 9, isActive: true, deleted: false }] }] }] }),
+    'GET /functions': jsonResponse(200, { data: [{ id: 1, code: 'x', name: 'x', description: null, sortOrder: 1, isActive: true, catalogs: [], fields: [{ id: 10, functionId: 1, key: 'td', label: 'Trình độ', type: 'lookup', required: false, sortOrder: 1, filterable: false, showInList: true, options: { lookupType: 'TRINH_DO' } }] }] }),
+    'GET /planning/criteria-sources': jsonResponse(200, { data: ['PRO', 'POLITICAL'].map((criterion) => ({ criterion, functionId: 1, fieldId: 10, ranks: [], fieldMap: null, updatedAt: null })) }),
+    'GET /lookups/TRINH_DO': jsonResponse(200, { data: [lookup(71, 'DH', 'Đại học'), lookup(90, 'THS', 'Thạc sĩ'), lookup(91, 'CKII', 'CKII')], total: 3 }),
+    'GET /position-standards/cert-source': jsonResponse(200, { functionId: 2, fieldId: 20, items: [lookup(80, 'A', 'QLNN CV'), lookup(81, 'B', 'QL BV'), lookup(82, 'C', 'QL Dược')] }),
+    'GET /position-standards/major-source': jsonResponse(200, { status: 'OK', functionId: 1, functionName: 'x', fieldId: 11, catalogId: 5, items: [lookup(92, 'QLBV', 'QLBV'), lookup(93, 'YTCC', 'YTCC'), lookup(94, 'NK', 'Nội khoa')] }),
     'GET /appointment/review': jsonResponse(200, review()),
     ...extra,
   });
@@ -97,6 +101,15 @@ describe('trang Rà soát', () => {
     expect(within(same).getAllByText(/Trưởng khoa · Khoa Nội · 2099–2100 · QĐ 123\/QĐ/).length).toBe(2);
     expect(within(same).getAllByText('Còn hiệu lực').length).toBeGreaterThan(0);
     expect(screen.getByRole('table', { name: 'Quy hoạch cấp tương đương ở nơi khác' })).toBeInTheDocument();
+  });
+
+  it('tiêu chuẩn áp dụng: mục đã ẩn của danh mục nguồn vẫn hiện tên kèm "(đã ẩn)"', async () => {
+    setup({ 'GET /lookups/TRINH_DO': jsonResponse(200, { data: [lookup(71, 'DH', 'Đại học', { isActive: false })], total: 1 }) });
+    const user = userEvent.setup();
+    renderApp(URL_OK);
+    await screen.findByRole('heading', { name: /Kết quả cho/ });
+    await user.click(screen.getByText('Tiêu chuẩn áp dụng'));
+    expect(await screen.findByText('Trình độ chuyên môn: tối thiểu Đại học (đã ẩn)')).toBeInTheDocument();
   });
 
   it('tab Đạt: icon tiêu chí có chữ ẩn và cảnh báo; tiêu chuẩn áp dụng tra tên mục', async () => {

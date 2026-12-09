@@ -34,13 +34,22 @@ const field = (id: number, functionId: number, label: string, type: string, opti
 });
 const fn = (id: number, name: string, fields: unknown[], catalogs: unknown[] = []) => ({ id, code: `fn${id}`, name, description: null, sortOrder: id, isActive: true, fields, catalogs });
 
+const BANG = [item(70, 'TC', 'Trung cấp'), item(71, 'DH', 'Đại học'), item(72, 'THS', 'Thạc sĩ')];
+const CHUNG_CHI = [item(80, 'QLNN', 'QLNN chuyên viên'), item(81, 'QLBV', 'Quản lý bệnh viện'), item(82, 'DUOC', 'Quản lý dược'), item(83, 'TCYT', 'Tài chính y tế'), item(84, 'HC', 'Hành chính', { isActive: false })];
+const LOAI_QT = [item(90, 'NV', 'Nghỉ việc'), item(91, 'DH', 'Đi học')];
+const catalogRow = (id: number, code: string, name: string, extra: Record<string, unknown> = {}) => ({
+  id, code, name, description: null, sortOrder: id, isActive: true, isSystem: false, origin: 'CUSTOM', originFunction: null, version: 1, deleted: false, itemCount: 0, fieldCount: 0, ...extra,
+});
+const catalogRows = [catalogRow(1, 'LOAI_BANG', 'Loại bằng'), catalogRow(2, 'CHUNG_CHI_QL', 'Chứng chỉ quản lý'), catalogRow(3, 'LOAI_QT', 'Loại quá trình', { isActive: false }), catalogRow(4, 'POSITION', 'Chức vụ', { isSystem: true, origin: 'SYSTEM' })];
+
+// Sau chuyển đổi danh mục (CATALOG_UNIFY_V1): trường nguồn là `lookup`, mục lấy từ GET /lookups/:mã.
 const functions = [
-  fn(1, 'Trình độ chuyên môn', [field(100, 1, 'Loại bằng', 'catalog', { catalogId: 7 })], [{ id: 7, name: 'Bằng', items: [item(70, 'TC', 'Trung cấp'), item(71, 'DH', 'Đại học'), item(72, 'THS', 'Thạc sĩ')] }]),
-  fn(2, 'Chứng chỉ quản lý', [field(200, 2, 'Chứng chỉ', 'catalog', { catalogId: 8 })], [{ id: 8, name: 'CC', items: [item(80, 'QLNN', 'QLNN chuyên viên'), item(81, 'QLBV', 'Quản lý bệnh viện'), item(82, 'DUOC', 'Quản lý dược'), item(83, 'TCYT', 'Tài chính y tế'), item(84, 'HC', 'Hành chính', { isActive: false })] }]),
+  fn(1, 'Trình độ chuyên môn', [field(100, 1, 'Loại bằng', 'lookup', { lookupType: 'LOAI_BANG' })]),
+  fn(2, 'Chứng chỉ quản lý', [field(200, 2, 'Chứng chỉ', 'lookup', { lookupType: 'CHUNG_CHI_QL' })]),
   fn(3, 'Quá trình công tác', [
     field(300, 3, 'Từ ngày', 'date'), field(301, 3, 'Đến ngày', 'date'), field(302, 3, 'Chức vụ', 'lookup', { lookupType: 'POSITION' }),
-    field(303, 3, 'Loại', 'catalog', { catalogId: 9 }), field(304, 3, 'Ghi chú', 'text'),
-  ], [{ id: 9, name: 'Loại QT', items: [item(90, 'NV', 'Nghỉ việc'), item(91, 'DH', 'Đi học')] }]),
+    field(303, 3, 'Loại', 'lookup', { lookupType: 'LOAI_QT' }), field(304, 3, 'Ghi chú', 'text'),
+  ]),
 ] as FunctionDefinition[];
 
 const src = (criterion: CriterionSource['criterion'], extra: Partial<CriterionSource> = {}): CriterionSource => ({
@@ -53,7 +62,7 @@ const sources = [
 ];
 
 /** Nguồn chứng chỉ do backend suy ra từ chức năng "Chứng chỉ quản lý" (id 2), không qua nguồn tiêu chí. */
-const certSource = (itemsOf = functions[1].catalogs[0].items as ReturnType<typeof item>[]) => jsonResponse(200, {
+const certSource = (itemsOf: ReturnType<typeof item>[] = CHUNG_CHI) => jsonResponse(200, {
   functionId: 2, fieldId: 200, items: itemsOf.map(({ id, code, name, isActive }) => ({ id, code, name, isActive })),
 });
 const MAJORS = [
@@ -77,6 +86,10 @@ const setup = (extra: Handlers = {}) =>
     'GET /position-standards/major-source': majorSource(),
     'GET /planning/criteria-sources': jsonResponse(200, { data: sources }),
     'GET /functions': jsonResponse(200, { data: functions }),
+    'GET /lookup-catalogs': jsonResponse(200, { data: catalogRows, total: catalogRows.length }),
+    'GET /lookups/LOAI_BANG': jsonResponse(200, { data: BANG, total: BANG.length }),
+    'GET /lookups/CHUNG_CHI_QL': jsonResponse(200, { data: CHUNG_CHI, total: CHUNG_CHI.length }),
+    'GET /lookups/LOAI_QT': jsonResponse(200, { data: LOAI_QT, total: LOAI_QT.length }),
     ...extra,
   });
 
@@ -725,7 +738,7 @@ describe('trang Nguồn dữ liệu tiêu chí (/admin/criteria-sources)', () =>
     open('/admin/criteria-sources');
     const pro = await card('Trình độ chuyên môn');
     expect(pro.getByText('Đã cấu hình')).toBeInTheDocument();
-    expect(pro.getByRole('textbox', { name: 'Bậc của Đại học' })).toHaveValue('3');
+    expect(await pro.findByRole('textbox', { name: 'Bậc của Đại học' })).toHaveValue('3');
     expect(pro.getByRole('textbox', { name: 'Bậc của Thạc sĩ' })).toHaveValue('');
     expect((await card('Lý luận chính trị')).getByText('Chưa cấu hình')).toBeInTheDocument();
     expect((await card('Kinh nghiệm giữ chức vụ')).getByText('Chưa cấu hình')).toBeInTheDocument();
@@ -738,7 +751,7 @@ describe('trang Nguồn dữ liệu tiêu chí (/admin/criteria-sources)', () =>
     const user = userEvent.setup();
     open('/admin/criteria-sources');
     const pro = await card('Trình độ chuyên môn');
-    await user.type(pro.getByRole('textbox', { name: 'Bậc của Thạc sĩ' }), '4');
+    await user.type(await pro.findByRole('textbox', { name: 'Bậc của Thạc sĩ' }), '4');
     await user.click(pro.getByRole('button', { name: 'Lưu nguồn Trình độ chuyên môn' }));
     expect(await screen.findByText('Đã lưu nguồn Trình độ chuyên môn')).toBeInTheDocument();
     expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({
@@ -751,7 +764,7 @@ describe('trang Nguồn dữ liệu tiêu chí (/admin/criteria-sources)', () =>
     const user = userEvent.setup();
     open('/admin/criteria-sources');
     const pro = await card('Trình độ chuyên môn');
-    await user.type(pro.getByRole('textbox', { name: 'Bậc của Thạc sĩ' }), '25');
+    await user.type(await pro.findByRole('textbox', { name: 'Bậc của Thạc sĩ' }), '25');
     await user.click(pro.getByRole('button', { name: 'Lưu nguồn Trình độ chuyên môn' }));
     expect(await pro.findByText('Bậc từ 1 đến 20')).toBeInTheDocument();
     expect(calls.some((c) => c.method === 'PUT')).toBe(false);
@@ -768,7 +781,7 @@ describe('trang Nguồn dữ liệu tiêu chí (/admin/criteria-sources)', () =>
     await user.click(pro.getByRole('combobox', { name: /Chức năng/ }));
     await user.click(await screen.findByRole('option', { name: /Chứng chỉ/ }));
     await user.click(pro.getByRole('combobox', { name: /Trường/ }));
-    await user.click(await screen.findByRole('option', { name: 'Chứng chỉ' }));
+    await user.click(await screen.findByRole('option', { name: /^Chứng chỉ/ }));
     await user.click(pro.getByRole('button', { name: 'Lưu nguồn Trình độ chuyên môn' }));
     const dialog = await screen.findByRole('alertdialog', { name: 'Đổi nguồn tiêu chí' });
     expect(calls.some((c) => c.method === 'PUT')).toBe(false);
@@ -777,7 +790,7 @@ describe('trang Nguồn dữ liệu tiêu chí (/admin/criteria-sources)', () =>
   });
 
   it('thẻ chưa cấu hình: bắt buộc chọn chức năng/trường; lỗi 400 của backend hiện dưới ô', async () => {
-    const { calls } = setup({ 'PUT /planning/criteria-sources/POLITICAL': errorResponse(400, 'VALIDATION_ERROR', 'x', { fieldId: 'Trường phải là trường danh mục riêng (catalog)' }) });
+    const { calls } = setup({ 'PUT /planning/criteria-sources/POLITICAL': errorResponse(400, 'VALIDATION_ERROR', 'x', { fieldId: 'Trường phải là trường kiểu Danh mục (lookup)' }) });
     const user = userEvent.setup();
     open('/admin/criteria-sources');
     const political = await card('Lý luận chính trị');
@@ -787,9 +800,9 @@ describe('trang Nguồn dữ liệu tiêu chí (/admin/criteria-sources)', () =>
     await user.click(political.getByRole('combobox', { name: /Chức năng/ }));
     await user.click(await screen.findByRole('option', { name: /Trình độ chuyên môn/ }));
     await user.click(political.getByRole('combobox', { name: /Trường/ }));
-    await user.click(await screen.findByRole('option', { name: 'Loại bằng' }));
+    await user.click(await screen.findByRole('option', { name: /^Loại bằng/ }));
     await user.click(political.getByRole('button', { name: 'Lưu nguồn Lý luận chính trị' }));
-    expect(await political.findByText('Trường phải là trường danh mục riêng (catalog)')).toBeInTheDocument();
+    expect(await political.findByText('Trường phải là trường kiểu Danh mục (lookup)')).toBeInTheDocument();
   });
 
   it('thẻ Kinh nghiệm: mỗi ô chỉ cho chọn trường đúng kiểu; lưu gửi fieldMap', async () => {
@@ -819,6 +832,56 @@ describe('trang Nguồn dữ liệu tiêu chí (/admin/criteria-sources)', () =>
     expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({
       functionId: 3, fieldMap: { fromFieldId: 300, toFieldId: 301, positionFieldId: 302, typeFieldId: 303, excludedTypeItemIds: [90] },
     });
+  });
+
+  it('ô Trường chỉ liệt kê trường kiểu Danh mục (không POSITION), kèm dòng phụ "Danh mục: <tên>"', async () => {
+    setup();
+    const user = userEvent.setup();
+    open('/admin/criteria-sources');
+    const political = await card('Lý luận chính trị');
+    await user.click(political.getByRole('combobox', { name: /Chức năng/ }));
+    expect((await screen.findAllByRole('option')).map((o) => o.textContent)).toEqual([
+      expect.stringContaining('Trình độ chuyên môn'), expect.stringContaining('Chứng chỉ quản lý'), expect.stringContaining('Quá trình công tác'),
+    ]);
+    await user.click(screen.getByRole('option', { name: /Quá trình công tác/ }));
+    await user.click(political.getByRole('combobox', { name: /Trường/ }));
+    const options = await screen.findAllByRole('option');
+    expect(options).toHaveLength(1);
+    expect(options[0]).toHaveTextContent('Loại');
+    expect(options[0]).toHaveTextContent('Danh mục: Loại quá trình (đã ẩn)');
+    expect(political.getByText(/Chỉ trường kiểu Danh mục\. Đổi trường sẽ xóa các bậc đang nhập/)).toBeInTheDocument();
+  });
+
+  it('chức năng chỉ có trường POSITION hoặc không có trường Danh mục: hiện hướng dẫn và liên kết thiết kế chức năng', async () => {
+    setup({
+      'GET /functions': jsonResponse(200, { data: [...functions, fn(9, 'Chỉ có chức vụ', [field(900, 9, 'Chức vụ', 'lookup', { lookupType: 'POSITION' })])] }),
+    });
+    const user = userEvent.setup();
+    open('/admin/criteria-sources');
+    const political = await card('Lý luận chính trị');
+    await user.click(political.getByRole('combobox', { name: /Chức năng/ }));
+    expect(screen.queryByRole('option', { name: /Chỉ có chức vụ/ })).not.toBeInTheDocument();
+  });
+
+  it('cấu hình cũ sau chuyển đổi (trường trỏ danh mục đã ẩn): vẫn chọn sẵn đúng và hiện tên mục', async () => {
+    setup({
+      'GET /planning/criteria-sources': jsonResponse(200, {
+        data: [src('PRO', { functionId: 3, fieldId: 303, ranks: [{ catalogItemId: 90, rankValue: 2 }], updatedAt: '2026-12-04T01:00:00.000Z' }), sources[1], sources[2]],
+      }),
+    });
+    open('/admin/criteria-sources');
+    const pro = await card('Trình độ chuyên môn');
+    expect(await pro.findByRole('textbox', { name: 'Bậc của Nghỉ việc' })).toHaveValue('2');
+    expect(pro.getByRole('combobox', { name: /Trường/ })).toHaveValue('Loại');
+    expect(pro.queryByText(/Nguồn dữ liệu đang không dùng được/)).not.toBeInTheDocument();
+  });
+
+  it('không tải được danh mục của trường: báo lỗi nhỏ có Thử lại', async () => {
+    setup({ 'GET /lookups/LOAI_BANG': errorResponse(500, 'INTERNAL', 'Lỗi') });
+    open('/admin/criteria-sources');
+    const pro = await card('Trình độ chuyên môn');
+    expect(await pro.findByText('Không tải được danh mục của trường.')).toBeInTheDocument();
+    expect(pro.getByRole('button', { name: 'Thử lại' })).toBeInTheDocument();
   });
 
   it('nguồn Kinh nghiệm đang hỏng (trường đã bị xóa): banner vàng', async () => {

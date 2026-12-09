@@ -26,7 +26,7 @@ import { toSubmitError, type SubmitError } from '../formErrors';
 import { GroupDepartmentsField } from './GroupDepartmentsField';
 import { CertGroups, certGroupIds, certGroupProblem, toCertGroup, type CertGroupKey, type CertGroupState } from './CertGroups';
 import { ProOptions, proOptionsOf, proProblems, toProState, type MajorSourceState, type ProErrors, type ProState } from './ProOptions';
-import { NO_SOURCE_MESSAGE, rankedItemsOf, rankedOptions } from './sourceItems';
+import { NO_SOURCE_MESSAGE, rankedOptions, useRankedItems } from './sourceItems';
 
 const NOTE_MAX = 500;
 const YEARS_MAX = 40;
@@ -132,8 +132,8 @@ export function StandardForm({ standard, group, positions, sources, functions, c
   const submitRef = useRef<() => Promise<void>>();
 
   const sourceOf = (criterion: CriterionSource['criterion']) => sources.find((source) => source.criterion === criterion);
-  const proItems = rankedItemsOf(sourceOf('PRO'), functions);
-  const political = rankedItemsOf(sourceOf('POLITICAL'), functions);
+  const proItems = useRankedItems(sourceOf('PRO'), functions).items;
+  const political = useRankedItems(sourceOf('POLITICAL'), functions).items;
   const certs = certSource.items;
   const hasSource = (criterion: CriterionSource['criterion']) => sourceOf(criterion)?.functionId != null;
 

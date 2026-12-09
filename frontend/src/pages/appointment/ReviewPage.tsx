@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Download } from 'lucide-react';
@@ -7,7 +7,7 @@ import type { ProOption } from '../../api/positionStandards';
 import { isApiError } from '../../api/client';
 import { errorMessage } from '../../api/errors';
 import { saveBlob } from '../../api/download';
-import { useFunctions } from '../../api/functions';
+import { useItemNames } from '../admin/position-standards/sourceItems';
 import { useLookupItems } from '../../api/lookups';
 import { useIsAdmin } from '../../auth/AuthProvider';
 import { PageHeader } from '../../components/layout/PageHeader';
@@ -36,17 +36,11 @@ function Banner({ children }: { children: ReactNode }) {
   return <Callout tone="warn" className="mb-2">{children}</Callout>;
 }
 
-/** "Tiêu chuẩn áp dụng" (thu gọn): tên mục tra từ danh mục của các chức năng. */
+/** "Tiêu chuẩn áp dụng" (thu gọn): tên mục tra từ danh mục của nguồn tiêu chí (kể cả mục đã ẩn). */
 function StandardSummary({ result }: { result: ReviewResult }) {
   const isAdmin = useIsAdmin();
-  const functions = useFunctions();
   const positions = useLookupItems('POSITION');
-  const names = useMemo(() => {
-    const map = new Map<number, string>();
-    for (const fn of functions.data ?? []) for (const catalog of fn.catalogs) for (const item of catalog.items) map.set(item.id, item.name);
-    return map;
-  }, [functions.data]);
-  const nameOf = (id: number) => names.get(id) ?? `Mục #${id}`;
+  const nameOf = useItemNames();
   const { standard } = result;
   const lowerRank = (positions.data ?? []).reduce<number | null>((best, item) => (!item.deleted && typeof item.rankLevel === 'number' && item.rankLevel < result.position.rankLevel && (best === null || item.rankLevel > best) ? item.rankLevel : best), null);
   const certParts = [
