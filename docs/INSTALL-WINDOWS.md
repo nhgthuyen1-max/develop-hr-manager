@@ -229,3 +229,27 @@ Ngày kiểm: 2026-12-03. **Không có máy Windows trong môi trường phát t
 `npm run release:exe` (cần Node 22 và mạng) tạo `release/hr-manager-<ver>-win-x64.zip`: giải nén, bấm đúp `HR-Manager.exe`
 (Node SEA + `app\`). Lần đầu tự tạo `.env`, CSDL `data\`, tài khoản admin (mật khẩu ở cửa sổ và `MAT-KHAU-ADMIN.txt`) rồi mở trình duyệt.
 Dữ liệu nằm cạnh exe. Đã kiểm tra logic khởi chạy bằng bản SEA Linux cùng launcher; **chưa chạy thử trên Windows thật** (exe chưa ký số nên SmartScreen có thể cảnh báo).
+
+## 19. Cài và cập nhật từ git (thay cho tải zip)
+
+Chạy trực tiếp từ mã nguồn bằng Node 22 + git. Dữ liệu (`.env`, `data\`) nằm ngoài git nên `git pull` không bao giờ đụng tới.
+Repo là **private**: lần `git clone` đầu, Git for Windows (đã gồm Git Credential Manager) sẽ mở cửa sổ đăng nhập GitHub; đăng nhập tài khoản có quyền vào repo là xong. Nếu không hiện, tạo Personal Access Token (GitHub → Settings → Developer settings → Fine-grained tokens, quyền Contents: Read-only cho repo này) và dùng làm mật khẩu.
+
+### 19.1 Thiết lập một lần (chuyển từ bản zip cũ)
+
+1. Đóng cửa sổ `HR-Manager.exe` cũ. Chép nguyên thư mục cũ (ví dụ `D:\HR-Manager`) sang `D:\HR-Manager-saoluu` để dự phòng.
+2. Cài **Git for Windows** (git-scm.com) và **Node.js 22 LTS** (nodejs.org, bản .msi 64-bit). Mở PowerShell mới, kiểm tra `git --version` và `node -v` (phải v22 trở lên).
+3. Lấy mã: `cd D:\` rồi `git clone https://github.com/nhgthuyen1-max/hr-manager.git HR-Manager-git` rồi `cd HR-Manager-git`.
+4. Chuyển dữ liệu cũ: `copy D:\HR-Manager\.env .env` và `robocopy D:\HR-Manager\data data /E`. Mở `.env` bằng Notepad, sửa dòng `DATA_DIR=` thành `DATA_DIR=D:\HR-Manager-git\data`. Giữ nguyên `SESSION_SECRET` và `PORT`.
+5. `npm ci` rồi `npm run build` (vài phút).
+6. Chạy: bấm đúp `scripts\windows\chay.cmd` (hoặc `node backend\dist\server.js`). Lần đầu bản mới tự sao lưu rồi nâng cấp cơ sở dữ liệu (tệp `premigrate` trong `data\backups\`). Mật khẩu admin và người dùng giữ nguyên.
+7. Kiểm tra dữ liệu đủ rồi mới xóa thư mục cũ; nên giữ `HR-Manager-saoluu` vài tuần.
+
+### 19.2 Mỗi lần cập nhật
+
+1. Đóng cửa sổ đang chạy HR Manager.
+2. Bấm đúp `scripts\windows\cap-nhat.cmd` (làm `git pull`, `npm ci`, `npm run build`), hoặc gõ tay trong thư mục `D:\HR-Manager-git`: `git pull`, `npm ci`, `npm run build`.
+3. Bấm `scripts\windows\chay.cmd`. Migration tự chạy và tự sao lưu trước khi nâng.
+4. Muốn lùi về bản trước: `git log --oneline` để tìm bản, `git checkout <mã>`, `npm ci`, `npm run build`; nếu bản mới đã nâng CSDL thì khôi phục thêm tệp sao lưu `premigrate` (mục 10.3). Quay lại bản mới nhất: `git checkout main`.
+
+Lưu ý: `git pull` chỉ lấy được những thay đổi đã **merge vào nhánh main**. Nếu `git pull` báo có thay đổi cục bộ, đừng sửa tệp trong thư mục này; liên hệ người hỗ trợ.
