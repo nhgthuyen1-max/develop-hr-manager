@@ -139,7 +139,7 @@ describe('tab Nhập Excel của danh mục', () => {
     ['quá nhiều dòng', errorResponse(400, 'TOO_MANY_ROWS', 'Tệp có quá 10000 dòng dữ liệu'), 'Tệp có quá 10.000 dòng. Hãy chia nhỏ.'],
     ['không có dòng', errorResponse(400, 'NO_DATA_ROWS', 'Tệp không có dòng dữ liệu nào'), 'Tệp không có dòng dữ liệu nào.'],
     ['415', errorResponse(415, 'UNSUPPORTED_MEDIA_TYPE', 'Chỉ .xlsx'), XLSX_ONLY_MESSAGE],
-    ['503 đang có phiên nhập khác', errorResponse(503, 'IMPORT_IN_PROGRESS', 'Đang có lượt nhập dữ liệu khác'), 'Hệ thống đang nhập dữ liệu, vui lòng thử lại sau ít phút'],
+    ['503 đang có phiên nhập khác', errorResponse(503, 'IMPORT_IN_PROGRESS', 'Đang có lượt nhập dữ liệu khác'), 'Đang có một phiên nhập khác. Thử lại sau ít phút.'],
     ['404 danh mục đã xóa', errorResponse(404, 'NOT_FOUND', 'Không tìm thấy'), 'Danh mục "Xếp loại lương" không còn tồn tại. Hãy tải lại trang.'],
   ])('lỗi kiểm tra tệp: %s', async (_name, response, message) => {
     const user = userEvent.setup();
@@ -161,7 +161,8 @@ describe('tab Nhập Excel của danh mục', () => {
     await user.click(screen.getByRole('button', { name: 'Kiểm tra tệp' }));
     await user.click(await screen.findByRole('button', { name: 'Xác nhận nhập 3 dòng' }));
     await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Nhập dữ liệu' }));
-    expect(await screen.findByText(/dữ liệu đã được khôi phục/)).toBeInTheDocument();
+    expect(await screen.findByText(/Dữ liệu đã được hoàn tác nguyên trạng/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Thử lại' })).toBeInTheDocument();
   });
 
   it('trạng thái rỗng của Biểu ghi có liên kết "Nhập từ Excel" trỏ sang tab nhập', async () => {

@@ -55,7 +55,7 @@ describe('Đợt 2b: tìm nguồn chứng chỉ theo tên chức năng', () => {
     const item = await post(`/api/lookups/${sourceCatalog.code}`, { code: 'A', name: 'A' });
     const ok = await admin.agent.put(`/api/position-standards/${position}`).send({ ...base, certAnyItemIds: [item.id] });
     expect(ok.status, ok.text).toBe(200);
-    const otherFn = (await post('/api/functions', { name: 'Khác' })).id;
+    await post('/api/functions', { name: 'Khác' });
     const otherCatalog = await post('/api/lookup-catalogs', { name: 'Khác' });
     const other = await post(`/api/lookups/${otherCatalog.code}`, { code: 'B', name: 'B' });
     const bad = await admin.agent.put(`/api/position-standards/${position}`).send({ ...base, certAnyItemIds: [other.id] });

@@ -7,7 +7,7 @@ import { createTestContext, TestContext } from './helpers';
 let ctx: TestContext;
 let admin: Awaited<ReturnType<TestContext['loginAs']>>;
 let user: Awaited<ReturnType<TestContext['loginAs']>>;
-type Body = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Body = Record<string, any>;  
 const ok = async (p: PromiseLike<{ status: number; text: string; body: Body }>, status = 201): Promise<Body> => {
   const r = await p; expect(r.status, r.text).toBe(status); return r.body;
 };
@@ -122,7 +122,7 @@ describe('đầu vào biên (không được 500)', () => {
     }
   });
   const datas: unknown[] = [null, [], 'x', 5, { __proto__: { a: 1 } }, JSON.parse('{"__proto__":{"so":1}}'), { so: 1e308 }, { so: '1e3' }, { so: NaN }, { so: Infinity }, { so: [1] }, { so: {} },
-    { ngay: '2024-02-30' }, { ngay: 20240101 }, { tick: 'true' }, { tick: 1 }, { van: 'x'.repeat(501) }, { van: { a: 1 } }, { xl: '1' }, { xl: 1.5 }, { xl: -1 }, { xl: 99999999999999999999 },
+    { ngay: '2024-02-30' }, { ngay: 20240101 }, { tick: 'true' }, { tick: 1 }, { van: 'x'.repeat(501) }, { van: { a: 1 } }, { xl: '1' }, { xl: 1.5 }, { xl: -1 }, { xl: Number('99999999999999999999') },
     { xl: [a1] }, { xl: true }, { xl: 0 }, { constructor: 1 }, { toString: 1 }];
   it('data lạ -> 4xx, không 500', async () => {
     for (const d of datas) {

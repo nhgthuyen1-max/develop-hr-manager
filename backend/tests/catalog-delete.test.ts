@@ -11,7 +11,7 @@ let admin: Awaited<ReturnType<TestContext['loginAs']>>;
 let user: Awaited<ReturnType<TestContext['loginAs']>>;
 let employeeId: number;
 
-type Body = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Body = Record<string, any>;  
 const created = async (promise: PromiseLike<{ status: number; text: string; body: Body }>): Promise<Body> => {
   const res = await promise;
   expect(res.status, res.text).toBe(201);

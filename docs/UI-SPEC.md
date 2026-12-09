@@ -71,14 +71,13 @@ Công nghệ cố định: React 18, Vite, React Router 6, TanStack Query 5, Tai
 | `build:frontend` | `npm run build -w frontend` → `frontend/dist` |
 | `build` | `build:frontend` rồi `npm run build -w backend` (thứ tự này; backend build không phụ thuộc dist nhưng release cần cả hai) |
 | `test` | Backend + frontend (`npm test -w backend && npm test -w frontend`) |
-| `release` | (B20) `node scripts/build-release.mjs` |
 
 Test RTL tối thiểu của F01: render `<App/>` ở `/login` thấy tiêu đề "Đăng nhập" và nút "Đăng nhập".
 
 ### 2.5 Hợp đồng đóng gói cho B20
 
-1. Bản phát hành chép **nguyên** `frontend/dist/` vào `release/hr-manager-<ver>/frontend/dist/`, cùng cấp với `backend/dist/` (không chép `src`, `node_modules` của frontend — frontend không cần ở runtime).
-2. `build-release.mjs` kiểm tra trước khi nén, **dừng với lỗi rõ ràng** nếu: (a) thiếu `frontend/dist/index.html`; (b) `index.html` hoặc bất kỳ `*.js/*.css` trong `dist` chứa URL `http://`/`https://` tới host ngoài (trừ chuỗi namespace SVG `http://www.w3.org/…` và `localhost`); (c) có `*.map`.
+1. **[Đã bỏ 2026-12-09: không còn đóng gói zip/`npm run release`; cập nhật bằng `git pull`.]** Bản phát hành chép **nguyên** `frontend/dist/` vào `release/hr-manager-<ver>/frontend/dist/`, cùng cấp với `backend/dist/` (không chép `src`, `node_modules` của frontend — frontend không cần ở runtime).
+2. **[Đã bỏ 2026-12-09: không còn đóng gói zip/`npm run release`; cập nhật bằng `git pull`.]** `build-release.mjs` kiểm tra trước khi nén, **dừng với lỗi rõ ràng** nếu: (a) thiếu `frontend/dist/index.html`; (b) `index.html` hoặc bất kỳ `*.js/*.css` trong `dist` chứa URL `http://`/`https://` tới host ngoài (trừ chuỗi namespace SVG `http://www.w3.org/…` và `localhost`); (c) có `*.map`.
 3. Smoke test sau khi giải nén (script hoặc hướng dẫn trong B21): `node backend/dist/server.js` rồi `GET /api/health` → 200 `{status:"ok", db:"ok", maintenance:"OPEN"}`; `GET /` → 200 `text/html`; `GET /employees/1` (không phải tệp) → 200 cùng `index.html`; `GET /assets/<tệp có hash>` → 200 đúng loại MIME; `GET /api/xyz` → 404 JSON.
 4. **Cache:** `express.static` mặc định gửi `Cache-Control: public, max-age=0` + ETag; tệp `assets/*` có hash nên chấp nhận được; `index.html` do `res.sendFile` gửi cũng `max-age=0`. Sau nâng cấp (B20/B21 mục "Nâng cấp"), người dùng chỉ cần F5; không cần yêu cầu xóa cache.
 5. `FRONTEND_DIST` chỉ cần đặt khi IT chép `frontend/dist` sang nơi khác; ghi trong `.env.example` (đã có dòng chú thích) — không đưa vào `install.cmd` hỏi người dùng.
@@ -2451,7 +2450,7 @@ R05–R06 song song với R03–R04 sau R02. R08–R15 độc lập nhau sau khi
 
 #### UI-R16 — Rà soát cuối
 
-- **Việc:** (1) quét toàn bộ trang ở 4 cỡ cửa sổ (19.8) + zoom 200%; (2) `jest-axe` thêm cho: danh sách, hồ sơ xem, form hồ sơ, hộp xóa, nhập Excel (bật lại `color-contrast` khi chạy trình duyệt thật bằng Playwright + axe nếu có; jsdom không đo được); (3) `grep` dọn lớp/chip/khối viết tay còn sót (19.3 #9), dọn mã chết (`.on-dark` nếu không còn dùng); (4) đo kích thước bundle (≤ mục 2.5 #7; không thêm gói ngoài `lucide-react`); (5) cập nhật `docs/FRONTEND-NOTES.md`, đánh dấu mục "Chưa làm" đã xong (popover lịch ngày vẫn chưa); (6) **Điều phối viên** (theo `CLAUDE.md`): đóng gói lại bản chạy Windows (`npm ci && npm run release:exe`), commit zip, kèm PR và chép sang `/mnt/project-files/hr-manager/release/` — không phải việc của coder UI.
+- **[Đã bỏ 2026-12-09: không còn đóng gói zip/`npm run release`; cập nhật bằng `git pull`.]** **Việc:** (1) quét toàn bộ trang ở 4 cỡ cửa sổ (19.8) + zoom 200%; (2) `jest-axe` thêm cho: danh sách, hồ sơ xem, form hồ sơ, hộp xóa, nhập Excel (bật lại `color-contrast` khi chạy trình duyệt thật bằng Playwright + axe nếu có; jsdom không đo được); (3) `grep` dọn lớp/chip/khối viết tay còn sót (19.3 #9), dọn mã chết (`.on-dark` nếu không còn dùng); (4) đo kích thước bundle (≤ mục 2.5 #7; không thêm gói ngoài `lucide-react`); (5) cập nhật `docs/FRONTEND-NOTES.md`, đánh dấu mục "Chưa làm" đã xong (popover lịch ngày vẫn chưa); (6) **Điều phối viên** (theo `CLAUDE.md`): đóng gói lại bản chạy Windows (`npm ci && npm run release:exe`), commit zip, kèm PR và chép sang `/mnt/project-files/hr-manager/release/` — không phải việc của coder UI.
 - **Nghiệm thu:** toàn bộ `npm test`, `typecheck`, `lint`, `test:e2e` xanh; không lỗi serious/critical axe; danh sách kiểm 19.12 còn nguyên; ảnh chụp 10 trang chính ở 1366×768 đính vào PR.
 
 #### UI-R17 — Chế độ tối (P2, chưa giao)
@@ -2660,7 +2659,7 @@ Xem trước dưới ô mã khi tạo: dòng 12px `ink-600` "Mã sẽ là: `XEP_
 
 **Tab Biểu ghi** (mẫu bảng 19.6.1, `Table density="compact"`, `stickyFirstColumn`):
 - Thanh công cụ: `Input type=search` nhãn "Tìm biểu ghi" (tìm không dấu trên mã, tên, giá trị văn bản, tên liên kết — gọi `q`), checkbox "Hiện biểu ghi đã ẩn", số lượng "12 biểu ghi" (`aria-live="polite"`), **[+ Thêm biểu ghi]** (primary duy nhất của tab, chỉ ADMIN).
-- **Cột:** Mã (`font-mono`, dính trái), Tên, **cột động** cho mọi trường `showInList` theo `sortOrder` (tối đa 4 cột động hiển thị ở ≥ 1280; ≥ 5 thì phần còn lại chỉ xem trong Drawer; < 1280 tối đa 2), Thứ tự, Hiển thị (`Switch`, đổi = PATCH `isActive`, không gửi `data`), Thao tác (`IconButton` Sửa; `⋯`: Ẩn/Hiện, Xóa). POSITION (Chức vụ) có thêm cột **Cấp bậc** (như hiện nay; chỉ danh mục này); mục `KHONG` khóa Sửa/Ẩn/Xóa như cũ kèm tooltip "Mục hệ thống".
+- **Cột:** Mã (`font-mono`, dính trái), Tên, **cột động** cho mọi trường `showInList` theo `sortOrder` (tối đa 4 cột động hiển thị ở ≥ 1280; ≥ 5 thì phần còn lại chỉ xem trong Drawer; < 1280 tối đa 2), Thứ tự, Hiển thị (`Switch`, đổi = PATCH `isActive`, không gửi `data`), Thao tác (`IconButton` Sửa; `⋯`: Ẩn/Hiện, Xóa). POSITION (Chức vụ) có thêm cột **Cấp bậc** (như hiện nay; chỉ danh mục này); mục `KHONG` khóa Ẩn/Xóa kèm tooltip "Mục hệ thống"; **Sửa vẫn bật** để đổi tên/mô tả (ô Cấp bậc khóa, backend chỉ chặn ẩn và gán cấp; mã `KHONG` không đổi nên không ảnh hưởng dữ liệu liên kết) — quyết định 2026-12-09.
 - **Hiển thị giá trị:** văn bản; số theo `vi-VN` (dấu phẩy thập phân, `tabular-nums`, căn phải); ngày `dd/MM/yyyy`; checkbox "Có"/"Không" (`Badge success`/`neutral`, có chữ); **liên kết** = `refs[key].display`; nếu `isActive=false` → thêm hậu tố ` (đã ẩn)` nghiêng `ink-600`, nếu `deleted` → ` (đã xóa)`; giá trị liên kết trỏ id không tìm thấy → "(không rõ)"; `lookup_attr` lấy từ `attrs[key]`, trống "—". Ô trống: "—" (`aria-label="Chưa có dữ liệu"`).
 - Sắp xếp client theo mọi cột (≤ 5.000 dòng; một lần GET), mặc định `sortOrder`. Phân trang trong thẻ, 50 dòng/trang (`Pagination`).
 - Biểu ghi ẩn: dòng chữ `ink-600` + `Badge neutral` "Đã ẩn" cạnh tên.

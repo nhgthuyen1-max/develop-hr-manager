@@ -101,7 +101,8 @@ test('USER thêm lớp "Đào tạo chuyên môn — Thạc sĩ" ở trang Đào
   await expect(drawer).toBeHidden();
 
   const row = user.getByRole('table', { name: /đào tạo/i }).getByRole('row', { name: new RegExp(COURSE) });
-  await expect(row.getByText('Đã liên kết')).toBeVisible();
+  // Trạng thái liên kết có 2 bản (cột riêng ≥ 1280, bản xếp dưới "Hoàn thành" ở 1024–1279); chỉ một bản hiện.
+  await expect(row.getByText('Đã liên kết').locator('visible=true')).toBeVisible();
 });
 
 test('tab Trình độ chuyên môn của hồ sơ có bản ghi Thạc sĩ chỉ đọc; tab Đào tạo, bồi dưỡng đếm 1 lớp', async () => {

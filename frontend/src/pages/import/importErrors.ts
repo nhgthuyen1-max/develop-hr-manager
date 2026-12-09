@@ -49,7 +49,10 @@ export function describeImportError(cause: unknown, catalogName?: string, traini
   const base: ImportErrorView = { message: errorMessage(cause), details: [], retryable: false, notSupported: false };
   if (!isApiError(cause)) return base;
   if (cause.isNetworkError) return { ...base, retryable: true };
-  if (isGateError(cause)) return { ...base, message: 'Hệ thống đang nhập dữ liệu, vui lòng thử lại sau ít phút', retryable: true };
+  if (isGateError(cause)) {
+    const message = catalogName === undefined ? 'Hệ thống đang nhập dữ liệu, vui lòng thử lại sau ít phút' : 'Đang có một phiên nhập khác. Thử lại sau ít phút.';
+    return { ...base, message, retryable: true };
+  }
   const forCatalog = catalogName === undefined ? null : describeCatalogError(cause, catalogName);
   if (forCatalog) return forCatalog;
   const forTraining = trainingTypeName === undefined ? null : describeTrainingError(cause, trainingTypeName);

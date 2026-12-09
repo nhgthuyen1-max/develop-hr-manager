@@ -352,11 +352,13 @@ export function ImportResult({ result, file, onBack, onResult, catalog, training
     if (cause.code === 'IMPORT_BACKUP_FAILED') return setOutcome({ kind: 'backupFailed', reason: details.reason ?? '' });
     if (cause.code === 'IMPORT_RESTORE_FAILED') return setOutcome({ kind: 'restoreFailed', backupPath: details.backupPath, restoreCommand: details.restoreCommand });
     if (cause.code === 'IMPORT_DEFINITION_CHANGED' && result.target === 'training') {
-      return setOutcome({ kind: 'closed', message: 'Cấu hình đào tạo vừa thay đổi sau khi bạn kiểm tra tệp. Hãy tải biểu mẫu mới và kiểm tra lại.' });
+      return setOutcome({ kind: 'closed', message: 'Cấu hình đào tạo vừa thay đổi sau khi bạn kiểm tra tệp. Hãy tải biểu mẫu mới và kiểm tra lại.', actionLabel: 'Kiểm tra lại với tệp khác' });
     }
     if (cause.code === 'IMPORT_DATA_CHANGED' || cause.code === 'IMPORT_HAS_ERRORS') return reloadAfterChange(cause.message);
     if (cause.status === 410) return setOutcome({ kind: 'expired' });
-    if (isGateError(cause)) return setOutcome({ kind: 'busy', message: 'Có người khác đang nhập dữ liệu. Phiên của bạn vẫn còn hiệu lực — thử lại sau ít phút.' });
+    if (isGateError(cause)) {
+      return setOutcome({ kind: 'busy', message: result.target === 'catalog' ? 'Đang có một phiên nhập khác. Thử lại sau ít phút.' : 'Có người khác đang nhập dữ liệu. Phiên của bạn vẫn còn hiệu lực — thử lại sau ít phút.' });
+    }
     if (cause.status === 404) return setOutcome({ kind: 'notFound' });
     if (cause.status === 403) return setOutcome({ kind: 'forbidden' });
     if (cause.status === 409) return setOutcome({ kind: 'closed', message: cause.message });

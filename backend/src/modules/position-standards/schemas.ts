@@ -40,7 +40,7 @@ const criteriaShape = {
 const versionField = z.number().int().min(0).optional();
 
 const groupName = z.string({ error: 'Tên nhóm là bắt buộc' }).trim().min(1, 'Tên nhóm là bắt buộc').max(MAX_GROUP_NAME, `Tên nhóm tối đa ${MAX_GROUP_NAME} ký tự`);
-const departmentIds = z.array(itemId('Khoa/phòng'), { error: 'Danh sách khoa/phòng không hợp lệ' }).min(1, 'Chọn ít nhất 1 khoa/phòng');
+const departmentIds = z.array(itemId('Khoa/phòng'), { error: 'Danh sách khoa/phòng không hợp lệ' }).min(1, 'Chọn ít nhất 1 khoa/phòng').max(500, 'Tối đa 500 khoa/phòng cho một nhóm');
 
 /** Nhóm mặc định (PUT /groups/default và bí danh PUT /:positionId): tiêu chí + version (0 hoặc bỏ trống khi chưa có). */
 export const defaultGroupInputSchema = z.object({ ...criteriaShape, version: versionField }).strict();

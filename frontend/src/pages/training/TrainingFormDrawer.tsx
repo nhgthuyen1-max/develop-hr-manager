@@ -32,6 +32,12 @@ export const COST_MAX = 1_000_000_000_000;
 const MIN_DATE = '1950-01-01';
 const MAX_DATE = '2100-12-31';
 const BAD_DATE_MESSAGE = 'Ngày không hợp lệ (từ 01/01/1950 đến 31/12/2100)';
+/** Ô Kinh phí hiện dấu chấm nghìn khi rời ô (vi-VN); khi gửi/kiểm tra bỏ dấu chấm. */
+const parseCost = (text: string): number | null => parseNumber(text.replace(/\./g, ''));
+const groupThousands = (text: string): string => {
+  const digits = text.replace(/\./g, '');
+  return /^\d+$/.test(digits) ? Number(digits).toLocaleString('vi-VN') : text;
+};
 const COST_MESSAGE = 'Kinh phí phải là số nguyên không âm, tối đa 1.000.000.000.000';
 const GONE_MESSAGE = 'Lớp hoặc nhân sự này không còn tồn tại.';
 const TYPE_CHANGED_NOTICE = 'Đã đổi loại hình: các trường văn bằng được cập nhật theo loại mới.';
@@ -75,7 +81,7 @@ export function validateFixed(values: FixedValues, employee: PickedEmployee | nu
   else if (name.length > CLASS_NAME_MAX) errors.className = `Tên lớp tối đa ${CLASS_NAME_MAX} ký tự`;
   if (values.startDate && values.endDate && values.endDate < values.startDate) errors.endDate = 'Ngày kết thúc phải sau hoặc bằng ngày bắt đầu';
   if (values.cost.trim() !== '') {
-    const cost = parseNumber(values.cost);
+    const cost = parseCost(values.cost);
     if (cost === null || !Number.isInteger(cost) || cost < 0 || cost > COST_MAX) errors.cost = COST_MESSAGE;
   }
   return errors;
@@ -175,6 +181,8 @@ export function TrainingFormDrawer({ mode, courseId, employee, presetTypeCode, o
     setValues((current) => ({ ...(current ?? BLANK), ...change }));
     if (errorKey) clearError(errorKey);
   };
+  /** Đổi cách hiển thị ô Kinh phí mà không coi là người dùng đã sửa (không bật "chưa lưu"). */
+  const reformatCost = (format: (text: string) => string) => setValues((current) => (current ? { ...current, cost: format(current.cost) } : current));
   const dateChange = (key: (typeof DATE_KEYS)[number]) => (next: string, valid: boolean) => {
     if (valid) invalidDates.current.delete(key);
     else invalidDates.current.add(key);
@@ -221,7 +229,7 @@ export function TrainingFormDrawer({ mode, courseId, employee, presetTypeCode, o
       startDate: current.startDate || null,
       endDate: current.endDate || null,
       schoolName: current.schoolName.trim() || null,
-      cost: current.cost.trim() === '' ? null : parseNumber(current.cost),
+      cost: current.cost.trim() === '' ? null : parseCost(current.cost),
       dossierDate: current.dossierDate || null,
       completed: current.completed,
       ...(linkData === undefined ? {} : { linkData }),
@@ -377,7 +385,16 @@ export function TrainingFormDrawer({ mode, courseId, employee, presetTypeCode, o
             <div className="sm:col-span-2">
               <Input id="training-school" label="Tên trường" maxLength={CLASS_NAME_MAX} value={values.schoolName} error={errors.schoolName} onChange={(event) => patch({ schoolName: event.target.value }, 'schoolName')} />
             </div>
-            <NumberInput id="training-cost" label="Kinh phí (VND)" integer value={values.cost} error={errors.cost} onChange={(next) => patch({ cost: next }, 'cost')} />
+            <NumberInput
+              id="training-cost"
+              label="Kinh phí (VND)"
+              integer
+              value={values.cost}
+              error={errors.cost}
+              onChange={(next) => patch({ cost: next }, 'cost')}
+              onFocus={() => reformatCost((text) => text.replace(/\./g, ''))}
+              onBlur={() => reformatCost(groupThousands)}
+            />
             <DateInput id="training-dossier" label="Ngày làm HS cử đi học" min={MIN_DATE} max={MAX_DATE} value={values.dossierDate} error={errors.dossierDate} onChange={dateChange('dossierDate')} />
             <div className="sm:col-span-2">
               <Checkbox id="training-completed" label="Đã hoàn thành" checked={values.completed} onChange={(checked) => patch({ completed: checked })} />

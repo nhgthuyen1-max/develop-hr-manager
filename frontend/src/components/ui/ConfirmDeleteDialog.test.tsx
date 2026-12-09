@@ -112,6 +112,20 @@ describe('ConfirmDeleteDialog', () => {
     expect(screen.queryByRole('button', { name: 'Tiếp tục' })).not.toBeInTheDocument();
   });
 
+  it('409 FIELD_IN_USE do trường đang được ánh xạ: câu theo UI-SPEC 23.4 + liên kết "Mở Liên kết đào tạo"', async () => {
+    mockApi({ 'POST /delete-requests': errorResponse(409, 'FIELD_IN_USE', 'Đang được ánh xạ trong Liên kết đào tạo', { typeCode: 'CHUYEN_MON' }) });
+    render(
+      <MemoryRouter>
+        <ToastProvider>
+          <ConfirmDeleteDialog target={{ entity: 'field', id: 9 }} title="trường Chuyên ngành" onDeleted={() => undefined} onClose={() => undefined} />
+        </ToastProvider>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText('Trường này đang được ánh xạ trong Liên kết đào tạo — hãy bỏ ánh xạ trước khi xóa.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Mở Liên kết đào tạo' })).toHaveAttribute('href', '/admin/training-links');
+    expect(screen.queryByRole('button', { name: 'Tiếp tục' })).not.toBeInTheDocument();
+  });
+
   it('503 khi xóa: giữ hộp 2 mở, hiện thông điệp và nút "Thử lại" gửi lại cùng token', async () => {
     let attempts = 0;
     const { user, calls, onDeleted } = setup({

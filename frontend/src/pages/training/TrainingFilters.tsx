@@ -9,6 +9,7 @@ import { Combobox, type ComboboxOption } from '../../components/ui/Combobox';
 import { DateInput } from '../../components/ui/DateInput';
 import { Input } from '../../components/ui/Input';
 import { Select } from '../../components/ui/Select';
+import { cn } from '../../utils/cn';
 import { isoToDisplay } from '../../utils/date';
 import { advancedCount, isFiltering } from './trainingParams';
 
@@ -59,6 +60,7 @@ export function TrainingFilters({ params, searchText, onSearchText, dateOrderInv
   const types = useLookupItems(TRAINING_TYPE_LOOKUP);
   const count = advancedCount(params);
   const [advancedOpen, setAdvancedOpen] = useState(count > 0);
+  const [mobileOpen, setMobileOpen] = useState(false);
 
   const unitOptions = toOptions(units.data);
   const departmentOptions = toOptions(departments.data);
@@ -100,6 +102,19 @@ export function TrainingFilters({ params, searchText, onSearchText, dateOrderInv
             title="Gõ không dấu cũng được. Gõ đúng Mã CBVC để tìm đúng người đó."
           />
         </div>
+        <Button
+          className="sm:hidden"
+          aria-expanded={mobileOpen}
+          aria-controls="training-filter-block"
+          icon={<SlidersHorizontal className="h-4 w-4" aria-hidden="true" />}
+          onClick={() => setMobileOpen((open) => !open)}
+        >
+          Bộ lọc{chips.filter((chip) => chip.id !== 'q').length > 0 ? ` (${chips.filter((chip) => chip.id !== 'q').length})` : ''}
+        </Button>
+      </div>
+
+      <div id="training-filter-block" className={cn('flex-col gap-3 sm:flex', mobileOpen ? 'flex' : 'hidden')}>
+      <div className="flex flex-wrap items-start gap-3">
         <Select
           label="Loại hình"
           wrapperClassName="w-56"
@@ -161,6 +176,7 @@ export function TrainingFilters({ params, searchText, onSearchText, dateOrderInv
           </div>
         </div>
       )}
+      </div>
 
       {chips.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">

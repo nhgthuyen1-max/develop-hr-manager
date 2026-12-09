@@ -12,6 +12,11 @@ describe('Pagination', () => {
     expect(within(nav).getByRole('button', { name: 'Trang 60' })).toBeInTheDocument();
   });
 
+  it('có dòng rút gọn "Trang x/y" cho màn hình < 640px (CSS ẩn/hiện)', () => {
+    render(<Pagination page={2} pageSize={50} total={3000} onChange={() => undefined} />);
+    expect(screen.getByText('Trang 2/60')).toHaveClass('sm:hidden');
+  });
+
   it('chuyển trang bằng số, Trước, Sau', async () => {
     const onChange = vi.fn();
     const user = userEvent.setup();

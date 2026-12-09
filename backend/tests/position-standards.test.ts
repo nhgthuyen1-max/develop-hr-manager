@@ -21,7 +21,7 @@ const putStandard = (agent: typeof admin.agent, positionId: number, over: Record
   });
 
 /** Nhóm mặc định trong phản hồi của PUT/GET chức vụ. */
-const defaultOf = (body: { groups: { isDefault: boolean }[] }) => body.groups[0] as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+const defaultOf = (body: { groups: { isDefault: boolean }[] }) => body.groups[0] as Record<string, any>;  
 
 /** Tạo chức năng có 1 trường catalog với `count` mục và đặt làm nguồn `criterion`; chỉ xếp bậc `count - 1` mục đầu. Chứng chỉ không có nguồn riêng: chỉ tạo chức năng "Chứng chỉ quản lý". */
 async function setupSource(criterion: string, count: number): Promise<{ items: number[]; unranked: number }> {

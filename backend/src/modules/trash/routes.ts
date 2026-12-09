@@ -48,6 +48,7 @@ const restoreParamsSchema = z.object({
 
 async function listDeleted(def: SoftDeleteEntity): Promise<TrashItem[]> {
   const extra = def.trashSelect ? sql`, ${sql.raw(def.trashSelect)}` : sql``;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- hàng thùng rác có cột thay đổi theo thực thể
   const { rows } = await sql<Record<string, any>>`
     SELECT t.*, u.full_name AS deleted_by_name ${extra} FROM ${sql.table(def.table)} t
     LEFT JOIN users u ON u.id = t.deleted_by

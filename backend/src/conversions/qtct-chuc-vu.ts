@@ -74,7 +74,6 @@ export interface ConversionReport {
 
 const parseData = (raw: string): RecordData => JSON.parse(raw || '{}') as RecordData;
 const parseOptions = (row: DbRow): Record<string, unknown> => JSON.parse(row.options ?? '{}') as Record<string, unknown>;
-const isBlank = (value: unknown): boolean => value === undefined || value === null || (typeof value === 'string' && value.trim() === '');
 
 // ---------- bảng khớp chức vụ ----------
 

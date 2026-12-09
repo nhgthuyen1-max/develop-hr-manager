@@ -108,7 +108,7 @@ export interface CertSource {
 export const CERT_SOURCE_QUERY_KEY = [...POSITION_STANDARDS_QUERY_KEY, 'cert-source'] as const;
 
 export const useCertSource = () =>
-  useQuery({ queryKey: CERT_SOURCE_QUERY_KEY, queryFn: () => apiFetch<CertSource>('/position-standards/cert-source') });
+  useQuery({ queryKey: CERT_SOURCE_QUERY_KEY, queryFn: () => apiFetch<CertSource>('/position-standards/cert-source'), staleTime: 0 });
 
 export interface CatalogSourceItem {
   id: number;

@@ -113,7 +113,14 @@ function CatalogSourceCard({ criterion, source, functions }: { criterion: 'PRO' 
         {source.updatedAt && <span className="text-sm text-ink-600">Cập nhật {formatDateTimeVN(source.updatedAt)}</span>}
       </div>
       {broken && <Callout tone="warn">Nguồn dữ liệu đang không dùng được — hãy chọn lại chức năng và trường.</Callout>}
-      {general && <Callout tone="danger">{general}</Callout>}
+      {general && error?.code === 'TRAINING_LINKS_EXIST' ? (
+        <Callout tone="warn">
+          Còn {error.fields.linkedCount ?? ''} bản ghi lấy từ Đào tạo, bồi dưỡng nên chưa đổi được chức năng nguồn.{' '}
+          <Link className="font-medium text-primary-700 hover:underline" to="/admin/training-links">Mở Liên kết đào tạo</Link>
+        </Callout>
+      ) : (
+        general && <Callout tone="danger">{general}</Callout>
+      )}
       <div className="grid gap-3 md:grid-cols-2">
         <Combobox
           label="Chức năng"

@@ -184,17 +184,21 @@ export function TrainingListPage() {
       key: 'completed',
       header: 'Hoàn thành',
       width: '150px',
-      cell: (row) =>
-        row.completed ? (
-          <Badge tone="success" size="sm">Đã hoàn thành</Badge>
-        ) : (
-          <Badge tone="warn" size="sm">Chưa hoàn thành</Badge>
-        ),
+      cell: (row) => (
+        <span className="flex flex-col items-start gap-1">
+          {row.completed ? <Badge tone="success" size="sm">Đã hoàn thành</Badge> : <Badge tone="warn" size="sm">Chưa hoàn thành</Badge>}
+          {/* 1024–1279: cột "Liên kết hồ sơ" ẩn, trạng thái liên kết xếp dưới "Hoàn thành" (UI-SPEC 22.10). */}
+          <span className="block xl:hidden" data-testid="link-under-completed">
+            <LinkStatusBadge status={row.linkStatus} functionName={functionNameOf(row)} />
+          </span>
+        </span>
+      ),
     },
     {
       key: 'link',
       header: 'Liên kết hồ sơ',
       width: '160px',
+      className: 'hidden xl:table-cell',
       cell: (row) => <LinkStatusBadge status={row.linkStatus} functionName={functionNameOf(row)} />,
     },
     {

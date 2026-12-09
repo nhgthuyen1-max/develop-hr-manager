@@ -50,8 +50,9 @@ describe('trang Thông tin đào tạo, bồi dưỡng', () => {
     expect(within(table).getByText('Thạc sĩ')).toBeInTheDocument();
     expect(within(table).getByText('Đã hoàn thành')).toBeInTheDocument();
     expect(within(table).getByText('Chưa hoàn thành')).toBeInTheDocument();
-    expect(within(table).getByText('Đã liên kết')).toHaveAttribute('title', 'Đã ghi vào Trình độ chuyên môn của hồ sơ');
-    expect(within(table).getByText('Chờ hoàn thành')).toBeInTheDocument();
+    // Có 2 nhãn (cột riêng ≥ 1280 và bản xếp dưới "Hoàn thành" ở 1024–1279; CSS ẩn một trong hai).
+    for (const badge of within(table).getAllByText('Đã liên kết')) expect(badge).toHaveAttribute('title', 'Đã ghi vào Trình độ chuyên môn của hồ sơ');
+    expect(within(table).getAllByText('Chờ hoàn thành').length).toBeGreaterThan(0);
     expect(within(table).getByText('Đã nghỉ việc')).toBeInTheDocument();
     expect(within(table).getByRole('link', { name: 'Mở hồ sơ NV001' })).toHaveAttribute('href', '/employees/7');
     expect(screen.getByText('1.250', { selector: 'strong' })).toBeInTheDocument();
@@ -77,6 +78,13 @@ describe('trang Thông tin đào tạo, bồi dưỡng', () => {
     expect(await screen.findByLabelText('Loại hình')).toHaveValue('101');
     // Panel nâng cao tự mở vì URL có điều kiện trong panel.
     expect(screen.getByRole('button', { name: /Bộ lọc nâng cao \(4\)/ })).toHaveAttribute('aria-expanded', 'true');
+    // < 640px: khối gập "Bộ lọc (n)" (n = số điều kiện, không tính ô tìm), mặc định gập.
+    const mobileToggle = screen.getByRole('button', { name: /^Bộ lọc \(\d+\)$/ });
+    expect(mobileToggle).toHaveAttribute('aria-expanded', 'false');
+    expect(document.getElementById('training-filter-block')).toHaveClass('hidden');
+    await user.click(mobileToggle);
+    expect(mobileToggle).toHaveAttribute('aria-expanded', 'true');
+    expect(document.getElementById('training-filter-block')).not.toHaveClass('hidden');
     expect(screen.getByLabelText('Hoàn thành')).toHaveValue('false');
 
     await user.selectOptions(screen.getByLabelText('Sắp xếp'), 'className');

@@ -46,6 +46,17 @@ describe('trang Liên kết đào tạo', () => {
     expect(await axe(document.body)).toHaveNoViolations();
   });
 
+  it('cổng ghi đang đóng (đang nhập): nút Lưu ánh xạ bị tắt kèm lý do', async () => {
+    const user = userEvent.setup();
+    setup({ 'GET /system/status': jsonResponse(200, { writeGate: 'IMPORTING', importedBy: 'Lê Thị C' }) });
+    renderApp('/admin/training-links');
+    const card = await cardOf('Đào tạo chuyên môn');
+    await choose(user, card, 'Tên lớp', 'chuyen_nganh');
+    const save = within(card).getByRole('button', { name: 'Lưu ánh xạ' });
+    await waitFor(() => expect(save).toBeDisabled());
+    expect(save).toHaveAttribute('title', expect.stringContaining('tạm dừng ghi'));
+  });
+
   it('NO_TARGET: Callout lý do + liên kết, không có bảng ánh xạ', async () => {
     setup({}, linkConfig({ CHUNG_CHI_QUAN_LY: { status: 'NO_TARGET', target: null, reason: 'Chưa cấu hình nguồn chứng chỉ' } }));
     renderApp('/admin/training-links');

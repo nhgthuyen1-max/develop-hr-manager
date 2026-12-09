@@ -199,7 +199,7 @@ Ngày kiểm: 2026-12-03. **Không có máy Windows trong môi trường phát t
 
 ### 17.1 Đã kiểm (Linux, Node 22.23.5)
 
-> Ghi chú: hai dòng `npm run release` và `npm run release:verify` dưới đây là kết quả kiểm cũ của cách đóng gói zip (2026-12-03). Cách đó đã bỏ; giữ lại làm lịch sử.
+> Ghi chú: hai dòng `npm run release` và `npm run release:verify` dưới đây là kết quả kiểm cũ của cách đóng gói zip (2026-12-03). Cách đó và các script tương ứng đã bị xóa; giữ lại làm lịch sử.
 
 | Hạng mục | Kết quả |
 |----------|---------|
@@ -209,7 +209,7 @@ Ngày kiểm: 2026-12-03. **Không có máy Windows trong môi trường phát t
 
 ### 17.2 Node 20 — KHÔNG đạt (đã thử với Node 20.20.2 qua `npx node@20`)
 
-- Server/CLI của **bản release** trên Node 20: `better-sqlite3` 13.2.0 bị `Segmentation fault` ngay khi mở CSDL (`node -e "new (require('better-sqlite3'))(':memory:')"` cũng crash). Gói này khai báo `engines: node >=22`.
+- Server/CLI (bản cài từ git) trên Node 20: `better-sqlite3` 13.2.0 bị `Segmentation fault` ngay khi mở CSDL (`node -e "new (require('better-sqlite3'))(':memory:')"` cũng crash). Gói này khai báo `engines: node >=22`.
 - `npm test` backend trên Node 20: 24/26 tệp test chết do worker SIGSEGV (chỉ 2 tệp không dùng CSDL chạy được).
 - `npm test` frontend trên Node 20: vitest 5 không khởi động được worker (`Cannot read properties of undefined (reading 'bind')`); vitest cần Node `^22.12`, jsdom cần `^22.22`.
 - Kết luận: chuỗi công cụ hiện tại không dùng được Node 20, nên `install.cmd` yêu cầu Node >= 22. **Đã chốt Node 22 (2026-12-03)**: `engines` gốc và PLAN đã cập nhật theo.
@@ -225,7 +225,7 @@ Ngày kiểm: 2026-12-03. **Không có máy Windows trong môi trường phát t
 - [ ] `restore.cmd` với tệp trong `backups\pre-import\` (đường dẫn đầy đủ và chỉ tên tệp): dừng service, khôi phục, xóa `RESTORE_REQUIRED.json`, khởi động lại; thử cả tệp hỏng và thiếu tham số. (Phần Node `cli.js restore` đã kiểm ở 17.1; phần chưa kiểm là điều phối `net stop/start`, `timeout`, nhả khóa tệp trên Windows khi đổi tên `hr.db`.)
 - [ ] `nssm-install.cmd` (cài, chạy lại, `remove`) với NSSM thật.
 - [ ] Rule `netsh advfirewall` và truy cập từ máy khác trong LAN.
-- [ ] `better-sqlite3` nạp được `win32-x64.node` trên Windows với Node 22 (tệp có trong bản release nhưng chưa chạy trên Windows).
+- [ ] `better-sqlite3` nạp được `win32-x64.node` trên Windows với Node 22 (tệp có trong gói npm nhưng chưa chạy trên Windows).
 - [ ] Hướng dẫn HTTPS (Caddy) ở mục 15.
 - [ ] Nâng cấp theo mục 12.1 (`git pull`, `npm ci --ignore-scripts`, `npm run build`; `.env`/`data`/`daemon` giữ nguyên).
 

@@ -48,7 +48,7 @@ function draftFromUrl(params: URLSearchParams): Draft {
     unitId: intParam(params.get('unitId')),
     departmentId: intParam(params.get('departmentId')),
     employeeTypeId: intParam(params.get('employeeTypeId')),
-    includeLeft: params.get('includeLeft') === 'true',
+    includeLeft: ['true', '1'].includes(params.get('includeLeft') ?? ''),
     q: params.get('q') ?? '',
   };
 }
