@@ -115,6 +115,30 @@ describe('trang Danh mục: tạo/sửa', () => {
     expect(await screen.findByText('Đã tạo danh mục "Bậc lương"')).toBeInTheDocument();
   });
 
+  it('Tạo danh mục: Esc khi chưa sửa đóng ngay; Esc khi đã gõ dở hỏi lại — Tiếp tục sửa giữ nguyên, Bỏ thay đổi mới đóng', async () => {
+    const user = userEvent.setup();
+    const { calls } = setup();
+    renderApp('/admin/catalogs');
+    await user.click(await screen.findByRole('button', { name: 'Tạo danh mục' }));
+    await screen.findByRole('dialog', { name: 'Tạo danh mục' });
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Tạo danh mục' })).not.toBeInTheDocument());
+
+    await user.click(screen.getByRole('button', { name: 'Tạo danh mục' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Tạo danh mục' });
+    await user.type(within(dialog).getByLabelText(/^Tên danh mục/), 'Bậc lương');
+    await user.keyboard('{Escape}');
+    const confirm = await screen.findByRole('alertdialog', { name: 'Bạn có thay đổi chưa lưu' });
+    await user.click(within(confirm).getByRole('button', { name: 'Tiếp tục sửa' }));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(within(screen.getByRole('dialog', { name: 'Tạo danh mục' })).getByLabelText(/^Tên danh mục/)).toHaveValue('Bậc lương');
+
+    await user.click(within(screen.getByRole('dialog', { name: 'Tạo danh mục' })).getByRole('button', { name: 'Hủy' }));
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Bỏ thay đổi' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Tạo danh mục' })).not.toBeInTheDocument());
+    expect(calls.some((c) => c.method === 'POST')).toBe(false);
+  });
+
   it('Tạo danh mục: kiểm tra phía client (tên trống, mã sai mẫu) và hiện lỗi 409 trùng tên kèm liên kết Thùng rác', async () => {
     const user = userEvent.setup();
     const { calls } = setup({
