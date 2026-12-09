@@ -76,7 +76,7 @@ function SidebarGroup({ group, items, pathname, collapsed, folded, onToggle, onN
           </Badge>
         </span>
       )}
-      <ul id={listId} hidden={folded && !items.some((item) => isItemActive(item, pathname))} className="flex flex-col gap-0.5 px-2">
+      <ul id={listId} className={cn('flex-col gap-0.5 px-2', folded && !items.some((item) => isItemActive(item, pathname)) ? 'hidden' : 'flex')}>
         {items.map((item) => (
           <li key={item.to} hidden={folded && !isItemActive(item, pathname)}>
             <NavItemLink item={item} collapsed={collapsed} onNavigate={onNavigate} badge={!folded && item.to === '/planning/pending' && pendingCount > 0 ? pendingCount : undefined} />
@@ -185,7 +185,7 @@ export function Sidebar({ open, collapsed, onNavigate, onToggleCollapsed }: Side
             {collapsed ? <PanelLeftOpen className="h-[18px] w-[18px]" aria-hidden="true" /> : <PanelLeftClose className="h-[18px] w-[18px]" aria-hidden="true" />}
           </button>
         </div>
-        {announcement && <p role="status" className="sr-only">{announcement}</p>}
+        <p role="status" aria-label="Thông báo thanh bên" data-testid="sidebar-status" className="sr-only">{announcement}</p>
       </div>
     </aside>
   );

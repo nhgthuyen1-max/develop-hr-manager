@@ -872,3 +872,70 @@ Không phát hiện. `lookups.test.tsx` cũ được chuyển/viết lại có c
 Không thêm test mới: bộ test hiện có đã phủ các tiêu chí nghiệm thu (579 frontend, 1055 backend, 24 e2e) và không phát hiện bug tái hiện được cần test hồi quy. Gợi ý M-1: thêm 1 ca RTL "Esc khi form dirty hiện hộp xác nhận" khi coder sửa.
 
 ## Kết luận (lần kiểm 1/3): **PASS** (không Critical/High; 1 Medium M-1, 6 Low). Không bug nào chạm giới hạn 3 lần: không tạo `docs/BLOCKED-*.md`.
+
+
+---
+
+# Review frontend Đào tạo, bồi dưỡng + sidebar thu/bung (DT-T01) — 2026-12-09
+
+Phạm vi: 9 commit `e4cba24..bc77887` so với `origin/main` (64 tệp, +5.023/-207): DT-B11 (`totalCost`), NAV-F01, DT-F02..F08, sửa M-1 và `INSTALL-WINDOWS.md`. Đối chiếu `docs/UI-SPEC.md` mục 22–24 và `docs/PLAN-DAO-TAO.md`. Lần kiểm 1/3 cho mọi mục mới (chưa có bug nào phải đếm lại, không tạo `docs/BLOCKED-*.md`).
+
+## Kết quả chạy thật
+| Lệnh | Kết quả |
+|------|---------|
+| `npm test` (frontend) | 55 tệp / 695 test xanh |
+| `npx tsc --noEmit` (frontend và backend) | Sạch |
+| `npx eslint .` (frontend) | Sạch (cả tệp e2e mới) |
+| `npm test -w backend` | Chạy riêng: 72 tệp / 1056 test xanh + 1 expected fail sẵn có (L1 missing-info). Lần đầu chạy **song song** với test frontend: 1 đỏ (`import-training.test.ts:442`, xem QA-L2); chạy riêng tệp đó 18/18 xanh |
+| `npm run build` + `npx playwright test --trace off` (frontend) | 33/33 e2e xanh (gồm `training.spec.ts` 7 bước, `missing-info.spec.ts`, `planning.spec.ts` đã đổi `addDegree` qua giao diện, `smoke.spec.ts`). Sau khi thêm QA: 38 test (33 + 5 mới) |
+| Test QA mới `frontend/e2e/qa-training-nav.spec.ts` | 5 test: 4 xanh + 1 `test.fail` (bug QA-M1, đã xác nhận bằng bản sao đổi `test.fail` → `test`: lỗi đúng chỗ, Drawer không đóng) |
+
+Test QA gồm: (1) sidebar trên Chromium thật: mặc định bung hết, thu nhóm Quy hoạch ẩn mục và nhớ sau `reload` (`hr.nav.collapsed = ["planning"]`), vào `/appointment/review` thì tự bung và link có `aria-current`; (2) thu nhóm đang chứa trang chỉ còn dòng sáng, Enter/Space bật tắt, "Thu gọn tất cả/Bung tất cả phân hệ" kèm vùng `status`, rail 72px vẫn có nút tiêu đề đúng tên; (3) USER: không có nút "Xóa lớp" ở danh sách và Drawer sửa, `/admin/training-links` → `/403`, POST/PUT/DELETE thiếu `X-Requested-With` → 403, USER PUT link-config / DELETE lớp → 403; (4) XSS: tên lớp `<img onerror>` và tên trường `<script>` hiện nguyên văn ở danh sách, tab hồ sơ, hộp xóa, không chạy script (`window.__xss` không đặt); (5) chức năng đích đang tắt (QA-M1).
+
+## Đối chiếu yêu cầu (UI-SPEC 22–24, PLAN-DAO-TAO)
+| Task | Đánh giá |
+|------|----------|
+| DT-B11 `totalCost` | Đạt: `SUM(cost)` cùng `conditions`/`FROM` với danh sách, không đổi theo trang, 0 khi rỗng (4 test). Giá trị truyền qua UI đúng ("không còn nhãn trang này") |
+| NAV-F01 sidebar (mục 24) | Đạt: DOM `h2 > button` đúng, `aria-expanded`/`aria-controls`, `hidden` cho `li`, tự bung theo `pathname`, nhớ `localStorage`, parse JSON hỏng không ném lỗi, huy hiệu ngoài `h2`, rail 72px, nút thu/bung tất cả. Đã chạy e2e thật (coder chưa chạy được) — đạt |
+| DT-F02 route/menu | Đạt: `/training` mọi vai trò, `/admin/training-links` trong `RequireAdmin` (USER → `/403`), phân hệ nằm giữa Nhân sự và Quy hoạch |
+| DT-F03 danh sách | Đạt về chức năng: lọc/tìm/sắp xếp/phân trang trên URL (giá trị lạ bị bỏ qua, không lỗi), tổng kinh phí, xuất Excel, xóa 2 bước chỉ ADMIN. Lệch responsive: xem QA-L5 |
+| DT-F04 form lớp | Đạt phần lớn: khối văn bằng động, G5 "Tự điền từ", `linkData.<key>` vào đúng ô, 409 `TRAINING_LINK_UNAVAILABLE`, `VersionConflictDialog`, cảnh báo chưa lưu. Lỗi QA-M1 (chức năng đích tắt) |
+| DT-F05 tab hồ sơ + 3 tab chỉ xem | Đạt: dòng nhắc nguyên văn, ẩn Thêm/Sửa/Xóa ở dòng liên kết, "Mở lớp đào tạo", "Đính kèm tệp" (chỉ trường Tệp), dòng "Nhập tay" vẫn sửa/xóa được, tab đếm số lớp trước tab Quy hoạch. e2e `smoke.spec.ts` (USER không thấy "Thêm bản ghi") vẫn xanh |
+| DT-F06 nhập Excel | Đạt: radio "Đào tạo, bồi dưỡng — <loại hình>", chức năng bị quản lý bị khóa kèm giải thích, lịch sử lọc "Đào tạo", `/import?target=training` |
+| DT-F07 Liên kết đào tạo | Đạt: 3 thẻ, ánh xạ có lọc theo kiểu/trùng/trường mức, xác nhận "đồng bộ lại N bản ghi", 400 theo `fieldMap.<KEY>`, 409 `TRAINING_RESYNC_FAILED` (1 lớp hoặc mảng), hàng `TRAINING_FROM_RECORDS_V1` ở `/admin/system` |
+| DT-F08 hướng dẫn + e2e | Đạt: `ADMIN-GUIDE.md` mục 14, e2e đúng kịch bản "Xong khi", `INSTALL-WINDOWS.md` chuyển sang git (L-5 đạt), M-1 đạt (test RTL + đọc mã: Esc/Hủy/X hỏi lại khi `dirty`) |
+
+## Bảo mật
+- Phân quyền ADMIN/USER: nút xóa chỉ render cho ADMIN ở danh sách, tab hồ sơ và chân Drawer (đã kiểm trên trình duyệt thật); phía máy chủ `requireAdmin` cho PUT link-config và xóa lớp, USER nhận 403 (đã gọi API trực tiếp, không dựa vào giao diện). `/admin/training-links` bọc `RequireAdmin`.
+- CSRF: mọi ghi qua `apiFetch` kèm `X-Requested-With`; gọi thẳng thiếu header → 403 (POST lớp, PUT link-config của ADMIN).
+- XSS: không có `dangerouslySetInnerHTML`/`innerHTML` trong mã mới; mọi chuỗi người dùng đi qua React text; `href` chỉ ghép id số (`/employees/${id}`, `/training?course=${id}`); `?course=`, `?type=`, `?sort=` được lọc (`positiveInt`, danh sách cho phép). Đã kiểm bằng payload thật (e2e mục 4).
+- Excel: xuất lớp qua `safeCell` (đã review ở đợt backend). Không thấy secret trong mã mới.
+
+## Regression
+`Sidebar.test`, `auth.test` (số liên kết 16 → 18 ADMIN), `RecordTab.test`, `import.test`/`history.test`, `ConversionsCard.test`, `CatalogsPage.test`, toàn bộ e2e cũ đều xanh. `Danh sách nhân sự` dùng `end` nên không còn sáng ở `/employees/:id` (đã ghi từ DT-F01, chấp nhận).
+
+## Lỗi và điểm lệch
+| Mức | Vị trí | Vấn đề | Cách tái hiện | Gợi ý sửa | Lần kiểm |
+|-----|--------|--------|---------------|-----------|----------|
+| Medium (QA-M1) | `frontend/src/pages/training/linkTarget.ts:108-109` (`useFunctions().data.find`), `TrainingFormDrawer.tsx:158-215`, `pages/admin/training-links/TrainingLinksPage.tsx:140`; nguyên nhân: `GET /functions` mặc định bỏ chức năng `is_active=0`, trong khi backend cố ý nhận chức năng tắt (`allowInactiveFunction`, `training/sync.ts:113`) | Khi ADMIN tắt chức năng đích (vd "Trình độ chuyên môn"), khối văn bằng báo "Không tải được thông tin văn bằng.", nút Lưu vẫn bật và không gửi `linkData`; lớp "Đã hoàn thành" bị 400 `linkData.<khóa bắt buộc>` mà không có ô nào để nhập (chỉ hiện Callout chung). Bảng ánh xạ ở Liên kết đào tạo cũng chỉ còn "Không ánh xạ". Cách thoát duy nhất: bỏ chọn "Đã hoàn thành" (lớp không vào hồ sơ). Coder đã nêu (F04 lệch 3, F07 lệch 2) nhưng chưa xử lý | `PATCH /api/functions/<id Trình độ chuyên môn> {isActive:false}`, USER mở `/training?course=new&type=CHUYEN_MON`, chọn nhân sự, gõ Tên lớp, bấm Lưu: Drawer không đóng. Có sẵn trong `e2e/qa-training-nav.spec.ts` (`test.fail`) | Cách gọn: `link-config` trả kèm định nghĩa trường của chức năng đích (kể cả đang tắt), hoặc `GET /functions?includeInactive=true` cho khối này; khi nhận được lỗi thì tắt Lưu cho lớp đã hoàn thành kèm hướng dẫn. Khi sửa, đổi `test.fail` thành `test` | 1/3 — **Đã sửa (2026-12-09): `GET /training/link-config` trả thêm `targetDefinition` (định nghĩa chức năng đích, kể cả đang tắt; backend `link-config.ts`, test mới trong `training-link-config.test.ts`); `useLinkTarget` và `TrainingLinksPage` dùng trường này thay `GET /functions`. E2E đổi `test.fail` thành `test` (nay nhập Loại bằng + Chuyên ngành rồi lưu), xanh.** |
+| Low (QA-L1) | `README.md:34-39`, `package.json` (script `release`, `release:exe`, `release:verify`), `scripts/build-release.mjs`, `build-exe.mjs`, `verify-release.mjs`, và tệp `release/hr-manager-0.1.0-win-x64.zip` (53 MB) vẫn được git theo dõi | Trái quy tắc CLAUDE.md (2026-12-09) "không đóng gói zip, không commit zip": README vẫn hướng dẫn `npm run release` tạo zip; zip cũ (chưa có phân hệ Đào tạo) còn nằm trong repo và kéo theo mỗi lần `git clone` | `git ls-files release`; đọc README.md mục lệnh | Quyết định của Thuyen: bỏ dòng README + script (hoặc ghi "ngừng dùng") và `git rm` zip cũ. Không commit thêm zip mới | 1/3 |
+| Low (QA-L2) | `backend/tests/import-training.test.ts:440-442` (perf nhập 10.000 dòng, giới hạn ghi ≤ 10 s) | Test hiệu năng đỏ khi chạy song song với test khác trên cùng máy (lần đầu: 15,7 s); chạy riêng 18/18 xanh, chạy lại cả bộ riêng xanh. Gây đỏ giả khi Điều phối viên chạy 2 workspace cùng lúc | Chạy `npm test -w backend` đồng thời với `npm test` frontend | Chạy tuần tự trong CI/quy trình, hoặc tách các test `[perf]` ra cấu hình riêng/nới giới hạn bằng biến môi trường | 1/3 |
+| Low (QA-L3) | `components/layout/Sidebar.tsx:188` | Vùng `role="status"` chỉ được tạo cùng lúc với nội dung ("Đã thu gọn tất cả phân hệ"). Vùng live mới chèn kèm chữ thường không được trình đọc màn hình đọc ra; UI-SPEC 24.4 yêu cầu thông báo. Coder nêu nguyên nhân: vùng rỗng làm vỡ `getByRole('status')` ở test Tiêu chuẩn chức vụ | Bật NVDA/VoiceOver, bấm "Thu gọn tất cả phân hệ" | Luôn render vùng `role="status"` (có `aria-label`/`data-testid` riêng) và chỉ đổi nội dung; sửa selector test Tiêu chuẩn chức vụ cho cụ thể hơn | 1/3 — **Đã sửa: Sidebar luôn render `<p role="status" aria-label="Thông báo thanh bên">`; test Tiêu chuẩn chức vụ chọn banner theo nội dung.** |
+| Low (QA-L4) | `components/layout/Sidebar.tsx:79` (`<ul hidden className="flex …">`) | Tailwind 3: `.flex` đè luật `[hidden]{display:none}` nên `ul` của phân hệ đang thu vẫn `display:flex` (đo trên Chromium: `display: flex`, cao 0 px, vì mọi `li` đã `hidden`). Không lỗi nhìn thấy nhưng mong manh: thêm padding dọc/`gap` sẽ để lại khoảng trống, và công cụ đọc màn hình có thể coi là danh sách rỗng | Thu nhóm Quy hoạch ở `/employees`, đọc `getComputedStyle('#nav-planning-list').display` | Bỏ `flex` khỏi `ul` khi `hidden` (vd `folded ? 'hidden' : 'flex'` dùng class, hoặc `[&[hidden]]:hidden`) | 1/3 — **Đã sửa: `ul` dùng class `hidden`/`flex` thay thuộc tính `hidden` (kèm test).** |
+| Low (QA-L5) | `TrainingListPage.tsx:181` và `TrainingFilters.tsx` (UI-SPEC 22.10; F03 điểm 5, F01 điểm 3) | Responsive chưa đủ: 1024–1279 chỉ ẩn cột "Mức", chưa gộp "Liên kết hồ sơ" dưới "Hoàn thành"; < 640 chưa có khối gập "Bộ lọc (n)" và phân trang rút gọn; hiện vẫn dùng được nhờ cuộn ngang | Thu cửa sổ 390×844 ở `/training` | Làm tiếp ở đợt UI sau (P2), ghi vào FRONTEND-NOTES | 1/3 |
+| Low (QA-L6) | `TrainingFormDrawer.tsx:297-303` (F04 điểm 10; F05 điểm 1–2; F06 điểm 2–3; F07 điểm 1,5) | Các chỗ lệch nhỏ so với UI-SPEC chưa làm: ô Kinh phí chưa định dạng nghìn khi rời ô; toast tab bằng cấp là chữ chung; 409 phòng thủ `FUNCTION_MANAGED_BY_TRAINING`/`RECORD_LINKED_TRAINING` chưa có Callout riêng; `IMPORT_DEFINITION_CHANGED` chưa có nút "Kiểm tra lại với tệp khác"; nút Lưu ở Liên kết đào tạo chưa tắt theo `writeGate`; thông báo 23.4 (xóa trường đang ánh xạ, đổi tên "Chứng chỉ quản lý", đổi nguồn tiêu chí) chỉ hiện lỗi chung của máy chủ | Đọc mã / thử từng tình huống | Gom vào một task "DT-F09 hoàn thiện microcopy" nếu Thuyen muốn | 1/3 |
+| Low (QA-L7) | `TrainingFormDrawer.tsx:282-291` | `Ctrl+S` gắn ở `document` nên vẫn gửi form lớp phía sau khi hộp "Bạn có thay đổi chưa lưu" hoặc hộp xóa đang mở. Hiếm, và máy chủ kiểm tra lại | Mở Drawer sửa, gõ, Esc (hộp xác nhận hiện), bấm Ctrl+S | Gắn `onKeyDown` vào Drawer/form thay vì `document` (như `Edit.tsx`) | 1/3 — **Đã sửa: bỏ nghe Ctrl+S khi hộp xác nhận đóng/xóa đang mở (kèm test).** |
+| Low (QA-L8) | `api/training.ts:143` (`trainingKeys.linkConfig = ['training','link-config']` nằm ngoài `trainingKeys.all = ['training-courses']`) | Thêm/xóa lớp chỉ làm mới `training-courses`, không làm mới `link-config`, nên `linkedCount` ở trang Liên kết đào tạo và dòng "bản ghi cũng bị xóa" (lấy tên chức năng từ link-config) có thể cũ đến lần tải lại. Ảnh hưởng nhỏ: số trong hộp xác nhận "đồng bộ lại N bản ghi" có thể lệch | Thêm lớp, vào ngay `/admin/training-links` trong cùng phiên (nếu cache còn tươi) | Invalidate thêm `trainingKeys.linkConfig` sau lưu/xóa lớp | 1/3 — **Đã sửa: invalidate thêm `trainingKeys.linkConfig` sau lưu/xóa lớp (Drawer, danh sách, tab hồ sơ).** |
+
+Không có Critical/High.
+
+## Đánh giá các điểm lệch coder nêu trong PLAN-DAO-TAO.md
+- **Chấp nhận được:** `TrainingFormDrawer` thay `TrainingFormModal` (đúng UI-SPEC 22.5); dựng khối văn bằng từ `GET /functions` + `fieldMap` thay vì `formFields` (đúng X3); form dùng state cục bộ thay react-hook-form; Drawer không đóng khi bấm nền (tránh mất dữ liệu); xóa lớp có nút ở chân Drawer; `managedBy`/`trainingCourseId` khai báo tùy chọn ở kiểu frontend; chính sách trùng dùng lại ô tích "Vẫn nhập dòng trùng"; `localStorage.clear()` ở `test/setup.ts`; "Danh sách nhân sự" dùng `end`.
+- **Cần sửa:** chức năng đích đang tắt (QA-M1); vùng `status` của sidebar (QA-L3).
+- **Hoãn được:** responsive (QA-L5), chữ toast/Callout 409 phòng thủ/nút Lưu theo `writeGate`/thông báo 23.4 (QA-L6).
+- **Đã đạt khi kiểm:** M-1 (CatalogModal hỏi lại khi Esc/Hủy/X) và L-5 (INSTALL-WINDOWS bỏ zip). Phần còn sót của quy tắc bỏ zip: QA-L1.
+
+## Test thêm
+`frontend/e2e/qa-training-nav.spec.ts` (5 test, mô tả ở trên; tệp này nên giữ trong bộ e2e). Không sửa mã ứng dụng.
+
+## Kết luận (lần kiểm 1/3): **PASS** (không Critical/High; 1 Medium QA-M1, 8 Low QA-L1..L8). Nên giao `coder` sửa QA-M1 (kèm QA-L3, QA-L4, QA-L7, QA-L8 vì sửa nhỏ); QA-L1 cần Thuyen quyết (xóa zip/script release hay giữ).

@@ -351,6 +351,7 @@ export function TrainingListPage() {
           onClose={() => setDeleting(null)}
           onDeleted={() => {
             void queryClient.invalidateQueries({ queryKey: trainingKeys.all });
+            void queryClient.invalidateQueries({ queryKey: trainingKeys.linkConfig });
             void queryClient.invalidateQueries({ queryKey: ['records'] });
           }}
         />

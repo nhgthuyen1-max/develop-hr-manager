@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { apiFetch } from './client';
 import { downloadBlob, type DownloadedFile } from './download';
+import type { FunctionDefinition } from './functions';
 
 export type LinkStatus = 'LINKED' | 'NOT_COMPLETED' | 'NO_LINK';
 /** Loại hình có liên kết sang hồ sơ (mã mục `LOAI_HINH_DAO_TAO` hệ thống). */
@@ -183,6 +184,8 @@ export interface LinkConfigRow {
   /** Trường văn bằng chưa bị ánh xạ chiếm (không dùng để dựng form — xem UI-SPEC 22.15 X3). */
   formFields: { key: string; label: string; type: string; required: boolean; isLevel: boolean }[];
   linkedCount: number;
+  /** Định nghĩa chức năng đích, kể cả khi chức năng đang tắt (null khi chưa có đích). */
+  targetDefinition: FunctionDefinition | null;
 }
 
 export const getLinkConfig = async (): Promise<LinkConfigRow[]> => (await apiFetch<{ data: LinkConfigRow[] }>('/training/link-config')).data;

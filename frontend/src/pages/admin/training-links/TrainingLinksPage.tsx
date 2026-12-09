@@ -4,7 +4,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ChevronDown, ChevronRight, Lock } from 'lucide-react';
 import { GATE_SAVE_MESSAGE, isApiError, isGateError } from '../../../api/client';
 import { errorMessage } from '../../../api/errors';
-import { useFunctions } from '../../../api/functions';
 import { putLinkConfig, trainingKeys, useLinkConfig, type LinkConfigRow, type MapKey } from '../../../api/training';
 import { PageHeader } from '../../../components/layout/PageHeader';
 import { Badge } from '../../../components/ui/Badge';
@@ -121,7 +120,6 @@ function FailureBox({ message, courses }: { message: string; courses: FailedCour
 function LinkCard({ row }: { row: LinkConfigRow }) {
   const toast = useToast();
   const queryClient = useQueryClient();
-  const functions = useFunctions();
   const headingId = useId();
   const bodyId = useId();
   const [open, setOpen] = useState(true);
@@ -137,7 +135,7 @@ function LinkCard({ row }: { row: LinkConfigRow }) {
 
   const locked = row.status === 'NO_TARGET' || unavailable;
   const target = row.target;
-  const fields = functions.data?.find((fn) => fn.id === target?.functionId)?.fields ?? [];
+  const fields = row.targetDefinition?.fields ?? [];
   const functionName = target?.functionName ?? '';
 
   const change = (key: MapKey, value: string) => {

@@ -243,6 +243,7 @@ export function TrainingFormDrawer({ mode, courseId, employee, presetTypeCode, o
     const unchanged = editing && loaded !== undefined && saved.version === loaded.version;
     const outcome = unchanged ? 'unchanged' : editing ? 'updated' : 'created';
     void queryClient.invalidateQueries({ queryKey: trainingKeys.all });
+    void queryClient.invalidateQueries({ queryKey: trainingKeys.linkConfig });
     void queryClient.invalidateQueries({ queryKey: ['records'] });
     if (unchanged) toast.success('Không có thay đổi');
     else {
@@ -278,8 +279,10 @@ export function TrainingFormDrawer({ mode, courseId, employee, presetTypeCode, o
     } else setGeneralError(errorMessage(cause));
   };
 
-  // Ctrl+S lưu (như nút Lưu).
+  // Ctrl+S lưu (như nút Lưu), trừ khi đang mở hộp xác nhận (đóng/xóa).
+  const dialogOpen = confirmClose || deleting;
   useEffect(() => {
+    if (dialogOpen) return undefined;
     const onKey = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
         event.preventDefault();
@@ -288,7 +291,7 @@ export function TrainingFormDrawer({ mode, courseId, employee, presetTypeCode, o
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, []);
+  }, [dialogOpen]);
 
   const reload = async () => {
     setReloading(true);
@@ -455,6 +458,7 @@ export function TrainingFormDrawer({ mode, courseId, employee, presetTypeCode, o
           onClose={() => setDeleting(false)}
           onDeleted={() => {
             void queryClient.invalidateQueries({ queryKey: trainingKeys.all });
+            void queryClient.invalidateQueries({ queryKey: trainingKeys.linkConfig });
             void queryClient.invalidateQueries({ queryKey: ['records'] });
             onDeleted?.();
             onClose();

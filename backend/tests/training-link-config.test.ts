@@ -82,7 +82,7 @@ describe('DT-B04: GET /api/training/link-config', () => {
   it('chưa cấu hình: 3 dòng NO_TARGET kèm lý do; mọi vai trò đọc được; chưa đăng nhập → 401', async () => {
     const config = await getConfig(user.agent);
     expect(Object.keys(config)).toEqual(['CHUYEN_MON', 'LY_LUAN_CHINH_TRI', 'CHUNG_CHI_QUAN_LY']);
-    expect(config.CHUYEN_MON).toMatchObject({ status: 'NO_TARGET', target: null, formFields: [], linkedCount: 0, isDefault: true, fieldMap: {} });
+    expect(config.CHUYEN_MON).toMatchObject({ status: 'NO_TARGET', target: null, targetDefinition: null, formFields: [], linkedCount: 0, isDefault: true, fieldMap: {} });
     expect(config.CHUYEN_MON.reason).toContain('Trình độ chuyên môn');
     expect(config.LY_LUAN_CHINH_TRI.reason).toContain('Lý luận chính trị');
     expect(config.CHUNG_CHI_QUAN_LY.reason).toContain('Chứng chỉ quản lý');
@@ -125,7 +125,11 @@ describe('DT-B04: GET /api/training/link-config', () => {
 
   it('chức năng ẩn vẫn là đích; chức năng bị xóa → NO_TARGET', async () => {
     await getDb().updateTable('functions').set({ is_active: 0 }).where('id', '=', cert.id).execute();
-    expect((await getConfig()).CHUNG_CHI_QUAN_LY.status).toBe('OK');
+    const hidden = (await getConfig(user.agent)).CHUNG_CHI_QUAN_LY;
+    expect(hidden.status).toBe('OK');
+    expect(hidden.targetDefinition).toMatchObject({ id: cert.id, isActive: false });
+    expect(hidden.targetDefinition.fields.map((f: { key: string }) => f.key)).toContain('noi_cap');
+    expect((await getConfig()).CHUNG_CHI_QUAN_LY.targetDefinition.id).toBe(cert.id);
     await getDb().updateTable('functions').set({ is_active: 1, name: 'Đổi tạm' }).where('id', '=', cert.id).execute();
     const lost = (await getConfig()).CHUNG_CHI_QUAN_LY;
     expect(lost.status).toBe('NO_TARGET');

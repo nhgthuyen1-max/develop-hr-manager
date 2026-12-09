@@ -1,4 +1,4 @@
-import { useFunctions, type FunctionDefinition, type FunctionField } from '../../api/functions';
+import type { FunctionDefinition, FunctionField } from '../../api/functions';
 import { useLinkConfig, type LinkConfigRow, type MapKey } from '../../api/training';
 import { isoToDisplay, isValidDateIso } from '../../utils/date';
 import { buildZod, type RecordFormValues } from '../../features/dynamic/buildZod';
@@ -93,19 +93,16 @@ export function validateLinkValues(
   return errors;
 }
 
-/** Hook dựng `LinkTargetState` từ `GET /training/link-config` và `GET /functions`. */
+/** Hook dựng `LinkTargetState` từ `GET /training/link-config` (kèm định nghĩa chức năng đích, kể cả đang tắt). */
 export function useLinkTarget(typeCode: string | null): LinkTargetState {
   const config = useLinkConfig();
-  const functions = useFunctions();
   if (typeCode === null) return { kind: 'idle' };
   if (config.isError) return { kind: 'error', retry: () => void config.refetch() };
   if (config.isPending) return { kind: 'loading' };
   const row = config.data.find((candidate) => candidate.typeCode === typeCode);
   if (!row) return { kind: 'none' };
   if (row.status !== 'OK' || !row.target) return { kind: 'no-target', row };
-  if (functions.isError) return { kind: 'error', retry: () => void functions.refetch() };
-  if (functions.isPending) return { kind: 'loading' };
-  const definition = functions.data.find((candidate) => candidate.id === row.target?.functionId);
-  if (!definition) return { kind: 'error', retry: () => void functions.refetch() };
+  const definition = row.targetDefinition;
+  if (!definition) return { kind: 'error', retry: () => void config.refetch() };
   return { kind: 'ready', row, definition, fields: linkFieldList(definition, row.target.levelFieldKey), mapped: mappedFields(row.fieldMap) };
 }

@@ -1,4 +1,5 @@
 import type { LinkConfigRow, TrainingCourse, TrainingCoursePage, TrainingCourseRow } from '../api/training';
+import type { FunctionDefinition } from '../api/functions';
 import { jsonResponse } from './mockApi';
 
 export const TYPES = {
@@ -49,22 +50,24 @@ export const course = (over: Partial<TrainingCourse> = {}): TrainingCourse => ({
 
 const OK = { status: 'OK' as const, reason: null, warnings: [], isDefault: true, linkedCount: 0 };
 
+const definitionOf = (functionId: number): FunctionDefinition => (targetFunctions() as FunctionDefinition[]).find((fn) => fn.id === functionId) as FunctionDefinition;
+
 /** Dòng cấu hình liên kết của 3 loại hình có đích ("Trình độ chuyên môn" đích CHUYEN_MON). */
 export const linkConfig = (over: Partial<Record<LinkConfigRow['typeCode'], Partial<LinkConfigRow>>> = {}): LinkConfigRow[] => [
   {
     ...OK, typeCode: 'CHUYEN_MON', typeName: 'Đào tạo chuyên môn',
     target: { functionId: 30, functionName: 'Trình độ chuyên môn', levelFieldKey: 'loai_bang', levelFieldLabel: 'Loại bằng' },
-    fieldMap: { SCHOOL: 'noi_dao_tao', END_YEAR: 'nam_tot_nghiep' }, formFields: [], ...over.CHUYEN_MON,
+    fieldMap: { SCHOOL: 'noi_dao_tao', END_YEAR: 'nam_tot_nghiep' }, formFields: [], targetDefinition: definitionOf(30), ...over.CHUYEN_MON,
   },
   {
     ...OK, typeCode: 'LY_LUAN_CHINH_TRI', typeName: 'Lý luận chính trị',
     target: { functionId: 31, functionName: 'Lý luận chính trị', levelFieldKey: 'trinh_do', levelFieldLabel: 'Trình độ' },
-    fieldMap: {}, formFields: [], ...over.LY_LUAN_CHINH_TRI,
+    fieldMap: {}, formFields: [], targetDefinition: definitionOf(31), ...over.LY_LUAN_CHINH_TRI,
   },
   {
     ...OK, typeCode: 'CHUNG_CHI_QUAN_LY', typeName: 'Chứng chỉ quản lý',
     target: { functionId: 32, functionName: 'Chứng chỉ quản lý', levelFieldKey: 'loai_chung_chi', levelFieldLabel: 'Loại chứng chỉ' },
-    fieldMap: {}, formFields: [], ...over.CHUNG_CHI_QUAN_LY,
+    fieldMap: {}, formFields: [], targetDefinition: definitionOf(32), ...over.CHUNG_CHI_QUAN_LY,
   },
 ];
 

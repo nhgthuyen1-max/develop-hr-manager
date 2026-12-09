@@ -322,6 +322,18 @@ describe('form lớp: thêm mới', () => {
     expect(await screen.findByText('Hãy chọn nhân sự')).toBeInTheDocument();
   });
 
+  it('Ctrl+S không gửi form khi hộp xác nhận chưa lưu đang mở', async () => {
+    const { calls } = setup();
+    const user = userEvent.setup();
+    await openCreate(user);
+    await user.type(screen.getByRole('textbox', { name: 'Tên lớp' }), 'Dở dang');
+    await user.click(screen.getByRole('button', { name: 'Hủy' }));
+    await screen.findByRole('alertdialog', { name: 'Bạn có thay đổi chưa lưu' });
+    await user.keyboard('{Control>}s{/Control}');
+    expect(screen.queryByText('Hãy chọn nhân sự')).not.toBeInTheDocument();
+    expect(calls.some((call) => call.method === 'POST')).toBe(false);
+  });
+
   it('axe: loại có liên kết và loại không liên kết', async () => {
     setup();
     const user = userEvent.setup();

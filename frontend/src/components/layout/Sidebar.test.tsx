@@ -181,6 +181,9 @@ describe('phân hệ thu gọn/bung (NAV-F01)', () => {
     expect(headerButton(menu, PLANNING)).toHaveAttribute('aria-expanded', 'false');
     expect(within(menu).queryByRole('link', { name: 'Rà soát tiêu chuẩn' })).not.toBeInTheDocument();
     expect(within(menu).getByRole('link', { name: 'Danh sách nhân sự' })).toBeInTheDocument();
+    const list = menu.querySelector('#nav-planning-list');
+    expect(list).toHaveClass('hidden');
+    expect(list).not.toHaveClass('flex');
     expect(stored()).toBe('["planning"]');
     await user.click(headerButton(menu, PLANNING));
     expect(within(menu).getByRole('link', { name: 'Rà soát tiêu chuẩn' })).toBeInTheDocument();

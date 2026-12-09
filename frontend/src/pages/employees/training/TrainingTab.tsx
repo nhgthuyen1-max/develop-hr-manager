@@ -127,6 +127,7 @@ export function TrainingTab({ employee }: TrainingTabProps) {
           onClose={() => setDeleting(null)}
           onDeleted={() => {
             void queryClient.invalidateQueries({ queryKey: trainingKeys.all });
+            void queryClient.invalidateQueries({ queryKey: trainingKeys.linkConfig });
             void queryClient.invalidateQueries({ queryKey: ['records'] });
           }}
         />
