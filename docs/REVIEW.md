@@ -713,3 +713,18 @@ Người kiểm: tester, 2026-12-08. Số lần kiểm các lỗi H1, H2, H3, M1
 Lỗi mới do commit 84e5421: **không có**. Còn lại như cũ, không chặn: L2, L4, L5 (Low), và lỗi có sẵn trên `main` (DM-U: `sourceItems.ts`, e2e `smoke:49`, `planning:96/144/169/195`).
 
 ### Kết luận (lần kiểm 2/3): **PASS** (không còn Critical/High; H1–H3, M1, M2, L1, L3 đều đạt; backend không đổi; 465 test xanh). Bộ e2e nguyên vẹn chỉ xanh sau khi làm xong DM-U01–U03.
+
+## Tab khóa khi thêm mới
+
+Phạm vi: `Tabs.tsx` (prop `onDisabledClick`), `Edit.tsx` (toast hướng dẫn), 2 test cập nhật (`Edit.test.tsx`, `planning.test.tsx`).
+
+| Kiểm tra | Kết quả |
+|----------|---------|
+| `npx tsc --noEmit` | sạch |
+| `npx vitest run` | 38 file / 465 test xanh (trước khi thêm test mới) |
+| Test mới `Tabs.disabledClick.test.tsx` (3 test) | bấm tab khóa gọi `onDisabledClick`, không gọi `onChange`; ArrowRight từ A nhảy sang C (bỏ qua B khóa); không có prop thì `disabled` gốc |
+| Chế độ sửa | `disabled` chỉ đặt khi `mode === 'create'` (`Edit.tsx:222,232`), nên sửa không bị ảnh hưởng |
+
+Review: `handleKeyDown` vẫn lọc `enabled` nên bàn phím bỏ qua tab khóa; tab khóa `tabIndex=-1` (không vào bằng Tab), vẫn có `aria-disabled`. Không có Critical/High. Low: toast không có `aria-live` riêng cho người dùng đọc màn hình ngoài cơ chế sẵn có của Toast (chưa kiểm).
+
+### Kết luận: **PASS**

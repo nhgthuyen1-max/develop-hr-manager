@@ -18,12 +18,14 @@ export interface TabsProps {
   label: string;
   /** Tiền tố id để nối `aria-controls` với vùng nội dung `${idPrefix}-panel-${key}`. */
   idPrefix?: string;
+  /** Có hàm này thì tab vô hiệu hóa vẫn bấm được (không chuyển tab) để hiện hướng dẫn. */
+  onDisabledClick?: (key: string) => void;
 }
 
 export const tabId = (idPrefix: string, key: string): string => `${idPrefix}-tab-${key}`;
 export const panelId = (idPrefix: string, key: string): string => `${idPrefix}-panel-${key}`;
 
-export function Tabs({ items, value, onChange, label, idPrefix = 'tabs' }: TabsProps) {
+export function Tabs({ items, value, onChange, label, idPrefix = 'tabs', onDisabledClick }: TabsProps) {
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
   const enabled = items.filter((item) => !item.disabled);
 
@@ -57,10 +59,10 @@ export function Tabs({ items, value, onChange, label, idPrefix = 'tabs' }: TabsP
             aria-selected={selected}
             aria-controls={panelId(idPrefix, item.key)}
             aria-disabled={item.disabled || undefined}
-            disabled={item.disabled}
+            disabled={item.disabled && !onDisabledClick}
             title={item.title}
             tabIndex={selected ? 0 : -1}
-            onClick={() => onChange(item.key)}
+            onClick={() => (item.disabled ? onDisabledClick?.(item.key) : onChange(item.key))}
             className={cn(
               'relative -mb-px whitespace-nowrap border-b-2 px-4 py-2.5 font-medium transition-colors disabled:cursor-not-allowed disabled:text-ink-600 disabled:opacity-60',
               selected ? 'border-primary-600 font-semibold text-primary-700' : 'border-transparent text-ink-600 hover:border-line-strong hover:text-ink-900',

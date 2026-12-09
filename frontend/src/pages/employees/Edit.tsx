@@ -49,6 +49,8 @@ const KNOWN_KEYS: ReadonlySet<string> = new Set(['staffCode', ...ALL_FIELDS.map(
 const FIELD_ORDER = ['staffCode', ...ALL_FIELDS.map((spec) => spec.key)];
 const FUNCTION_TAB_HINT = 'Lưu hồ sơ trước khi thêm dữ liệu này.';
 const PLANNING_TAB = 'planning';
+const FUNCTION_TAB_GUIDE = 'Hãy nhập thông tin chung ở 2 tab "Thông tin" rồi bấm Lưu. Sau khi lưu, tab này sẽ mở để nhập dữ liệu.';
+const PLANNING_TAB_GUIDE = 'Hãy nhập thông tin chung ở 2 tab "Thông tin" rồi bấm Lưu. Sau khi lưu, tab Quy hoạch sẽ mở.';
 const PLANNING_TAB_HINT = 'Lưu hồ sơ trước khi thêm quy hoạch.';
 const STATIC_TABS = ['info1', 'info2', PLANNING_TAB] as const;
 
@@ -273,7 +275,7 @@ function EmployeeForm({ mode, initial }: { mode: Mode; initial?: EmployeeDetail 
       </Card>
       <div>
         <div className="min-w-0 flex-1">
-          <Tabs label="Nhóm thông tin hồ sơ" idPrefix={TAB_PREFIX} items={tabItems} value={tab} onChange={changeTab} />
+          <Tabs label="Nhóm thông tin hồ sơ" idPrefix={TAB_PREFIX} items={tabItems} value={tab} onChange={changeTab} onDisabledClick={(key) => toast.info(key === PLANNING_TAB ? PLANNING_TAB_GUIDE : FUNCTION_TAB_GUIDE)} />
 
           {/* Form chỉ bọc các tab thông tin chung; tab chức năng (có form/hộp thoại riêng) nằm ngoài để sự kiện submit/phím không lan sang đây. */}
           <form

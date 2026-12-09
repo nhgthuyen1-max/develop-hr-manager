@@ -118,7 +118,7 @@ describe('tab Quy hoạch trên hồ sơ (sửa)', () => {
     setup();
     renderApp('/employees/new');
     const tab = await screen.findByRole('tab', { name: 'Quy hoạch' });
-    expect(tab).toBeDisabled();
+    expect(tab).toHaveAttribute('aria-disabled', 'true');
     expect(tab).toHaveAttribute('title', 'Lưu hồ sơ trước khi thêm quy hoạch.');
   });
 });
