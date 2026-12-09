@@ -11,7 +11,7 @@ import { createTestContext, TestContext } from './helpers';
 /** DM-B09: dữ liệu mẫu ví dụ lương của `seed:demo` (Xếp loại lương → Bậc lương → Hệ số chỉ đọc). */
 let ctx: TestContext;
 let admin: Awaited<ReturnType<TestContext['loginAs']>>;
-type Body = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Body = Record<string, any>;  
 
 beforeAll(async () => {
   ctx = await createTestContext();

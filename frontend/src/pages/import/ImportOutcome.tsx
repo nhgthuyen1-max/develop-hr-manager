@@ -16,7 +16,7 @@ export type Outcome =
   | { kind: 'backupFailed'; reason: string }
   | { kind: 'restoreFailed'; backupPath?: string; restoreCommand?: string }
   | { kind: 'expired' }
-  | { kind: 'closed'; message: string }
+  | { kind: 'closed'; message: string; actionLabel?: string }
   | { kind: 'busy'; message: string }
   | { kind: 'notFound' }
   | { kind: 'forbidden' }
@@ -108,6 +108,18 @@ export function ImportOutcomeView({ outcome, target, catalog, onRetryCommit, onD
       );
     }
     case 'rolledBack':
+      if (target === 'catalog') {
+        return (
+          <Box tone="danger" role="alert" title="Không biểu ghi nào được thêm vì có lỗi khi ghi. Dữ liệu đã được hoàn tác nguyên trạng.">
+            {outcome.message && <p>{outcome.message}</p>}
+            {outcome.backupId && <p>Bản sao lưu trước khi nhập: <code className="font-mono">{outcome.backupId}</code></p>}
+            <div className="flex flex-wrap gap-3">
+              {outcome.canDownloadErrors && <Button variant="primary" onClick={onDownloadErrors}>Tải tệp lỗi</Button>}
+              <Button variant="primary" onClick={onRetryCommit}>Thử lại</Button>
+            </div>
+          </Box>
+        );
+      }
       return (
         <Box tone="warn" role="alert" title={`Nhập thất bại${outcome.row ? ` tại dòng ${outcome.row}` : ''} — dữ liệu đã được khôi phục`}>
           <p>Không dòng nào được ghi, dữ liệu đã trở về như trước khi nhập.</p>
@@ -148,7 +160,7 @@ export function ImportOutcomeView({ outcome, target, catalog, onRetryCommit, onD
     case 'closed':
       return (
         <Box tone="warn" role="alert" title={outcome.message}>
-          {backToStart}
+          {outcome.actionLabel ? <Button variant="primary" onClick={onRecheck}>{outcome.actionLabel}</Button> : backToStart}
         </Box>
       );
     case 'busy':

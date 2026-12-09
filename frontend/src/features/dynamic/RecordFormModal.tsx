@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { Controller, useForm, type Resolver } from 'react-hook-form';
+import { Link } from 'react-router-dom';
 import { GATE_SAVE_MESSAGE, isApiError, isGateError } from '../../api/client';
 import { errorMessage } from '../../api/errors';
 import type { FunctionDefinition } from '../../api/functions';
@@ -28,6 +29,8 @@ interface RecordFormModalProps {
 }
 
 /** Thêm/sửa một bản ghi chức năng trong ngăn kéo bên phải: mỗi trường là `FieldInput`, kiểm tra bằng `buildZod`, lỗi 400 map theo `key`. */
+const MANAGED_CODES = ['FUNCTION_MANAGED_BY_TRAINING', 'RECORD_LINKED_TRAINING'];
+
 export function RecordFormModal({ employeeId, definition, record, onClose }: RecordFormModalProps) {
   const toast = useToast();
   const queryClient = useQueryClient();
@@ -35,6 +38,8 @@ export function RecordFormModal({ employeeId, definition, record, onClose }: Rec
   const schema = useMemo(() => buildZod(fields), [fields]);
   const [current, setCurrent] = useState<RecordDto | undefined>(record);
   const [generalError, setGeneralError] = useState<string | null>(null);
+  // 409 phòng thủ: dữ liệu này nay do Đào tạo, bồi dưỡng quản lý (UI-SPEC 22).
+  const [managedNotice, setManagedNotice] = useState(false);
   const [conflict, setConflict] = useState(false);
   const [reloading, setReloading] = useState(false);
   const invalidDates = useRef(new Set<string>());
@@ -71,6 +76,7 @@ export function RecordFormModal({ employeeId, definition, record, onClose }: Rec
       return;
     }
     setGeneralError(null);
+    setManagedNotice(false);
     const data = toRecordData(fields, values);
     try {
       if (current) {
@@ -87,6 +93,10 @@ export function RecordFormModal({ employeeId, definition, record, onClose }: Rec
       }
       if (isGateError(cause)) {
         toast.error(GATE_SAVE_MESSAGE, { label: 'Thử lại', onClick: () => void submitRef.current?.() });
+        return;
+      }
+      if (isApiError(cause) && cause.status === 409 && MANAGED_CODES.includes(cause.code)) {
+        setManagedNotice(true);
         return;
       }
       if (!isApiError(cause)) {
@@ -147,6 +157,12 @@ export function RecordFormModal({ employeeId, definition, record, onClose }: Rec
         }
       >
         <form id="record-form" noValidate onSubmit={(event) => void submit(event)} className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
+          {managedNotice && (
+            <Callout tone="warn" className="sm:col-span-2">
+              Dữ liệu này do Đào tạo, bồi dưỡng quản lý nên không lưu được tại đây. Hãy thêm hoặc sửa ở trang{' '}
+              <Link className="font-medium text-primary-700 hover:underline" to="/training">Đào tạo, bồi dưỡng</Link>.
+            </Callout>
+          )}
           {generalError && (
             <Callout tone="danger" className="sm:col-span-2">
               {generalError}

@@ -148,6 +148,8 @@ describe('form lớp: thêm mới', () => {
     await user.type(screen.getByRole('textbox', { name: 'Kinh phí (VND)' }), '45000000');
     const section = await screen.findByRole('region', { name: 'Thông tin văn bằng/chứng chỉ' });
     await user.type(within(section).getByRole('textbox', { name: /Chuyên ngành/ }), 'QL bệnh viện');
+    // Rời ô Kinh phí: hiện dấu chấm nghìn; gửi lên vẫn là số.
+    expect(screen.getByRole('textbox', { name: 'Kinh phí (VND)' })).toHaveValue('45.000.000');
     await user.click(within(section).getByRole('combobox', { name: /Loại bằng/ }));
     await user.click(screen.getByRole('option', { name: /Thạc sĩ/ }));
     const listBefore = calls.filter((c) => c.path === '/training-courses' && c.method === 'GET').length;

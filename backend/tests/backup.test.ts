@@ -48,7 +48,6 @@ const insertUnits = async (prefix: string, count: number) => {
     await getDb().insertInto('units').values({ code: `${prefix}${i}`, name: `Đơn vị ${prefix}${i}` }).execute();
   }
 };
-const dirOf = (name: string) => fs.readdirSync(path.join(ctx.config.backupsDir, name));
 
 describe('B19 backup()', () => {
   it('trả { id, path, sizeBytes, durationMs }; tệp mở được, integrity_check ok, đủ số dòng', async () => {

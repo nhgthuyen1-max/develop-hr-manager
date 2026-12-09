@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ChevronDown, ChevronRight, Lock } from 'lucide-react';
 import { GATE_SAVE_MESSAGE, isApiError, isGateError } from '../../../api/client';
 import { errorMessage } from '../../../api/errors';
+import { useSystemStatus } from '../../../api/system';
 import { putLinkConfig, trainingKeys, useLinkConfig, type LinkConfigRow, type MapKey } from '../../../api/training';
 import { PageHeader } from '../../../components/layout/PageHeader';
 import { Badge } from '../../../components/ui/Badge';
@@ -134,6 +135,9 @@ function LinkCard({ row }: { row: LinkConfigRow }) {
   const [unavailable, setUnavailable] = useState(false);
 
   const locked = row.status === 'NO_TARGET' || unavailable;
+  // Cổng ghi đóng (đang nhập/sao lưu/bảo trì): tắt nút Lưu thay vì chờ 503 (UI-SPEC 23.4).
+  const systemStatus = useSystemStatus();
+  const gateClosed = systemStatus.data !== undefined && systemStatus.data.writeGate !== 'OPEN';
   const target = row.target;
   const fields = row.targetDefinition?.fields ?? [];
   const functionName = target?.functionName ?? '';
@@ -239,7 +243,7 @@ function LinkCard({ row }: { row: LinkConfigRow }) {
             {dirty && row.linkedCount > 0 && <Callout tone="warn">Lưu sẽ đồng bộ lại {formatNumber(row.linkedCount)} bản ghi trong &quot;{functionName}&quot;.</Callout>}
             <div className="flex flex-wrap justify-end gap-2">
               {dirty && <Button variant="ghost" disabled={busy} onClick={() => { setDraft(null); setFieldErrors({}); setFailure(null); }}>Hoàn tác thay đổi</Button>}
-              <Button variant="primary" disabled={!dirty || locked} loading={busy && !confirming} loadingText="Đang lưu…" onClick={onSave}>Lưu ánh xạ</Button>
+              <Button variant="primary" disabled={!dirty || locked || gateClosed} title={gateClosed ? 'Hệ thống đang tạm dừng ghi, thử lại sau ít phút.' : undefined} loading={busy && !confirming} loadingText="Đang lưu…" onClick={onSave}>Lưu ánh xạ</Button>
             </div>
           </>
         )}

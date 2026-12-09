@@ -125,6 +125,7 @@ async function loadItemNames(ids: number[]): Promise<Map<number, string>> {
 }
 
 async function toRows(rows: DbRow[]): Promise<CourseListRow[]> {
+  if (rows.length === 0) return [];
   const levelKeys = await levelKeysByType();
   const levelIds = rows.map((r) => levelIdOf(r, levelKeys));
   const names = await loadItemNames([...new Set(levelIds.filter((id): id is number => id !== null))]);

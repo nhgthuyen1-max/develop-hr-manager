@@ -462,7 +462,7 @@ describe('US-11 danh sách, tìm kiếm, lọc cố định', () => {
   });
 
   it('dòng danh sách có tên đơn vị/khoa/loại; USER xem được; chưa đăng nhập 401', async () => {
-    const row = (await list(`?q=b002`)).data[0] as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+    const row = (await list(`?q=b002`)).data[0] as Record<string, any>;  
     expect(row).toMatchObject({ staffCode: 'B002', unit: { code: 'DV1' }, department: { code: 'K1' }, position: { code: 'TK' }, professionalTitle: { code: 'BS' } });
     const u = await listCtx.loginAs('USER');
     expect((await u.agent.get('/api/employees')).status).toBe(200);

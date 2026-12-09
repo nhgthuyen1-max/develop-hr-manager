@@ -8,7 +8,7 @@ let user: Awaited<ReturnType<TestContext['loginAs']>>;
 
 const post = (type: string, body: object) => admin.agent.post(`/api/lookups/${type}`).send(body);
 const patch = (type: string, id: number, body: object) => admin.agent.patch(`/api/lookups/${type}/${id}`).send(body);
-const list = async (type: string, query = '') => (await admin.agent.get(`/api/lookups/${type}${query}`)).body.data as Record<string, any>[]; // eslint-disable-line @typescript-eslint/no-explicit-any
+const list = async (type: string, query = '') => (await admin.agent.get(`/api/lookups/${type}${query}`)).body.data as Record<string, any>[];  
 const newCatalog = async (name: string): Promise<{ id: number; code: string }> => {
   const res = await admin.agent.post('/api/lookup-catalogs').send({ name });
   expect(res.status, res.text).toBe(201);
@@ -61,7 +61,7 @@ afterAll(async () => ctx.cleanup());
 
 describe('DM-US3 lưu và đọc giá trị', () => {
   it('GET: mỗi dòng có data, refs, attrs, version', async () => {
-    const row = (await list(bacLuong.code)).find((r) => r.id === a12) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+    const row = (await list(bacLuong.code)).find((r) => r.id === a12) as Record<string, any>;  
     expect(row).toMatchObject({ code: 'A1-2', version: 1, data: { xep_loai: a1, bac: 2, he_so: 2.67 } });
     expect(row.refs.xep_loai).toEqual({ id: a1, code: 'A1', name: 'Viên chức loại A1', display: 'Viên chức loại A1', isActive: true, deleted: false });
     expect(row.attrs).toEqual({ xep_loai_ten: 'Viên chức loại A1' });
@@ -235,7 +235,7 @@ describe('DM-US4 lọc phụ thuộc và thông tin theo liên kết (danh mục
   });
 
   it('chỉ kiểm tra lọc khi nguồn hoặc đích đổi: sửa tên khi dữ liệu cũ lệch vẫn 200', async () => {
-    const hs = (await list(hoSoLuong.code)).find((r) => r.code === 'HS1') as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+    const hs = (await list(hoSoLuong.code)).find((r) => r.code === 'HS1') as Record<string, any>;  
     await getDb().updateTable('lookup_items').set({ data: JSON.stringify({ xep_loai: a21, bac_luong: a12 }) }).where('id', '=', hs.id).execute();
     const rename = await patch(hoSoLuong.code, hs.id, { name: 'Hồ sơ 1 đổi tên', data: { xep_loai: a21, bac_luong: a12 } });
     expect(rename.status, rename.text).toBe(200);
@@ -247,7 +247,7 @@ describe('DM-US4 lọc phụ thuộc và thông tin theo liên kết (danh mục
   it('hệ số hiện hành: sửa he_so của A1-2 → attrs đổi; bậc đã ẩn vẫn hiện hệ số', async () => {
     const patched = await patch(bacLuong.code, a12, { data: { xep_loai: a1, bac: 2, he_so: 2.7 } });
     expect(patched.status, patched.text).toBe(200);
-    const row = () => list(hoSoLuong.code).then((rows) => rows.find((r) => r.code === 'HS1') as Record<string, any>); // eslint-disable-line @typescript-eslint/no-explicit-any
+    const row = () => list(hoSoLuong.code).then((rows) => rows.find((r) => r.code === 'HS1') as Record<string, any>);  
     expect((await row()).attrs.he_so).toBe(2.7);
     await patch(bacLuong.code, a12, { isActive: false });
     const hidden = await row();

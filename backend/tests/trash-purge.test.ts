@@ -28,11 +28,11 @@ afterEach(() => {
 
 const db = () => getDb();
 const insert = async (table: string, values: Record<string, unknown>): Promise<number> =>
-  Number((await (db() as any).insertInto(table).values(values).returning('id').executeTakeFirstOrThrow()).id); // eslint-disable-line @typescript-eslint/no-explicit-any
+  Number((await (db() as any).insertInto(table).values(values).returning('id').executeTakeFirstOrThrow()).id);  
 const count = (table: string, where = '1=1'): number =>
   (getSqlite().prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE ${where}`).get() as { n: number }).n;
 const trash = async (table: string, id: number): Promise<number> => {
-  await (db() as any).updateTable(table).set({ deleted_at: new Date().toISOString(), deleted_by: admin.userId }).where('id', '=', id).execute(); // eslint-disable-line @typescript-eslint/no-explicit-any
+  await (db() as any).updateTable(table).set({ deleted_at: new Date().toISOString(), deleted_by: admin.userId }).where('id', '=', id).execute();  
   return id;
 };
 const exists = (table: string, id: number): boolean => count(table, `id = ${id}`) === 1;

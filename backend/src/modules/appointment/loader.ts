@@ -12,7 +12,7 @@ import { itemNamesIn, itemSourceOf, type ItemSource } from '../planning/item-sou
 import type { ExperienceFieldMap } from '../planning/criteria';
 import {
   evaluateCandidate, type CandidateFacts, type CandidateVerdict, type CatalogSourceState, type CriterionResult,
-  type ExperienceRow, type ExperienceSourceState, type OverallStatus, type PositionInfo, type ProRecord, type ReviewRules, type StandardRule,
+  type ExperienceRow, type OverallStatus, type PositionInfo, type ProRecord, type ReviewRules, type StandardRule,
 } from './review';
 
 const BATCH_SIZE = 500;

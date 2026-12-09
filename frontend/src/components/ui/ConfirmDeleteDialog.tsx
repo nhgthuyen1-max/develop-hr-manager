@@ -30,6 +30,8 @@ export const IN_USE_CODES: readonly string[] = ['CATALOG_IN_USE', 'CATALOG_ITEM_
 
 /** Hạn dùng của token xóa phía backend (5 phút). */
 export const DELETE_TOKEN_TTL_S = 5 * 60;
+/** UI-SPEC 23.4: xóa trường đang được ánh xạ trong Liên kết đào tạo (409 `FIELD_IN_USE` kèm `details.typeCode`). */
+export const MAPPED_FIELD_MESSAGE = 'Trường này đang được ánh xạ trong Liên kết đào tạo — hãy bỏ ánh xạ trước khi xóa.';
 export const EXPIRED_MESSAGE = 'Phiên xác nhận đã hết hạn hoặc không hợp lệ. Hãy đóng và thực hiện lại.';
 
 type Phase = 'loading' | 'step1' | 'step2' | 'submitting';
@@ -46,7 +48,7 @@ export function ConfirmDeleteDialog({ target, title, onClose, onDeleted, preface
   const [phase, setPhase] = useState<Phase>('loading');
   const [request, setRequest] = useState<DeleteRequestResult | null>(null);
   const [typed, setTyped] = useState('');
-  const [error, setError] = useState<{ message: string; status: number; expired?: boolean; criterion?: string } | null>(null);
+  const [error, setError] = useState<{ message: string; status: number; expired?: boolean; criterion?: string; mappedType?: boolean } | null>(null);
   const [secondsLeft, setSecondsLeft] = useState(DELETE_TOKEN_TTL_S);
   const confirmInputRef = useRef<HTMLInputElement>(null);
   // Giữ hàm mới nhất trong ref để `start` (và effect gọi nó) không chạy lại mỗi lần cha render.
@@ -69,7 +71,7 @@ export function ConfirmDeleteDialog({ target, title, onClose, onDeleted, preface
           onBlockedRef.current(cause);
           return;
         }
-        setError({ message: errorMessage(cause), status: isApiError(cause) ? cause.status : 0, criterion: isApiError(cause) ? cause.details.criterion : undefined });
+        setError({ message: errorMessage(cause), status: isApiError(cause) ? cause.status : 0, criterion: isApiError(cause) ? cause.details.criterion : undefined, mappedType: isApiError(cause) && cause.code === 'FIELD_IN_USE' && Boolean(cause.details.typeCode) });
         setPhase('step1');
       });
   }, [target]);
@@ -144,7 +146,12 @@ export function ConfirmDeleteDialog({ target, title, onClose, onDeleted, preface
         <div className="flex gap-3">
           <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-danger-50"><TriangleAlert className="h-5 w-5 text-danger-700" /></span>
           <div className="space-y-2">
-            {error && <p role="alert" className="text-danger-700">{error.message}</p>}
+            {error && <p role="alert" className={error.mappedType ? 'text-ink-900' : 'text-danger-700'}>{error.mappedType ? MAPPED_FIELD_MESSAGE : error.message}</p>}
+            {error?.mappedType && (
+              <Link className="text-primary-700 hover:underline" to="/admin/training-links" onClick={onClose}>
+                Mở Liên kết đào tạo
+              </Link>
+            )}
             {error?.criterion && (
               <Link className="text-primary-700 hover:underline" to="/admin/criteria-sources" onClick={onClose}>
                 Mở Nguồn dữ liệu tiêu chí

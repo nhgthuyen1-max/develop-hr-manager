@@ -32,8 +32,7 @@ describe('QA missing-info: bảo mật & biên', () => {
       expect(res.status, `${qs} -> ${res.status} ${res.text.slice(0, 120)}`).toBeLessThan(500);
     }
   });
-  // BUG L1 (REVIEW.md): tiêu đề cột chưa qua safeCell; đổi thành it() khi coder sửa.
-  it.fails('xuất: nhãn chức năng bắt đầu bằng "=" không thành công thức ở tiêu đề cột', async () => {
+  it('xuất: nhãn chức năng bắt đầu bằng "=" không thành công thức ở tiêu đề cột', async () => {
     const fn = await admin.post('/api/functions').send({ name: '=HYPERLINK("http://x")' });
     expect(fn.status, fn.text).toBe(201);
     const fld = await admin.post(`/api/functions/${fn.body.id}/fields`).send({ label: '=1+1', type: 'text' });

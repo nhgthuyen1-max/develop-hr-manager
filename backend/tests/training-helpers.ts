@@ -19,7 +19,7 @@ export interface TrainingWorld {
   fileFieldKey: string;
 }
 
-const must = async (res: PromiseLike<{ status: number; text: string; body: any }>, status: number) => { // eslint-disable-line @typescript-eslint/no-explicit-any
+const must = async (res: PromiseLike<{ status: number; text: string; body: any }>, status: number) => {  
   const r = await res;
   expect(r.status, r.text).toBe(status);
   return r.body;

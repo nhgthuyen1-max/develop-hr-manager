@@ -28,6 +28,10 @@ const MAX_STORED_ERRORS = 20_000;
 const DB_TARGETS: Record<ApiTarget, ImportTarget> = { employees: 'EMPLOYEE', function: 'FUNCTION_RECORD', catalog: 'CATALOG', training: 'TRAINING' };
 const API_TARGETS: Record<ImportTarget, ApiTarget> = { EMPLOYEE: 'employees', FUNCTION_RECORD: 'function', CATALOG: 'catalog', TRAINING: 'training' };
 export const toDbTarget = (target: ApiTarget): ImportTarget => DB_TARGETS[target];
+/** Câu 409 `IMPORT_DEFINITION_CHANGED` theo đối tượng nhập (danh mục không phải "chức năng"). */
+const definitionChangedMessage = (job: { target: ImportTarget }): string =>
+  toApiTarget(job.target) === 'catalog' ? 'Danh mục đã bị xóa hoặc thay đổi, vui lòng kiểm tra lại' : 'Định nghĩa chức năng đã thay đổi, vui lòng kiểm tra lại';
+
 export const toApiTarget = (target: ImportTarget): ApiTarget => API_TARGETS[target];
 
 export interface ImportParams {
@@ -233,12 +237,12 @@ function createAdapter(config: AppConfig, actor: ImportActor, hooks: ImportTestH
         handler = await loadHandlerForJob(job);
       } catch (error) {
         if (error instanceof AppError && (error.status === 404 || DEFINITION_GONE_CODES.has(error.code))) {
-          throw conflict('Định nghĩa chức năng đã thay đổi, vui lòng kiểm tra lại', undefined, 'IMPORT_DEFINITION_CHANGED');
+          throw conflict(definitionChangedMessage(job), undefined, 'IMPORT_DEFINITION_CHANGED');
         }
         throw error;
       }
       if (job.definition_hash && handler.definitionHash !== job.definition_hash) {
-        throw conflict('Định nghĩa chức năng đã thay đổi, vui lòng kiểm tra lại', undefined, 'IMPORT_DEFINITION_CHANGED');
+        throw conflict(definitionChangedMessage(job), undefined, 'IMPORT_DEFINITION_CHANGED');
       }
       validation = await handler.validate(sheet);
       if (validation.errors.length > 0) {

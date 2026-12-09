@@ -28,7 +28,7 @@ Seed chỉ tạo `admin`. Tài khoản `USER` do ADMIN tạo ở màn hình **T�
 
 | Lệnh | Tác dụng |
 |------|----------|
-| `npm run typecheck` / `npm run lint` / `npm test` | Kiểm kiểu, ESLint (frontend), test backend + frontend |
+| `npm run typecheck` / `npm run lint` / `npm test` | Kiểm kiểu, ESLint (cả frontend và backend, cấu hình ở gốc), test backend + frontend |
 | `npm run build` | Build frontend rồi backend (`frontend/dist`, `backend/dist`); chạy thật: `node backend/dist/server.js` (phục vụ cả giao diện ở cổng `PORT`) |
 | `npm run test:e2e` | Build rồi chạy Playwright (frontend) |
 

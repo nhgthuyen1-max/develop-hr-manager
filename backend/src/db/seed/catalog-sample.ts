@@ -46,7 +46,7 @@ async function insertCatalogField(db: Db, catalogId: number, order: number, fiel
 /** Hai danh mục lương, các biểu ghi, trường Xếp loại lương của CDNN; trả id Xếp loại và Bậc theo mã. */
 async function seedSalaryCatalogs(db: Db): Promise<{ classIds: Map<string, number>; steps: { id: number; classCode: string; name: string }[]; items: number }> {
   const sortBase = (await db.selectFrom('lookup_catalogs').select((eb) => eb.fn.max('sort_order').as('max')).executeTakeFirst())?.max ?? 0;
-  const classCatalog = await insertCatalog(db, SALARY_CLASS_CODE, 'Xếp loại lương', Number(sortBase) + 10);
+  await insertCatalog(db, SALARY_CLASS_CODE, 'Xếp loại lương', Number(sortBase) + 10);
   const stepCatalog = await insertCatalog(db, SALARY_STEP_CODE, 'Bậc lương', Number(sortBase) + 20);
   const classIds = new Map<string, number>();
   for (const [index, c] of SALARY_CLASSES.entries()) {

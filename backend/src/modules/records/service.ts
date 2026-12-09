@@ -1,7 +1,7 @@
 import { sql } from 'kysely';
 import { getDb } from '../../db/connection';
 import { audit, AuditData } from '../../lib/audit';
-import { badRequest, conflict, notFound } from '../../lib/errors';
+import { AppError, badRequest, conflict, notFound } from '../../lib/errors';
 import type { DbRow, Tx } from '../../lib/soft-delete';
 import { untyped } from '../../lib/untyped-db';
 import { VERSION_CONFLICT } from '../employees/service';
@@ -253,7 +253,14 @@ export async function updateRecordInTx(
   if (version !== row.version) throw conflict('Bản ghi đã được người khác cập nhật, vui lòng tải lại', undefined, VERSION_CONFLICT);
   const existing = parseData(row);
   const ctx = options.context ? { ...options.context, recordId } : await buildContext(tx, row.function_id, recordId, input, existing);
-  const data = await assertValidWithRelations(tx, ctx, input, existing);
+  let data: RecordData;
+  try {
+    data = await assertValidWithRelations(tx, ctx, input, existing);
+  } catch (error) {
+    // Bản ghi liên kết với lớp: báo 409 "sửa ở lớp đào tạo" trước 400 dữ liệu (người dùng không thể sửa tại đây dù nhập đúng).
+    if (error instanceof AppError && error.status === 400 && !options.bypassTrainingGuard) await assertRecordNotLinked(tx, recordId, 'sửa');
+    throw error;
+  }
   if (canonical(data) === canonical(existing)) return null;
   if (!options.bypassTrainingGuard) await assertOnlyFilesChangedIfLinked(tx, ctx, recordId, existing, data);
   const updated = await untyped(tx)

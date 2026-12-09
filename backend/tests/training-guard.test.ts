@@ -61,6 +61,11 @@ describe('DT-US5: bảo vệ bản ghi liên kết', () => {
     expect(bad.status).toBe(409);
     expect(bad.body.error).toMatchObject({ code: 'RECORD_LINKED_TRAINING', details: { trainingCourseId: c.id } });
 
+    // Dữ liệu thiếu trường bắt buộc trên bản ghi liên kết: vẫn 409 (sửa ở lớp), không phải 400.
+    const incomplete = await user.agent.patch(recordsUrl(w.employeeA, `/${rec}`)).send({ data: { chuyen_nganh: '' }, version: view.version });
+    expect(incomplete.status, incomplete.text).toBe(409);
+    expect(incomplete.body.error.code).toBe('RECORD_LINKED_TRAINING');
+
     const fileId = (await user.agent.post('/api/files').attach('file', PDF, 'vb.pdf')).body.fileId;
     const ok = await user.agent.patch(recordsUrl(w.employeeA, `/${rec}`)).send({ data: { ...view.data, [w.fileFieldKey]: fileId }, version: view.version });
     expect(ok.status, ok.text).toBe(200);

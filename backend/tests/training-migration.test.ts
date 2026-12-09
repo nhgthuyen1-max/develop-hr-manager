@@ -74,7 +74,7 @@ describe('DT-B03 migration 010_training: danh mục và 4 mục hệ thống', (
 
   it('DB cũ (009 có dữ liệu): giữ nguyên dữ liệu/id, import_jobs giữ id + nhật ký tham chiếu, foreign_key_check rỗng', async () => {
     await migrateTo009();
-    const unit = run("INSERT INTO units (code, name) VALUES ('U', 'Đơn vị')");
+    run("INSERT INTO units (code, name) VALUES ('U', 'Đơn vị')");
     const admin = run("INSERT INTO users (username, full_name, password_hash, role) VALUES ('ad', 'Admin', 'h', 'ADMIN')");
     const fn = run("INSERT INTO functions (code, name) VALUES ('hs', 'Hồ sơ phụ')");
     const job = run(

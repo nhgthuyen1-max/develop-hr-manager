@@ -39,7 +39,7 @@ export function addTableSheet(
   rows: Iterable<readonly CellValue[]>,
 ): ExcelJS.Worksheet {
   const sheet = workbook.addWorksheet(name, { views: [{ state: 'frozen', ySplit: 1 }] });
-  sheet.addRow([...headers]).font = { bold: true };
+  sheet.addRow(headers.map(safeCell)).font = { bold: true };
   for (const row of rows) sheet.addRow(row.map(safeCell));
   headers.forEach((header, index) => {
     sheet.getColumn(index + 1).width = Math.min(Math.max(header.length + 4, 14), 40);

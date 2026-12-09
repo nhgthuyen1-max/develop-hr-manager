@@ -288,7 +288,7 @@ async function enterRestoreFailedState(
     { importJob: job.uuid, backupPath, failedDbPath: error.failedDbPath, err: error },
     `Khôi phục dữ liệu sau lỗi nhập THẤT BẠI. Chạy: restore.cmd "${backupPath}"`,
   );
-  if (!(await isDbUsable(config))) await tryReopenAnyDb(config);
+  if (!(await isDbUsable())) await tryReopenAnyDb(config);
   await updateImportJobSafely(job.uuid, {
     status: 'RESTORE_FAILED', failed_row: failedRow, message: error.message, backup_id: backupId, backup_path: backupPath,
     finished_at: new Date().toISOString(),
@@ -302,7 +302,7 @@ async function enterRestoreFailedState(
   return new AppError(500, 'IMPORT_RESTORE_FAILED', `Khôi phục dữ liệu sau lỗi nhập thất bại; hệ thống tạm ngừng ghi. ${instruction}`, details);
 }
 
-async function isDbUsable(config: AppConfig): Promise<boolean> {
+async function isDbUsable(): Promise<boolean> {
   try {
     await getDb().selectFrom('users').select('id').limit(1).execute();
     return true;
@@ -375,7 +375,7 @@ export async function runImportWithSafety(
   adapter: ImportAdapter,
   deps: ImportSafetyDeps,
 ): Promise<ImportOutcome> {
-  const { config, logger } = deps;
+  const { logger } = deps;
   const job = await requireActiveJob(jobUuid, deps.now);
   assertCanStart(job, actor);
 

@@ -4,7 +4,7 @@ import { createTestContext, TestContext } from './helpers';
 /** QA đợt 2: biên của 2 nhóm chứng chỉ (3+3, null, bỏ trường) bổ sung cho position-standards.test.ts. */
 let ctx: TestContext;
 let admin: Awaited<ReturnType<TestContext['loginAs']>>;
-let certs: number[] = [];
+const certs: number[] = [];
 let position = 0;
 
 const post = async (path: string, body: object) => {

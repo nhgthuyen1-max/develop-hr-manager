@@ -41,16 +41,18 @@ export function Pagination({ page, pageSize, total, onChange, pageSizes = [25, 5
           <ChevronLeft className="h-4 w-4" aria-hidden="true" />
           Trước
         </button>
+        {/* Dưới 640px: rút gọn còn "Trang x/y" giữa hai nút Trước/Sau (UI-SPEC 22.10). */}
+        <span className="px-2 text-ink-600 sm:hidden">Trang {page}/{pageCount}</span>
         {pageWindow(page, pageCount).map((item, index) =>
           item === 'gap' ? (
-            <span key={`gap-${index}`} aria-hidden="true" className="px-1 text-ink-600">…</span>
+            <span key={`gap-${index}`} aria-hidden="true" className="hidden px-1 text-ink-600 sm:inline">…</span>
           ) : (
             <button
               key={item}
               type="button"
               aria-label={`Trang ${item}`}
               aria-current={item === page ? 'page' : undefined}
-              className={cn(pageButton, item === page ? 'border-primary-600 bg-primary-600 text-white' : idleButton)}
+              className={cn(pageButton, 'hidden sm:inline-flex', item === page ? 'border-primary-600 bg-primary-600 text-white' : idleButton)}
               onClick={() => onChange(item, pageSize)}
             >
               {item}

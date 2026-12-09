@@ -38,7 +38,7 @@ vi.mock('../src/lib/audit', async (importOriginal) => {
   };
 });
 
-type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Row = Record<string, any>;  
 const rows = <T = Row>(query: string, ...params: unknown[]): T[] => getSqlite().prepare(query).all(...params) as T[];
 const count = (table: string, where = '1=1'): number => (getSqlite().prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE ${where}`).get() as { n: number }).n;
 const run = (query: string, ...params: unknown[]): number => Number(getSqlite().prepare(query).run(...params).lastInsertRowid);

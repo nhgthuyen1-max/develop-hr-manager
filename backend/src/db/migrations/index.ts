@@ -31,6 +31,7 @@ const provider: MigrationProvider = {
 };
 
 /** Chạy mọi migration chưa áp dụng; gọi nhiều lần không lỗi. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- migration chạy trên lược đồ chưa có kiểu
 export async function migrateToLatest(db: Kysely<any>): Promise<string[]> {
   const migrator = new Migrator({ db, provider });
   const { error, results } = await migrator.migrateToLatest();
@@ -39,6 +40,7 @@ export async function migrateToLatest(db: Kysely<any>): Promise<string[]> {
 }
 
 /** Có ít nhất một migration đã chạy VÀ còn migration chờ — tức là sắp đổi cấu trúc một DB đang có dữ liệu. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- migration chạy trên lược đồ chưa có kiểu
 export async function hasPendingMigrationsOnExistingDb(db: Kysely<any>): Promise<boolean> {
   const all = await new Migrator({ db, provider }).getMigrations();
   return all.some((m) => m.executedAt !== undefined) && all.some((m) => m.executedAt === undefined);

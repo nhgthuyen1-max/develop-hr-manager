@@ -321,7 +321,6 @@ describe('review.ts: kết luận', () => {
 let ctx: TestContext;
 let admin: Awaited<ReturnType<TestContext['loginAs']>>;
 let user: Awaited<ReturnType<TestContext['loginAs']>>;
-let counter = 0;
 
 interface World {
   unitId: number; deptD: number; deptE: number; typeId: number;
@@ -357,7 +356,6 @@ interface PersonSpec {
 const people: Record<string, number> = {};
 
 async function addPerson(spec: PersonSpec): Promise<void> {
-  counter += 1;
   const db = getDb();
   const id = (await db.insertInto('employees').values({
     full_name: `Người ${spec.code}`, staff_code: `NV${spec.code}`, search_text: `nguoi ${spec.code}`, gender: 'MALE', date_of_birth: '1985-01-01',
