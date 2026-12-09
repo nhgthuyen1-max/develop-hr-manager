@@ -75,10 +75,10 @@ function catalogCards(result: ValidateResult) {
 }
 
 function StatCards({ result }: { result: ValidateResult }) {
-  const cards: Array<{ label: string; value: number; icon: ComponentType<{ className?: string }>; tone: BadgeTone }> = result.target === 'catalog' ? catalogCards(result) : [];
+  const cards: Array<{ label: string; value: number; icon: ComponentType<{ className?: string }>; tone: BadgeTone }> = result.target === 'catalog' || result.target === 'training' ? catalogCards(result) : [];
   if (cards.length === 0) cards.push(...defaultCards(result));
   return (
-    <ul className={cn('grid grid-cols-2 gap-3', result.target === 'catalog' ? 'lg:grid-cols-4' : 'sm:grid-cols-4 2xl:grid-cols-7')} aria-label="Số liệu kiểm tra">
+    <ul className={cn('grid grid-cols-2 gap-3', result.target === 'catalog' || result.target === 'training' ? 'lg:grid-cols-4' : 'sm:grid-cols-4 2xl:grid-cols-7')} aria-label="Số liệu kiểm tra">
       {cards.map((card) => (
         <li key={card.label}>
           <KpiCard label={card.label} value={formatNumber(card.value)} icon={card.icon} tone={card.tone} className="h-full !p-4" />
@@ -144,6 +144,44 @@ function CatalogPreviewTable({ rows, totalRows }: { rows: PreviewRow[]; totalRow
   );
 }
 
+const TRAINING_PREVIEW_COLUMNS: Array<{ key: string; header: string }> = [
+  { key: 'staffCode', header: 'Mã CBVC' },
+  { key: 'className', header: 'Tên lớp' },
+  { key: 'startDate', header: 'Ngày bắt đầu' },
+  { key: 'completed', header: 'Hoàn thành' },
+];
+
+/** Bảng xem trước nhập lớp đào tạo: Dòng · Mã CBVC · Tên lớp · Ngày bắt đầu · Hoàn thành · Kết quả · Lý do (UI-SPEC 23.1). */
+function TrainingPreviewTable({ rows, totalRows }: { rows: PreviewRow[]; totalRows: number }) {
+  if (rows.length === 0) return null;
+  return (
+    <Card className="overflow-x-auto">
+      <table className="w-full text-left text-sm">
+        <caption className="p-2 text-left font-medium text-ink-600">Xem trước nhập đào tạo, bồi dưỡng</caption>
+        <thead className="bg-surface-muted text-xs font-semibold text-ink-600">
+          <tr>
+            <th scope="col" className="px-2 py-1">Dòng</th>
+            {TRAINING_PREVIEW_COLUMNS.map((column) => <th key={column.key} scope="col" className="px-2 py-1">{column.header}</th>)}
+            <th scope="col" className="px-2 py-1">Kết quả</th>
+            <th scope="col" className="px-2 py-1">Lý do</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.row} className="border-t border-line align-top">
+              <td className="px-2 py-1">{row.row}</td>
+              {TRAINING_PREVIEW_COLUMNS.map((column) => <td key={column.key} className="px-2 py-1">{row.values[column.key] ?? '—'}</td>)}
+              <td className="px-2 py-1 whitespace-nowrap"><Badge tone={CATALOG_PREVIEW[row.status].tone}>{CATALOG_PREVIEW[row.status].label}</Badge></td>
+              <td className="px-2 py-1">{row.errors.join('; ') || '—'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {totalRows > rows.length && <p className="px-2 py-1 text-sm text-ink-600">Chỉ hiện {rows.length} dòng đầu.</p>}
+    </Card>
+  );
+}
+
 function PreviewTable({ rows }: { rows: PreviewRow[] }) {
   if (rows.length === 0) return null;
   const keys = [...new Set(rows.flatMap((row) => Object.keys(row.values)))];
@@ -174,12 +212,14 @@ function PreviewTable({ rows }: { rows: PreviewRow[] }) {
 
 interface ConfirmProps {
   result: ValidateResult;
+  /** Nhập đào tạo: tên chức năng đích để nhắc ghi vào hồ sơ. */
+  trainingTargetName?: string | null;
   fileName: string;
   onCancel: () => void;
   onConfirm: () => void;
 }
 
-function ConfirmDialog({ result, fileName, onCancel, onConfirm }: ConfirmProps) {
+function ConfirmDialog({ result, trainingTargetName, fileName, onCancel, onConfirm }: ConfirmProps) {
   const skipped = result.duplicatePolicy === 'SKIP' ? result.duplicateRows : 0;
   return (
     <Modal
@@ -198,6 +238,7 @@ function ConfirmDialog({ result, fileName, onCancel, onConfirm }: ConfirmProps) 
           Sẽ thêm mới {formatNumber(result.toCreate)}
           {result.target === 'employees' && <>, cập nhật {formatNumber(result.toUpdate)}</>}, bỏ qua {formatNumber(skipped)} (trùng). Tệp: {fileName}
         </p>
+        {trainingTargetName && <p>Các lớp đã hoàn thành sẽ tự ghi vào &quot;{trainingTargetName}&quot; của từng người.</p>}
         <Callout tone="info" icon={<Info className="h-5 w-5" />}>{BACKUP_NOTICE}</Callout>
         {result.totalRows > LARGE_FILE_ROWS && <Callout tone="warn">Tệp lớn: nên nhập ngoài giờ cao điểm.</Callout>}
       </div>
@@ -233,10 +274,12 @@ interface Props {
   onResult: (result: ValidateResult) => void;
   /** Nhập danh mục: danh mục đích (cho liên kết ở kết quả). */
   catalog?: { code: string; name: string };
+  /** Nhập đào tạo: loại hình và chức năng đích (null nếu loại hình không liên kết). */
+  training?: { targetName: string | null };
 }
 
 /** Bước ③: kết quả kiểm tra, xác nhận nhập, tiến trình và kết quả cuối. */
-export function ImportResult({ result, file, onBack, onResult, catalog }: Props) {
+export function ImportResult({ result, file, onBack, onResult, catalog, training }: Props) {
   const toast = useToast();
   const queryClient = useQueryClient();
   const [confirming, setConfirming] = useState(false);
@@ -266,7 +309,7 @@ export function ImportResult({ result, file, onBack, onResult, catalog }: Props)
   }, [committing]);
 
   const refreshCaches = useCallback(() => {
-    for (const key of ['employees', 'employee', 'records', 'stats', 'employee-by-code', 'audit', 'lookup-catalogs', 'admin-lookups', 'lookups']) void queryClient.invalidateQueries({ queryKey: [key] });
+    for (const key of ['employees', 'employee', 'records', 'stats', 'employee-by-code', 'audit', 'lookup-catalogs', 'admin-lookups', 'lookups', 'training-courses', 'training']) void queryClient.invalidateQueries({ queryKey: [key] });
   }, [queryClient]);
 
   const recheckAfterDisconnect = useCallback(async () => {
@@ -308,6 +351,9 @@ export function ImportResult({ result, file, onBack, onResult, catalog }: Props)
     }
     if (cause.code === 'IMPORT_BACKUP_FAILED') return setOutcome({ kind: 'backupFailed', reason: details.reason ?? '' });
     if (cause.code === 'IMPORT_RESTORE_FAILED') return setOutcome({ kind: 'restoreFailed', backupPath: details.backupPath, restoreCommand: details.restoreCommand });
+    if (cause.code === 'IMPORT_DEFINITION_CHANGED' && result.target === 'training') {
+      return setOutcome({ kind: 'closed', message: 'Cấu hình đào tạo vừa thay đổi sau khi bạn kiểm tra tệp. Hãy tải biểu mẫu mới và kiểm tra lại.' });
+    }
     if (cause.code === 'IMPORT_DATA_CHANGED' || cause.code === 'IMPORT_HAS_ERRORS') return reloadAfterChange(cause.message);
     if (cause.status === 410) return setOutcome({ kind: 'expired' });
     if (isGateError(cause)) return setOutcome({ kind: 'busy', message: 'Có người khác đang nhập dữ liệu. Phiên của bạn vẫn còn hiệu lực — thử lại sau ít phút.' });
@@ -315,7 +361,7 @@ export function ImportResult({ result, file, onBack, onResult, catalog }: Props)
     if (cause.status === 403) return setOutcome({ kind: 'forbidden' });
     if (cause.status === 409) return setOutcome({ kind: 'closed', message: cause.message });
     return setOutcome({ kind: 'closed', message: cause.message });
-  }, [recheckAfterDisconnect, reloadAfterChange]);
+  }, [recheckAfterDisconnect, reloadAfterChange, result.target]);
 
   const runCommit = async () => {
     setConfirming(false);
@@ -394,7 +440,9 @@ export function ImportResult({ result, file, onBack, onResult, catalog }: Props)
           <ImportErrorsTable errors={result.errors} />
         </section>
       )}
-      {result.target === 'catalog' ? (
+      {result.target === 'training' ? (
+        <TrainingPreviewTable rows={result.preview.slice(0, 20)} totalRows={result.totalRows} />
+      ) : result.target === 'catalog' ? (
         <>
           <Callout tone="info">Biểu ghi mới được thêm ở trạng thái hiển thị, đặt cuối danh sách. Các trường thông tin khác để trống — nhập tay ở tab Biểu ghi.</Callout>
           <CatalogPreviewTable rows={result.preview.slice(0, 20)} totalRows={result.totalRows} />
@@ -411,19 +459,19 @@ export function ImportResult({ result, file, onBack, onResult, catalog }: Props)
           {locked && (
             <p id="import-lock-reason" className="max-w-md text-right text-sm text-ink-600">
               {result.errorRows > 0
-                ? result.target === 'catalog'
+                ? result.target === 'catalog' || result.target === 'training'
                   ? 'Sửa các dòng lỗi rồi kiểm tra lại — còn lỗi thì không dòng nào được nhập.'
                   : `Còn ${formatNumber(result.errorRows)} dòng lỗi. Hãy sửa tệp rồi kiểm tra lại — hệ thống nhập toàn bộ hoặc không dòng nào.`
                 : expired
                   ? 'Phiên kiểm tra đã hết hạn, hãy tải tệp lên lại.'
-                  : result.target === 'catalog'
+                  : result.target === 'catalog' || result.target === 'training'
                     ? 'Không có dòng mới để nhập.'
                     : 'Không có dòng nào để nhập.'}
             </p>
           )}
         </div>
       </div>
-      {confirming && <ConfirmDialog result={result} fileName={file.name} onCancel={() => setConfirming(false)} onConfirm={() => void runCommit()} />}
+      {confirming && <ConfirmDialog result={result} trainingTargetName={training?.targetName} fileName={file.name} onCancel={() => setConfirming(false)} onConfirm={() => void runCommit()} />}
     </div>
   );
 }

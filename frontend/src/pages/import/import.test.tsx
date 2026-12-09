@@ -7,6 +7,7 @@ import { createTestRouter } from '../../router';
 import { layoutHandlers, sampleFunctions } from '../../test/fixtures';
 import { errorResponse, jsonResponse, mockApi, normalUser } from '../../test/mockApi';
 import { renderApp } from '../../test/renderApp';
+import { linkConfig, typeLookup } from '../../test/trainingFixtures';
 import { BACKUP_NOTICE, BACKUP_PHASE_S, progressLabel, rowsToWrite, setRecheckDelay } from './ImportResult';
 
 beforeEach(() => {
@@ -37,6 +38,8 @@ const setup = (extra: Handlers = {}) =>
   mockApi({
     ...layoutHandlers(),
     'GET /functions': jsonResponse(200, { data: [...sampleFunctions, fileFunction] }),
+    'GET /lookups/LOAI_HINH_DAO_TAO': typeLookup(),
+    'GET /training/link-config': jsonResponse(200, { data: linkConfig() }),
     ...extra,
   });
 

@@ -65,6 +65,23 @@ function CatalogSuccess({ result, catalog, isAdmin, onAgain }: { result: CommitR
   );
 }
 
+/** Kết quả nhập lớp đào tạo, bồi dưỡng (UI-SPEC 23.1). */
+function TrainingSuccess({ result, isAdmin, onAgain }: { result: CommitResult; isAdmin: boolean; onAgain: () => void }) {
+  return (
+    <Box tone="ok" role="status" title={`Đã nhập xong: thêm mới ${formatNumber(result.created)} lớp, bỏ qua ${formatNumber(result.skipped)} dòng trùng.`}>
+      <p>
+        Bản sao lưu trước khi nhập: <code className="font-mono">{result.backupId}</code>
+        {isAdmin && <> — <Link className="text-primary-700 hover:underline" to="/admin/system?kind=PRE_IMPORT">Xem bản sao lưu</Link></>}
+      </p>
+      <div className="flex flex-wrap items-center gap-3">
+        <Link to="/training" className={linkButtonClass(true)}>Xem danh sách đào tạo</Link>
+        <Link className={linkButtonClass()} to="/import/history?target=training">Xem lịch sử nhập</Link>
+        <Button onClick={onAgain}>Nhập tệp khác</Button>
+      </div>
+    </Box>
+  );
+}
+
 export function ImportOutcomeView({ outcome, target, catalog, onRetryCommit, onDownloadErrors, onRecheck }: Props) {
   const isAdmin = useIsAdmin();
   const backToStart = <Button onClick={onRecheck}>Tải tệp lên lại</Button>;
@@ -73,6 +90,7 @@ export function ImportOutcomeView({ outcome, target, catalog, onRetryCommit, onD
     case 'success': {
       const { result } = outcome;
       if (target === 'catalog') return <CatalogSuccess result={result} catalog={catalog} isAdmin={isAdmin} onAgain={onRecheck} />;
+      if (target === 'training') return <TrainingSuccess result={result} isAdmin={isAdmin} onAgain={onRecheck} />;
       return (
         <Box tone="ok" role="status" title={`Đã nhập xong: thêm mới ${formatNumber(result.created)}, cập nhật ${formatNumber(result.updated)}, không đổi ${formatNumber(result.unchanged)}, bỏ qua ${formatNumber(result.skipped)}.`}>
           <p>

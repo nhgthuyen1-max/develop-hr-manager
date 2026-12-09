@@ -51,9 +51,17 @@ describe('lịch sử nhập', () => {
     const table = await screen.findByRole('table', { name: 'Lịch sử nhập' });
     expect(await within(table).findByText('Danh mục: Xếp loại lương')).toBeInTheDocument();
     expect(calls.find((c) => c.path === '/imports')?.query.target).toBe('catalog');
-    expect(within(screen.getByLabelText('Đối tượng')).getAllByRole('option').map((o) => o.textContent)).toEqual(['Tất cả', 'Hồ sơ nhân sự', 'Chức năng', 'Danh mục']);
+    expect(within(screen.getByLabelText('Đối tượng')).getAllByRole('option').map((o) => o.textContent)).toEqual(['Tất cả', 'Hồ sơ nhân sự', 'Chức năng', 'Danh mục', 'Đào tạo, bồi dưỡng']);
     await user.click(screen.getByRole('button', { name: 'Xem chi tiết c1.xlsx' }));
     expect(await screen.findByText(/bỏ qua do trùng 1/)).toBeInTheDocument();
+  });
+
+  it('đối tượng Đào tạo: cột hiện "Đào tạo, bồi dưỡng: <loại hình>", lọc gửi target=training', async () => {
+    const { calls } = setup({ 'GET /imports': page([job('t1', { target: 'training', trainingTypeName: 'Lý luận chính trị' })]) });
+    renderApp('/import/history?target=training');
+    const row = (await screen.findByText('t1.xlsx')).closest('tr') as HTMLElement;
+    expect(row).toHaveTextContent('Đào tạo, bồi dưỡng: Lý luận chính trị');
+    expect(calls.find((c) => c.path === '/imports')?.query.target).toBe('training');
   });
 
   it('bộ lọc trạng thái có đủ 7 mục (gồm Đã khôi phục/Thất bại/Khôi phục thất bại) và gửi status', async () => {
