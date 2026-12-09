@@ -3,9 +3,14 @@ rem Cập nhật HR Manager từ git: lấy mã mới, cài thư viện, build. 
 rem Nhớ dừng phần mềm (đóng cửa sổ chay.cmd) trước khi chạy. Sau khi xong, bấm chay.cmd.
 chcp 65001 >nul
 cd /d "%~dp0..\.."
-tasklist /fi "imagename eq node.exe" 2>nul | find /i "node.exe" >nul && echo [CẢNH BÁO] Đang có node.exe chạy; hãy đóng cửa sổ HR Manager rồi chạy lại. & pause & exit /b 1
+tasklist /fi "imagename eq node.exe" 2>nul | find /i "node.exe" >nul
+if not errorlevel 1 goto :dang_chay
 echo === 1/3 Lấy mã mới (git pull) ===
-git pull || goto :loi
+git pull || goto :dang_chay
+echo [CẢNH BÁO] Đang có node.exe chạy; hãy đóng cửa sổ HR Manager rồi chạy lại.
+pause
+exit /b 1
+:loi
 echo === 2/3 Cài thư viện (npm ci) ===
 call npm ci || goto :loi
 echo === 3/3 Build ===
