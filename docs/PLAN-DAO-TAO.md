@@ -387,7 +387,7 @@ Quy ước như PLAN-DANH-MUC mục 7: 1 phiên/task; backend kèm test, `npm te
   Xong khi: chạy mục 8; ghi lỗi theo mức Critical/High/Medium/Low; quy trình sửa tối đa 3 vòng/bug theo CLAUDE.md.
 
 ### 7.5 Thứ tự & phụ thuộc
-- Giai đoạn A: DT-B00 → DT-B01 → DT-B02 ; DT-U01 (song song) ; (DT-U01, DT-B02) → DT-F01. **PR A riêng**, đóng gói zip sau PR.
+- Giai đoạn A: DT-B00 → DT-B01 → DT-B02 ; DT-U01 (song song) ; (DT-U01, DT-B02) → DT-F01. **PR A riêng**.
 - Giai đoạn B: DT-B00 → DT-B03 → DT-B04 → DT-B05 → (DT-B06, DT-B07, DT-B08) ; (DT-B05, DT-B06) → DT-B09 ; (DT-B07, DT-B08, DT-B09) → DT-B10. Làm song song DM-F (DM-F chỉ sửa frontend).
 - Giai đoạn C: DT-U02, DT-U03 song song giai đoạn B.
 - Giai đoạn D: cần DM-F01, DM-F03, DM-F06 xong (khuyến nghị toàn bộ DM-F) → DT-F02 → (DT-F03, DT-F04) ; DT-F04 → DT-F05 ; DT-F06 ; DT-F07 ; tất cả + DT-F01 → DT-F08 → DT-T01. Không có phụ thuộc vòng.

@@ -31,12 +31,10 @@ Seed chỉ tạo `admin`. Tài khoản `USER` do ADMIN tạo ở màn hình **T�
 | `npm run typecheck` / `npm run lint` / `npm test` | Kiểm kiểu, ESLint (frontend), test backend + frontend |
 | `npm run build` | Build frontend rồi backend (`frontend/dist`, `backend/dist`); chạy thật: `node backend/dist/server.js` (phục vụ cả giao diện ở cổng `PORT`) |
 | `npm run test:e2e` | Build rồi chạy Playwright (frontend) |
-| `npm run release` | Đóng gói `release/hr-manager-<ver>/` + `.zip` để cài trên Windows (B20) |
-| `npm run release:verify` | Giải nén zip và chạy server thật từ bản release để kiểm tra |
 
-## Đóng gói và cài đặt trên Windows
+## Cài đặt và cập nhật trên Windows
 
-`npm run release` tạo thư mục + zip (gồm `node_modules` production và `scripts\windows\*.cmd`). Cách cài, sao lưu/khôi phục, nâng cấp, NSSM, HTTPS và sự cố: `docs/INSTALL-WINDOWS.md`.
+Không đóng gói zip. Cài mới và cập nhật đều lấy mã từ git: `git pull`, `npm ci --ignore-scripts`, `npm run build`, rồi chạy lại (script trong `scripts\windows\*.cmd`). Cách cài, sao lưu/khôi phục, nâng cấp, NSSM, HTTPS và sự cố: `docs/INSTALL-WINDOWS.md`.
 
 ## Dữ liệu mẫu (seed)
 

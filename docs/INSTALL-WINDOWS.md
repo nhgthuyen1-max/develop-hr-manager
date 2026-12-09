@@ -199,7 +199,7 @@ Ngày kiểm: 2026-12-03. **Không có máy Windows trong môi trường phát t
 
 ### 17.1 Đã kiểm (Linux, Node 22.23.5)
 
-> Ghi chú: hai dòng `npm run release` và `npm run release:verify` dưới đây là kết quả kiểm cũ của cách đóng gói zip (2026-12-03). Cách đó đã bỏ; giữ lại làm lịch sử.
+> Ghi chú: hai dòng `npm run release` và `npm run release:verify` dưới đây là kết quả kiểm cũ của cách đóng gói zip (2026-12-03). Cách đó và các script tương ứng đã bị xóa; giữ lại làm lịch sử.
 
 | Hạng mục | Kết quả |
 |----------|---------|

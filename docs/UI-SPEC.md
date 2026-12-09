@@ -71,7 +71,6 @@ Công nghệ cố định: React 18, Vite, React Router 6, TanStack Query 5, Tai
 | `build:frontend` | `npm run build -w frontend` → `frontend/dist` |
 | `build` | `build:frontend` rồi `npm run build -w backend` (thứ tự này; backend build không phụ thuộc dist nhưng release cần cả hai) |
 | `test` | Backend + frontend (`npm test -w backend && npm test -w frontend`) |
-| `release` | (B20) `node scripts/build-release.mjs` |
 
 Test RTL tối thiểu của F01: render `<App/>` ở `/login` thấy tiêu đề "Đăng nhập" và nút "Đăng nhập".
 

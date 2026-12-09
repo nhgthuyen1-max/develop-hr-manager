@@ -268,7 +268,6 @@ hr-manager/
 │   ├── features/dynamic/ FieldInput.tsx  FieldDisplay.tsx  buildZod.ts  RecordTab.tsx  RecordFormModal.tsx  FunctionFilter.tsx
 │   └── pages/ login/ employees/{List,Edit,View,ByCode}  import/{ImportPage,ImportResult,ImportHistory}  admin/{functions,lookups,users,audit,trash,system}  stats/  errors/
 └── scripts/
-    ├── build-release.mjs                 # build 2 phía → release/hr-manager-<ver>/
     └── windows/ install.cmd  uninstall.cmd  service-install.js  service-uninstall.js  backup-now.cmd  restore.cmd  nssm-install.cmd
 ```
 Dữ liệu chạy thật nằm ngoài thư mục cài đặt: `DATA_DIR` (mặc định `C:\HRManagerData\`) gồm `hr.db`, `uploads\{photos,files}\`, `imports\` (tạm, tự dọn sau 24 giờ, không sao lưu), `backups\` (gồm `backups\pre-import\`), `logs\`, và khi khôi phục thất bại: `RESTORE_REQUIRED.json`, `hr.db.failed-import-<uuid>` (giữ để điều tra).

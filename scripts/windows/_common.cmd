@@ -20,7 +20,7 @@ cd /d "%~dp0..\.." || exit /b 1
 set "ROOT=%CD%"
 if exist "%ROOT%\backend\dist\server.js" goto :init_node
 echo [LỖI] Không thấy backend\dist\server.js trong thư mục %ROOT%.
-echo Hãy chạy từ thư mục đã giải nén bản release.
+echo Hãy chạy từ thư mục gốc của mã nguồn đã build (npm run build).
 exit /b 1
 :init_node
 where node >nul 2>&1
