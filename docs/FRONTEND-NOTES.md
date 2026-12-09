@@ -194,3 +194,12 @@ Lệch/giả định so với spec và backend:
 - **R16:** `jest-axe` mở rộng: danh sách nhân sự, hồ sơ xem, hộp xóa hồ sơ, form thêm hồ sơ, nhập Excel, Tổng quan (đã sửa lỗi thật `aria-allowed-attr`: `RadioGroup` là `fieldset` có `aria-required` → thêm `role="radiogroup"`). `color-contrast` vẫn không kiểm được trong jsdom. Đã chụp ảnh các trang chính ở 1366/1024/683 (≈ zoom 200%), không có cuộn ngang. Bundle `index-*.js` 751 kB (gzip 223 kB), không thêm gói ngoài.
 - Dòng log `TypeError: Cannot read properties of null (reading 'fullName')` trong `npm test` đến từ `RouteErrorBoundary.test.tsx`: test cố ý nạp danh sách có phần tử `null` để làm trang ném lỗi; jsdom in lại lỗi "Uncaught". Không phải lỗi code — đã chặn bằng listener `error` trong chính test.
 - Chưa làm: popover lịch của `DateInput`; thẻ (card) < 640px cho bảng Rà soát; master–detail Danh mục/Chức năng dùng `Combobox` < 1024px; e2e `smoke.spec.ts:49` và `planning.spec.ts:96` lỗi sẵn do backend đã chuyển danh mục sang Quản trị › Danh mục (e2e lỗi thời; các kịch bản nối tiếp trong chuỗi `serial` không chạy được — cần cập nhật e2e ở giai đoạn DM-F).
+
+## Sidebar phân hệ thu gọn/bung — NAV-F01 (2026-12-09)
+
+- UI-SPEC mục 24 thay quy tắc "Nhóm gập (P1)" ở 19.5.1 (đã sửa câu đó). Cấu hình phân hệ theo dữ liệu ở `components/layout/navConfig.ts` (`NAV_GROUPS`, `groupOfPath`, `isItemActive`); thêm phân hệ chỉ là thêm một phần tử. Hook `useNavGroups.ts` giữ trạng thái, khóa `hr.nav.collapsed` (mảng id phân hệ đang thu).
+- Tự bung: so sánh đường dẫn ngay lúc render (cập nhật state khi `pathname` đổi) chứ không dùng effect; ghi `localStorage` trong một effect chỉ khi giá trị đổi (không ghi lần đầu).
+- Vùng `role="status"` của nút "Thu gọn/Bung tất cả phân hệ" chỉ được render khi đã có thông báo (lệch nhỏ với 24.4): vùng rỗng thường trực làm vỡ các test `getByRole('status')` của trang khác (ví dụ Tiêu chuẩn chức vụ).
+- `src/test/setup.ts` gọi `localStorage.clear()` trước mỗi test (thay vì từng tệp như 24.9), để trạng thái thu/bung không rò giữa các test.
+- Chưa chạy `npm run test:e2e` (môi trường không có trình duyệt Playwright); chưa kiểm bằng mắt 1366×768 / 1024×768 / 390×844.
+

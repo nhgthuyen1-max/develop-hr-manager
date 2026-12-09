@@ -1,4 +1,6 @@
 import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { axe } from 'jest-axe';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { errorResponse, jsonResponse, mockApi, adminUser, healthOk, normalUser } from '../../test/mockApi';
 import { renderApp } from '../../test/renderApp';
@@ -111,5 +113,174 @@ describe('route khung của Quy hoạch', () => {
     const { router } = renderApp('/admin/criteria-sources');
     expect(await screen.findByRole('heading', { name: 'Không có quyền truy cập' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/403');
+  });
+});
+
+describe('phân hệ thu gọn/bung (NAV-F01)', () => {
+  const KEY = 'hr.nav.collapsed';
+  const PLANNING = HEADINGS[1];
+  const headerButton = (menu: HTMLElement, title: string) => within(menu).getByRole('button', { name: title });
+  const stored = () => window.localStorage.getItem(KEY);
+  const pendingResponse = jsonResponse(200, { data: [group], total: 12, page: 1, pageSize: 1 });
+
+  it('mặc định bung hết: mọi nút tiêu đề aria-expanded=true, đủ liên kết', async () => {
+    setup(adminUser, pendingResponse);
+    renderApp('/employees');
+    const menu = await nav();
+    await within(menu).findByRole('link', { name: /Chuẩn hóa chức vụ cũ/ });
+    for (const title of HEADINGS) expect(headerButton(menu, title)).toHaveAttribute('aria-expanded', 'true');
+    expect(within(menu).getAllByRole('link')).toHaveLength(5 + 4 + 8);
+    expect(stored()).toBeNull();
+  });
+
+  it('bấm tiêu đề thu/bung phân hệ và nhớ trong localStorage', async () => {
+    const user = userEvent.setup();
+    setup(normalUser, errorResponse(409, 'CONFLICT', 'x'));
+    renderApp('/employees');
+    const menu = await nav();
+    await user.click(headerButton(menu, PLANNING));
+    expect(headerButton(menu, PLANNING)).toHaveAttribute('aria-expanded', 'false');
+    expect(within(menu).queryByRole('link', { name: 'Rà soát tiêu chuẩn' })).not.toBeInTheDocument();
+    expect(within(menu).getByRole('link', { name: 'Danh sách nhân sự' })).toBeInTheDocument();
+    expect(stored()).toBe('["planning"]');
+    await user.click(headerButton(menu, PLANNING));
+    expect(within(menu).getByRole('link', { name: 'Rà soát tiêu chuẩn' })).toBeInTheDocument();
+    expect(stored()).toBe('[]');
+  });
+
+  it('Enter và Space trên nút tiêu đề bật/tắt', async () => {
+    const user = userEvent.setup();
+    setup(normalUser, errorResponse(409, 'CONFLICT', 'x'));
+    renderApp('/employees');
+    const menu = await nav();
+    headerButton(menu, PLANNING).focus();
+    await user.keyboard('{Enter}');
+    expect(headerButton(menu, PLANNING)).toHaveAttribute('aria-expanded', 'false');
+    await user.keyboard(' ');
+    expect(headerButton(menu, PLANNING)).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('thu phân hệ chứa trang hiện tại: chỉ còn dòng đang sáng', async () => {
+    const user = userEvent.setup();
+    setup(normalUser, errorResponse(409, 'CONFLICT', 'x'));
+    renderApp('/employees');
+    const menu = await nav();
+    await user.click(headerButton(menu, HEADINGS[0]));
+    expect(headerButton(menu, HEADINGS[0])).toHaveAttribute('aria-expanded', 'false');
+    expect(linksOf(menu, HEADINGS[0])).toEqual(['Danh sách nhân sự']);
+    expect(within(menu).getByRole('link', { name: 'Danh sách nhân sự' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('tự bung phân hệ chứa trang khi vào thẳng URL, ghi lại localStorage; điều hướng quay lại cũng tự bung', async () => {
+    const user = userEvent.setup();
+    window.localStorage.setItem(KEY, '["admin"]');
+    setup(adminUser, errorResponse(409, 'CONFLICT', 'x'));
+    const { router } = renderApp('/admin/users');
+    const menu = await nav();
+    expect(headerButton(menu, HEADINGS[2])).toHaveAttribute('aria-expanded', 'true');
+    expect(stored()).toBe('[]');
+
+    await user.click(headerButton(menu, HEADINGS[2]));
+    expect(stored()).toBe('["admin"]');
+    expect(linksOf(menu, HEADINGS[2])).toEqual(['Tài khoản']);
+    await user.click(within(menu).getByRole('link', { name: 'Tổng quan' }));
+    expect(router.state.location.pathname).toBe('/dashboard');
+    expect(headerButton(menu, HEADINGS[2])).toHaveAttribute('aria-expanded', 'false');
+    await router.navigate('/admin/audit');
+    await vi.waitFor(() => expect(headerButton(menu, HEADINGS[2])).toHaveAttribute('aria-expanded', 'true'));
+  });
+
+  it('huy hiệu số chuỗi chờ hiện ở tiêu đề khi thu, nằm ngoài h2', async () => {
+    const user = userEvent.setup();
+    setup(adminUser, pendingResponse);
+    renderApp('/employees');
+    const menu = await nav();
+    await within(menu).findByRole('link', { name: /Chuẩn hóa chức vụ cũ/ });
+    await user.click(headerButton(menu, PLANNING));
+    const badge = within(menu).getByLabelText('12 chuỗi ghi cũ còn chờ chuẩn hóa');
+    expect(badge).toHaveTextContent('12');
+    const heading = within(menu).getByRole('heading', { name: PLANNING });
+    expect(heading).not.toContainElement(badge);
+    expect(heading.textContent).toBe(PLANNING);
+    expect(within(menu).getAllByRole('heading').map((h) => h.textContent)).toEqual(HEADINGS);
+  });
+
+  it('"Thu gọn tất cả phân hệ": thu hết (phân hệ chứa trang còn dòng sáng), đổi nhãn, đọc thông báo; bấm lại bung hết', async () => {
+    const user = userEvent.setup();
+    setup(adminUser, errorResponse(409, 'CONFLICT', 'x'));
+    renderApp('/employees');
+    const menu = await nav();
+    await user.click(screen.getByRole('button', { name: 'Thu gọn tất cả phân hệ' }));
+    for (const title of HEADINGS) expect(headerButton(menu, title)).toHaveAttribute('aria-expanded', 'false');
+    expect(within(menu).getAllByRole('link').map((link) => link.textContent)).toEqual(['Danh sách nhân sự']);
+    expect(screen.getByRole('status')).toHaveTextContent('Đã thu gọn tất cả phân hệ');
+    expect(stored()).toBe('["personnel","planning","admin"]');
+    await user.click(screen.getByRole('button', { name: 'Bung tất cả phân hệ' }));
+    for (const title of HEADINGS) expect(headerButton(menu, title)).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('status')).toHaveTextContent('Đã bung tất cả phân hệ');
+    expect(screen.getByRole('button', { name: 'Thu gọn tất cả phân hệ' })).toBeInTheDocument();
+  });
+
+  it('USER: không có nút Quản trị, "thu tất cả" không ghi id admin', async () => {
+    const user = userEvent.setup();
+    setup(normalUser, errorResponse(409, 'CONFLICT', 'x'));
+    renderApp('/employees');
+    const menu = await nav();
+    expect(within(menu).queryByRole('button', { name: HEADINGS[2] })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Thu gọn tất cả phân hệ' }));
+    expect(stored()).toBe('["personnel","planning"]');
+    expect(screen.getByRole('button', { name: 'Bung tất cả phân hệ' })).toBeInTheDocument();
+  });
+
+  it.each(['{oops', '[1,2]', '["xyz"]'])('localStorage hỏng (%s) → bung hết, không lỗi', async (raw) => {
+    window.localStorage.setItem(KEY, raw);
+    setup(normalUser, errorResponse(409, 'CONFLICT', 'x'));
+    renderApp('/employees');
+    const menu = await nav();
+    for (const title of HEADINGS.slice(0, 2)) expect(headerButton(menu, title)).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('localStorage.setItem ném lỗi → thu/bung vẫn chạy trong phiên', async () => {
+    const user = userEvent.setup();
+    setup(normalUser, errorResponse(409, 'CONFLICT', 'x'));
+    renderApp('/employees');
+    const menu = await nav();
+    const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    try {
+      await user.click(headerButton(menu, PLANNING));
+      expect(headerButton(menu, PLANNING)).toHaveAttribute('aria-expanded', 'false');
+      await user.click(headerButton(menu, PLANNING));
+      expect(headerButton(menu, PLANNING)).toHaveAttribute('aria-expanded', 'true');
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('thanh bên thu gọn 72px: mỗi tiêu đề vẫn là nút có tên = tên phân hệ và aria-expanded', async () => {
+    window.localStorage.setItem('hr.sidebar', 'collapsed');
+    setup(adminUser, errorResponse(409, 'CONFLICT', 'x'));
+    renderApp('/employees');
+    const menu = await nav();
+    for (const title of HEADINGS) {
+      const button = headerButton(menu, title);
+      expect(button).toHaveAttribute('aria-expanded', 'true');
+      expect(button).toHaveAttribute('title', title);
+    }
+  });
+
+  it('axe: bung, thu một phần, thu tất cả', async () => {
+    const user = userEvent.setup();
+    setup(adminUser, pendingResponse);
+    renderApp('/employees');
+    const menu = await nav();
+    await within(menu).findByRole('link', { name: /Chuẩn hóa chức vụ cũ/ });
+    const options = { rules: { 'color-contrast': { enabled: false } } };
+    expect(await axe(menu, options)).toHaveNoViolations();
+    await user.click(headerButton(menu, PLANNING));
+    expect(await axe(menu, options)).toHaveNoViolations();
+    await user.click(screen.getByRole('button', { name: 'Thu gọn tất cả phân hệ' }));
+    expect(await axe(menu, options)).toHaveNoViolations();
   });
 });
