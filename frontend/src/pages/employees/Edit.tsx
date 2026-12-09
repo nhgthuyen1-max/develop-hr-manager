@@ -8,6 +8,7 @@ import { createEmployee, employeeQueryKey, fetchEmployee, updateEmployee, type E
 import { errorMessage } from '../../api/errors';
 import { useFunctions } from '../../api/functions';
 import { PLANNING_MAX_ENTRIES, useLoadedPlanningCount } from '../../api/planning';
+import { useEmployeeCourses } from '../../api/training';
 import { useLoadedRecordLists } from '../../api/records';
 import { useIsAdmin } from '../../auth/AuthProvider';
 import { Badge } from '../../components/ui/Badge';
@@ -30,6 +31,7 @@ import { useDeepLinkTab } from './deepLink';
 import { EmployeeField, fieldDomId, gridClass } from './EmployeeFields';
 import { FormSection, SectionNav } from './FormSection';
 import { PlanningTab } from './planning/PlanningTab';
+import { TrainingTab } from './training/TrainingTab';
 import {
   ALL_FIELDS,
   buildEmployeeSchema,
@@ -49,10 +51,12 @@ const KNOWN_KEYS: ReadonlySet<string> = new Set(['staffCode', ...ALL_FIELDS.map(
 const FIELD_ORDER = ['staffCode', ...ALL_FIELDS.map((spec) => spec.key)];
 const FUNCTION_TAB_HINT = 'Lưu hồ sơ trước khi thêm dữ liệu này.';
 const PLANNING_TAB = 'planning';
+const TRAINING_TAB = 'training';
+const TRAINING_TAB_HINT = 'Lưu hồ sơ trước khi thêm lớp đào tạo.';
 const FUNCTION_TAB_GUIDE = 'Hãy nhập thông tin chung ở 2 tab "Thông tin" rồi bấm Lưu. Sau khi lưu, tab này sẽ mở để nhập dữ liệu.';
 const PLANNING_TAB_GUIDE = 'Hãy nhập thông tin chung ở 2 tab "Thông tin" rồi bấm Lưu. Sau khi lưu, tab Quy hoạch sẽ mở.';
 const PLANNING_TAB_HINT = 'Lưu hồ sơ trước khi thêm quy hoạch.';
-const STATIC_TABS = ['info1', 'info2', PLANNING_TAB] as const;
+const STATIC_TABS = ['info1', 'info2', TRAINING_TAB, PLANNING_TAB] as const;
 
 /** `/employees/new` và `/employees/:id/edit`. */
 export function EmployeeEditPage() {
@@ -213,6 +217,7 @@ function EmployeeForm({ mode, initial }: { mode: Mode; initial?: EmployeeDetail 
   const definitions = functions.data ?? [];
   const lists = useLoadedRecordLists(employee?.id ?? 0, employee ? definitions.map((definition) => definition.id) : []);
   const planningCount = useLoadedPlanningCount(employee?.id ?? 0);
+  const trainingCourses = useEmployeeCourses(employee?.id ?? 0, employee !== undefined);
   const functionTabs: TabItem[] = definitions.map((definition) => {
     const records = lists.get(definition.id);
     const warn = records && countPendingPosition(definition, records) > 0 ? ' ⚠' : '';
@@ -226,6 +231,12 @@ function EmployeeForm({ mode, initial }: { mode: Mode; initial?: EmployeeDetail 
   const tabItems: TabItem[] = [
     ...INFO_TABS.map((info) => ({ key: info.key, label: info.label, hasError: errorKeys.some((key) => tabOfField(key) === info.key) })),
     ...functionTabs,
+    {
+      key: TRAINING_TAB,
+      label: trainingCourses.data ? `Đào tạo, bồi dưỡng (${trainingCourses.data.length})` : 'Đào tạo, bồi dưỡng',
+      disabled: mode === 'create',
+      title: mode === 'create' ? TRAINING_TAB_HINT : undefined,
+    },
     {
       key: PLANNING_TAB,
       label: planningCount === undefined ? 'Quy hoạch' : `Quy hoạch (${planningCount}/${PLANNING_MAX_ENTRIES})`,
@@ -362,10 +373,15 @@ function EmployeeForm({ mode, initial }: { mode: Mode; initial?: EmployeeDetail 
                 const key = `fn-${definition.id}`;
                 return (
                   <div key={key} role="tabpanel" id={panelId(TAB_PREFIX, key)} aria-labelledby={tabId(TAB_PREFIX, key)} hidden={tab !== key} className="pt-4">
-                    <RecordTab employeeId={employee.id} definition={definition} openRecordId={deepRecord?.functionId === definition.id ? deepRecord.recordId : undefined} />
+                    <RecordTab employeeId={employee.id} employee={employee} definition={definition} openRecordId={deepRecord?.functionId === definition.id ? deepRecord.recordId : undefined} />
                   </div>
                 );
               })}
+          {employee && visited.has(TRAINING_TAB) && (
+            <div role="tabpanel" id={panelId(TAB_PREFIX, TRAINING_TAB)} aria-labelledby={tabId(TAB_PREFIX, TRAINING_TAB)} hidden={tab !== TRAINING_TAB} className="pt-4">
+              <TrainingTab employee={employee} />
+            </div>
+          )}
           {employee && visited.has(PLANNING_TAB) && (
             <div role="tabpanel" id={panelId(TAB_PREFIX, PLANNING_TAB)} aria-labelledby={tabId(TAB_PREFIX, PLANNING_TAB)} hidden={tab !== PLANNING_TAB} className="pt-4">
               <PlanningTab employee={employee} />

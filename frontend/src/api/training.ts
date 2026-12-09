@@ -161,6 +161,10 @@ export const exportCourses = (params: TrainingListParams): Promise<DownloadedFil
 export const listEmployeeCourses = async (employeeId: number): Promise<TrainingCourse[]> =>
   (await apiFetch<{ data: TrainingCourse[] }>(`/employees/${employeeId}/training-courses`)).data;
 
+/** Lớp của một nhân sự (tab "Đào tạo, bồi dưỡng" trong hồ sơ). */
+export const useEmployeeCourses = (employeeId: number, enabled = true) =>
+  useQuery({ queryKey: trainingKeys.ofEmployee(employeeId), queryFn: () => listEmployeeCourses(employeeId), enabled });
+
 /** Cấu hình liên kết lớp → hồ sơ (`GET /training/link-config`, mọi vai trò đọc được). */
 export type MapKey = 'SCHOOL' | 'END_DATE' | 'END_YEAR' | 'START_DATE' | 'CLASS_NAME';
 
