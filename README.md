@@ -7,7 +7,7 @@ Phân hệ lưu trữ, quản lý và khai thác thông tin nhân sự (Node.js 
 Yêu cầu **Node.js 22 trở lên** (xem `docs/INSTALL-WINDOWS.md`: Node 20 không dùng được với `better-sqlite3` 13 và vitest 5) và npm.
 
 ```bash
-npm ci                              # cài phụ thuộc (workspaces backend + frontend)
+npm ci --ignore-scripts                              # cài phụ thuộc (workspaces backend + frontend)
 cp backend/.env.example backend/.env   # rồi điền SESSION_SECRET (>= 32 ký tự ngẫu nhiên), ví dụ:
 node -p "require('crypto').randomBytes(32).toString('hex')"
 npm run seed -w backend             # migration + tài khoản admin + danh mục + 9 chức năng; IN MẬT KHẨU admin MỘT LẦN
