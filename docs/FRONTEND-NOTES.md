@@ -203,3 +203,11 @@ Lệch/giả định so với spec và backend:
 - `src/test/setup.ts` gọi `localStorage.clear()` trước mỗi test (thay vì từng tệp như 24.9), để trạng thái thu/bung không rò giữa các test.
 - Chưa chạy `npm run test:e2e` (môi trường không có trình duyệt Playwright); chưa kiểm bằng mắt 1366×768 / 1024×768 / 390×844.
 
+
+## Đào tạo, bồi dưỡng — DT-F02..DT-F04 (2026-12-09)
+
+- API client `api/training.ts` (kiểu `TrainingCourse`/`TrainingCourseRow`/`LinkConfigRow`, `totalCost` do DT-B11); `/training` mọi vai trò, `/admin/training-links` trong `RequireAdmin` (trang giữ chỗ tới DT-F07); phân hệ `training` thêm vào `navConfig.ts`.
+- `/training`: lọc/sắp xếp/phân trang nằm trong URL (`parseTrainingUrl` ở `pages/training/trainingParams.ts`, giá trị lạ bị bỏ); từ > đến ở ngày bắt đầu thì không gọi API; Drawer mở bằng `?course=new|<id>` (kèm `employeeId` + `type` để khóa nhân sự/chọn sẵn loại hình), đóng thì xóa `course` và `type`, giữ bộ lọc/trang.
+- `TrainingFormDrawer` dùng chung (DT-F05 gắn vào hồ sơ): props `mode`, `courseId`, `employee` (khóa), `presetTypeCode`, `onClose`, `onSaved`, `onDeleted`. Khối văn bằng dựng từ `GET /functions` + `link-config` (xem `linkTarget.ts`); `managedBy` và `trainingCourseId` khai báo tùy chọn trong kiểu frontend để fixture test cũ không phải sửa.
+- Combobox dùng chung hiện cả mã danh mục trong nhãn option khi có `code` — form lớp không truyền `code` để chỉ thấy tên loại hình. Combobox chỉ mở khi nhận focus nên test chọn lần thứ hai phải bỏ focus trước (`user.click(document.body)`).
+- Chưa làm ở phạm vi DT-F02..F04: responsive < 1280px đầy đủ (gộp cột, khối gập bộ lọc, phân trang rút gọn), e2e Playwright (DT-F08).

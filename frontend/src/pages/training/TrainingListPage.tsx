@@ -25,7 +25,9 @@ import { useToast } from '../../components/ui/Toast';
 import { isoToDisplay, todayCompact } from '../../utils/date';
 import { formatNumber } from '../../utils/format';
 import { linkButtonClass } from '../employees/List';
+import type { PickedEmployee } from './EmployeePicker';
 import { LinkStatusBadge } from './LinkStatusBadge';
+import { TrainingFormDrawer } from './TrainingFormDrawer';
 import { TrainingFilters, type PatchParams } from './TrainingFilters';
 import { FILTER_KEYS, isFiltering, parseTrainingUrl } from './trainingParams';
 
@@ -49,7 +51,7 @@ export function TrainingListPage() {
   const toast = useToast();
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { params, dateOrderInvalid } = useMemo(() => parseTrainingUrl(searchParams), [searchParams]);
+  const { params, dateOrderInvalid, course } = useMemo(() => parseTrainingUrl(searchParams), [searchParams]);
   const [searchText, setSearchText] = useState(params.q ?? '');
   const [exporting, setExporting] = useState(false);
   const [deleting, setDeleting] = useState<TrainingCourseRow | null>(null);
@@ -105,6 +107,14 @@ export function TrainingListPage() {
       : null;
 
   const openCourse = (value: string) => updateParams({ course: value });
+  const closeCourse = () => updateParams({ course: undefined, type: undefined });
+  const lockedEmployee: PickedEmployee | undefined = employeeRow
+    ? { id: employeeRow.employeeId, staffCode: employeeRow.staffCode, fullName: employeeRow.fullName }
+    : employeeLookup.data
+      ? { id: employeeLookup.data.id, staffCode: employeeLookup.data.staffCode, fullName: employeeLookup.data.fullName }
+      : undefined;
+  // Thêm lớp với `?employeeId=`: chờ tra xong nhân sự rồi mới mở Drawer (nhân sự khóa); tra lỗi thì cho chọn tay.
+  const drawerReady = course !== 'new' || params.employeeId === undefined || lockedEmployee !== undefined || employeeLookup.isError;
 
   const clearFilters = () => {
     setSearchText('');
@@ -317,6 +327,17 @@ export function TrainingListPage() {
           </>
         )}
       </Card>
+
+      {course !== null && drawerReady && (
+        <TrainingFormDrawer
+          key={course}
+          mode={course === 'new' ? 'create' : 'edit'}
+          courseId={course === 'new' ? undefined : Number(course)}
+          employee={course === 'new' ? lockedEmployee : undefined}
+          presetTypeCode={course === 'new' ? (searchParams.get('type') ?? undefined) : undefined}
+          onClose={closeCourse}
+        />
+      )}
 
       {deleting && (
         <ConfirmDeleteDialog

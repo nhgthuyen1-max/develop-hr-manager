@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { axe } from 'jest-axe';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { layoutHandlers, referenceHandlers } from '../../test/fixtures';
-import { coursePage, courseRow, linkConfig, typeLookup } from '../../test/trainingFixtures';
+import { course, coursePage, courseRow, linkConfig, targetFunctions, typeLookup } from '../../test/trainingFixtures';
 import { errorResponse, jsonResponse, mockApi, normalUser, type MockCall } from '../../test/mockApi';
 import { renderApp } from '../../test/renderApp';
 
@@ -194,20 +194,31 @@ describe('trang Thông tin đào tạo, bồi dưỡng', () => {
     expect(router.state.location.search).toContain('page=2');
   });
 
-  it('Thêm lớp, bấm hàng và nút Sửa đặt tham số course (không đổi bộ lọc); Mã CBVC là liên kết hồ sơ', async () => {
-    setup();
+  it('Thêm lớp, bấm hàng và nút Sửa mở Drawer qua tham số course (không đổi bộ lọc); đóng Drawer xóa course', async () => {
+    setup({
+      'GET /functions': jsonResponse(200, { data: targetFunctions() }),
+      'GET /training-courses/5': jsonResponse(200, course()),
+      'GET /training-courses/6': jsonResponse(200, course({ id: 6, className: 'Bồi dưỡng QLNN chuyên viên', completed: false })),
+    });
     const user = userEvent.setup();
     const { router } = renderApp('/training?typeItemId=101&page=2');
     await screen.findByText('Cao học Quản lý bệnh viện');
 
     await user.click(screen.getAllByRole('button', { name: 'Thêm lớp' })[0]);
     expect(router.state.location.search).toBe('?typeItemId=101&page=2&course=new');
+    expect(await screen.findByRole('dialog', { name: 'Thêm lớp đào tạo, bồi dưỡng' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Hủy' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(router.state.location.search).toBe('?typeItemId=101&page=2');
 
     await user.click(screen.getByRole('button', { name: 'Sửa lớp Cao học Quản lý bệnh viện' }));
     expect(new URLSearchParams(router.state.location.search).get('course')).toBe('5');
+    expect(await screen.findByRole('dialog', { name: 'Sửa lớp đào tạo, bồi dưỡng' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Hủy' }));
 
     await user.click(screen.getByText('Bồi dưỡng QLNN chuyên viên'));
     expect(new URLSearchParams(router.state.location.search).get('course')).toBe('6');
+    expect(await screen.findByRole('dialog', { name: 'Sửa lớp đào tạo, bồi dưỡng' })).toBeInTheDocument();
     expect(router.state.location.search).toContain('page=2');
   });
 
