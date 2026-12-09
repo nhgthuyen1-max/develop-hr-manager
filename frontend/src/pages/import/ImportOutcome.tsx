@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { CheckCircle2, TriangleAlert } from 'lucide-react';
-import type { CommitResult } from '../../api/imports';
+import type { CommitResult, ImportTarget } from '../../api/imports';
 import { useIsAdmin } from '../../auth/AuthProvider';
 import { Button } from '../../components/ui/Button';
 import { Callout } from '../../components/ui/Callout';
@@ -24,7 +24,9 @@ export type Outcome =
 
 interface Props {
   outcome: Outcome;
-  target: 'employees' | 'function';
+  target: ImportTarget;
+  /** Nhập danh mục: danh mục đích (liên kết [Xem biểu ghi]). */
+  catalog?: { code: string; name: string };
   onRetryCommit: () => void;
   onDownloadErrors: () => void;
   /** Về bước ② giữ nguyên tùy chọn. */
@@ -46,13 +48,31 @@ function Box({ tone, role, title, children }: { tone: 'ok' | 'warn' | 'danger'; 
   );
 }
 
-export function ImportOutcomeView({ outcome, target, onRetryCommit, onDownloadErrors, onRecheck }: Props) {
+/** Kết quả nhập danh mục (UI-SPEC 20.8): số biểu ghi thêm/bỏ qua, mã sao lưu và đường tới biểu ghi, lịch sử. */
+function CatalogSuccess({ result, catalog, isAdmin, onAgain }: { result: CommitResult; catalog?: { code: string; name: string }; isAdmin: boolean; onAgain: () => void }) {
+  return (
+    <Box tone="ok" role="status" title={`Đã nhập xong: thêm mới ${formatNumber(result.created)} biểu ghi, bỏ qua ${formatNumber(result.skipped)} dòng trùng.`}>
+      <p>
+        Bản sao lưu trước khi nhập: <code className="font-mono">{result.backupId}</code>
+        {isAdmin && <> — <Link className="text-primary-700 hover:underline" to="/admin/system?kind=PRE_IMPORT">Xem bản sao lưu</Link></>}
+      </p>
+      <div className="flex flex-wrap items-center gap-3">
+        {catalog && <Link to={`/admin/catalogs?c=${encodeURIComponent(catalog.code)}&tab=items`} className={linkButtonClass(true)}>Xem biểu ghi</Link>}
+        <Link className={linkButtonClass()} to="/import/history?target=catalog">Xem lịch sử nhập</Link>
+        <Button onClick={onAgain}>Nhập tệp khác</Button>
+      </div>
+    </Box>
+  );
+}
+
+export function ImportOutcomeView({ outcome, target, catalog, onRetryCommit, onDownloadErrors, onRecheck }: Props) {
   const isAdmin = useIsAdmin();
   const backToStart = <Button onClick={onRecheck}>Tải tệp lên lại</Button>;
 
   switch (outcome.kind) {
     case 'success': {
       const { result } = outcome;
+      if (target === 'catalog') return <CatalogSuccess result={result} catalog={catalog} isAdmin={isAdmin} onAgain={onRecheck} />;
       return (
         <Box tone="ok" role="status" title={`Đã nhập xong: thêm mới ${formatNumber(result.created)}, cập nhật ${formatNumber(result.updated)}, không đổi ${formatNumber(result.unchanged)}, bỏ qua ${formatNumber(result.skipped)}.`}>
           <p>

@@ -3,7 +3,7 @@ import { downloadBlob, saveBlob, type DownloadedFile } from './download';
 import type { Page } from './employees';
 import { todayCompact } from '../utils/date';
 
-export type ImportTarget = 'employees' | 'function';
+export type ImportTarget = 'employees' | 'function' | 'catalog';
 export type ImportMode = 'CREATE' | 'UPDATE' | 'UPSERT';
 export type DuplicatePolicy = 'SKIP' | 'ALLOW';
 export type ImportStatus = 'VALIDATED' | 'COMMITTING' | 'COMMITTED' | 'ROLLED_BACK' | 'FAILED' | 'RESTORE_FAILED' | 'EXPIRED';
@@ -49,6 +49,8 @@ export interface ValidateResult {
 export interface ValidateParams {
   target: ImportTarget;
   functionId?: number;
+  /** Chỉ khi `target = 'catalog'`: danh mục nhận biểu ghi (mỗi tệp một danh mục). */
+  catalogId?: number;
   mode: ImportMode;
   duplicatePolicy: DuplicatePolicy;
 }
@@ -65,6 +67,7 @@ export interface ImportSummary {
   id: string;
   target: ImportTarget;
   functionId: number | null;
+  catalogId?: number | null;
   mode: ImportMode;
   duplicatePolicy: DuplicatePolicy;
   fileName: string;
@@ -86,6 +89,7 @@ export interface ImportSummary {
 export interface ImportHistoryRow extends ImportSummary {
   user: { id: number; fullName: string };
   functionName: string | null;
+  catalogName?: string | null;
 }
 
 export interface ImportDetail extends ImportSummary {
@@ -110,14 +114,22 @@ export interface HistoryFilters {
 
 export const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
 
-export const templatePath = (target: ImportTarget, functionId?: number): string =>
-  target === 'employees' ? '/imports/templates/employees' : `/imports/templates/functions/${functionId}`;
+export const templatePath = (target: ImportTarget, id?: number): string => {
+  if (target === 'employees') return '/imports/templates/employees';
+  return target === 'catalog' ? `/imports/templates/catalogs/${id}` : `/imports/templates/functions/${id}`;
+};
 
 /** Tải biểu mẫu và lưu xuống máy; tên lấy từ `Content-Disposition`, không có thì tự đặt. */
 export async function downloadTemplate(target: ImportTarget, functionId?: number, functionCode?: string): Promise<void> {
   const file = await downloadBlob(templatePath(target, functionId));
   const fallback = target === 'employees' ? `mau-nhap-ho-so-${todayCompact()}.xlsx` : `mau-nhap-${functionCode ?? functionId}-${todayCompact()}.xlsx`;
   saveBlob(file.blob, file.fileName ?? fallback);
+}
+
+/** Tải biểu mẫu nhập biểu ghi của một danh mục (chỉ ADMIN); tên tệp lấy từ máy chủ. */
+export async function downloadCatalogTemplate(catalogId: number, catalogCode: string): Promise<void> {
+  const file = await downloadBlob(templatePath('catalog', catalogId));
+  saveBlob(file.blob, file.fileName ?? `mau-nhap-danh-muc-${catalogCode.toLowerCase()}-${todayCompact()}.xlsx`);
 }
 
 export const errorFilePath = (importId: string): string => `/imports/${encodeURIComponent(importId)}/error-file`;
@@ -129,6 +141,7 @@ export function validateImport(file: File, params: ValidateParams): Promise<Vali
   form.append('file', file);
   form.append('target', params.target);
   if (params.functionId !== undefined) form.append('functionId', String(params.functionId));
+  if (params.catalogId !== undefined) form.append('catalogId', String(params.catalogId));
   form.append('mode', params.mode);
   form.append('duplicatePolicy', params.duplicatePolicy);
   return apiFetch('/imports/validate', { method: 'POST', body: form });

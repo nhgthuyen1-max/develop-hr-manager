@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { linkButtonClass } from '../../employees/List';
 import { Pencil, Plus } from 'lucide-react';
 import { updateCatalogItem, useCatalog, useCatalogItems, useInvalidateCatalogs, type CatalogField, type LookupCatalog } from '../../../api/catalogs';
 import { ApiError, isApiError } from '../../../api/client';
@@ -202,7 +204,15 @@ export function ItemsTab({ catalog }: Props) {
           searching ? (
             <EmptyState title="Không tìm thấy biểu ghi khớp" action={<Button onClick={() => setSearch('')}>Xóa tìm kiếm</Button>} />
           ) : (
-            <EmptyState title="Danh mục này chưa có biểu ghi nào" action={addButton} />
+            <EmptyState
+              title="Danh mục này chưa có biểu ghi nào"
+              action={
+                <div className="flex flex-wrap items-center justify-center gap-3">
+                  {addButton}
+                  <Link to={`/admin/catalogs?c=${encodeURIComponent(catalog.code)}&tab=import`} className={linkButtonClass()}>Nhập từ Excel</Link>
+                </div>
+              }
+            />
           )
         }
       />

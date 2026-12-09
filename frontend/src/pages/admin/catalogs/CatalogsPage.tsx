@@ -6,6 +6,7 @@ import {
 } from '../../../api/catalogs';
 import { ApiError, isApiError } from '../../../api/client';
 import { errorMessage } from '../../../api/errors';
+import { useIsAdmin } from '../../../auth/AuthProvider';
 import { PageHeader } from '../../../components/layout/PageHeader';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
@@ -24,6 +25,7 @@ import { normalizeText } from '../../../utils/normalize';
 import { ActionMenu } from './ActionMenu';
 import { CatalogModal } from './CatalogModal';
 import { FieldsTab } from './FieldsTab';
+import { ImportTab } from './ImportTab';
 import { ItemsTab } from './ItemsTab';
 import { UnitDepartmentPanel } from './UnitDepartmentPanel';
 import { UsageDialog, usageListOf } from './UsageDialog';
@@ -176,6 +178,7 @@ function CatalogList({ catalogs, selected, onSelect, search, onSearch, showHidde
 /** `/admin/catalogs?c=<mã>&tab=items`: cột trái các nhóm danh mục, panel phải theo danh mục đang chọn (UI-SPEC 20.2–20.4). */
 export function CatalogsPage() {
   const toast = useToast();
+  const isAdmin = useIsAdmin();
   const invalidate = useInvalidateCatalogs();
   const catalogsQuery = useCatalogs();
   const [params, setParams] = useSearchParams();
@@ -208,6 +211,7 @@ export function CatalogsPage() {
     ? [
         { key: 'items', label: `Biểu ghi (${selected.itemCount})` },
         { key: 'fields', label: `Trường thông tin (${selected.fieldCount})` },
+        ...(isAdmin ? [{ key: 'import', label: 'Nhập Excel' }] : []),
       ]
     : [];
   const tab = tabs.some((item) => item.key === params.get('tab')) ? (params.get('tab') as string) : 'items';
@@ -335,7 +339,9 @@ export function CatalogsPage() {
           <Tabs items={tabs} value={tab} onChange={goTab} label={`Nội dung danh mục ${selected.name}`} idPrefix={TAB_PREFIX} />
         </div>
         <div role="tabpanel" id={panelId(TAB_PREFIX, tab)} aria-labelledby={tabId(TAB_PREFIX, tab)} className="px-5 py-4">
-          {tab === 'fields' ? <FieldsTab key={selected.code} catalog={selected} /> : <ItemsTab key={selected.code} catalog={selected} />}
+          {tab === 'fields' && <FieldsTab key={selected.code} catalog={selected} />}
+          {tab === 'import' && <ImportTab key={selected.code} catalog={selected} />}
+          {tab === 'items' && <ItemsTab key={selected.code} catalog={selected} />}
         </div>
       </Card>
     );

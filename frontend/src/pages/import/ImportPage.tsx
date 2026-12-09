@@ -22,6 +22,7 @@ import { Stepper } from '../../components/ui/Stepper';
 import { cn } from '../../utils/cn';
 import { linkButtonClass } from '../employees/List';
 import { FileDropZone } from './FileDropZone';
+import { ErrorBlock } from './ImportErrorBlock';
 import { describeImportError, type ImportErrorView } from './importErrors';
 import { ImportResult } from './ImportResult';
 
@@ -56,19 +57,6 @@ const targetKey = (target: ImportTarget, functionId: number | null): string => (
 interface Validated {
   result: ValidateResult;
   file: File;
-}
-
-function ErrorBlock({ error, onRetry }: { error: ImportErrorView; onRetry?: () => void }) {
-  return (
-    <Callout tone="danger" title={error.message} actions={error.retryable && onRetry ? <Button onClick={onRetry}>Thử lại</Button> : undefined}>
-      {error.details.length > 0 && (
-        <ul className="ml-5 list-disc">
-          {error.details.map((detail) => <li key={detail}>{detail}</li>)}
-        </ul>
-      )}
-      {error.hint && <p className="mt-1">{error.hint}</p>}
-    </Callout>
-  );
 }
 
 /** `/import`: chọn đối tượng + biểu mẫu (①), tải tệp + tùy chọn (②), rồi kết quả kiểm tra (③). */
