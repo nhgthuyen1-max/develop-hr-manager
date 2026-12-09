@@ -3212,3 +3212,664 @@ Ghi chú: (1) nhãn chip/ô bảng cho trường chức năng do **client** ghé
 | R2 | Lưu bộ trường hay dùng? | **Không**; lưu bằng URL/dấu trang trình duyệt |
 | R3 | Bảng < 640px dạng thẻ thay vì cuộn ngang? | **Cuộn ngang** (nhất quán 19.8); dạng thẻ là P2 |
 | R4 | Tự rà soát khi đổi bộ lọc? | **Không**, chỉ khi bấm Rà soát (tránh gọi API theo từng lần chọn) |
+
+---
+
+## 22. Phân hệ "Đào tạo, bồi dưỡng" — danh sách, form lớp, tab hồ sơ, tab bằng cấp chỉ xem (DT-U02, 2026-12-09)
+
+> Nguồn: `docs/PLAN-DAO-TAO.md` DT-US2..US5, US9 (mục 1.4), API 4.2–4.3, quyết định (b) **B2 — Thuyen đã chốt: 3 tab bằng cấp CHỈ ĐỂ XEM**, ghi chú thực hiện DT-B03..B10. Giao diện theo **v2 (mục 19)**: mẫu danh sách 19.6.1, `Drawer` 19.7.5, `Badge`/`Callout`/`Card`/`Table`/`Pagination`, bộ nhập trường dùng chung `FieldInput` (DM-F03, mục 20.6), `ConfirmDeleteDialog`. Không thêm thư viện, không thêm token màu. Icon mới (đều có trong `lucide-react` đang dùng; kiểm tra tên export ở phiên bản đã cài): `GraduationCap`, `Link2`, `Clock`, `Unlink`, `RefreshCw`. Dùng cho **DT-F02..DT-F05**.
+
+### 22.1 Luồng
+
+| # | Luồng | Các bước |
+|---|-------|----------|
+| L1 | Thêm lớp từ trang Đào tạo | Menu "Thông tin đào tạo, bồi dưỡng" → [Thêm lớp] → Drawer: chọn nhân sự (Mã CBVC/họ tên) → chọn Loại hình → điền 6 trường cố định → (loại có liên kết) điền "Thông tin văn bằng/chứng chỉ" → [Lưu] → toast + dòng mới trong bảng, nhãn "Đã liên kết" |
+| L2 | Thêm lớp từ hồ sơ | `/employees/:id` hoặc `/edit` → tab "Đào tạo, bồi dưỡng (N)" → [Thêm lớp] → cùng Drawer, **nhân sự khóa**, không rời trang → lưu → bảng tab cập nhật, đếm N + 1 |
+| L3 | Thêm bằng cấp từ tab chỉ xem | Tab "Trình độ chuyên môn" (chỉ xem) → [Thêm tại Đào tạo, bồi dưỡng] → cùng Drawer tại chỗ, nhân sự khóa, **Loại hình chọn sẵn** (CHUYEN_MON / LY_LUAN_CHINH_TRI / CHUNG_CHI_QUAN_LY theo tab) → lưu → bản ghi liên kết hiện ngay ở tab chỉ xem |
+| L4 | Xem/sửa lớp của một dòng bằng cấp | Dòng có bản ghi liên kết → [Mở lớp đào tạo] → Drawer sửa lớp (nạp `GET /training-courses/:id` theo `trainingCourseId`) |
+| L5 | Sửa lớp | Bấm hàng/nút ✎ → Drawer (nhân sự khóa) → sửa → [Lưu]; `version` cũ → `VersionConflictDialog` |
+| L6 | Xóa lớp (ADMIN) | Nút xóa → hộp 2 bước (22.8) → lớp và bản ghi liên kết vào Thùng rác |
+| L7 | Tìm, lọc, xuất | Bộ lọc → bảng → [Xuất Excel] (đúng điều kiện đang áp dụng) |
+| L8 | Nhập hàng loạt | [Nhập từ Excel] → `/import?target=training` (mục 23.1) |
+
+Mọi vai trò: USER và ADMIN **thêm/sửa/xem/xuất/nhập**; **xóa chỉ ADMIN** (nút xóa **không render** với USER, như nút "Xóa bản ghi…" ở 19.12 mục 5).
+
+### 22.2 Điều hướng và màn hình
+
+| Mục | Quy định |
+|-----|----------|
+| Sidebar | Phân hệ mới `ĐÀO TẠO, BỒI DƯỠNG` (id `nav-training`, `h2` nguyên văn) đặt **giữa** `QUẢN LÝ THÔNG TIN NHÂN SỰ` và `QUY HOẠCH – TIÊU CHUẨN CHỨC VỤ`; mọi vai trò. Một mục: **"Thông tin đào tạo, bồi dưỡng"**, `/training`, icon `GraduationCap`, `NavLink` không `end` (sẽ có route con). Phân hệ này cũng thu gọn/bung được như các phân hệ khác (mục 24) |
+| Route | `/training` (danh sách + Drawer qua tham số URL). Form lớp **không có route riêng** |
+| Breadcrumb | `Đào tạo, bồi dưỡng › Thông tin đào tạo, bồi dưỡng` (bổ sung bảng 19.5.3; mục đầu là chữ không bấm được) |
+| Tiêu đề | `h1` "Thông tin đào tạo, bồi dưỡng", `usePageTitle` cùng chuỗi; mô tả "Lớp đào tạo, bồi dưỡng của toàn đơn vị. Lớp đã hoàn thành tự ghi vào hồ sơ nhân sự." |
+| Hành động `PageHeader` | **[+ Thêm lớp]** (primary duy nhất), [Nhập từ Excel] (secondary, → `/import?target=training`), [↓ Xuất Excel] (secondary) |
+| Khóa Drawer trong URL | `?course=new` (thêm; kèm tùy chọn `employeeId=<id>&type=<mã loại hình>` để chọn sẵn) · `?course=<id>` (sửa). Đóng Drawer xóa `course`, giữ các tham số lọc. Làm vậy để F5/Back/dán liên kết đều mở đúng lớp |
+| Trong hồ sơ | `TrainingFormDrawer` là **một component dùng chung**, mở **tại chỗ** (không đổi URL) ở tab "Đào tạo, bồi dưỡng" và ở 3 tab chỉ xem: không mất form hồ sơ đang sửa dở (`Edit.tsx` có cảnh báo chưa lưu) |
+
+### 22.3 Trang danh sách `/training` — bố cục (≥ 1280)
+
+```
+ Đào tạo, bồi dưỡng › Thông tin đào tạo, bồi dưỡng
+ Thông tin đào tạo, bồi dưỡng                      [Nhập từ Excel] [↓ Xuất Excel] [+ Thêm lớp]*
+ Lớp đào tạo, bồi dưỡng của toàn đơn vị. Lớp đã hoàn thành tự ghi vào hồ sơ nhân sự.
+ ┌ Thẻ bảng ──────────────────────────────────────────────────────────────────────────────────┐
+ │ [🔍 Tên lớp, trường, Mã CBVC, họ tên…   ] [Loại hình ▾] [Đơn vị ▾] [Khoa/phòng ▾]            │
+ │ [☰ Bộ lọc nâng cao (1)]                                       Sắp xếp: [Ngày bắt đầu mới nhất ▾]│
+ │ Đang lọc: (Loại hình: Đào tạo chuyên môn ✕) (Nhân sự: NV001 ✕)            Xóa bộ lọc          │
+ ├────────────────────────────────────────────────────────────────────────────────────────────┤
+ │ 1.250 lớp · Tổng kinh phí 12.345.000.000 VND                                                │
+ │ Nhân sự        │ Tên lớp / Trường      │ Loại hình │ Thời gian        │ Mức │ Kinh phí │ Hoàn thành │ Liên kết hồ sơ │ ⋯│
+ │ Lê Thị C       │ Cao học QL bệnh viện  │ (Chuyên   │ 01/09/2022 –     │ Thạc│ 45.000.… │ ✔ Đã hoàn │ ● Đã liên kết  │✎ 🗑│
+ │ NV001 Khoa Nội│ ĐH Y tế công cộng     │  môn)     │ 30/06/2024       │ sĩ  │          │   thành   │                │   │
+ │ Trần Văn B     │ Bồi dưỡng QLNN CV     │ (Chứng chỉ│ —                │ —   │ —        │ ◔ Chưa hoàn│ ○ Chờ hoàn    │✎ 🗑│
+ ├────────────────────────────────────────────────────────────────────────────────────────────┤
+ │ Hiển thị 1–50 / 1.250                    ‹ Trước  1 2 3 … 25  Sau ›          Mỗi trang [50 ▾]│
+ └────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+- Theo mẫu 19.6.1: một thẻ bọc, thanh công cụ → chip lọc → bảng → phân trang trong thẻ. Primary của trang = [+ Thêm lớp]; Drawer là vùng riêng có primary [Lưu].
+- **Bộ lọc nhanh (hàng 1):** ô tìm (`type="search"`, nhãn "Tìm kiếm", tham số `q`; khớp không dấu tên lớp, tên trường, loại hình, Mã CBVC, họ tên), `Select` "Loại hình" (nguồn `GET /lookups/LOAI_HINH_DAO_TAO`, mục đang hoạt động; `typeItemId`), "Đơn vị", "Khoa/phòng" (**cùng nguồn và quy tắc phụ thuộc như `/employees`**).
+- **Bộ lọc nâng cao (panel gập, tự mở khi URL có điều kiện trong panel):** "Hoàn thành" (Tất cả / Đã hoàn thành / Chưa hoàn thành → `completed=true|false`), "Liên kết hồ sơ" (Tất cả / Đã liên kết / Chờ hoàn thành / Không liên kết → `linkStatus=LINKED|NOT_COMPLETED|NO_LINK`), "Bắt đầu từ" – "đến" (`DateInput`, `startFrom`/`startTo`; từ > đến → lỗi nội tuyến "Ngày bắt đầu từ không được sau ngày đến", không gọi API), checkbox "Gồm cả người đã nghỉ việc" (`includeLeft`; mặc định ẩn lớp của người đã nghỉ).
+- **`employeeId`** không có ô riêng: chỉ đến từ liên kết sâu; hiện chip "Nhân sự: NV001 — Lê Thị C ✕" (tra tên từ dòng đầu kết quả hoặc `GET /employees/:id`).
+- **Sắp xếp:** `Select` "Sắp xếp" (không có nút ở đầu cột): "Ngày bắt đầu mới nhất" (`-startDate`, mặc định), "Ngày bắt đầu cũ nhất" (`startDate`), "Mã CBVC" (`staffCode`), "Tên lớp A→Z" (`className`). Lớp không có ngày bắt đầu luôn xuống cuối (do máy chủ) — ghi chú nhỏ dưới số lượng khi sắp theo ngày: "Lớp chưa có ngày bắt đầu nằm cuối."
+- **Dòng tóm tắt** (`aria-live="polite"`): "**1.250** lớp · Tổng kinh phí **12.345.000.000 VND**"; `total = 1` → "1 lớp · …". Chưa lớp nào có kinh phí → "Tổng kinh phí 0 VND". Xem điểm mở T2 (tổng kinh phí cần máy chủ trả).
+- **Bảng** (`Table` 19.7.4, mật độ **Thoáng**, `caption` sr-only "Danh sách lớp đào tạo, bồi dưỡng", vùng cuộn `aria-label="Bảng lớp đào tạo"`, đầu cột dính, cột 1 dính trái):
+
+| Cột | Nội dung | Rộng |
+|-----|----------|------|
+| Nhân sự | Họ tên 14px/500 (+ `Badge neutral` "Đã nghỉ việc" nếu có); dưới: Mã CBVC `font-mono` 12px `ink-600` là `<Link>` tới hồ sơ, `aria-label="Mở hồ sơ NV001"`; dòng 3 khoa/phòng 12px `ink-600` | 220px |
+| Tên lớp / Trường | Tên lớp 14px/500 (cắt 2 dòng + `title`); dưới: tên trường 12px `ink-600` | co giãn (min 240px) |
+| Loại hình | `Badge neutral size="sm"` tên loại hình | 150px |
+| Thời gian | "01/09/2022 – 30/06/2024" (một đầu trống → "01/09/2022 – …" / "… – 30/06/2024"; cả hai trống → "—") | 170px |
+| Mức | `levelName` (vd "Thạc sĩ") hoặc "—" | 120px |
+| Kinh phí (VND) | số `tabular-nums` căn phải, phân cách nghìn bằng dấu chấm; trống "—" | 130px |
+| Hoàn thành | `Badge success` + `Check` "Đã hoàn thành" / `Badge warn` "Chưa hoàn thành" | 150px |
+| Liên kết hồ sơ | `Badge` có chữ + icon (22.6) | 160px |
+| Thao tác | `IconButton` `Pencil` `aria-label="Sửa lớp <Tên lớp>"`; ADMIN thêm `IconButton danger-ghost` `Trash2` `aria-label="Xóa lớp <Tên lớp>"` | 80px |
+
+- **Hàng bấm được** (`tabIndex=0`, Enter) mở Drawer sửa (`?course=<id>`); Mã CBVC/nút thao tác `stopPropagation`.
+
+### 22.4 Form lớp — `TrainingFormDrawer` (dùng ở `/training` và trong hồ sơ)
+
+`Drawer` rộng **720px** (19.7.5; < 1024 toàn màn hình), `role="dialog"`, tên theo tiêu đề: "Thêm lớp đào tạo, bồi dưỡng" / "Sửa lớp đào tạo, bồi dưỡng". Chân dính: [Hủy] (secondary), **[Lưu]** (primary duy nhất); `Ctrl+S` lưu; đóng khi đang sửa dở → cảnh báo chưa lưu như 5.3.
+
+```
+ Thêm lớp đào tạo, bồi dưỡng                                                         ✕
+ ┌ Thông tin lớp ─────────────────────────────────────────────────────────────────────┐
+ │ Nhân sự *                    [🔍 Gõ Mã CBVC hoặc họ tên…                         ▾] │
+ │ Loại hình *                  [Đào tạo chuyên môn                                 ▾] │
+ │ ⓘ Lớp loại này tự ghi vào "Trình độ chuyên môn" của người học khi đã hoàn thành.    │
+ │ Tên lớp *  [                                                                      ] │
+ │ Ngày bắt đầu [dd/mm/yyyy]            Ngày kết thúc [dd/mm/yyyy]                     │
+ │ Tên trường   [                                                                    ] │
+ │ Kinh phí (VND) [          ]         Ngày làm HS cử đi học [dd/mm/yyyy]              │
+ │ ☑ Đã hoàn thành   (bỏ chọn nếu lớp đang học hoặc chưa học: chưa ghi vào hồ sơ)       │
+ └────────────────────────────────────────────────────────────────────────────────────┘
+ ┌ Thông tin văn bằng/chứng chỉ ──────────────────────────────── (Sẽ ghi vào: Trình độ chuyên môn) ┐
+ │ Loại bằng *  [Thạc sĩ ▾]              Chuyên ngành *  [Quản lý bệnh viện            ] │
+ │ Nơi đào tạo                ⟲ Tự điền từ "Tên trường": ĐH Y tế công cộng              │
+ │ Năm tốt nghiệp             ⟲ Tự điền từ "Ngày kết thúc": 2024                        │
+ │ Hình thức [      ▾]     Xếp loại [      ▾]     Số văn bằng [          ]            │
+ │ Tệp văn bằng: đính kèm sau khi lưu, tại tab "Trình độ chuyên môn" của hồ sơ.        │
+ └────────────────────────────────────────────────────────────────────────────────────┘
+ Trường có dấu * là bắt buộc.                                       [Hủy]  [Lưu]*
+```
+
+**22.4.1 Khối "Thông tin lớp" (6 trường cố định + chọn nhân sự + loại hình + hoàn thành)**
+
+| Trường (nhãn thấy được) | Kiểu / ràng buộc | Khóa API | Ghi chú |
+|-------------------------|------------------|----------|---------|
+| Nhân sự * | `EmployeePicker` (mới, 22.5) | `employeeId` | Bắt buộc. **Khóa (chỉ đọc, hiện "Mã — Họ tên")** khi sửa lớp (`PATCH` không đổi người, 400 nếu đổi) hoặc khi mở từ hồ sơ / `?employeeId` |
+| Loại hình * | `Select`/`Combobox` nguồn `LOAI_HINH_DAO_TAO` mục **đang hoạt động** (lớp cũ có loại đã ẩn: giữ hiện "(đã ẩn)", chọn loại khác được) | `typeItemId` | Đổi loại hình → khối văn bằng đổi theo (22.4.2); giá trị đã nhập ở khối văn bằng được giữ theo khóa trường trùng, trường không còn thì bỏ — hiện dòng `role="status"` "Đã đổi loại hình: các trường văn bằng được cập nhật theo loại mới." |
+| Tên lớp * | `Input`, ≤ 300 | `className` | |
+| Ngày bắt đầu | `DateInput` (1950-01-01…2100-12-31) | `startDate` | |
+| Ngày kết thúc | `DateInput` | `endDate` | Nhỏ hơn Ngày bắt đầu → lỗi nội tuyến "Ngày kết thúc phải sau hoặc bằng ngày bắt đầu" (kiểm tra ngay ở client, vẫn nhận 400 `endDate` của máy chủ) |
+| Tên trường | `Input`, ≤ 300 | `schoolName` | |
+| Kinh phí (VND) | `NumberInput` nguyên ≥ 0 ≤ 1.000.000.000.000, hiển thị phân cách nghìn khi rời ô, hậu tố "VND"; để trống được | `cost` | Không nhận số lẻ/âm: "Kinh phí phải là số nguyên không âm" |
+| Ngày làm HS cử đi học | `DateInput` | `dossierDate` | Không ràng buộc với ngày khác |
+| Đã hoàn thành | `Checkbox` **mặc định chọn** (lớp mới) | `completed` | Hint dưới: "Bỏ chọn nếu lớp chưa học xong: lớp được lưu nhưng chưa ghi vào hồ sơ nhân sự." |
+
+**22.4.2 Khối "Thông tin văn bằng/chứng chỉ" (hiện theo loại hình)**
+
+Nguồn dựng khối (không có API riêng): `GET /training/link-config` (mọi vai trò đọc được) → dòng của loại hình: `status`, `target{functionId, functionName, levelFieldKey}`, `fieldMap`, `reason`; cộng định nghĩa trường của chức năng đích từ `GET /functions` (nhãn, kiểu, bắt buộc, danh mục + lọc phụ thuộc) → **các trường chưa xóa của chức năng đích, trừ kiểu Tệp và `lookup_attr`** (đúng tập `linkData` mà máy chủ nhận — ghi chú DT-B05 điểm 2), **trường mức (`levelFieldKey`) luôn đứng đầu**, còn lại theo `sort_order`. Dựng bằng `FieldInput` + `buildZod` dùng chung (DM-F03: ô danh mục có lọc phụ thuộc, "(đã ẩn)").
+
+| Tình huống | Hiển thị |
+|-----------|----------|
+| Loại hình **có liên kết**, `status = OK` | Khối hiện, tiêu đề phụ bên phải "Sẽ ghi vào: <functionName>" (`Badge info`) |
+| Loại hình **không liên kết** (`CHUNG_CHI_KHAC`, loại do ADMIN thêm — không có dòng link-config) | **Không có khối.** Thay bằng `Callout info`: "Loại hình này không ghi vào hồ sơ nhân sự. Lớp chỉ được lưu trong Đào tạo, bồi dưỡng." Gửi `linkData` là `{}` (khác `{}` bị 400) |
+| Liên kết nhưng **"Đã hoàn thành" tắt** | Khối vẫn hiện nhưng **không bắt buộc**: dấu `*` biến mất, `Callout info` đầu khối: "Lớp chưa hoàn thành nên chưa ghi vào hồ sơ. Có thể nhập trước các thông tin văn bằng đã biết." Bật lại → dấu `*` trở lại; lỗi bắt buộc chỉ kiểm khi Lưu |
+| `status = NO_TARGET` (chưa có nơi nhận) | `Callout warn` thay khối: "Chưa cấu hình nơi nhận cho loại hình "<tên>" — báo quản trị viên (Quản trị › Nguồn dữ liệu tiêu chí). <reason>". Nếu "Đã hoàn thành" đang chọn: **[Lưu] `aria-disabled`** + hint "Bỏ chọn "Đã hoàn thành" để lưu lớp chưa ghi vào hồ sơ, hoặc nhờ quản trị viên cấu hình." (nếu vẫn gọi API thì xử lý 409 như 22.4.3). ADMIN thấy thêm liên kết "Mở Nguồn dữ liệu tiêu chí" |
+| Đang tải link-config / định nghĩa trường | Khối là skeleton 4 dòng, [Lưu] bị tắt tới khi xong |
+| Lỗi tải | `Callout danger` trong khối "Không tải được thông tin văn bằng." + [Thử lại]; vẫn cho lưu nếu loại hình không cần khối |
+
+**Trường được ánh xạ (G5)** — trường đích đang nằm trong `fieldMap` (vd `noi_dao_tao` ← SCHOOL, `nam_tot_nghiep` ← END_YEAR, `ngay_cap` ← END_DATE):
+- Khi **lớp đã có giá trị** nguồn (Tên trường không trống / Ngày kết thúc hợp lệ): hiển thị **dòng chỉ đọc** thay ô nhập: nhãn trường đích + chữ "⟲ Tự điền từ "Tên trường"" (`ink-600`, icon `RefreshCw` 14px `aria-hidden`) + giá trị đang điền; `aria-readonly`, nền `surface-muted`, **không** `disabled` (đọc bằng bàn phím được). Giá trị của lớp thắng (G5).
+- Khi **lớp để trống** nguồn: hiện **ô nhập bình thường** của trường đích với hint "Để trống thì dùng giá trị nhập ở đây; nếu sau này điền "Tên trường" của lớp, giá trị của lớp sẽ thay thế." (dữ liệu chuyển đổi cũ không mất "Năm tốt nghiệp").
+- Chuyển qua lại **theo giá trị đang gõ ở ô nguồn** (live); không xóa giá trị đã nhập ở ô đích khi ô tự điền che nó (khôi phục khi nguồn bị xóa).
+
+**Trường Tệp:** không có ô; một dòng chú thích cuối khối: "Tệp văn bằng/chứng chỉ: đính kèm sau khi lưu, ở tab "<tên chức năng>" của hồ sơ." (chỉ khi chức năng đích có trường Tệp).
+
+**22.4.3 Lưu và lỗi**
+
+| Kết quả | Hiển thị |
+|---------|----------|
+| 201/200 | Đóng Drawer; toast "Đã thêm lớp "<Tên lớp>"" / "Đã lưu lớp "<Tên lớp>""; nếu `linkStatus = LINKED` thêm dòng phụ "Đã ghi vào <functionName>."; làm mới bảng/đếm tab; lớp mới có `Badge` đúng |
+| 200 không thay đổi | Đóng Drawer, toast "Không có thay đổi" (không tăng `version`) |
+| 400 theo khóa | Lỗi **vào đúng ô** (`role="alert"`, viền `danger-700`): `employeeId`, `className`, `typeItemId`, `startDate`, `endDate`, `schoolName`, `cost`, `dossierDate`; `linkData.<key>` → ô trường văn bằng tương ứng; trường ánh xạ trả khóa của lớp (`schoolName`, `endDate`, `startDate`, `className`) → hiện ở ô cố định tương ứng. Khóa không có ô: `Callout danger` đầu form; focus nhảy tới ô lỗi đầu tiên + tóm tắt "Có N lỗi cần sửa" ở chân. 400 `linkData` "Loại hình này không liên kết sang hồ sơ" (không xảy ra khi UI đúng) → Callout |
+| 404 (nhân sự/lớp đã xóa) | `Callout danger` "Lớp hoặc nhân sự này không còn tồn tại." + [Đóng]; làm mới danh sách |
+| 409 `VERSION_CONFLICT` | `VersionConflictDialog` hiện có (giữ nguyên chữ) |
+| 409 `TRAINING_LINK_UNAVAILABLE` | `Callout warn` đầu Drawer (không đóng form, giữ dữ liệu): message máy chủ, mặc định "Chưa cấu hình nơi nhận cho loại hình "Đào tạo chuyên môn" — báo quản trị viên (Quản trị › Nguồn dữ liệu tiêu chí)." + gợi ý "Hoặc bỏ chọn "Đã hoàn thành" để lưu lớp mà chưa ghi vào hồ sơ." |
+| 403 thiếu CSRF / 503 cổng ghi | Banner/toast chung (5.3–5.5); [Lưu] hiện "Đang lưu…" rồi bật lại |
+
+### 22.5 Thành phần
+
+| Thành phần | Tệp | Ghi chú |
+|-----------|-----|---------|
+| `TrainingListPage` | `pages/training/TrainingListPage.tsx` | Trạng thái lọc trong URL (key trùng tên API: `q, typeItemId, unitId, departmentId, employeeId, completed, linkStatus, startFrom, startTo, includeLeft, sort, page, pageSize`; mặc định `sort=-startDate`, `pageSize=50` (20/50/100), debounce 300 ms ô tìm, đổi lọc xóa `page`) |
+| `TrainingFilters` | cùng thư mục | Thanh công cụ + chip lọc + panel nâng cao |
+| `TrainingFormDrawer` | `pages/training/TrainingFormDrawer.tsx` | Props `{ mode:'create'\|'edit', courseId?, employee?: {id, staffCode, fullName} (khóa), presetTypeCode?, onClose, onSaved }` |
+| `LinkDataSection` | `pages/training/LinkDataSection.tsx` | Khối 22.4.2; nhận `typeCode`, `completed`, `courseValues` (tên trường, ngày kết thúc…), trả `linkData` |
+| `EmployeePicker` | `pages/training/EmployeePicker.tsx` (mới) | `Combobox` không đồng bộ: gõ ≥ 2 ký tự (không dấu, Mã CBVC hoặc họ tên; Mã chuẩn hóa IN HOA), debounce 300 ms, `GET /employees?q=…&pageSize=20`; option "<Mã><Họ tên>" (mã đứng trước, liền kề — quy ước 19.7.2) + dòng phụ khoa/phòng 12px; tải "Đang tìm…", rỗng "Không tìm thấy nhân sự", lỗi "Không tìm được. Thử lại."; đã chọn hiển thị "NV001 — Lê Thị C" + ✕ để đổi (khi không bị khóa). Hiện **chưa có** component chọn nhân sự trong `frontend/src` |
+| `LinkStatusBadge` | `pages/training/LinkStatusBadge.tsx` | 22.6 |
+| `TrainingTab` | `pages/employees/training/TrainingTab.tsx` | 22.7 |
+| Thông báo "chỉ để xem" | trong `features/dynamic/RecordTab.tsx` | 22.8 |
+| Dùng lại | — | `Drawer`, `Table`, `Pagination`, `Badge`, `Callout`, `EmptyState`, `ErrorState`, `Select`, `Combobox`, `DateInput`, `NumberInput`, `Checkbox`, `Input`, `ConfirmDeleteDialog`, `VersionConflictDialog`, `FieldInput`/`buildZod`, toast |
+
+`api/training.ts`: kiểu `TrainingCourse` (`id, employeeId, staffCode, fullName, status, unit, department, type{id,code,name}, className, startDate, endDate, schoolName, cost, dossierDate, completed, linkData, linkStatus, linkedRecord{id,functionId,functionName}|null, levelName, version`), `LinkConfigRow`; hàm `listCourses`, `getCourse`, `createCourse`, `updateCourse`, `exportCourses` (blob + tên tệp từ `Content-Disposition`, như 21.4), `listEmployeeCourses`, `getLinkConfig`. Đối chiếu dạng chính xác của dòng danh sách ở `backend/src/modules/training/list-query.ts` (`CourseListRow`) và `service.ts` (`CourseDto`) khi code.
+
+### 22.6 Trạng thái liên kết — nhãn có chữ
+
+| `linkStatus` | Nhãn | `Badge` | Icon | Tooltip/`title` (và `aria-label` đầy đủ) |
+|--------------|------|---------|------|------------------------------------------|
+| `LINKED` | "Đã liên kết" | `success` | `Link2` | "Đã ghi vào <functionName> của hồ sơ" |
+| `NOT_COMPLETED` | "Chờ hoàn thành" | `warn` | `Clock` | "Lớp chưa hoàn thành nên chưa ghi vào hồ sơ" |
+| `NO_LINK` | "Không liên kết" | `neutral` | `Unlink` | "Loại hình này không ghi vào hồ sơ" |
+
+Luôn có **chữ**, không chỉ màu/icon. "Hoàn thành" là cột riêng (`completed`); hai cột độc lập (lớp chưa hoàn thành luôn kèm "Chờ hoàn thành" nếu loại có liên kết) — chấp nhận lặp ý để lọc `linkStatus` có nhãn riêng.
+
+### 22.7 Tab "Đào tạo, bồi dưỡng (N)" trong hồ sơ (`Edit.tsx`, `View.tsx`)
+
+- Tab mới, khóa tĩnh `training`, tên "Đào tạo, bồi dưỡng (N)" (N = số lớp chưa xóa; `GET /employees/:id/training-courses`; tải xong mới có số, trước đó "Đào tạo, bồi dưỡng"). Vị trí: **liền trước tab "Quy hoạch (n/3)"** (sau mọi tab chức năng). Mọi vai trò thấy tab; `useDeepLinkTab` nhận `?tab=training` (rà soát thông tin còn thiếu mở tab này khi khóa `tr.*` thiếu đầu tiên — mục 21.7).
+- Thanh tiêu đề tab: "Đào tạo, bồi dưỡng · N lớp" ↔ **[Thêm lớp]** (primary; mở `TrainingFormDrawer` tại chỗ, nhân sự khóa).
+- Bảng (hàng **Gọn**, caption sr-only "Lớp đào tạo, bồi dưỡng của <Mã — Họ tên>"): Tên lớp (+ trường dưới) · Loại hình · Thời gian · Kinh phí · Hoàn thành · Liên kết hồ sơ · Thao tác (✎ sửa; ADMIN 🗑 xóa). Sắp theo máy chủ (ngày bắt đầu giảm dần, trống cuối). Không phân trang; nếu > 50 lớp hiện "Xem tất cả trong Đào tạo, bồi dưỡng" → `/training?employeeId=<id>&includeLeft=true`.
+- Dòng cuối bảng: "Tổng kinh phí: X VND" (tính ở client trên các lớp của người này).
+- Trạng thái: tải = skeleton 4 hàng; **rỗng** = `EmptyState compact` icon `GraduationCap` "Chưa có lớp đào tạo, bồi dưỡng nào" + [Thêm lớp]; lỗi = `ErrorState` "Không tải được danh sách lớp." + [Thử lại]; không quyền: không áp dụng (mọi vai trò); hồ sơ nhân sự đã nghỉ việc vẫn thêm/sửa được (G6).
+- `View.tsx` (xem): cùng tab, cùng nút (USER vẫn thêm được). Ảnh hưởng quy tắc "USER không có nút nào chứa 'Thêm'" của 19.12 mục 5: xem X4 ở 22.15.
+
+### 22.8 3 tab bằng cấp trong hồ sơ — CHỈ ĐỂ XEM (quyết định B2, Thuyen đã chốt)
+
+Áp cho mọi chức năng có `managedBy = {kind:'TRAINING', typeCode, typeName}` trong `GET /functions` (mặc định "Trình độ chuyên môn", "Lý luận chính trị", "Chứng chỉ quản lý"). Bảng hiển thị như `RecordTab` cũ.
+
+```
+ Trình độ chuyên môn · 2 bản ghi
+ ┌ Callout info ─────────────────────────────────────────────────────────────────────────┐
+ │ ⓘ Mục này chỉ để xem. Muốn thêm hoặc sửa, vào Đào tạo, bồi dưỡng.                       │
+ │                                          [+ Thêm tại Đào tạo, bồi dưỡng]                 │
+ └────────────────────────────────────────────────────────────────────────────────────────┘
+ Loại bằng │ Chuyên ngành │ Nơi đào tạo │ Năm tốt nghiệp │ Tệp         │ Nguồn / thao tác
+ Thạc sĩ   │ QL bệnh viện │ ĐH YTCC     │ 2024           │ 📎 bang.pdf │ ● Từ lớp đào tạo  [Mở lớp đào tạo]  [Đính kèm tệp]
+ Đại học   │ Y đa khoa    │ ĐH Y Hà Nội │ 2012           │ —           │ ○ Nhập tay (dữ liệu cũ)  [Đính kèm tệp]
+```
+
+- **`Callout info` cố định** đầu mỗi tab bằng cấp (không đóng được): câu nguyên văn **"Mục này chỉ để xem. Muốn thêm hoặc sửa, vào Đào tạo, bồi dưỡng."** (Thuyen yêu cầu giữ đúng chữ), kèm nút **[+ Thêm tại Đào tạo, bồi dưỡng]** (`secondary`, trong Callout — nút duy nhất của vùng, không phải primary). Bấm → mở `TrainingFormDrawer` **tại chỗ**, nhân sự khóa, `presetTypeCode = managedBy.typeCode`. Sau khi lưu: làm mới bản ghi của tab (invalidate `records` + `training-courses`), toast "Đã thêm lớp. Bản ghi hiện ở tab này." Nếu lớp lưu với "Chưa hoàn thành" → toast "Đã thêm lớp. Lớp chưa hoàn thành nên chưa hiện ở tab này."
+- **Bỏ** nút "Thêm bản ghi", nút Sửa/Xóa bản ghi ở **mọi** dòng liên kết (không render, không chỉ ẩn bằng CSS). Dòng **không liên kết** (dữ liệu cũ sót lại hoặc dữ liệu lạ — `trainingCourseId = null`): **vẫn có Sửa/Xóa như cũ** (máy chủ cho phép; ghi chú DT-B06), nhưng không thêm mới được; nhãn "Nhập tay (dữ liệu cũ)" `Badge neutral`.
+- **Cột "Nguồn / thao tác"** (thêm cuối bảng): dòng liên kết → `Badge success` "Từ lớp đào tạo" + nút ghost **[Mở lớp đào tạo]** (`aria-label="Mở lớp đào tạo <Tên lớp hoặc mức>"`, mở `TrainingFormDrawer` sửa lớp `trainingCourseId` tại chỗ) + **[Đính kèm tệp]**.
+- **Đính kèm tệp (ngoại lệ E1):** giữ cơ chế tệp hiện có của `RecordTab`, chỉ cho sửa **trường kiểu Tệp** của dòng liên kết (`PATCH` chỉ đổi Tệp → 200). Mở form bản ghi rút gọn (Drawer 480px) chỉ gồm trường Tệp + dòng chú "Các trường khác lấy từ lớp đào tạo, sửa ở đó." Chức năng đích không có trường Tệp → không có nút này.
+- 409 phòng thủ (không xảy ra khi UI đúng): `FUNCTION_MANAGED_BY_TRAINING` → `Callout warn` "<tên> được nhập tại Đào tạo, bồi dưỡng."; `RECORD_LINKED_TRAINING` → `Callout warn` "Bản ghi này lấy từ lớp đào tạo, hãy sửa ở lớp." + [Mở lớp đào tạo] (dùng `details.trainingCourseId`).
+- Trạng thái: **rỗng** = "Chưa có bản ghi nào trong mục này." + mô tả "Thêm lớp đào tạo đã hoàn thành ở Đào tạo, bồi dưỡng để bản ghi hiện ở đây." (không còn [Thêm bản ghi]; nút duy nhất là nút trong Callout, không lặp nút thứ hai); tải/lỗi như `RecordTab`.
+- **Hộp xóa lớp 2 bước (ADMIN)** — `ConfirmDeleteDialog` entity `trainingCourse` (`POST /delete-requests`, `DELETE /training-courses/:id`): chữ xác nhận do máy chủ trả (`XOA`), "Tác động:" lấy nguyên văn `impact` của máy chủ; **thêm một dòng phía trên** (client ghép khi lớp có `linkedRecord`): "Bản ghi "<functionName>" của người này (lấy từ lớp) cũng bị xóa." — với lớp không liên kết: "Lớp này không có bản ghi liên kết trong hồ sơ." Giữ `alertdialog`, `<code>`, "Nhập lại để xác nhận", "Tiếp tục", "Xóa khỏi danh sách" (19.12 mục 6). Sau xóa: toast "Đã chuyển lớp vào Thùng rác" và làm mới bảng + tab bằng cấp. Khôi phục ở Thùng rác hiển thị "Đào tạo: <Mã CBVC> — <Tên lớp>"; lỗi khôi phục 409 "Hãy khôi phục chức năng … trước" hiện theo cơ chế Thùng rác hiện có.
+
+### 22.9 Trạng thái bắt buộc
+
+| Vùng | Đang tải | Rỗng | Lỗi | Thành công | Không quyền |
+|------|----------|------|-----|-----------|-------------|
+| **`/training` — bảng** | Skeleton 8 hàng, `aria-busy`, chữ ẩn "Đang tải dữ liệu…"; đổi trang giữ dữ liệu cũ mờ 60% | *Không lọc:* `EmptyState` `GraduationCap` "Chưa có lớp đào tạo, bồi dưỡng nào" + [+ Thêm lớp] + liên kết "Nhập từ Excel". *Có lọc:* "Không tìm thấy lớp phù hợp" + [Xóa bộ lọc]. [Xuất Excel] tắt khi 0 kết quả | `ErrorState` trong thẻ "Không tải được danh sách lớp." + lý do + "Mã lỗi" + [Thử lại]; 400 `sort`/`startFrom` → lỗi nội tuyến, không `ErrorState` | Bảng + dòng tóm tắt | Mọi vai trò vào được; nút xóa chỉ ADMIN; **không có `/403`** cho trang |
+| **Xuất Excel** | Nút "Đang xuất…" + spinner | tắt khi total = 0 | `total > 20000` (400): nút tắt + chữ dưới ô "Có hơn 20.000 lớp — hãy thu hẹp bộ lọc để xuất Excel." + `title`; lỗi khác toast "Không xuất được tệp. Hãy thử lại." | toast "Đã tải tệp dao-tao-boi-duong-YYYYMMDD.xlsx" | — |
+| **Drawer form** | Skeleton khi nạp lớp để sửa / khối văn bằng (22.4.2); [Lưu] "Đang lưu…" | n/a | 22.4.3 | 22.4.3 | USER vẫn thêm/sửa; ADMIN thêm nút xóa trong chân Drawer sửa (`danger-ghost`, bên trái) |
+| **Tab hồ sơ / 3 tab chỉ xem** | 22.7 / 22.8 | 22.7 / 22.8 | 22.7 / 22.8 | 22.7 / 22.8 | Chỉ đọc cho mọi vai trò ở 3 tab bằng cấp |
+
+Xuất Excel dùng **điều kiện đã áp dụng (URL)**, không `page`; tổng kinh phí do máy chủ ghi ở dòng cuối tệp.
+
+### 22.10 Responsive
+
+| Dải | Hành vi |
+|-----|---------|
+| ≥ 1280 | Bố cục 22.3, bảng đủ 9 cột |
+| 1024–1279 | Ô tìm xuống hàng riêng; ẩn cột "Mức" (đã có trong hồ sơ) và gộp "Liên kết hồ sơ" dưới cột "Hoàn thành" (2 `Badge` xếp dọc); Drawer 720px |
+| 640–1023 | Bộ lọc nhanh 2 cột; bảng cuộn ngang, cột "Nhân sự" dính; Drawer **toàn màn hình**, 1 cột |
+| < 640 | Bộ lọc nằm trong khối gập "Bộ lọc (n)" (`aria-expanded`, mặc định đóng, tự mở khi URL có điều kiện); hành động `PageHeader` xuống dòng, [+ Thêm lớp] rộng 100%, [Nhập từ Excel]/[Xuất Excel] rộng 100% secondary; bảng cuộn ngang (chữ ≥ 13px, vùng bấm hàng ≥ 40px); phân trang rút gọn "‹ Trước \| Trang x/y \| Sau ›"; Drawer toàn màn hình với chân dính, nút chia đôi; breadcrumb chỉ "‹ Đào tạo, bồi dưỡng"; trong hồ sơ, bảng tab cuộn ngang, nút trong Callout xuống dòng rộng 100% |
+
+### 22.11 Accessibility
+
+- `h1` nhận focus khi vào trang; thẻ bảng `section role="region" aria-label="Danh sách lớp đào tạo"`.
+- Drawer: bẫy focus, Esc đóng (cảnh báo nếu chưa lưu), focus lúc mở vào ô đầu tiên chưa khóa (Nhân sự, hoặc Loại hình khi nhân sự khóa; Tên lớp khi cả hai đã có sẵn), trả focus về nút đã mở (nút [Thêm lớp]/hàng/nút "Mở lớp đào tạo").
+- `EmployeePicker`: `role="combobox"` + `aria-autocomplete="list"` + `aria-expanded` + `aria-controls`, kết quả `aria-live="polite"` "N kết quả" / "Không tìm thấy nhân sự".
+- Ô tự điền: `aria-readonly="true"` + `aria-describedby` trỏ chữ "Tự điền từ …"; không dùng `disabled`.
+- Lỗi theo ô `role="alert"` + `aria-describedby`; đổi Loại hình/Hoàn thành → thông báo đổi khối bằng `role="status"`.
+- Nhãn trạng thái luôn có chữ (22.6); tương phản theo bảng 19.4.1 (chữ phụ trên `surface-muted` dùng `ink-600`).
+- Tên truy cập gợi ý cho test: `heading` "Thông tin đào tạo, bồi dưỡng"; `link` "Thông tin đào tạo, bồi dưỡng" (sidebar); `button` "Thêm lớp", "Nhập từ Excel", "Xuất Excel", "Sửa lớp <Tên lớp>", "Xóa lớp <Tên lớp>", "Thêm tại Đào tạo, bồi dưỡng", "Mở lớp đào tạo …"; `searchbox` "Tìm kiếm"; `table` "Danh sách lớp đào tạo, bồi dưỡng"; `dialog` "Thêm lớp đào tạo, bồi dưỡng"; `combobox` "Nhân sự", "Loại hình"; `textbox` "Tên lớp"; `checkbox` "Đã hoàn thành"; `tab` "Đào tạo, bồi dưỡng (3)". `jest-axe` cho trang (có dữ liệu, rỗng), Drawer (loại có liên kết / không liên kết) và tab chỉ xem.
+- `forced-colors`, `prefers-reduced-motion` theo 19.10 / 19.4.5.
+
+### 22.12 Microcopy
+
+| Ngữ cảnh | Văn bản |
+|----------|---------|
+| Menu / phân hệ / breadcrumb | "ĐÀO TẠO, BỒI DƯỠNG" / "Thông tin đào tạo, bồi dưỡng" |
+| Nút | "Thêm lớp", "Nhập từ Excel", "Xuất Excel", "Đang xuất…", "Lưu", "Hủy", "Đang lưu…", "Thêm tại Đào tạo, bồi dưỡng", "Mở lớp đào tạo", "Đính kèm tệp", "Xem tất cả trong Đào tạo, bồi dưỡng", "Xóa bộ lọc", "Bộ lọc nâng cao (n)" |
+| Tiêu đề Drawer | "Thêm lớp đào tạo, bồi dưỡng" / "Sửa lớp đào tạo, bồi dưỡng" |
+| Nhãn form | "Nhân sự", "Loại hình", "Tên lớp", "Ngày bắt đầu", "Ngày kết thúc", "Tên trường", "Kinh phí (VND)", "Ngày làm HS cử đi học", "Đã hoàn thành", "Thông tin văn bằng/chứng chỉ" |
+| Placeholder | Nhân sự: "Gõ Mã CBVC hoặc họ tên…" |
+| Gợi ý loại hình | "Lớp loại này tự ghi vào "<chức năng đích>" của người học khi đã hoàn thành." |
+| Không liên kết | "Loại hình này không ghi vào hồ sơ nhân sự. Lớp chỉ được lưu trong Đào tạo, bồi dưỡng." |
+| Chưa hoàn thành | "Lớp chưa hoàn thành nên chưa ghi vào hồ sơ. Có thể nhập trước các thông tin văn bằng đã biết." |
+| Hint Đã hoàn thành | "Bỏ chọn nếu lớp chưa học xong: lớp được lưu nhưng chưa ghi vào hồ sơ nhân sự." |
+| Tự điền | "Tự điền từ "Tên trường"" / "Tự điền từ "Ngày kết thúc"" / "Để trống thì dùng giá trị nhập ở đây; nếu sau này điền "<nhãn lớp>", giá trị của lớp sẽ thay thế." |
+| Tệp | "Tệp văn bằng/chứng chỉ: đính kèm sau khi lưu, ở tab "<tên chức năng>" của hồ sơ." |
+| Chỉ xem | "Mục này chỉ để xem. Muốn thêm hoặc sửa, vào Đào tạo, bồi dưỡng." |
+| Nhãn nguồn bản ghi | "Từ lớp đào tạo" / "Nhập tay (dữ liệu cũ)" |
+| Nhãn trạng thái | "Đã hoàn thành", "Chưa hoàn thành", "Đã liên kết", "Chờ hoàn thành", "Không liên kết", "Đã nghỉ việc" |
+| Tóm tắt | "1.250 lớp · Tổng kinh phí 12.345.000.000 VND" |
+| Rỗng | "Chưa có lớp đào tạo, bồi dưỡng nào" · "Không tìm thấy lớp phù hợp" · tab bằng cấp: "Chưa có bản ghi nào trong mục này." |
+| 400 (mặc định, ưu tiên `message` API) | "Hãy chọn nhân sự" · "Hãy nhập tên lớp" · "Tên lớp tối đa 300 ký tự" · "Ngày kết thúc phải sau hoặc bằng ngày bắt đầu" · "Ngày không hợp lệ (từ 01/01/1950 đến 31/12/2100)" · "Kinh phí phải là số nguyên không âm, tối đa 1.000.000.000.000" · "Loại hình không hợp lệ hoặc đã bị ẩn" · `linkData.<key>`: "<Nhãn> là bắt buộc" / theo máy chủ |
+| 404 | "Lớp hoặc nhân sự này không còn tồn tại." |
+| 409 `TRAINING_LINK_UNAVAILABLE` | "Chưa cấu hình nơi nhận cho loại hình "<tên>" — báo quản trị viên (Quản trị › Nguồn dữ liệu tiêu chí)." |
+| 409 `VERSION_CONFLICT` | chữ `VersionConflictDialog` hiện có |
+| Hộp xóa | "Bản ghi "<tên chức năng>" của người này (lấy từ lớp) cũng bị xóa." · "Lớp này không có bản ghi liên kết trong hồ sơ." |
+| Toast | "Đã thêm lớp "<Tên lớp>"" · "Đã lưu lớp "<Tên lớp>"" · "Không có thay đổi" · "Đã chuyển lớp vào Thùng rác" · "Đã tải tệp dao-tao-boi-duong-YYYYMMDD.xlsx" · "Không xuất được tệp. Hãy thử lại." |
+
+### 22.13 Ánh xạ API
+
+| Hành động | API |
+|-----------|-----|
+| Danh sách / lọc / sắp xếp | `GET /api/training-courses?q&typeItemId&unitId&departmentId&employeeId&completed&linkStatus&startFrom&startTo&includeLeft&sort&page&pageSize` |
+| Xuất | `GET /api/training-courses/export?…` (cùng tham số, không `page`) |
+| Mở 1 lớp (từ "Mở lớp đào tạo", `?course=<id>`) | `GET /api/training-courses/:id` |
+| Thêm / sửa | `POST /api/training-courses` · `PATCH /api/training-courses/:id` (gửi `version`; `linkData` gửi lên **thay toàn bộ** phần văn bằng, giá trị trống bị bỏ; không gửi `employeeId` khi sửa) |
+| Tab hồ sơ | `GET /api/employees/:id/training-courses` |
+| Dựng khối văn bằng, nơi nhận | `GET /api/training/link-config` + `GET /api/functions` (kèm `managedBy`) |
+| Loại hình | `GET /api/lookups/LOAI_HINH_DAO_TAO` |
+| Bản ghi chức năng kèm `trainingCourseId` | `GET /api/employees/:id/records?functionId=` |
+| Xóa 2 bước (ADMIN) | `POST /api/delete-requests {entity:"trainingCourse"}` → `DELETE /api/training-courses/:id` |
+| Tìm nhân sự | `GET /api/employees?q=…` (có sẵn) |
+
+### 22.14 Điểm mở (mặc định đang dùng — không chặn DT-F02..F05)
+
+| # | Câu hỏi | Khuyến nghị / mặc định |
+|---|---------|------------------------|
+| T1 | Form lớp là modal hay trang? | **Drawer 720px** + tham số URL `?course=` ở `/training`; tại chỗ trong hồ sơ. Nhất quán `RecordFormModal` (19.6.2) và không mất form hồ sơ đang sửa |
+| T2 | **Tổng kinh phí** ở danh sách | `GET /training-courses` hiện chỉ trả `{data,total,page,pageSize}` — **không có tổng kinh phí** (chỉ xuất Excel có dòng tổng). **Khuyến nghị:** thêm trường `totalCost` (tổng theo bộ lọc, bỏ qua lớp không có kinh phí) vào phản hồi danh sách (task backend nhỏ DT-B11, ≤ S, thêm một truy vấn `SUM(cost)` cùng điều kiện lọc). Nếu chưa làm: hiện "Tổng kinh phí trang này: X VND" (cộng các dòng đang xem, chữ nói rõ "trang này") — **không** hiển thị con số dễ hiểu nhầm là tổng toàn bộ |
+| T3 | "Đã hoàn thành" mặc định | **Chọn** (đúng PLAN); lớp mới tạo từ tab hồ sơ cũng chọn |
+| T4 | Vị trí tab "Đào tạo, bồi dưỡng" | **Liền trước "Quy hoạch"**; không đẩy lên trước tab chức năng để không đổi vị trí tab quen thuộc |
+| T5 | "Mở lớp đào tạo" đi trang khác hay mở tại chỗ | **Tại chỗ** (cùng Drawer); `/training?course=<id>` chỉ dùng cho liên kết từ nơi khác (Thùng rác, thông báo lỗi `TRAINING_RESYNC_FAILED`) |
+| T6 | Lọc theo người trong danh sách | Không có ô riêng; dùng ô tìm Mã CBVC. `employeeId` chỉ qua liên kết sâu + chip |
+| T7 | Khối văn bằng khi đổi loại hình | **Giữ giá trị theo khóa trùng**, thông báo `role="status"`; không hỏi xác nhận |
+| T8 | Nhãn "Chờ hoàn thành" trùng ý cột "Hoàn thành" | **Giữ cả hai** (lọc `linkStatus` cần nhãn riêng); ở 1024–1279 gộp một ô |
+| T9 | Bảng < 640px dạng thẻ | **Cuộn ngang** (nhất quán 19.8); dạng thẻ là P2 |
+
+### 22.15 Chỗ lệch giữa PLAN và backend thực tế / với mục 19 (coder cần biết)
+
+| # | Nội dung | Xử lý |
+|---|----------|-------|
+| X1 | PLAN DT-U02 yêu cầu "tổng kinh phí" nhưng API danh sách không trả tổng (T2) | Thêm `totalCost` ở backend (khuyến nghị) hoặc nhãn "trang này" |
+| X2 | PLAN/DT-U02 viết "bản ghi … cũng bị xóa"; `impact` của máy chủ (`training/entity.ts`) ghi "bản ghi liên kết ở hồ sơ cũng bị **ẩn**" | Hiện nguyên văn `impact` + thêm dòng của client (22.8). Nên thống nhất về "bị xóa" ở backend khi tiện (không chặn) |
+| X3 | `link-config.formFields` bỏ trường đang ánh xạ, nhưng form lớp cần cả trường ánh xạ để hiện "Tự điền từ…"/ô nhập (backend `linkData` nhận mọi trường trừ Tệp/`lookup_attr`) | Dựng khối từ `GET /functions` + `fieldMap` (22.4.2), không dựa riêng `formFields` |
+| X4 | Mục 19.12 mục 5: "USER không có nút nào tên chứa 'Thêm'" — tab "Đào tạo, bồi dưỡng" **USER có [Thêm lớp]** và 3 tab chỉ xem có [Thêm tại Đào tạo, bồi dưỡng] cho cả USER | e2e (`smoke.spec.ts`) chạy lại; nếu selector là regex `/Thêm/` thì sẽ thấy nút mới → đổi thành tên cụ thể ("Thêm bản ghi") **cùng task DT-F05** và ghi vào FRONTEND-NOTES |
+| X5 | 3 tab chỉ xem **không còn** nút "Thêm bản ghi" (19.12 mục 5) với 3 chức năng đó | e2e/RTL dùng "Thêm bản ghi" trên tab bằng cấp phải sang chức năng khác (vd "Khen thưởng") — như `tests/seed.test.ts` backend đã làm (DT-B06 điểm 2) |
+
+---
+
+## 23. Nhập Excel đào tạo, Liên kết đào tạo (ADMIN), trạng thái chuyển đổi (DT-U03, 2026-12-09)
+
+> Nguồn: `docs/PLAN-DAO-TAO.md` DT-US6, US7, US8, API 4.2, ghi chú DT-B04, B05, B08, B09. Theo mục 20.8 (nhập Excel danh mục), 20.9 (`ConversionsCard`), 19.6.6 (`Stepper`, `FileDropZone`), 19.7. Không thêm thư viện/token. Dùng cho **DT-F06, DT-F07**.
+
+### 23.1 Nhập Excel — đối tượng "Đào tạo, bồi dưỡng — <loại hình>" trên `/import`
+
+**Luồng:** chọn đối tượng → [Tải biểu mẫu] → điền ngoài Excel → tải tệp lên → [Kiểm tra tệp] → xem trước (mới / trùng / lỗi) → [Xác nhận nhập N dòng] → hộp xác nhận sao lưu → kết quả. Mỗi loại hình **một tệp** (I1). Quyền: USER và ADMIN (USER chỉ xem lịch sử của mình).
+
+**Bước 1 — chọn đối tượng** (nhóm radio mới trong `ImportPage`, `name="import-target"` cùng nhóm, đặt **sau** các radio "Chức năng: …"):
+
+```
+ ① Chọn đối tượng và tải biểu mẫu
+   ( ) Hồ sơ nhân sự
+   ( ) Chức năng: Khen thưởng
+   ( ) Chức năng: Trình độ chuyên môn   — Nhập tại Đào tạo, bồi dưỡng                  [khóa]
+   Đào tạo, bồi dưỡng
+   (•) Đào tạo, bồi dưỡng — Đào tạo chuyên môn
+   ( ) Đào tạo, bồi dưỡng — Lý luận chính trị
+   ( ) Đào tạo, bồi dưỡng — Chứng chỉ quản lý     ⚠ Chưa có nơi nhận
+   ( ) Đào tạo, bồi dưỡng — Chứng chỉ khác
+   Đối tượng: Đào tạo chuyên môn → ghi vào "Trình độ chuyên môn"                [Tải biểu mẫu]
+```
+
+- Một `radio` mỗi mục `LOAI_HINH_DAO_TAO` **đang hoạt động** (cả loại ADMIN thêm; loại không liên kết vẫn có mẫu chỉ gồm cột cố định). Tên truy cập đúng "**Đào tạo, bồi dưỡng — <tên loại hình>**" (dấu "—" dài, có khoảng trắng hai bên). Nhóm có nhãn nhìn thấy "Đào tạo, bồi dưỡng" (`fieldset`/`legend`).
+- URL: `?target=training&trainingType=<mã>`; vào bằng liên kết từ trang Đào tạo → chọn sẵn. Chế độ luôn **chỉ thêm mới**: **không** có radio "Chỉ cập nhật…/Chỉ thêm mới…" (một dòng chữ "Chỉ thêm mới: nhập không sửa hoặc xóa lớp đã có"). `mode` gửi `CREATE` (giá trị khác bị 400, không có đường vào từ UI).
+- **Chức năng bị quản lý** (3 chức năng có `managedBy`): radio "Chức năng: <tên>" **hiện nhưng `disabled`** + dòng giải thích `aria-describedby` "Nhập tại Đào tạo, bồi dưỡng." (khuyến nghị A1).
+- Loại hình `status = NO_TARGET` (biết trước từ `GET /training/link-config`): radio **vẫn chọn được** kèm `Badge warn` "Chưa có nơi nhận"; chọn → `Callout warn` thay cho nút: "Chưa cấu hình nơi nhận cho loại hình "<tên>" — báo quản trị viên (Quản trị › Nguồn dữ liệu tiêu chí)." (ADMIN thêm liên kết "Mở Nguồn dữ liệu tiêu chí"); [Tải biểu mẫu] và [Kiểm tra tệp] `aria-disabled`.
+- **Quy tắc ngắn** (khối `Callout info` nhỏ, như 20.8): "• Chỉ nhận .xlsx, tối đa 10.000 dòng, 10 MB • Cột bắt buộc: Mã CBVC, Tên lớp • Cột "Đã hoàn thành (C/K)": để trống = C; lớp K chưa ghi vào hồ sơ và không bắt buộc cột văn bằng • Cột danh mục nhập bằng **Mã** (xem sheet "Danh mục") • Trùng = cùng Mã CBVC, loại hình, Tên lớp và Ngày bắt đầu với lớp đã có hoặc dòng trước trong tệp • Còn dòng lỗi thì không dòng nào được nhập • Hệ thống tự sao lưu trước khi ghi".
+- [Tải biểu mẫu] → `GET /imports/templates/training/:typeCode`, tên tệp `mau-nhap-dao-tao-<mã thường>-YYYYMMDD.xlsx`.
+
+**Bước 2 — tải tệp:** `FileDropZone` (giữ `data-testid="import-file-input"`, `accept=".xlsx"`), [Kiểm tra tệp] (primary của bước; `POST /imports/validate {target:"training", trainingType}`), chọn sai đuôi → `alert` chứa "Lưu thành…" như 19.12 mục 7. Chính sách trùng: dùng nhóm radio hiện có của nhập chức năng ("Bỏ qua dòng trùng" mặc định / "Vẫn nhập").
+
+**Bước 3 — xem trước:** `Stepper` "Bước 1/3 — Chọn dữ liệu", "Bước 2/3 — Tải tệp & kiểm tra", "Bước 3/3 — Xác nhận nhập" (như 19.6.6, vì có bước chọn đối tượng). 4 `KpiCard`: "Tổng số dòng" (`totalRows`), "Dòng sẽ thêm" (`validRows`, success), "Bỏ qua do trùng" (`duplicateRows`, warn), "Dòng lỗi" (`errorRows`, danger khi > 0).
+- Bảng **Xem trước** (`Table compact`, caption "Xem trước nhập đào tạo, bồi dưỡng"): Dòng · Mã CBVC · Tên lớp · Ngày bắt đầu · Hoàn thành · Kết quả (`Badge success` "Sẽ thêm" / `Badge warn` "Bỏ qua — trùng" / `Badge danger` "Lỗi") · Lý do; hiện tối đa theo `preview` + dòng "Chỉ hiện N dòng đầu". Đối chiếu tên khóa của dòng `preview` ở `backend/src/modules/import/training-importer.ts` khi code.
+- `region` `aria-label="Lỗi theo dòng"` (`ImportErrorsTable` giữ mã lỗi + số dòng + tên cột) và [Tải tệp lỗi]. Lý do lỗi gợi ý (ưu tiên `message` API): "Mã CBVC không có trong hệ thống" · "Nhân sự đã bị xóa" · "Thiếu Tên lớp" · "Ngày không hợp lệ" · "Ngày kết thúc phải sau hoặc bằng ngày bắt đầu" · "Kinh phí phải là số nguyên không âm" · ""Đã hoàn thành" chỉ nhận C hoặc K" · "<Nhãn cột văn bằng>: <lỗi của chức năng đích>" (vd "Loại bằng: mã không có trong danh mục").
+- **Xác nhận:** primary **"Xác nhận nhập N dòng"** (N = `validRows`), khóa (`aria-disabled` + hint) khi còn lỗi hoặc N = 0 (cùng chữ 20.8). Hộp `alertdialog` giữ chuỗi "sao lưu toàn bộ dữ liệu", nút "Nhập dữ liệu", **thêm một dòng** (loại hình có liên kết): "Các lớp đã hoàn thành sẽ tự ghi vào "<tên chức năng đích>" của từng người."
+- **Kết quả:** `Callout success`: "Đã nhập xong: thêm mới N lớp, bỏ qua M dòng trùng." + "Bản sao lưu trước khi nhập: <backupId>" + [Xem danh sách đào tạo] (→ `/training`) + [Xem lịch sử nhập] (→ `/import/history?target=training`) + [Nhập tệp khác]. Tiến trình "Đang sao lưu…" → "Đang ghi…" giữ như hiện có.
+
+**Lỗi và thông điệp:**
+
+| Mã/tình huống | Thông điệp |
+|---------------|-----------|
+| 415 không phải `.xlsx` | `alert` ở khung chọn tệp, chữ như 19.12 mục 7 (chứa "Lưu thành…") |
+| 400 `TEMPLATE_MISMATCH` (tệp của đối tượng/loại hình khác, cột đổi, định nghĩa/ánh xạ đã đổi) | `Callout danger`: "Tệp này không phải biểu mẫu mới nhất của "Đào tạo, bồi dưỡng — <loại hình>". Hãy tải biểu mẫu ở bước 1 và nhập lại." |
+| 400 `TRAINING_TYPE_INACTIVE` (loại hình bị ẩn) | `Callout danger`: "Loại hình "<tên>" đang bị ẩn nên không nhập được. Hãy chọn loại hình khác hoặc báo quản trị viên." + làm mới danh sách radio |
+| 404 (loại hình đã xóa/không có) | `Callout danger` "Loại hình này không còn tồn tại." + bỏ chọn, làm mới radio |
+| 409 `TRAINING_LINK_UNAVAILABLE` (lúc tải mẫu/kiểm tra) | `Callout warn` như trên ("Chưa cấu hình nơi nhận…"); nút tắt |
+| 409 `IMPORT_DEFINITION_CHANGED` (giữa kiểm tra và xác nhận: loại hình ẩn/ánh xạ đổi) | Đóng hộp xác nhận; `Callout warn`: "Cấu hình đào tạo vừa thay đổi sau khi bạn kiểm tra tệp. Hãy tải biểu mẫu mới và kiểm tra lại." + [Kiểm tra lại với tệp khác] |
+| 409 `FUNCTION_MANAGED_BY_TRAINING` (dùng tệp/biểu mẫu chức năng cũ) | `Callout info`: "<Tên chức năng> nay được nhập tại Đào tạo, bồi dưỡng." + nút [Chọn "Đào tạo, bồi dưỡng — <loại hình>"] (đổi radio) |
+| 400 > 10.000 dòng / 0 dòng | "Tệp có quá 10.000 dòng. Hãy chia nhỏ." / "Tệp không có dòng dữ liệu nào." |
+| 503 `IMPORT_IN_PROGRESS` | `Callout warn` "Đang có một phiên nhập khác. Thử lại sau ít phút." + [Thử lại] |
+| 409/500 `IMPORT_ROLLED_BACK` | `Callout danger` "Không lớp nào được thêm vì có lỗi khi ghi. Dữ liệu đã được hoàn tác nguyên trạng." + mã sao lưu + [Thử lại] |
+| 503 cổng ghi đóng | Banner chung + toast theo 5.3 |
+
+**Lịch sử nhập (`/import/history`):** thêm giá trị lọc "Đối tượng: Đào tạo, bồi dưỡng" (`target=training`); cột Đối tượng "Đào tạo, bồi dưỡng: <trainingTypeName>"; Drawer chi tiết như 20.8 ("Bỏ qua do trùng: N"). USER chỉ thấy phiên của mình.
+
+**Trạng thái:** đang tải (nút "Đang kiểm tra…", `aria-busy`, skeleton 4 `KpiCard`); rỗng (chưa chọn tệp: chỉ quy tắc); lỗi (bảng trên); thành công (Callout kết quả); không quyền (không xảy ra, mọi vai trò).
+
+**Responsive/a11y:** như 20.8 (< 1024 bước xếp dọc, `KpiCard` 2 cột; < 640 `FileDropZone` rút gọn, nút xác nhận rộng 100% dính đáy, vùng bấm ≥ 40px). Nhóm radio là `fieldset/legend`; radio khóa có `aria-describedby` lý do; `Badge` luôn có chữ; `jest-axe` cho bước 1 (có nhóm đào tạo) và bước xem trước.
+
+### 23.2 Trang ADMIN `/admin/training-links` — "Liên kết đào tạo"
+
+**Điều hướng:** mục sidebar **"Liên kết đào tạo"** trong `QUẢN TRỊ PHẦN MỀM`, đặt ngay sau "Nguồn dữ liệu tiêu chí", icon `Link2`; breadcrumb `Quản trị › Liên kết đào tạo`; `h1` "Liên kết đào tạo"; mô tả "Chọn trường nào của lớp đào tạo được tự điền sang hồ sơ nhân sự." Route guard ADMIN (USER → `/403`, như `/admin/users`; mục menu không render với USER). Không có nút ở `PageHeader`.
+
+```
+ Quản trị › Liên kết đào tạo
+ Liên kết đào tạo
+ Chọn trường nào của lớp đào tạo được tự điền sang hồ sơ nhân sự.
+ ┌ ▾ Đào tạo chuyên môn ───────────────────────────── ● Sẵn sàng ──── 128 bản ghi liên kết ┐
+ │ Nơi nhận (lấy từ Quy hoạch, chỉ đọc)                                                       │
+ │   Chức năng  Trình độ chuyên môn      Trường mức  Loại bằng      Đổi tại: Nguồn dữ liệu tiêu chí │
+ │ Trường của lớp                 Trường đích                                                │
+ │ Tên lớp                  →  [Không ánh xạ                              ▾]                │
+ │ Ngày bắt đầu             →  [Không ánh xạ                              ▾]                │
+ │ Ngày kết thúc            →  [Không ánh xạ                              ▾]                │
+ │ Năm của Ngày kết thúc    →  [Năm tốt nghiệp                            ▾]  Mặc định      │
+ │ Tên trường               →  [Nơi đào tạo                               ▾]  Mặc định      │
+ │ ⚠ Lưu sẽ đồng bộ lại 128 bản ghi trong "Trình độ chuyên môn".                              │
+ │                                              [Hoàn tác thay đổi]   [Lưu ánh xạ]*          │
+ └────────────────────────────────────────────────────────────────────────────────────────┘
+ ┌ ▸ Lý luận chính trị … ┐   ┌ ▸ Chứng chỉ quản lý … ┐
+ ⓘ "Chứng chỉ khác" và các loại hình do quản trị viên tự thêm không liên kết nên không có ở đây.
+```
+
+- Ba `Card` xếp dọc (cách 16px), theo thứ tự `CHUYEN_MON`, `LY_LUAN_CHINH_TRI`, `CHUNG_CHI_QUAN_LY` (đúng thứ tự API); mỗi thẻ có **một primary** [Lưu ánh xạ]. Mỗi thẻ **gập/bung được** (nút tiêu đề `aria-expanded`/`aria-controls`; mặc định bung cả ba; thẻ có `NO_TARGET`/cảnh báo/thay đổi chưa lưu không tự gập; trạng thái gập không lưu) — cùng tinh thần "giao diện gọn" như mục 24.
+- **Đầu thẻ:** tên loại hình (`typeName`) + `Badge`: `OK` → `success` "Sẵn sàng"; `OK` có `warnings` → `warn` "Cần xem lại"; `NO_TARGET` → `danger` "Chưa có nơi nhận"; bên phải "**N bản ghi liên kết**" (`linkedCount`, `tabular-nums`; `0` → "Chưa có bản ghi liên kết").
+- **Nơi nhận (chỉ đọc):** `dl` 2 cột: "Chức năng" `target.functionName`, "Trường mức" `target.levelFieldLabel`; ô có biểu tượng khóa + chữ `sr-only` "chỉ đọc" (như 20.11 mục 2, không `disabled`). Liên kết ghost "Đổi tại Nguồn dữ liệu tiêu chí" → `/admin/criteria-sources`. Với `CHUNG_CHI_QUAN_LY` thêm dòng chú: "Nơi nhận tìm theo tên chức năng "Chứng chỉ quản lý": không đổi tên khi đang nhận dữ liệu." Nếu `NO_TARGET`: thay khối bằng `Callout warn` với `reason` (vd "Chưa cấu hình nguồn Trình độ chuyên môn") + liên kết "Mở Nguồn dữ liệu tiêu chí"; **bảng ánh xạ và [Lưu ánh xạ] bị khóa** (`aria-disabled` + `aria-describedby` tới Callout).
+- **Bảng ánh xạ 5 hàng** (`Table compact`, caption sr-only "Ánh xạ trường lớp đào tạo sang <chức năng đích>"): cột "Trường của lớp" (chữ cố định: "Tên lớp" `CLASS_NAME`, "Ngày bắt đầu" `START_DATE`, "Ngày kết thúc" `END_DATE`, "Năm của Ngày kết thúc" `END_YEAR`, "Tên trường" `SCHOOL`) · mũi tên · `Select` "Trường đích" (nhãn truy cập "Trường đích cho <trường lớp>") · cột phụ `Badge neutral` "Mặc định" khi `isDefault` và chưa sửa.
+  - Lựa chọn của `Select`: "Không ánh xạ" (= bỏ ánh xạ, gửi `null`) + các trường của chức năng đích **chưa xóa, đúng kiểu** (SCHOOL/CLASS_NAME → Văn bản; START_DATE/END_DATE → Ngày; END_YEAR → Số nguyên), **trừ trường mức** (không chọn được) và trường **đã chọn ở dòng khác** (hiện nhưng `disabled`, hậu tố "(đã chọn ở dòng khác)" — 1 trường đích nhận 1 nguồn). Trường đang lưu trỏ trường đã xóa/sai kiểu: hiện nhãn "(không còn dùng được)" và `Callout warn` từ `warnings`.
+  - Hint dưới bảng: "Nếu lớp có giá trị thì ghi vào trường đích; nếu lớp để trống thì giữ giá trị đã nhập ở phần văn bằng." và "Trường mức (<nhãn>) lấy từ phần văn bằng của lớp, không ánh xạ ở đây."
+- **Cảnh báo đồng bộ** (`Callout warn`, hiện khi có thay đổi chưa lưu **và** `linkedCount > 0`): "Lưu sẽ đồng bộ lại N bản ghi trong "<tên chức năng>"." — `N = linkedCount`.
+- **Lưu:** [Lưu ánh xạ] bật khi có thay đổi. Nếu `linkedCount > 0` → `Modal sm` (`alertdialog`): tiêu đề "Lưu ánh xạ cho "<loại hình>"?", nội dung "Hệ thống sẽ đồng bộ lại N bản ghi trong "<chức năng>" theo ánh xạ mới. Nếu có bản ghi không hợp lệ, không bản ghi nào bị đổi.", nút [Hủy] / **[Lưu và đồng bộ lại]** (primary; `loading` "Đang đồng bộ…", đóng bị khóa khi `busy`). `linkedCount = 0` → lưu ngay. Thành công: toast "Đã lưu ánh xạ. Đã cập nhật {resynced} bản ghi, {unchanged} bản ghi không đổi." và nạp lại thẻ (`isDefault` thành `false` sau khi lưu — máy chủ luôn lưu dòng cấu hình).
+- **[Hoàn tác thay đổi]** (ghost): trả các `Select` về giá trị đã lưu; chỉ hiện khi có thay đổi.
+- **Hộp lỗi `TRAINING_RESYNC_FAILED` (409):** `Callout danger` (`role="alert"`) **trong thẻ** loại hình, **giữ nguyên lựa chọn đang sửa**: tiêu đề "Chưa lưu được — không có gì bị thay đổi"; thân: `message` của máy chủ (vd "Không đồng bộ lại được lớp "<Tên lớp>" của Mã CBVC <Mã>: <lỗi>. Cấu hình chưa được lưu."); nếu `details` có lớp lỗi → hiện **dòng/bảng nhỏ** Mã CBVC · Tên lớp · Lỗi + [Mở lớp] (→ `/training?course=<courseId>`); gợi ý: "Hãy sửa lớp bị lỗi hoặc chọn ánh xạ khác rồi lưu lại." Phải xử lý cả `details` dạng **một lớp** (thực tế máy chủ — xem X6) lẫn **mảng tới 20 lớp** (PLAN); nếu > 20: "Chỉ hiện 20 lớp đầu."
+- **400** theo khóa `fieldMap.<SCHOOL|END_DATE|START_DATE|END_YEAR|CLASS_NAME>`: lỗi hiện **ngay dưới `Select` tương ứng** (`role="alert"`, viền `danger-700`; ưu tiên `message` API), mặc định: "Trường này không thuộc chức năng đích" / "Kiểu trường không phù hợp" / "Trường này đã dùng cho dòng khác" / "Không ánh xạ trường mức". **409 `TRAINING_LINK_UNAVAILABLE`** (PUT khi loại chưa có đích): `Callout warn` như `NO_TARGET`. 409 `FIELD_IN_USE`/`TRAINING_LINKS_EXIST` xảy ra ở trang khác — thông báo ở 23.4.
+- **Trạng thái:** đang tải = 3 skeleton thẻ; lỗi tải = `ErrorState` "Không tải được cấu hình liên kết." + [Thử lại]; **không rỗng** (luôn 3 thẻ; loại chưa có chức năng đích dùng `NO_TARGET`); thành công = toast + thẻ cập nhật; không quyền = `/403` (USER), 401 → `/login`; cổng ghi đóng (503) → toast/banner chung, nút Lưu tắt khi `writeGate ≠ OPEN` như các trang quản trị khác.
+- **Responsive:** ≥ 1024 bảng 3 cột (Trường lớp / Trường đích / nhãn "Mặc định"); < 1024 mỗi hàng xếp dọc (nhãn trên, `Select` rộng 100% dưới); < 640 nút [Hoàn tác]/[Lưu ánh xạ] rộng 100%, xếp dọc; hộp xác nhận bottom sheet.
+- **Accessibility:** mỗi thẻ `section aria-labelledby` (h2 tên loại hình); nút gập có `aria-expanded`/`aria-controls`; `Select` có nhãn `sr-only` riêng; `Badge` có chữ; `Callout` lỗi `role="alert"`; chỉ-đọc dùng chữ + `aria-describedby`; focus sau lưu thành công giữ ở nút [Lưu ánh xạ]; sau lỗi 409 focus tới `Callout` lỗi (`tabIndex=-1`). `jest-axe` cho trang (có `NO_TARGET`, có `warnings`, có lỗi 409).
+
+### 23.3 `/admin/system` — hàng chuyển đổi `TRAINING_FROM_RECORDS_V1`
+
+Thêm vào thẻ `ConversionsCard` (20.9, cùng khuôn: hàng + `Badge` + `KpiCard`; API `GET /planning/conversions`, nhận dòng `name = TRAINING_FROM_RECORDS_V1`):
+
+```
+ Chuyển dữ liệu bằng cấp sang Đào tạo, bồi dưỡng (TRAINING_FROM_RECORDS_V1)   [● Đã chuyển]
+ Mỗi bản ghi cũ của 3 chức năng bằng cấp đã có một lớp đào tạo tương ứng. Dữ liệu bản ghi không đổi.
+ ┌ KpiCard ──────────┐
+ │ Lớp đã tạo  8.100 │
+ └───────────────────┘
+ Loại hình             │ Lớp đã tạo │ Bản ghi đã xóa mềm │ Bản ghi trống mức
+ Đào tạo chuyên môn    │ 5.200      │ 12                 │ 3
+ Lý luận chính trị     │ 1.700      │ 0                  │ 0
+ Chứng chỉ quản lý     │ 1.200      │ 1                  │ 0
+ ⚠ Bỏ qua 1 loại hình: Chứng chỉ quản lý — Không có chức năng "Chứng chỉ quản lý"
+ Xem: Quản trị › Liên kết đào tạo
+```
+
+- `Badge`: `DONE` → success "Đã chuyển"; `NOT_NEEDED` → neutral "Không cần chuyển" + dòng lý do (`details.reason`, vd "Không có chức năng đích nào"); chưa có dòng → neutral "Chưa chạy"; `FAILED` (không xảy ra vì ROLLBACK) → danger "Lỗi — xem hướng dẫn khôi phục" (như 20.9).
+- `KpiCard` "Lớp đã tạo" = `details.courses`; bảng theo `details.types[]` (`typeCode`, `courses`, `softDeletedRecords`, `emptyLevel`) — tên loại hình tra ở client (3 mã cố định). `details.skipped[]` (`{typeCode, reason}`) → `Callout warn` "Bỏ qua N loại hình: <tên> — <reason>" (rỗng thì không hiện). Liên kết ghost "Xem: Quản trị › Liên kết đào tạo" (→ `/admin/training-links`).
+- 10 tên lớp mẫu trong `details` **không hiện** (chỉ dùng cho dry-run CLI).
+- Trạng thái như 20.9 (tải skeleton; lỗi `ErrorState` trong thẻ; `NOT_NEEDED` chỉ Badge + 1 dòng; không có nút hành động — chạy lại/dry-run chỉ bằng CLI `convert-training --dry-run`).
+
+### 23.4 Thông báo ở nơi khác do liên kết (bổ sung cho các trang đã có)
+
+| Nơi | Tình huống | Thông báo |
+|-----|-----------|-----------|
+| Thiết kế chức năng, xóa trường (409 `FIELD_IN_USE`) | Trường đang được ánh xạ | `Callout warn`: "Trường này đang được ánh xạ trong Liên kết đào tạo — hãy bỏ ánh xạ trước khi xóa." + [Mở Liên kết đào tạo] |
+| Đổi tên chức năng "Chứng chỉ quản lý" (409) | `linkedCount > 0` | "Chức năng đang nhận dữ liệu từ Đào tạo, bồi dưỡng — không đổi tên được." |
+| Nguồn dữ liệu tiêu chí, đổi chức năng nguồn PRO/POLITICAL (409 `TRAINING_LINKS_EXIST`) | Còn bản ghi liên kết | "Còn N bản ghi lấy từ Đào tạo, bồi dưỡng nên chưa đổi được chức năng nguồn." + [Mở Liên kết đào tạo] |
+| Danh mục, xóa mục `LOAI_HINH_DAO_TAO` (409) | Đang có lớp | `UsageDialog` 20.7: "Đang được dùng: N lớp đào tạo" (máy chủ đã thêm nơi dùng); 4 mục hệ thống: "Mục hệ thống, không xóa được." / "…không ẩn được." (như 20.11) |
+
+### 23.5 Ánh xạ API, lệch PLAN/backend
+
+| Hành động | API |
+|-----------|-----|
+| Tải mẫu | `GET /api/imports/templates/training/:typeCode` |
+| Kiểm tra / xác nhận | `POST /api/imports/validate {target:"training", trainingType}` → `POST /api/imports/:id/commit` → `{created, skipped, backupId}` |
+| Lịch sử | `GET /api/imports/history?target=training` (có `trainingType`, `trainingTypeName`) |
+| Đọc/ghi liên kết | `GET /api/training/link-config` · `PUT /api/training/link-config/:typeCode {fieldMap}` → `{resynced, unchanged}` |
+| Trường đích để chọn | `GET /api/functions` (trường của `target.functionId`) |
+| Trạng thái chuyển đổi | `GET /api/planning/conversions` |
+
+| # | Lệch / lưu ý | Xử lý |
+|---|--------------|-------|
+| X6 | PLAN DT-US6/DT-U03: `TRAINING_RESYNC_FAILED` "kèm **tối đa 20 lớp lỗi**"; backend (`training/sync.ts`) **dừng ở lớp lỗi đầu tiên**, `details = {courseId, staffCode, className, errors}` (1 lớp) | UI xử lý cả 1 lớp lẫn mảng (23.2); nếu muốn liệt kê hết cần backend sửa (điểm mở A3) |
+| X7 | PLAN DT-U03: "tải mẫu với loại không liên kết → mẫu chỉ có cột cố định"; backend thêm **409 `TRAINING_LINK_UNAVAILABLE`** cho loại **có liên kết nhưng chưa có đích** (DT-B08 điểm 2) | UI chặn trước bằng `Callout warn` (23.1); loại không liên kết vẫn tải được |
+| X8 | `PUT link-config` luôn lưu dòng cấu hình, `{}` = không ánh xạ nào, `null` = bỏ ánh xạ (DT-B04 điểm 2) | `Select` "Không ánh xạ" gửi `null`; sau lưu `isDefault=false` |
+| X9 | PUT khi loại chưa có đích → 409 `TRAINING_LINK_UNAVAILABLE` (PLAN không nêu) | Đã khóa bảng khi `NO_TARGET`; vẫn xử lý 409 |
+| X10 | Mục 19.12 mục 7 (nhập Excel): thêm radio mới trong cùng nhóm `import-target`; radio "Chức năng: Trình độ chuyên môn/Lý luận chính trị/Chứng chỉ quản lý" **bị khóa** | RTL/e2e nào chọn các chức năng đó để nhập phải đổi sang chức năng khác (hoặc sang "Đào tạo, bồi dưỡng — …") cùng task DT-F06; tên truy cập các radio cũ ("Hồ sơ nhân sự", "Chức năng: <tên>") **không đổi** |
+| X11 | `/admin/system`, `ConversionsCard.test.tsx`: số hàng chuyển đổi tăng | Cập nhật kỳ vọng số hàng/`Badge` cùng task DT-F07 |
+
+### 23.6 Điểm mở (mặc định đang dùng — không chặn DT-F06, DT-F07)
+
+| # | Câu hỏi | Khuyến nghị / mặc định |
+|---|---------|------------------------|
+| A1 | Radio chức năng bị quản lý: ẩn hay khóa kèm giải thích? | **Khóa kèm giải thích** (người quen nhập cũ biết đi đâu); ẩn là phương án gọn hơn nếu Thuyen muốn |
+| A2 | Mỗi loại hình một radio hay một ô chọn loại hình sau khi chọn "Đào tạo, bồi dưỡng"? | **Mỗi loại một radio** (tên truy cập rõ, 4 mục cố định + ít loại thêm); nếu ADMIN thêm > 6 loại thì đổi sang `Select` |
+| A3 | Hiển thị tất cả lớp lỗi khi `TRAINING_RESYNC_FAILED` | **Chưa**: UI hiển thị lớp đầu tiên (đúng backend); đề xuất task backend nhỏ gom ≤ 20 lớp lỗi nếu ADMIN gặp nhiều |
+| A4 | Xác nhận "đồng bộ lại N bản ghi" khi `linkedCount = 0` | **Không hỏi**, lưu ngay |
+| A5 | Gập/bung thẻ loại hình ở `/admin/training-links` | **Có** (mặc định bung cả ba; không nhớ trạng thái) |
+| A6 | Liên kết "Mở lớp" từ lỗi đồng bộ | **Có** (→ `/training?course=<id>`) |
+| A7 | Nút "Chạy lại chuyển đổi" ở `/admin/system` | **Không** (chỉ CLI), như 20.9 |
+
+### 23.7 Ánh xạ sang task frontend
+
+| Task | Phần thiết kế dùng | Ghi chú tiếp nhận |
+|------|-------------------|------------------|
+| **DT-F06** Nhập Excel đào tạo | 23.1, 23.5 (X7, X10), 23.4 (một dòng cho `UsageDialog` nếu DM-F02 xong) | Tách bước dùng lại từ `pages/import/*`; thêm nhóm radio, bỏ nhóm chế độ cho `target=training`; giữ `data-testid`/`accept`; test: chọn loại hình → tải mẫu đúng URL, `TEMPLATE_MISMATCH`, `TRAINING_TYPE_INACTIVE`, `IMPORT_DEFINITION_CHANGED`, `NO_TARGET` chặn nút, radio chức năng bị quản lý khóa, lịch sử lọc `training` |
+| **DT-F07** Liên kết đào tạo + chuyển đổi | 23.2, 23.3, 23.4 | Route guard ADMIN + mục menu; hàm thuần lọc lựa chọn `Select` theo kiểu/trùng/trường mức (có test); test: ánh xạ mặc định, 409 `TRAINING_RESYNC_FAILED` giữ lựa chọn, 400 theo `fieldMap.<KEY>`, xác nhận khi `linkedCount > 0`, USER → `/403`; `ConversionsCard` thêm `TRAINING_FROM_RECORDS_V1` |
+
+---
+
+## 24. Phân hệ sidebar thu gọn / bung (yêu cầu mới của Thuyen, 2026-12-09)
+
+> Yêu cầu: "các phân hệ có thể rút gọn hoặc bung ra để giao diện gọn hơn". Phạm vi: **chỉ `Sidebar.tsx`** (+ hook nhỏ), không đổi route/quyền/API. **Thay thế** dòng "Nhóm gập (P1)" ở 19.5.1 (xem L1, 24.9). Dùng cho task riêng **NAV-F01** (24.11). Dựa trên cấu trúc hiện tại: 3 `Section` (`nav-personnel`, `nav-planning`, `nav-admin`) với `h2` + `NavGroup`; thêm `nav-training` ở mục 22.2. Không thêm thư viện; icon `ChevronDown`, `ChevronsDownUp`, `ChevronsUpDown` (đều của `lucide-react`; kiểm tra tên export ở phiên bản đã cài).
+
+### 24.1 Hành vi tổng quát
+
+1. **Mỗi phân hệ** có tiêu đề là **nút bấm** để thu gọn (ẩn danh sách mục) hoặc bung ra. Chevron `ChevronDown` ở bên phải: bung = hướng xuống, thu = xoay −90° (hướng sang phải).
+2. **Mặc định bung hết** (đúng yêu cầu; người dùng mới/xóa dữ liệu trình duyệt thấy đủ menu).
+3. **Nhớ lựa chọn** trong `localStorage` (24.5), áp ở mọi lần mở lại trình duyệt, mọi kích thước màn hình.
+4. **Phân hệ chứa trang đang mở:** (a) **tự bung** mỗi khi điều hướng tới trang thuộc phân hệ đó (kể cả vào thẳng bằng URL/F5, qua ô "Mở hồ sơ theo Mã CBVC", breadcrumb, nút Back); (b) nếu người dùng chủ động thu nó **khi đang ở trang đó**, **vẫn hiện đúng 1 dòng: mục đang active** (24.3) → không bao giờ mất mục đang chọn khỏi tầm mắt; không khóa nút (người dùng vẫn thu gọn được tối đa).
+5. **Thu gọn tất cả / Bung tất cả:** một nút ở chân sidebar (24.4). Khi thu tất cả, phân hệ chứa trang hiện tại vẫn còn dòng active (mục 4b).
+6. **Huy hiệu không bị giấu:** khi phân hệ "QUY HOẠCH – TIÊU CHUẨN CHỨC VỤ" đang thu và có số chuỗi cũ chờ chuẩn hóa > 0, huy hiệu `Badge warn` số đó hiện ở **tiêu đề** (24.3).
+7. Không ảnh hưởng thanh trên, nội dung, ô "Mở hồ sơ theo Mã CBVC" hay nút thu gọn **thanh bên** (72px) đã có; hai khái niệm khác nhau: *thu gọn thanh bên* (rộng 256 ↔ 72px) và *thu gọn phân hệ* (ẩn/hiện danh sách mục trong từng nhóm), độc lập và cộng được.
+
+### 24.2 Bố cục (≥ 1024, sidebar mở rộng 256px)
+
+```
+ Bung hết (mặc định)                     Thu "QUY HOẠCH…", đang ở /employees
+ ┌──────────────────────────┐            ┌──────────────────────────┐
+ │ ▣ HR Manager             │            │ ▣ HR Manager             │
+ │ QUẢN LÝ THÔNG TIN NS   ⌄ │            │ QUẢN LÝ THÔNG TIN NS   ⌄ │
+ │  ▪ Tổng quan             │            │  ▪ Tổng quan             │
+ │  ▪ Danh sách nhân sự     │            │  ▪ Danh sách nhân sự     │
+ │  ▪ …                     │            │  ▪ …                     │
+ │ ─────────────────────────│            │ ─────────────────────────│
+ │ ĐÀO TẠO, BỒI DƯỠNG     ⌄ │            │ ĐÀO TẠO, BỒI DƯỠNG     ⌄ │
+ │  ▪ Thông tin đào tạo…    │            │  ▪ Thông tin đào tạo…    │
+ │ ─────────────────────────│            │ ─────────────────────────│
+ │ QUY HOẠCH – TIÊU CHUẨN ⌄ │            │ QUY HOẠCH – TIÊU CHUẨN › │ ← thu: không còn dòng nào
+ │  ▪ Thêm chức vụ quy hoạch│            │ CHỨC VỤ        (12)       │ ← huy hiệu giữ ở tiêu đề
+ │  ▪ …                     │            │ ─────────────────────────│
+ │ QUẢN TRỊ PHẦN MỀM      ⌄ │            │ QUẢN TRỊ PHẦN MỀM      ⌄ │
+ │  ▪ …                     │            │  ▪ …                     │
+ │ v1.x.x        ⇅   ‹‹     │            │ v1.x.x        ⇅   ‹‹     │ ← ⇅ = Thu gọn/Bung tất cả
+ └──────────────────────────┘            └──────────────────────────┘
+
+ Thu "QUẢN LÝ THÔNG TIN NS" khi đang ở /employees (phân hệ chứa trang): chỉ còn mục active
+ │ QUẢN LÝ THÔNG TIN NS   › │
+ │  ▪ Danh sách nhân sự  ←  active (nền sidebar-active, aria-current)
+```
+
+### 24.3 Thành phần và DOM (`SidebarGroup`, thay `Section` trong `Sidebar.tsx`)
+
+Cấu trúc (giữ `section aria-labelledby` + `h2` + danh sách):
+
+```html
+<section aria-labelledby="nav-planning">
+  <h2 id="nav-planning">
+    <button type="button" aria-expanded="true" aria-controls="nav-planning-list">
+      QUY HOẠCH – TIÊU CHUẨN CHỨC VỤ <ChevronDown aria-hidden="true" />
+    </button>
+  </h2>
+  <span aria-label="12 chuỗi ghi cũ còn chờ chuẩn hóa">(12)</span>   <!-- chỉ khi thu + có số; NGOÀI h2 -->
+  <ul id="nav-planning-list"> <li>…</li> … </ul>
+</section>
+```
+
+- **Nút tiêu đề** (`<button>` trong `h2`, rộng 100%): cao tối thiểu **32px** (≥ lg) / **40px** (< lg), `rounded-md`, padding ngang 16px (khớp mục menu), chữ 12px/600 `tracking-wide` in hoa viết sẵn trong DOM, màu `sidebar-muted`; **hover/focus: nền `sidebar-hover` và chữ chuyển `sidebar-text`** (không giữ `sidebar-muted` vì `#64748B` trên `#F1F5F9` ≈ 4,4:1 < 4,5:1); focus ring chung (19.4.1); không thêm `title`/`aria-label` (tên truy cập = chữ tiêu đề); chevron 16px `ink-500` ở sát phải, `transition-transform duration-150 motion-reduce:transition-none`. Tiêu đề dài ("QUY HOẠCH – TIÊU CHUẨN CHỨC VỤ") được **xuống dòng** (không cắt, không `truncate`), chừa 56px bên phải khi có huy hiệu.
+- **Giữ nguyên hợp đồng test:** `h2` vẫn có tên truy cập = chuỗi tiêu đề nguyên văn (4 chuỗi: `QUẢN LÝ THÔNG TIN NHÂN SỰ`, `ĐÀO TẠO, BỒI DƯỠNG`, `QUY HOẠCH – TIÊU CHUẨN CHỨC VỤ`, `QUẢN TRỊ PHẦN MỀM`); `textContent` của `h2` **không** chứa chữ nào khác (huy hiệu số nằm **ngoài** `h2`, chevron là SVG `aria-hidden`) — vì `Sidebar.test.tsx` so `getAllByRole('heading').map(h => h.textContent)` bằng `toEqual`.
+- **Danh sách:** `ul` có `id` = `<id>-list` (đích của `aria-controls`; luôn có trong DOM). Khi thu: mọi `li` **không phải mục active** nhận `hidden` (ra khỏi cây truy cập và thứ tự Tab); `li` của mục active giữ nguyên (không `hidden`). Nếu phân hệ thu **không** chứa mục active → toàn bộ `ul` `hidden`.
+- **Xác định mục active** để quyết định `hidden`: `matchPath({ path: to, end: !!end }, pathname)` — cùng điều kiện với `NavLink` (nên khớp `aria-current="page"`). Không dùng ngoại lệ riêng.
+- **Phân hệ chứa trang** (cho tự bung, 24.5) = phân hệ có mục active; thêm ngoại lệ cho đường dẫn không có mục active: `/employees/*` (hồ sơ, thêm mới, theo mã) → `personnel`; `/training/*` → `training`; còn lại không phân hệ nào (không tự bung gì). (`/import/*` đã khớp mục "Nhập nhân sự từ Excel".)
+- **Huy hiệu số khi thu:** `PendingBadge` (hiện có) cũng hiện trên tiêu đề phân hệ `planning` **khi thu** và `pending.data > 0` (đặt cạnh phải, trước chevron, `position:absolute` cách mép phải 36px, `pointer-events:none`, giữ `aria-label` "N chuỗi ghi cũ còn chờ chuẩn hóa"). Khi bung: không hiện ở tiêu đề (đã có ở mục "Chuẩn hóa chức vụ cũ").
+- **Dòng active khi thu** không có tiền tố/đánh dấu riêng; tiêu đề `aria-expanded="false"` cho người dùng biết nhóm đang thu.
+
+**Hoạt ảnh:** chỉ **xoay chevron 150 ms**. Danh sách đóng/mở **tức thì** (không animate chiều cao: tránh giật khi sidebar cuộn, tránh timer trong test, và với mục active "treo" không có điểm neo hợp lý). `prefers-reduced-motion`: tắt xoay (`motion-reduce:transition-none`). Nếu muốn mượt hơn là P2 (`grid-template-rows` 1fr↔0fr 150 ms) — không làm đợt này.
+
+**Sidebar thu gọn 72px (rail, `collapsed` ở ≥ 1024):** không dùng được chữ tiêu đề, nên tiêu đề phân hệ thành **một nút chevron-only** (cao 24px, rộng bằng hàng mục, chevron căn giữa; chữ tiêu đề giữ `lg:sr-only` **bên trong** nút nên tên truy cập = tên phân hệ, nút vẫn nhìn thấy và focus được; `title` = tên phân hệ; `aria-expanded`/`aria-controls` như thường). Trạng thái thu/bung **dùng chung** với chế độ 256px: thu → chỉ còn icon mục active (nếu có). Vạch kẻ ngăn nhóm giữ. Huy hiệu khi thu ở rail: chấm số nhỏ góc phải nút (kiểu chấm số hiện có), `aria-label` giữ. (Cách này không cần dò độ rộng màn hình bằng JS: `collapsed` chỉ có tác dụng ≥ 1024 qua tiền tố `lg:`, còn ngăn kéo < 1024 luôn đủ chữ.)
+
+**< 1024 (ngăn kéo 256px):** giống ≥ 1024 mở rộng; nút tiêu đề cao 40px; **dùng chung** trạng thái đã lưu; chọn một mục thì ngăn kéo đóng (`onNavigate` hiện có) — trạng thái nhóm giữ nguyên; mở lại ngăn kéo thấy đúng trạng thái. Nút "Thu gọn/Bung tất cả" hiện trong chân ngăn kéo.
+
+### 24.4 "Thu gọn tất cả / Bung tất cả"
+
+- **Một** nút icon (`IconButton` 32×32, ghost) ở **chân sidebar**, bên trái nút "Thu gọn thanh bên" hiện có: biểu tượng `ChevronsDownUp` khi còn ít nhất một phân hệ đang bung (bấm = thu hết), `ChevronsUpDown` khi **tất cả** đang thu (bấm = bung hết). `aria-label` và `title` = "Thu gọn tất cả phân hệ" / "Bung tất cả phân hệ" (đổi theo trạng thái; **không** dùng chuỗi "Thu gọn" đứng một mình — `MissingInfoPage.test` đang tìm nút tên đúng "Thu gọn"; nhãn mới dài hơn nên không trùng khi so khớp chuỗi đầy đủ).
+- "Tất cả" = mọi phân hệ **đang hiển thị** (USER không có `QUẢN TRỊ PHẦN MỀM` thì không tính).
+- Ở rail 72px: hai nút của chân xếp **dọc** (nút này trên, nút "Mở rộng thanh bên" dưới), cùng kích thước 32px; chữ "Phiên bản" vẫn ẩn như hiện nay.
+- Sau khi bấm: focus **giữ ở nút** (nhãn/icon đổi); vùng `role="status"` `sr-only` đọc "Đã thu gọn tất cả phân hệ" / "Đã bung tất cả phân hệ".
+- Khi thu tất cả: phân hệ chứa trang hiện tại vẫn còn dòng active (24.1 mục 4b); không điều hướng, không đóng ngăn kéo.
+
+### 24.5 Trạng thái, lưu trữ, tự bung
+
+| Hạng mục | Quy định |
+|----------|----------|
+| Khóa `localStorage` | **`hr.nav.collapsed`** (cạnh `hr.sidebar`, `hr.density`) |
+| Giá trị | JSON mảng **id các phân hệ đang thu**, ví dụ `["planning","admin"]`; id cố định: `personnel`, `training`, `planning`, `admin`. Mảng rỗng/không có khóa = bung hết (mặc định). Chỉ lưu phần **thu** nên phân hệ mới thêm sau này mặc định bung |
+| Đọc lỗi | JSON hỏng, không phải mảng chuỗi → coi như rỗng; id lạ bị lọc; không ném lỗi. `localStorage` bị chặn → giữ trạng thái trong bộ nhớ phiên (như `DensityToggle`) |
+| Ghi | Mỗi lần thu/bung/"tất cả"/tự bung; ghi lỗi bị nuốt (chỉ mất tính nhớ) |
+| Phạm vi | Theo **trình duyệt** (như `hr.sidebar`), không theo tài khoản. Không đồng bộ giữa tab (không nghe `storage`) — tải lại mới áp |
+| Tự bung | `useEffect` phụ thuộc **chỉ `location.pathname`**: nếu phân hệ chứa trang (24.3) đang thu → **bung và ghi** `localStorage`. Chạy cả lần render đầu (vào thẳng URL/F5). **Không** chạy lại khi người dùng tự thu phân hệ rồi ở nguyên trang (nên ở lại ở dạng "chỉ còn dòng active") |
+| Đổi vai trò/đăng xuất | Không xóa khóa (id `admin` vẫn nhớ nếu USER sau đó là ADMIN trên cùng trình duyệt — vô hại) |
+| Phân hệ không hiển thị (USER không có `admin`) | Id nằm trong mảng nhưng không có phân hệ → bỏ qua |
+
+Hook gợi ý `components/layout/useNavGroups.ts`: `useNavGroups(groupIds, pathname)` trả `{ isCollapsed(id), toggle(id), setAllCollapsed(boolean), allCollapsed }`; hàm thuần `parseCollapsed(raw, validIds)` và `groupOfPath(pathname)` xuất riêng để test không cần DOM. Cấu hình phân hệ **theo dữ liệu** (mảng `GROUPS = [{id, title, items(isAdmin, pending)}]`) để thêm `training` chỉ là thêm 1 phần tử.
+
+### 24.6 Trạng thái bắt buộc (áp cho từng phân hệ)
+
+| Trạng thái | Hiển thị |
+|-----------|----------|
+| Bung (mặc định) | Tiêu đề + đủ mục, `aria-expanded="true"`, chevron xuống |
+| Thu | `aria-expanded="false"`, chevron sang phải, danh sách `hidden`; nếu chứa trang hiện tại: còn dòng active |
+| Đang tải (dữ liệu menu: `usePendingBadge`, `health`) | Menu hiện ngay (không chờ dữ liệu); huy hiệu số xuất hiện khi có, **không** làm nhảy bố cục (đặt tuyệt đối); mục "Chuẩn hóa chức vụ cũ" thêm sau khi `pending.data` có (như hiện nay) |
+| Rỗng | Phân hệ không có mục nào cho vai trò (không xảy ra hiện nay) → **không render** phân hệ (như `QUẢN TRỊ PHẦN MỀM` với USER: không render, không chỉ ẩn bằng CSS) |
+| Lỗi | Không có lỗi mạng ảnh hưởng; `localStorage` lỗi/hỏng → dùng mặc định bung hết, không báo lỗi |
+| Không có quyền | USER: không thấy `QUẢN TRỊ PHẦN MỀM`, không nút/mục của nó, không tính vào "tất cả" |
+
+### 24.7 Responsive và accessibility
+
+- **Điểm gãy:** theo 19.8 (ngăn kéo < 1024, rail 72px mặc định ở 1024–1279, 256px ≥ 1280). Hành vi thu/bung phân hệ **như nhau ở mọi dải**; chỉ khác kích thước vùng bấm (24.3) và dạng rail.
+- **Bàn phím:** nút tiêu đề là `<button>` thật → **Enter/Space** bật/tắt (không tự code `onKeyDown`); Tab đi tuần tự: nút tiêu đề phân hệ 1 → các mục còn hiện → nút tiêu đề phân hệ 2 …; mục đã `hidden` bị bỏ qua. Không dùng phím mũi tên (không phải `role="menu"` — 19.5.1).
+- **ARIA:** `aria-expanded` đúng trạng thái; `aria-controls` trỏ `id` `ul`; `h2` giữ; nút "tất cả" có `aria-label` đổi theo trạng thái; vùng `role="status"` `sr-only` cho "tất cả"; thu/bung riêng một phân hệ **không** thêm vùng đọc (đã có `aria-expanded`).
+- **Focus:** thu phân hệ bằng nút tiêu đề → focus ở lại nút (không bao giờ ở trong phần bị ẩn). Tự bung khi điều hướng không cướp focus (`h1` vẫn nhận focus như mọi trang).
+- **Tương phản:** chữ tiêu đề `sidebar-muted` ≈ 4,8:1 trên trắng; hover/focus dùng `sidebar-text` ≈ 9,5:1 trên `sidebar-hover`; chevron `ink-500` trên trắng ≈ 4,8:1 (≥ 3:1 cho icon); focus ring 2px `primary-700`.
+- **Vùng bấm:** ≥ 32px cao (desktop) / 40px (< 1024), rộng cả hàng.
+- **forced-colors:** nút giữ viền/outline hệ thống khi focus; chevron dùng `currentColor`.
+- **Không hover-only:** chevron luôn hiện, không chỉ khi hover.
+
+### 24.8 Microcopy
+
+| Ngữ cảnh | Văn bản |
+|----------|---------|
+| Nút tiêu đề phân hệ | (chữ tiêu đề nguyên văn; không có nhãn thêm) |
+| Nút chân sidebar | "Thu gọn tất cả phân hệ" / "Bung tất cả phân hệ" |
+| Thông báo đọc | "Đã thu gọn tất cả phân hệ" / "Đã bung tất cả phân hệ" |
+| Huy hiệu khi thu | "12 chuỗi ghi cũ còn chờ chuẩn hóa" (như hiện có) |
+| Nút thu gọn thanh bên (có sẵn, giữ) | "Thu gọn thanh bên" / "Mở rộng thanh bên" |
+| Tooltip rail | tên phân hệ (nguyên chuỗi tiêu đề) |
+
+### 24.9 Ảnh hưởng hợp đồng e2e/RTL (mục 19.12) và chỗ lệch
+
+**Giữ nguyên (không phải sửa test nếu làm đúng 24.3):**
+- 19.12 mục 1: `navigation` "Menu chính"; các `link` "Danh sách nhân sự", "Tài khoản", "Nguồn dữ liệu tiêu chí", "Thư viện tệp"; `QUẢN TRỊ PHẦN MỀM` **không render** với USER (`auth.test.tsx` `queryByText`, `smoke.spec.ts` `getByText` count 0).
+- `Sidebar.test.tsx`: `getByRole('heading', {name})` + `.closest('section')` + `getAllByRole('link')` — hợp lệ khi mọi phân hệ bung (mặc định); `getAllByRole('heading').map(textContent)` bằng đúng tiêu đề (huy hiệu ở ngoài `h2`); `aria-current="page"` của NavLink không đổi.
+- `getByText('QUẢN TRỊ PHẦN MỀM')`/`queryByText`: khớp phần tử `button` chứa chữ (một phần tử duy nhất), không trùng `h2` (không có text node riêng).
+
+**Phải làm khi code (thuộc NAV-F01, cùng PR):**
+1. `Sidebar.test.tsx`, `auth.test.tsx` và mọi test render `AppLayout`/`Sidebar`: **`localStorage.clear()` trong `beforeEach`** (trạng thái `hr.nav.collapsed` sống qua các test trong cùng tệp jsdom).
+2. Thêm test mới 24.10; không sửa kỳ vọng cũ.
+3. e2e (`smoke.spec.ts`, `planning.spec.ts`): mỗi test chạy trong context trình duyệt mới nên bung hết mặc định → **không phải sửa**; coder chạy lại `npm run test:e2e`. Nếu sau này e2e nào thu phân hệ rồi bấm mục khác nhóm, phải bung lại trước.
+4. Nút mới trong sidebar: các nút tiêu đề phân hệ + nút "Thu gọn/Bung tất cả phân hệ": rà `grep` selector `button` có regex rộng như `/Thu gọn/`, `/Bung/`, `/ĐÀO TẠO/` trong `*.test.tsx` và `e2e/*` (hiện chỉ có tên đúng "Thu gọn" ở `MissingInfoPage.test.tsx`, không trùng).
+
+**Lệch so với các mục khác (cần biết):**
+
+| # | Nội dung | Xử lý |
+|---|----------|-------|
+| L1 | **19.5.1 "Nhóm gập (P1)"** nói "nhóm chứa route hiện tại **không** cho gập", khóa `hr.nav.<nhóm>`, "Quản trị mặc định mở với ADMIN" | **Thay bằng 24:** nhóm chứa trang vẫn thu được nhưng còn dòng active (Thuyen muốn giao diện gọn tối đa); khóa duy nhất `hr.nav.collapsed`; mặc định bung hết (cả Quản trị). Khi code, sửa câu ở 19.5.1 thành tham chiếu mục 24 |
+| L2 | 19.5.1 "Thu gọn: tiêu đề nhóm thay bằng vạch kẻ" (rail 72px) | Vạch kẻ **giữ**, nhưng thêm nút chevron-only cho mỗi phân hệ (24.3) để thu/bung được cả ở rail |
+| L3 | Mục 22.2 thêm phân hệ thứ 4 `ĐÀO TẠO, BỒI DƯỠNG` | `Sidebar.test.tsx` `HEADINGS` thành 4 chuỗi (USER thấy 3: `HEADINGS.slice(0, 3)` thay cho `slice(0, 2)`, ADMIN 4); `auth.test.tsx` đếm liên kết 16 → 17 (USER) và +1 "Liên kết đào tạo" (ADMIN) — thuộc DT-F02/DT-F07, không phải NAV-F01 |
+| L4 | `AppLayout` có nút "Thu gọn menu" (thanh trên) và `Sidebar` có "Thu gọn thanh bên" (chân) cùng làm một việc | Không đổi; nút mới của mục này có nhãn khác ("… tất cả phân hệ") để không gây nhầm |
+
+### 24.10 Test RTL gợi ý (`Sidebar.test.tsx`, `useNavGroups.test.ts`)
+
+1. Mặc định (`localStorage` trống): mọi `button` tiêu đề `aria-expanded="true"`, mọi `link` hiển thị.
+2. Bấm tiêu đề `QUY HOẠCH – TIÊU CHUẨN CHỨC VỤ` (đang ở `/employees`): `aria-expanded="false"`, các `link` của nhóm biến mất khỏi cây truy cập (`queryByRole('link', {name:'Rà soát tiêu chuẩn'})` null), `localStorage['hr.nav.collapsed']` = `["planning"]`; bấm lại → hiện.
+3. Enter và Space trên nút tiêu đề (`userEvent.keyboard`) bật/tắt.
+4. Đang ở `/employees`, thu `QUẢN LÝ THÔNG TIN NHÂN SỰ`: **chỉ còn** link "Danh sách nhân sự" (`aria-current="page"`), các link khác của nhóm ẩn; `aria-expanded="false"`.
+5. Khởi tạo `hr.nav.collapsed = ["admin"]` và vào `/admin/users` (ADMIN): nhóm Quản trị **tự bung**, `localStorage` còn `[]`; người dùng thu rồi điều hướng sang trang khác trong cùng nhóm/ngoài nhóm rồi quay lại → tự bung lại.
+6. Huy hiệu: `usePendingBadge` = 12, thu nhóm quy hoạch → có phần tử `aria-label="12 chuỗi ghi cũ còn chờ chuẩn hóa"` **không nằm trong `h2`**; `h2.textContent` vẫn đúng tiêu đề.
+7. "Thu gọn tất cả phân hệ": mọi nhóm thu (nhóm chứa trang còn dòng active), nút đổi `aria-label` thành "Bung tất cả phân hệ", vùng status đọc "Đã thu gọn tất cả phân hệ"; bấm lại → bung hết.
+8. USER: không có nút/tiêu đề `QUẢN TRỊ PHẦN MỀM`; "thu tất cả" không ghi id `admin`.
+9. `localStorage` hỏng (`"{oops"`, `"[1,2]"`, `["xyz"]`) → bung hết, không ném lỗi; `localStorage.setItem` ném lỗi → thu/bung vẫn hoạt động trong phiên.
+10. `parseCollapsed`, `groupOfPath` (`/employees/12/edit` → `personnel`, `/training` → `training`, `/admin/training-links` → `admin`, `/403` → null) — test hàm thuần.
+11. `jest-axe` cho `Sidebar` ở 3 trạng thái: bung, thu một phần, thu tất cả.
+12. Sidebar ở chế độ `collapsed` (rail): mỗi tiêu đề là `button` có tên truy cập = tên phân hệ và `aria-expanded`.
+
+### 24.11 Task frontend cho phần này
+
+| Task | Mô tả | Ước lượng | Ghi chú |
+|------|-------|-----------|---------|
+| **NAV-F01** — Sidebar: phân hệ thu gọn/bung | Thay `Section` bằng `SidebarGroup` (24.3); hook `useNavGroups` + hàm thuần; nút "Thu gọn/Bung tất cả phân hệ" ở chân (24.4); tự bung (24.5); rail 72px (24.3); test 24.10; cập nhật `Sidebar.test.tsx`/`auth.test.tsx` (`localStorage.clear()`); ghi `docs/FRONTEND-NOTES.md`; sửa 1 câu ở 19.5.1 | S–M | **Không phụ thuộc DM-F hay DT-B**: làm **trước hoặc song song DT-F02**; không đổi route/quyền/API. DoD như 19.13: `npm run typecheck`, `lint`, `test`, `test:e2e` xanh; kiểm bằng mắt 1366×768, 1024×768, 390×844 ở 3 trạng thái |
+| **DT-F02** (cập nhật) | Thêm phân hệ `training` và mục "Liên kết đào tạo" **vào cấu hình dữ liệu của `GROUPS`** của NAV-F01 (nếu NAV-F01 xong trước) hoặc vào `Sidebar.tsx` hiện tại | S | Sửa `HEADINGS`, đếm liên kết ở test (L3) |
+
+### 24.12 Điểm mở (mặc định đang dùng — không chặn NAV-F01)
+
+| # | Câu hỏi | Khuyến nghị / mặc định |
+|---|---------|------------------------|
+| N1 | Phân hệ chứa trang hiện tại: khóa không cho thu, hay thu được nhưng còn dòng active, hay thu hẳn? | **Thu được, còn dòng active** (24.1) — gọn tối đa mà không mất mục đang chọn; "khóa" (19.5.1 cũ) trái yêu cầu gọn; "thu hẳn" làm người dùng mất định vị |
+| N2 | Tự bung có lưu vào `localStorage` không? | **Có** (trạng thái lưu = trạng thái đang thấy; đơn giản, dễ test) |
+| N3 | Vị trí nút "Thu/Bung tất cả" | **Chân sidebar** (không làm xô lệch tiêu đề phân hệ; cùng hàng nút "Thu gọn thanh bên"). Phương án thay: hàng nhỏ ngay dưới khối thương hiệu |
+| N4 | Lưu trạng thái theo trình duyệt hay theo tài khoản? | **Theo trình duyệt** (như `hr.sidebar`); chỉ là sở thích hiển thị |
+| N5 | Hoạt ảnh chiều cao | **Không** (chỉ xoay chevron 150 ms; P2 nếu Thuyen muốn mượt hơn) |
+| N6 | Phân hệ chỉ có 1 mục (ĐÀO TẠO, BỒI DƯỠNG) có cần thu được? | **Có** (nhất quán, 1 hành vi duy nhất cho mọi phân hệ) |
+| N7 | Đếm số mục cạnh tiêu đề khi thu ("(5)") | **Không** (làm lệch `textContent` của `h2`, thêm nhiễu); chỉ giữ huy hiệu cảnh báo chuỗi chờ chuẩn hóa |
+| N8 | Nhớ trạng thái giữa các tab/cửa sổ (sự kiện `storage`) | **Không** (áp lúc tải lại) |
