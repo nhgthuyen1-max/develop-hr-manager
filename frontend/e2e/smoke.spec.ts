@@ -1,6 +1,7 @@
 import ExcelJS from 'exceljs';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { ADMIN, USER } from './support/accounts';
+import { createCatalog } from './support/catalogs';
 import { createEmployee, expectSavedEmployee, pickOption } from './support/employees';
 import { login } from './support/session';
 import { fillTemplate, xlsxFile } from './support/xlsx';
@@ -53,25 +54,19 @@ test('ADMIN tạo chức năng "Chứng chỉ hành nghề" với 3 trường, 1
   await admin.getByRole('button', { name: 'Lưu' }).click();
   await expect(admin.getByRole('heading', { name: FUNCTION_NAME })).toBeVisible();
 
-  // Danh mục riêng với 2 mục.
-  await admin.getByRole('tab', { name: /^Danh mục/ }).click();
-  await admin.getByRole('button', { name: 'Thêm danh mục' }).click();
-  await admin.getByLabel('Tên danh mục').fill('Loại chứng chỉ');
-  await admin.getByRole('button', { name: 'Lưu' }).click();
-  for (const [code, name] of [['CCHN', 'Chứng chỉ hành nghề khám bệnh'], ['CCDUOC', 'Chứng chỉ hành nghề dược']]) {
-    await admin.getByRole('button', { name: 'Thêm mục' }).click();
-    await admin.getByRole('dialog').getByRole('textbox', { name: /^Mã/ }).fill(code);
-    await admin.getByRole('dialog').getByRole('textbox', { name: /^Tên/ }).fill(name);
-    await admin.getByRole('button', { name: 'Lưu' }).click();
-    await expect(admin.getByRole('cell', { name, exact: true })).toBeVisible();
-  }
+  // Danh mục "Loại chứng chỉ hành nghề" với 2 biểu ghi (ở trang Danh mục; danh mục riêng của chức năng đã gộp vào Danh mục).
+  await createCatalog(admin, 'Loại chứng chỉ hành nghề', [['CCHN', 'Chứng chỉ hành nghề khám bệnh'], ['CCDUOC', 'Chứng chỉ hành nghề dược']]);
+  await admin.goto('/admin/functions');
+  await admin.getByRole('button', { name: `Mở ${FUNCTION_NAME}` }).click();
+  await expect(admin.getByRole('heading', { name: FUNCTION_NAME })).toBeVisible();
+  await expect(admin.getByRole('tab', { name: /^Danh mục/ })).toHaveCount(0);
 
   // Ba trường: danh mục (bắt buộc, lọc), văn bản (bắt buộc), tệp (không bắt buộc).
   await admin.getByRole('tab', { name: /^Trường/ }).click();
   await admin.getByRole('button', { name: 'Thêm trường' }).first().click();
   await admin.getByLabel('Nhãn').fill('Loại chứng chỉ');
   await admin.getByLabel('Kiểu').selectOption({ label: 'Danh mục' });
-  await admin.getByRole('dialog').getByRole('combobox', { name: /^Danh mục/ }).selectOption({ label: 'Loại chứng chỉ' });
+  await pickOption(admin, 'Danh mục nguồn', 'Loại chứng chỉ hành nghề');
   await admin.getByLabel('Bắt buộc').check();
   await admin.getByLabel('Cho phép lọc').check();
   await admin.getByRole('button', { name: 'Lưu' }).click();

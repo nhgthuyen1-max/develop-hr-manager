@@ -266,7 +266,7 @@ export function ImportResult({ result, file, onBack, onResult, catalog }: Props)
   }, [committing]);
 
   const refreshCaches = useCallback(() => {
-    for (const key of ['employees', 'employee', 'records', 'stats', 'employee-by-code', 'audit']) void queryClient.invalidateQueries({ queryKey: [key] });
+    for (const key of ['employees', 'employee', 'records', 'stats', 'employee-by-code', 'audit', 'lookup-catalogs', 'admin-lookups', 'lookups']) void queryClient.invalidateQueries({ queryKey: [key] });
   }, [queryClient]);
 
   const recheckAfterDisconnect = useCallback(async () => {

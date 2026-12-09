@@ -116,6 +116,8 @@ describe('tab Nhập Excel của danh mục', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Nhập dữ liệu' }));
     expect(await screen.findByText('Đã nhập xong: thêm mới 3 biểu ghi, bỏ qua 1 dòng trùng.')).toBeInTheDocument();
     expect(calls.some((c) => c.path === '/imports/job-9/commit')).toBe(true);
+    // Nhập xong phải tải lại danh sách danh mục để số biểu ghi và bảng Biểu ghi không bị cũ.
+    await waitFor(() => expect(calls.filter((c) => c.path === '/lookup-catalogs').length).toBeGreaterThan(1));
     expect(screen.getByText('hr-pre-1.db')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Xem biểu ghi' })).toHaveAttribute('href', '/admin/catalogs?c=XEP_LOAI_LUONG&tab=items');
     expect(screen.getByRole('link', { name: 'Xem lịch sử nhập' })).toHaveAttribute('href', '/import/history?target=catalog');

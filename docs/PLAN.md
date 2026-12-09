@@ -50,6 +50,8 @@
 10. **Nhập dữ liệu chỉ từ tệp `.xlsx`** (mục 5.9): biểu mẫu do hệ thống tự tạo cho thông tin chung và cho từng chức năng động (cột 1 Mã CBVC + các trường chưa xóa, sheet "Hướng dẫn", sheet "Danh mục"); danh mục nhập bằng mã; kiểm tra (xem trước lỗi, không ghi DB) → xác nhận nhập (toàn bộ hoặc không); **sao lưu toàn bộ DB trước khi ghi, khóa ghi toàn hệ thống trong lúc nhập, lỗi lúc ghi → khôi phục về trạng thái trước nhập**; 3 chế độ nhập hồ sơ (chỉ thêm mới / chỉ cập nhật / thêm mới hoặc cập nhật); phát hiện trùng; tệp lỗi `.xlsx`; lịch sử nhập; bản ghi nhập đi qua cùng cơ chế version/`search_text`/chỉ mục lọc/audit.
 
 ### 2.2 Ngoài phạm vi
+> **Cập nhật 2026-12-09:** việc "nhập danh mục, định nghĩa chức năng… qua Excel" ở danh sách dưới nay **chỉ còn đúng với định nghĩa chức năng và tài khoản**; nhập biểu ghi (Mã, Tên) cho danh mục qua Excel đã nằm trong phạm vi, xem `docs/PLAN-DANH-MUC.md` (DM-US7).
+
 - Chấm công, nghỉ phép, lương, hợp đồng, tuyển dụng, đào tạo, đánh giá; báo cáo theo mẫu Bộ (2C…); in lý lịch.
 - Nhân viên tự phục vụ; SSO/AD; quên mật khẩu qua email; thông báo.
 - Nhập dữ liệu — các phần **không** làm: tệp `.xls` (Excel 97–2003), `.csv`, `.xlsm`, `.ods`/Google Sheets (người dùng phải "Lưu thành → Excel Workbook (.xlsx)"); nhập ảnh/tệp đính kèm qua Excel; sửa/xóa bản ghi chức năng đã có qua Excel (chỉ thêm mới); xóa giá trị hồ sơ qua nhập (ô trống = giữ nguyên); đổi Mã CBVC qua nhập; nhập trạng thái nghỉ việc; nhiều chức năng trong 1 tệp; nhập danh mục, định nghĩa chức năng, tài khoản qua Excel; ánh xạ cột tùy ý (cột phải theo mã kỹ thuật/nhãn của biểu mẫu); kết nối trực tiếp CSDL hệ thống cũ; xử lý nền/hàng đợi; nhập một phần khi có dòng lỗi; nhiều lượt nhập ghi song song; cho phép người khác ghi trong lúc đang nhập.
@@ -92,6 +94,7 @@
 - Bật "cho phép lọc" cho trường đã có dữ liệu → backend tự lập chỉ mục lọc cho bản ghi cũ trong cùng request (≤ 5 s với 30.000 bản ghi).
 
 **US-07 Danh mục riêng của chức năng.** Là ADMIN, tôi muốn mỗi chức năng có các danh mục riêng (vd "Loại bằng", "Hình thức đào tạo").
+> **Thay đổi 2026-12-09:** danh mục riêng của chức năng đã **gộp vào hệ thống danh mục động** (trang Quản trị › Danh mục, kiểu trường `lookup`); xóa mục đang dùng nay **bị chặn** thay vì xóa mềm. Xem `docs/PLAN-DANH-MUC.md` (DM-US1–US8) và `docs/ADMIN-GUIDE.md` mục 2, 5.
 - Tạo danh mục thuộc chức năng, thêm/sửa/ẩn mục (mã, tên, thứ tự) → 201/200; mã trùng trong danh mục → 409. Xóa danh mục đang được trường dùng → 409 "Đang gắn với trường X"; xóa mục đang được bản ghi dùng → xác nhận 2 lần, xóa mềm, bản ghi cũ hiện tên kèm "(đã xóa)".
 
 **US-08 Bản ghi chức năng.** Là USER, tôi muốn thêm/sửa nhiều bản ghi của một chức năng cho một nhân sự trong tab tương ứng.
