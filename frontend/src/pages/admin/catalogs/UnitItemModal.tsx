@@ -23,7 +23,7 @@ interface Props {
 }
 
 /** Thêm/sửa một mục danh mục chung, đơn vị hoặc khoa/phòng. Mã không đổi sau khi tạo. */
-export function ItemModal({ group, groupLabel, item, unitOptions, defaultUnitId, onClose, onSaved }: Props) {
+export function UnitItemModal({ group, groupLabel, item, unitOptions, defaultUnitId, onClose, onSaved }: Props) {
   const [code, setCode] = useState(item?.code ?? '');
   const [name, setName] = useState(item?.name ?? '');
   const [sortOrder, setSortOrder] = useState(item ? String(item.sortOrder) : '');

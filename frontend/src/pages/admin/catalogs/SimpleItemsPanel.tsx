@@ -1,44 +1,37 @@
 import { useMemo, useState } from 'react';
 import { Lock, Plus } from 'lucide-react';
-import { Badge } from '../../../components/ui/Badge';
-import { useToast } from '../../../components/ui/Toast';
+import { ApiError } from '../../../api/client';
 import { errorMessage } from '../../../api/errors';
-import { groupKey, updateGroupItem, useGroupItems, useInvalidateLookups, useLookupTypes, type LookupGroup } from '../../../api/lookupAdmin';
+import { updateGroupItem, useGroupItems, useInvalidateLookups, type LookupGroup } from '../../../api/lookupAdmin';
 import { toOptions, useUnits, type CodeItem } from '../../../api/lookups';
-import { PageHeader } from '../../../components/layout/PageHeader';
+import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { Checkbox } from '../../../components/ui/Checkbox';
 import { Combobox } from '../../../components/ui/Combobox';
-import { RankBadge } from '../../../components/ui/RankBadge';
 import { ConfirmDeleteDialog } from '../../../components/ui/ConfirmDeleteDialog';
 import { EmptyState } from '../../../components/ui/EmptyState';
+import { RankBadge } from '../../../components/ui/RankBadge';
 import { Switch } from '../../../components/ui/Switch';
 import { Table, type TableColumn } from '../../../components/ui/Table';
-import { cn } from '../../../utils/cn';
-import { ItemModal } from './ItemModal';
+import { useToast } from '../../../components/ui/Toast';
+import { UnitItemModal } from './UnitItemModal';
+import { UsageDialog, usageListOf } from './UsageDialog';
 
-const FIXED_GROUPS: Array<{ group: LookupGroup; label: string }> = [
-  { group: { kind: 'unit' }, label: 'Đơn vị' },
-  { group: { kind: 'department' }, label: 'Khoa/phòng' },
-];
+interface Props {
+  group: LookupGroup;
+  groupLabel: string;
+}
 
-/** `/admin/lookups`: nhóm bên trái, bảng CRUD bên phải. */
-export function LookupsPage() {
+/** Bảng mục Mã/Tên/Thứ tự/Hiển thị cho Đơn vị, Khoa/phòng (UI-SPEC 8.9 giữ nguyên hành vi) và danh mục chỉ có Mã/Tên. */
+export function SimpleItemsPanel({ group, groupLabel }: Props) {
   const toast = useToast();
   const invalidate = useInvalidateLookups();
-  const types = useLookupTypes();
   const units = useUnits();
-  const [group, setGroup] = useState<LookupGroup>({ kind: 'unit' });
   const [unitId, setUnitId] = useState<number | null>(null);
   const [showHidden, setShowHidden] = useState(false);
   const [editing, setEditing] = useState<CodeItem | 'new' | null>(null);
   const [deleting, setDeleting] = useState<CodeItem | null>(null);
-
-  const groups = useMemo(
-    () => [...FIXED_GROUPS, ...(types.data ?? []).map((t) => ({ group: { kind: 'lookup', type: t.type } as LookupGroup, label: t.label }))],
-    [types.data],
-  );
-  const groupLabel = groups.find((g) => groupKey(g.group) === groupKey(group))?.label ?? '';
+  const [blocked, setBlocked] = useState<{ item: CodeItem; error: ApiError } | null>(null);
   const items = useGroupItems(group, unitId);
   const unitOptions = useMemo(() => toOptions(units.data?.filter((u) => !u.deleted)), [units.data]);
   const unitName = (id: number) => units.data?.find((u) => u.id === id)?.name ?? '';
@@ -66,20 +59,12 @@ export function LookupsPage() {
         <>
           {row.name}
           {!row.isActive && <Badge className="ml-2">Đã ẩn</Badge>}
-          {row.isSystem && (
-            <Badge className="ml-2" icon={<Lock />}>Mục hệ thống</Badge>
-          )}
+          {row.isSystem && <Badge className="ml-2" icon={<Lock />}>Mục hệ thống</Badge>}
         </>
       ),
     },
     ...(isPosition
-      ? [
-          {
-            key: 'rank',
-            header: 'Cấp bậc',
-            cell: (row) => <RankBadge rankLevel={row.rankLevel} system={row.isSystem} />,
-          } satisfies TableColumn<CodeItem>,
-        ]
+      ? [{ key: 'rank', header: 'Cấp bậc', cell: (row) => <RankBadge rankLevel={row.rankLevel} system={row.isSystem} /> } satisfies TableColumn<CodeItem>]
       : []),
     ...(group.kind === 'department' ? [{ key: 'unit', header: 'Đơn vị', cell: () => unitName(unitId as number) } satisfies TableColumn<CodeItem>] : []),
     { key: 'order', header: 'Thứ tự', align: 'right', cell: (row) => row.sortOrder },
@@ -118,62 +103,33 @@ export function LookupsPage() {
   );
 
   return (
-    <div>
-      <PageHeader title="Danh mục chung" breadcrumb={[{ label: 'Quản trị' }, { label: 'Danh mục' }]} />
-      <div className="grid gap-4 lg:grid-cols-[14rem_1fr]">
-        <nav aria-label="Nhóm danh mục" className="flex flex-col gap-1">
-          {groups.map((entry, index) => {
-            const selected = groupKey(entry.group) === groupKey(group);
-            return (
-              <div key={groupKey(entry.group)}>
-                {index === FIXED_GROUPS.length && <p className="mb-1 mt-2 text-xs font-semibold uppercase text-ink-600">Danh mục khác</p>}
-                <button
-                  type="button"
-                  aria-current={selected || undefined}
-                  className={cn('w-full rounded px-3 py-1.5 text-left', selected ? 'bg-primary-50 font-semibold text-primary-700' : 'hover:bg-canvas')}
-                  onClick={() => setGroup(entry.group)}
-                >
-                  {entry.label}
-                </button>
-              </div>
-            );
-          })}
-          {types.isError && <p role="alert" className="text-sm text-danger-700">Không tải được danh sách nhóm.</p>}
-        </nav>
-        <section aria-label={groupLabel} className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <h2 className="text-lg font-semibold">{groupLabel}</h2>
-            <div className="flex flex-wrap items-end gap-3">
-              {group.kind === 'department' && (
-                <Combobox label="Đơn vị" className="w-64" options={unitOptions} value={unitId} onChange={(value) => setUnitId(value === null ? null : Number(value))} placeholder="Chọn đơn vị" />
-              )}
-              <Checkbox label="Hiện mục đã ẩn" checked={showHidden} onChange={setShowHidden} />
-              {addButton}
-            </div>
-          </div>
-          {isPosition && (
-            <p className="text-sm text-ink-600">
-              Cấp 1 là thấp nhất.{unranked > 0 ? ` ${unranked} chức vụ chưa có cấp bậc.` : ''}
-            </p>
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <p className="text-sm text-ink-600">{isPosition ? `Cấp 1 là thấp nhất.${unranked > 0 ? ` ${unranked} chức vụ chưa có cấp bậc.` : ''}` : ''}</p>
+        <div className="flex flex-wrap items-end gap-3">
+          {group.kind === 'department' && (
+            <Combobox label="Đơn vị" className="w-64" options={unitOptions} value={unitId} onChange={(value) => setUnitId(value === null ? null : Number(value))} placeholder="Chọn đơn vị" />
           )}
-          {needsUnit ? (
-            <EmptyState title="Chọn đơn vị để xem khoa/phòng" />
-          ) : (
-            <Table
-              caption={`Danh sách ${groupLabel}`}
-              columns={columns}
-              rows={rows}
-              rowKey={(row) => row.id}
-              loading={items.isPending}
-              error={items.isError ? items.error : undefined}
-              onRetry={() => void items.refetch()}
-              empty={<EmptyState title="Nhóm này chưa có mục nào" action={addButton} />}
-            />
-          )}
-        </section>
+          <Checkbox label="Hiện mục đã ẩn" checked={showHidden} onChange={setShowHidden} />
+          {addButton}
+        </div>
       </div>
+      {needsUnit ? (
+        <EmptyState title="Chọn đơn vị để xem khoa/phòng" />
+      ) : (
+        <Table
+          caption={`Danh sách ${groupLabel}`}
+          columns={columns}
+          rows={rows}
+          rowKey={(row) => row.id}
+          loading={items.isPending}
+          error={items.isError ? items.error : undefined}
+          onRetry={() => void items.refetch()}
+          empty={<EmptyState title="Nhóm này chưa có mục nào" action={addButton} />}
+        />
+      )}
       {editing && (
-        <ItemModal
+        <UnitItemModal
           key={editing === 'new' ? 'new' : editing.id}
           group={group}
           groupLabel={groupLabel}
@@ -190,12 +146,27 @@ export function LookupsPage() {
       )}
       {deleting && (
         <ConfirmDeleteDialog
-          target={
-            group.kind === 'lookup' ? { entity: 'lookup', id: deleting.id, lookupType: group.type } : { entity: group.kind, id: deleting.id }
-          }
+          target={group.kind === 'lookup' ? { entity: 'lookup', id: deleting.id, lookupType: group.type } : { entity: group.kind, id: deleting.id }}
           title={`${groupLabel}: ${deleting.name}`}
           onClose={() => setDeleting(null)}
           onDeleted={() => void invalidate()}
+          onBlocked={(error) => {
+            setBlocked({ item: deleting, error });
+            setDeleting(null);
+          }}
+        />
+      )}
+      {blocked && (
+        <UsageDialog
+          title={`Không thể xóa biểu ghi "${blocked.item.code}"`}
+          list={usageListOf(blocked.error)}
+          onHide={blocked.item.isActive && !blocked.item.isSystem ? async () => {
+            await updateGroupItem(group, blocked.item.id, { isActive: false });
+            await invalidate();
+            toast.success(`Đã ẩn "${blocked.item.name}". Nơi đang dùng sẽ ghi (đã ẩn).`);
+          } : undefined}
+          alreadyHidden={!blocked.item.isActive}
+          onClose={() => setBlocked(null)}
         />
       )}
     </div>

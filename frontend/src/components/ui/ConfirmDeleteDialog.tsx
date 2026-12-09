@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { TriangleAlert } from 'lucide-react';
 import { confirmDelete, requestDelete, type DeleteRequestResult, type DeleteTarget } from '../../api/deleteRequests';
 import { errorMessage } from '../../api/errors';
-import { isApiError } from '../../api/client';
+import { isApiError, type ApiError } from '../../api/client';
 import { Button } from './Button';
 import { Input } from './Input';
 import { Modal } from './Modal';
@@ -16,7 +16,15 @@ export interface ConfirmDeleteDialogProps {
   onClose: () => void;
   /** Gọi sau khi xóa thành công (để invalidate cache); hộp thoại tự đóng sau đó. */
   onDeleted: () => void;
+  /**
+   * Bước 1 bị chặn vì đang được dùng (409 `CATALOG_IN_USE`, `CATALOG_ITEM_IN_USE`, `FIELD_IN_USE`): nếu có hàm này thì hộp xóa
+   * không hiện lỗi mà giao lỗi cho nơi gọi (mở hộp "nơi dùng"); nơi gọi tự đóng hộp xóa.
+   */
+  onBlocked?: (error: ApiError) => void;
 }
+
+/** Mã 409 của bước 1 khi đối tượng còn được dùng ở nơi khác. */
+export const IN_USE_CODES: readonly string[] = ['CATALOG_IN_USE', 'CATALOG_ITEM_IN_USE', 'FIELD_IN_USE'];
 
 /** Hạn dùng của token xóa phía backend (5 phút). */
 export const DELETE_TOKEN_TTL_S = 5 * 60;
@@ -31,7 +39,7 @@ export const formatCountdown = (seconds: number): string =>
  * Xóa 2 bước (chỉ ADMIN): mở hộp → gọi delete-request → hộp 1 (tác động) → hộp 2 (gõ lại mã) → DELETE.
  * Là xóa mềm: mục chuyển vào Thùng rác, khôi phục được.
  */
-export function ConfirmDeleteDialog({ target, title, onClose, onDeleted }: ConfirmDeleteDialogProps) {
+export function ConfirmDeleteDialog({ target, title, onClose, onDeleted, onBlocked }: ConfirmDeleteDialogProps) {
   const toast = useToast();
   const [phase, setPhase] = useState<Phase>('loading');
   const [request, setRequest] = useState<DeleteRequestResult | null>(null);
@@ -39,6 +47,9 @@ export function ConfirmDeleteDialog({ target, title, onClose, onDeleted }: Confi
   const [error, setError] = useState<{ message: string; status: number; expired?: boolean; criterion?: string } | null>(null);
   const [secondsLeft, setSecondsLeft] = useState(DELETE_TOKEN_TTL_S);
   const confirmInputRef = useRef<HTMLInputElement>(null);
+  // Giữ hàm mới nhất trong ref để `start` (và effect gọi nó) không chạy lại mỗi lần cha render.
+  const onBlockedRef = useRef(onBlocked);
+  onBlockedRef.current = onBlocked;
 
   const start = useCallback(() => {
     setPhase('loading');
@@ -52,6 +63,10 @@ export function ConfirmDeleteDialog({ target, title, onClose, onDeleted }: Confi
         setPhase('step1');
       })
       .catch((cause: unknown) => {
+        if (onBlockedRef.current && isApiError(cause) && cause.status === 409 && IN_USE_CODES.includes(cause.code)) {
+          onBlockedRef.current(cause);
+          return;
+        }
         setError({ message: errorMessage(cause), status: isApiError(cause) ? cause.status : 0, criterion: isApiError(cause) ? cause.details.criterion : undefined });
         setPhase('step1');
       });
