@@ -7,8 +7,8 @@ tasklist /fi "imagename eq node.exe" 2>nul | find /i "node.exe" >nul
 if not errorlevel 1 goto :dang_chay
 echo === 1/3 Lấy mã mới (git pull) ===
 git pull || goto :loi
-echo === 2/3 Cài thư viện (npm ci) ===
-call npm ci || goto :loi
+echo === 2/3 Cài thư viện (npm ci --ignore-scripts) ===
+call npm ci --ignore-scripts || goto :loi
 echo === 3/3 Build ===
 call npm run build || goto :loi
 echo.
