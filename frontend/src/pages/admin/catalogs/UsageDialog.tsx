@@ -14,8 +14,9 @@ import { Skeleton } from '../../../components/ui/EmptyState';
 export function usageListOf(error: ApiError): UsageList {
   const raw = error.rawDetails;
   if (raw && typeof raw === 'object' && Array.isArray((raw as { usages?: unknown }).usages)) {
-    const { usages, more } = raw as { usages: UsageEntry[]; more?: number };
-    return { usages, more: typeof more === 'number' ? more : 0 };
+    // `FIELD_IN_USE` trả danh sách chuỗi mô tả sẵn; các lỗi khác trả đối tượng theo `kind`.
+    const { usages, more } = raw as { usages: Array<UsageEntry | string>; more?: number };
+    return { usages: usages.map((entry) => (typeof entry === 'string' ? { kind: 'text', label: entry } : entry)), more: typeof more === 'number' ? more : 0 };
   }
   return { usages: [], more: 0 };
 }
@@ -128,7 +129,10 @@ export function UsageDialog({ title, list, viewOnly = false, onHide, alreadyHidd
       <div ref={titleFocus} tabIndex={-1} className="space-y-3 focus:outline-none">
         {!viewOnly && (
           <Callout tone="warn">
-            Đang được dùng ở {total > 0 ? `${total} nơi` : 'nơi khác'}. Bạn có thể ẩn để không chọn được cho dữ liệu mới, hoặc gỡ các liên kết rồi xóa.
+            Đang được dùng ở {total > 0 ? `${total} nơi` : 'nơi khác'}.{' '}
+            {onHide || alreadyHidden
+              ? 'Bạn có thể ẩn để không chọn được cho dữ liệu mới, hoặc gỡ các liên kết rồi xóa.'
+              : 'Hãy gỡ các liên kết rồi xóa lại.'}
           </Callout>
         )}
         {hideError && <Callout tone="danger">{hideError}</Callout>}

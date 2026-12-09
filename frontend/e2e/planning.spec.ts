@@ -83,8 +83,7 @@ test.afterAll(async () => {
 });
 
 test('ADMIN đặt cấp bậc cho chức vụ "Nhân viên" ở Danh mục', async () => {
-  await admin.goto('/admin/catalogs');
-  await admin.getByRole('navigation', { name: 'Nhóm danh mục' }).getByRole('button', { name: 'Chức vụ' }).click();
+  await admin.goto('/admin/catalogs?c=POSITION');
   await expect(admin.getByText(/Cấp 1 là thấp nhất/)).toBeVisible();
   await admin.getByRole('button', { name: 'Sửa Nhân viên' }).click();
   await admin.getByRole('textbox', { name: 'Cấp bậc' }).fill('1');

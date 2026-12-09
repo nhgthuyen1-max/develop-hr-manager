@@ -11,6 +11,8 @@ export interface ActionMenuItem {
   /** Khóa có lý do: `aria-disabled` (vẫn focus được) và `aria-describedby` trỏ phần tử giải thích. */
   disabled?: boolean;
   describedBy?: string;
+  /** Giải thích ngắn khi mục bị khóa (tooltip). */
+  title?: string;
 }
 
 /** Menu "⋯" (UI-SPEC 20.3): Esc/bấm ra ngoài đóng; mục bị khóa không chạy nhưng vẫn đọc được lý do. */
@@ -44,6 +46,7 @@ export function ActionMenu({ label = 'Thao tác khác', items }: { label?: strin
               <button
                 type="button"
                 role="menuitem"
+                title={item.disabled ? item.title : undefined}
                 aria-disabled={item.disabled || undefined}
                 aria-describedby={item.disabled ? item.describedBy : undefined}
                 className={cn(

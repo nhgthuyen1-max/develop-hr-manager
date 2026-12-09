@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Lock, Plus } from 'lucide-react';
-import { ApiError } from '../../../api/client';
+import { Plus } from 'lucide-react';
 import { errorMessage } from '../../../api/errors';
 import { updateGroupItem, useGroupItems, useInvalidateLookups, type LookupGroup } from '../../../api/lookupAdmin';
 import { toOptions, useUnits, type CodeItem } from '../../../api/lookups';
@@ -10,20 +9,18 @@ import { Checkbox } from '../../../components/ui/Checkbox';
 import { Combobox } from '../../../components/ui/Combobox';
 import { ConfirmDeleteDialog } from '../../../components/ui/ConfirmDeleteDialog';
 import { EmptyState } from '../../../components/ui/EmptyState';
-import { RankBadge } from '../../../components/ui/RankBadge';
 import { Switch } from '../../../components/ui/Switch';
 import { Table, type TableColumn } from '../../../components/ui/Table';
 import { useToast } from '../../../components/ui/Toast';
 import { UnitItemModal } from './UnitItemModal';
-import { UsageDialog, usageListOf } from './UsageDialog';
 
 interface Props {
-  group: LookupGroup;
+  group: Exclude<LookupGroup, { kind: 'lookup' }>;
   groupLabel: string;
 }
 
-/** Bảng mục Mã/Tên/Thứ tự/Hiển thị cho Đơn vị, Khoa/phòng (UI-SPEC 8.9 giữ nguyên hành vi) và danh mục chỉ có Mã/Tên. */
-export function SimpleItemsPanel({ group, groupLabel }: Props) {
+/** Bảng Mã/Tên/Thứ tự/Hiển thị cho Đơn vị và Khoa/phòng (UI-SPEC 20.3 S1a: giữ hành vi 8.9). */
+export function UnitDepartmentPanel({ group, groupLabel }: Props) {
   const toast = useToast();
   const invalidate = useInvalidateLookups();
   const units = useUnits();
@@ -31,15 +28,12 @@ export function SimpleItemsPanel({ group, groupLabel }: Props) {
   const [showHidden, setShowHidden] = useState(false);
   const [editing, setEditing] = useState<CodeItem | 'new' | null>(null);
   const [deleting, setDeleting] = useState<CodeItem | null>(null);
-  const [blocked, setBlocked] = useState<{ item: CodeItem; error: ApiError } | null>(null);
   const items = useGroupItems(group, unitId);
   const unitOptions = useMemo(() => toOptions(units.data?.filter((u) => !u.deleted)), [units.data]);
   const unitName = (id: number) => units.data?.find((u) => u.id === id)?.name ?? '';
 
   const rows = (items.data ?? []).filter((item) => showHidden || item.isActive);
   const needsUnit = group.kind === 'department' && unitId === null;
-  const isPosition = group.kind === 'lookup' && group.type === 'POSITION';
-  const unranked = isPosition ? (items.data ?? []).filter((item) => !item.isSystem && typeof item.rankLevel !== 'number').length : 0;
 
   const toggleActive = async (item: CodeItem, isActive: boolean) => {
     try {
@@ -59,13 +53,9 @@ export function SimpleItemsPanel({ group, groupLabel }: Props) {
         <>
           {row.name}
           {!row.isActive && <Badge className="ml-2">Đã ẩn</Badge>}
-          {row.isSystem && <Badge className="ml-2" icon={<Lock />}>Mục hệ thống</Badge>}
         </>
       ),
     },
-    ...(isPosition
-      ? [{ key: 'rank', header: 'Cấp bậc', cell: (row) => <RankBadge rankLevel={row.rankLevel} system={row.isSystem} /> } satisfies TableColumn<CodeItem>]
-      : []),
     ...(group.kind === 'department' ? [{ key: 'unit', header: 'Đơn vị', cell: () => unitName(unitId as number) } satisfies TableColumn<CodeItem>] : []),
     { key: 'order', header: 'Thứ tự', align: 'right', cell: (row) => row.sortOrder },
     {
@@ -76,8 +66,6 @@ export function SimpleItemsPanel({ group, groupLabel }: Props) {
           hideLabel
           label={`Hiển thị ${row.name}`}
           checked={row.isActive}
-          disabled={row.isSystem}
-          title={row.isSystem ? 'Mục hệ thống, không ẩn được' : undefined}
           onChange={(value) => void toggleActive(row, value)}
         />
       ),
@@ -88,11 +76,7 @@ export function SimpleItemsPanel({ group, groupLabel }: Props) {
       cell: (row) => (
         <span className="flex gap-2">
           <Button size="sm" variant="ghost" aria-label={`Sửa ${row.name}`} onClick={() => setEditing(row)}>Sửa</Button>
-          {row.isSystem ? (
-            <Button size="sm" variant="ghost" disabled title="Mục hệ thống, không xóa được" aria-label={`Xóa ${row.name} — mục hệ thống không xóa được`}>Xóa</Button>
-          ) : (
-            <Button size="sm" variant="ghost" aria-label={`Xóa ${row.name}`} onClick={() => setDeleting(row)}>Xóa</Button>
-          )}
+          <Button size="sm" variant="ghost" aria-label={`Xóa ${row.name}`} onClick={() => setDeleting(row)}>Xóa</Button>
         </span>
       ),
     },
@@ -105,7 +89,7 @@ export function SimpleItemsPanel({ group, groupLabel }: Props) {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <p className="text-sm text-ink-600">{isPosition ? `Cấp 1 là thấp nhất.${unranked > 0 ? ` ${unranked} chức vụ chưa có cấp bậc.` : ''}` : ''}</p>
+        <span />
         <div className="flex flex-wrap items-end gap-3">
           {group.kind === 'department' && (
             <Combobox label="Đơn vị" className="w-64" options={unitOptions} value={unitId} onChange={(value) => setUnitId(value === null ? null : Number(value))} placeholder="Chọn đơn vị" />
@@ -146,27 +130,10 @@ export function SimpleItemsPanel({ group, groupLabel }: Props) {
       )}
       {deleting && (
         <ConfirmDeleteDialog
-          target={group.kind === 'lookup' ? { entity: 'lookup', id: deleting.id, lookupType: group.type } : { entity: group.kind, id: deleting.id }}
+          target={{ entity: group.kind, id: deleting.id }}
           title={`${groupLabel}: ${deleting.name}`}
           onClose={() => setDeleting(null)}
           onDeleted={() => void invalidate()}
-          onBlocked={(error) => {
-            setBlocked({ item: deleting, error });
-            setDeleting(null);
-          }}
-        />
-      )}
-      {blocked && (
-        <UsageDialog
-          title={`Không thể xóa biểu ghi "${blocked.item.code}"`}
-          list={usageListOf(blocked.error)}
-          onHide={blocked.item.isActive && !blocked.item.isSystem ? async () => {
-            await updateGroupItem(group, blocked.item.id, { isActive: false });
-            await invalidate();
-            toast.success(`Đã ẩn "${blocked.item.name}". Nơi đang dùng sẽ ghi (đã ẩn).`);
-          } : undefined}
-          alreadyHidden={!blocked.item.isActive}
-          onClose={() => setBlocked(null)}
         />
       )}
     </div>

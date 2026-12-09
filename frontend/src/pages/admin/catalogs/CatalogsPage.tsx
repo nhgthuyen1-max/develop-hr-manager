@@ -6,7 +6,6 @@ import {
 } from '../../../api/catalogs';
 import { ApiError, isApiError } from '../../../api/client';
 import { errorMessage } from '../../../api/errors';
-import type { LookupGroup } from '../../../api/lookupAdmin';
 import { PageHeader } from '../../../components/layout/PageHeader';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
@@ -24,14 +23,16 @@ import { cn } from '../../../utils/cn';
 import { normalizeText } from '../../../utils/normalize';
 import { ActionMenu } from './ActionMenu';
 import { CatalogModal } from './CatalogModal';
-import { SimpleItemsPanel } from './SimpleItemsPanel';
+import { FieldsTab } from './FieldsTab';
+import { ItemsTab } from './ItemsTab';
+import { UnitDepartmentPanel } from './UnitDepartmentPanel';
 import { UsageDialog, usageListOf } from './UsageDialog';
 
 const UNIT_KEY = '@unit';
 const DEPARTMENT_KEY = '@department';
 const FIXED = [
-  { key: UNIT_KEY, label: 'Đơn vị', group: { kind: 'unit' } as LookupGroup },
-  { key: DEPARTMENT_KEY, label: 'Khoa/phòng', group: { kind: 'department' } as LookupGroup },
+  { key: UNIT_KEY, label: 'Đơn vị', group: { kind: 'unit' } as const },
+  { key: DEPARTMENT_KEY, label: 'Khoa/phòng', group: { kind: 'department' } as const },
 ];
 const isFixedKey = (key: string | null): boolean => key === UNIT_KEY || key === DEPARTMENT_KEY;
 const TAB_PREFIX = 'catalog';
@@ -203,7 +204,12 @@ export function CatalogsPage() {
   const select = (key: string) => setParams({ c: key, tab: 'items' }, { replace: false });
   const goTab = (tab: string) => setParams({ c: selectedKey ?? '', tab });
 
-  const tabs: TabItem[] = selected ? [{ key: 'items', label: `Biểu ghi (${selected.itemCount})` }] : [];
+  const tabs: TabItem[] = selected
+    ? [
+        { key: 'items', label: `Biểu ghi (${selected.itemCount})` },
+        { key: 'fields', label: `Trường thông tin (${selected.fieldCount})` },
+      ]
+    : [];
   const tab = tabs.some((item) => item.key === params.get('tab')) ? (params.get('tab') as string) : 'items';
 
   const setActive = async (catalog: LookupCatalog, isActive: boolean) => {
@@ -275,7 +281,7 @@ export function CatalogsPage() {
         <Card as="section" aria-label={fixedEntry.label}>
           <div className="px-5 py-4">
             <h2 className="mb-3 text-xl font-semibold">{fixedEntry.label}</h2>
-            <SimpleItemsPanel key={fixedEntry.key} group={fixedEntry.group} groupLabel={fixedEntry.label} />
+            <UnitDepartmentPanel key={fixedEntry.key} group={fixedEntry.group} groupLabel={fixedEntry.label} />
           </div>
         </Card>
       );
@@ -329,7 +335,7 @@ export function CatalogsPage() {
           <Tabs items={tabs} value={tab} onChange={goTab} label={`Nội dung danh mục ${selected.name}`} idPrefix={TAB_PREFIX} />
         </div>
         <div role="tabpanel" id={panelId(TAB_PREFIX, tab)} aria-labelledby={tabId(TAB_PREFIX, tab)} className="px-5 py-4">
-          <SimpleItemsPanel key={selected.code} group={{ kind: 'lookup', type: selected.code }} groupLabel={selected.name} />
+          {tab === 'fields' ? <FieldsTab key={selected.code} catalog={selected} /> : <ItemsTab key={selected.code} catalog={selected} />}
         </div>
       </Card>
     );
