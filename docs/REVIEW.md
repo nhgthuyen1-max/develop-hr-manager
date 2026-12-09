@@ -816,3 +816,59 @@ Không có Critical/High. Không bug nào chạm giới hạn 3 lần: không t�
 - **Q2 — Đã sửa:** `010_training.ts` thay `ix_training_courses_employee` bằng `ix_training_courses_employee_type(employee_id, type_item_id)`; cập nhật test migration; bỏ `+c.type_item_id` ở missing-info (perf p95 15 ms, xuất 516 ms, đạt).
 
 ### Kết luận (lần kiểm 1/3): **PASS** (không Critical/High; 2 điểm Q1, Q2 cần Thuyen quyết)
+
+
+---
+
+# Review frontend Danh mục tùy biến (DM-F01..F08) — 2026-12-09
+
+Phạm vi: 8 commit `0d3e2ca..7be48ef` (77 tệp, +5.641/-1.113) so với `origin/main`; đối chiếu `docs/PLAN-DANH-MUC.md` mục 7.3 + `docs/UI-SPEC.md` mục 19–20. Lần kiểm 1/3 (chưa có bug cũ nào để đếm lại).
+
+## Kết quả chạy thật
+| Lệnh | Kết quả |
+|------|---------|
+| `npm test` (frontend) | 47 file / 579 test xanh |
+| `npx tsc --noEmit` (frontend) | sạch |
+| `npx eslint .` | Ở thư mục gốc: lỗi "không tìm thấy eslint.config.*" (repo chỉ có cấu hình ở `frontend/`, không phải lỗi mới). Trong `frontend/`: sạch, 0 cảnh báo |
+| `npm test -w backend` | 72 file / 1055 test xanh + 1 expected fail sẵn có (L1) |
+| `npm run build` + `npx playwright test --trace off` (frontend) | build OK (chỉ cảnh báo chunk > 500 kB sẵn có); e2e 24/24 xanh (6 catalogs + 9 planning + 9 smoke) |
+
+## Đối chiếu tiêu chí
+- F01 route/menu/chuyển hướng `/admin/lookups?type=X` -> `?c=X` (có `encodeURIComponent`), nằm trong `RequireAdmin`: Đạt (USER -> 403 đã có test + e2e).
+- F02 trang Danh mục, CRUD, ẩn/xóa bị chặn có "Nơi đang dùng", xung đột `version`: Đạt.
+- F03 lọc phụ thuộc, tự bỏ chọn kèm chú thích, `lookup_attr` chỉ đọc không gửi lên: Đạt (12 test + e2e USER).
+- F04 tab Trường/Biểu ghi, quy tắc M2 (giữ khóa cũ, không gửi `lookup_attr`): Đạt (36 test).
+- F05 FieldModal, bỏ tab Danh mục riêng, panel Xem trước: Đạt, lệch nhỏ (xem L-3).
+- F06 Nhập Excel danh mục (kiểm tra/xem trước/xác nhận/lịch sử): Đạt, lệch chữ thông báo (L-4).
+- F07 nguồn tiêu chí/tiêu chuẩn từ danh mục, thẻ `CATALOG_UNIFY_V1`: Đạt.
+- F08 ADMIN-GUIDE + e2e: Đạt; e2e bắt và sửa được lỗi thật (không tải lại bảng sau nhập Excel).
+
+## Bảo mật
+- XSS: `grep dangerouslySetInnerHTML|innerHTML` trong `pages/admin/catalogs`, `pages/import`, `features/dynamic`, `system/CatalogUnifySection.tsx`: không có. Mọi chuỗi từ API (tên danh mục/biểu ghi/nơi dùng) render qua JSX (tự thoát). Liên kết `to=` đều dùng `encodeURIComponent` (`LookupsRedirect.tsx:7`, `UsageDialog.tsx:53`, `CatalogUnifySection.tsx:86`). Không phát hiện lỗ hổng.
+- Quyền: `/admin/catalogs`, `/admin/lookups` nằm trong `RequireAdmin` (`router.tsx:58-63`); tab Nhập Excel và nút Thêm/Sửa/Xóa chỉ ADMIN (`useIsAdmin`); quyền thật do backend (test 401/403 đã xanh). Các GET nguồn tiêu chí/cert-source/major-source mở cho mọi vai trò nên `useItemNames` ở trang Rà soát (USER dùng được) không gây 403.
+- CSRF: client dùng chung `api/client.ts` (header `X-Requested-With`); không có `fetch` riêng mới. Đạt.
+- Secret: không thấy.
+
+## Regression
+Không phát hiện. `lookups.test.tsx` cũ được chuyển/viết lại có chủ đích (các ca Đơn vị/Khoa phòng/Chức vụ giữ nguyên trong `catalogs.test.tsx`); e2e smoke/planning phải sửa theo hành vi mới (tên danh mục, văn bằng qua Đào tạo) đúng như ghi chú, tất cả xanh.
+
+## Lỗi và điểm lệch
+| Mức | Vị trí | Vấn đề | Cách tái hiện | Gợi ý sửa | Lần kiểm |
+|-----|--------|--------|---------------|-----------|----------|
+| Medium (M-1) | `pages/admin/catalogs/CatalogModal.tsx` (ghi nhận ở F02 (b)) | Nhấn Esc/bấm nền khi đã sửa dở không hỏi lại, mất dữ liệu nhập; UI-SPEC 20.4 yêu cầu `UnsavedChangesGuard`. `ItemModal` (Drawer) có guard nhưng `CatalogModal` thì không | Trang Danh mục > Thêm danh mục, gõ tên, nhấn Esc: modal đóng ngay, không hỏi | Hỏi xác nhận khi `isDirty` ở `onClose`/Esc của modal (dùng lại hộp xác nhận của Drawer) | 1/3 |
+| Low (L-1) | `pages/admin/catalogs/ItemsTab.tsx` (F04 (b)) | Mục `KHONG` vẫn cho Sửa, UI-SPEC 20.5 nói khóa Sửa/Ẩn/Xóa. Backend cho đổi tên nên không hỏng dữ liệu | Danh mục Chức vụ > mục Không: nút Sửa còn bật | Chấp nhận (ghi chú trong UI-SPEC) hoặc khóa nút Sửa | 1/3 |
+| Low (L-2) | `frontend/e2e/catalogs.spec.ts` (F08 (a)) | E2E dùng CDNN là trường Danh mục ở chức năng, chưa có kịch bản thêm trường `xep_loai_luong` vào danh mục hệ thống Chức danh nghề nghiệp qua giao diện (ví dụ lương theo kế hoạch). Phần này chỉ có test backend + RTL | Đọc `catalogs.spec.ts:111` | Thêm 1 kịch bản e2e khi rảnh | 1/3 |
+| Low (L-3) | `FieldModal.tsx` / `CatalogFieldModal.tsx` (F05 (a), (b)) | Hai component riêng (UI-SPEC: một component); xem trước dùng danh sách thật thay vì 3 biểu ghi mẫu. Có trùng lặp nhưng đã tách phần soạn tùy chọn dùng chung | Đọc mã | Gộp khi bảo trì | 1/3 |
+| Low (L-4) | `ImportResult`/`ImportOutcome` (F06 (a), (b), (e)) | 503 `IMPORT_IN_PROGRESS` và `IMPORT_ROLLED_BACK` dùng chữ chung, không đúng chữ UI-SPEC 20.8; chưa có test tiến trình "Đang sao lưu…" riêng cho danh mục | Nhập 2 phiên đồng thời / tiêm lỗi commit | Đổi chữ + Callout warn theo 20.8 | 1/3 |
+| Low (L-5) | `docs/INSTALL-WINDOWS.md`, `docs/ADMIN-GUIDE.md` (F08 (c)) | Hướng dẫn khôi phục dẫn tới `INSTALL-WINDOWS.md` vẫn nhắc gói zip; CLAUDE.md (2026-12-09) đã bỏ đóng gói zip | Đọc tài liệu | Cập nhật `INSTALL-WINDOWS.md` sang `git pull` + cài lại + build | 1/3 |
+| Low (L-6) | `repo root` | `npx eslint .` ở gốc không chạy (không có `eslint.config.*` gốc); lint chỉ chạy được trong `frontend/`, backend không có lint | Chạy lệnh ở gốc | Thêm cấu hình gốc hoặc ghi rõ lệnh `npm run lint -w frontend` | 1/3 |
+
+## Đánh giá các điểm lệch coder đã nêu
+- F02 (a),(c),(d); F03 (a)-(c); F04 (a),(c),(d),(e); F05 (c),(d); F06 (c),(d); F07 (a)-(d); F08 (b),(d): chấp nhận, không ảnh hưởng đúng đắn (đa số là việc đã bổ sung ở task sau, hoặc đổi nhỏ về cách triển khai). F07 (c) (`MGMT_CERT` không có thẻ cấu hình) khớp hành vi cũ.
+- F02 (b) -> M-1 (Medium). F04 (b) -> L-1. F05 (a),(b) -> L-3. F06 (a),(b),(e) -> L-4. F08 (a) -> L-2. F08 (c) -> L-5.
+- Không có điểm lệch nào ở mức Critical/High.
+
+## Test thêm
+Không thêm test mới: bộ test hiện có đã phủ các tiêu chí nghiệm thu (579 frontend, 1055 backend, 24 e2e) và không phát hiện bug tái hiện được cần test hồi quy. Gợi ý M-1: thêm 1 ca RTL "Esc khi form dirty hiện hộp xác nhận" khi coder sửa.
+
+## Kết luận (lần kiểm 1/3): **PASS** (không Critical/High; 1 Medium M-1, 6 Low). Không bug nào chạm giới hạn 3 lần: không tạo `docs/BLOCKED-*.md`.
