@@ -34,14 +34,29 @@ async function addWorkHistory(page: Page): Promise<void> {
   await expect(page.getByRole('table', { name: /Quá trình công tác/i }).getByText('Bệnh viện E2E')).toBeVisible();
 }
 
+/**
+ * Trình độ chuyên môn do Đào tạo, bồi dưỡng quản lý (bản ghi chỉ sinh qua lớp đào tạo): thêm bằng bằng cách tạo lớp
+ * loại hình "Đào tạo chuyên môn" đã hoàn thành cho nhân sự hiện tại. Giao diện Đào tạo chưa có nên dùng API (DT-F).
+ */
 async function addDegree(page: Page): Promise<void> {
-  await page.getByRole('tab', { name: /^Trình độ chuyên môn/ }).click();
-  await page.getByRole('button', { name: 'Thêm bản ghi' }).first().click();
-  const dialog = page.getByRole('dialog');
-  await pickOption(page, 'Loại bằng', 'Đại học');
-  await dialog.getByRole('textbox', { name: /^Chuyên ngành/ }).fill('Y đa khoa');
-  await dialog.getByRole('button', { name: 'Lưu' }).click();
-  await expect(dialog).toBeHidden();
+  const headers = { 'X-Requested-With': 'hr-manager' };
+  const employeeId = Number(/\/employees\/(\d+)/.exec(page.url())?.[1]);
+  const functions = (await (await page.request.get('/api/functions')).json()) as { data: { name: string; fields: { key: string; label: string; options: { lookupType?: string } }[] }[] };
+  const degreeField = functions.data.find((fn) => fn.name === 'Trình độ chuyên môn')?.fields.find((field) => field.label === 'Loại bằng');
+  expect(degreeField?.options.lookupType, 'Chức năng Trình độ chuyên môn phải có trường Loại bằng kiểu Danh mục').toBeTruthy();
+  const degrees = (await (await page.request.get(`/api/lookups/${degreeField?.options.lookupType}`)).json()) as { data: { id: number; name: string }[] };
+  const types = (await (await page.request.get('/api/lookups/LOAI_HINH_DAO_TAO')).json()) as { data: { id: number; code: string }[] };
+  const created = await page.request.post('/api/training-courses', {
+    headers,
+    data: {
+      employeeId,
+      typeItemId: types.data.find((type) => type.code === 'CHUYEN_MON')?.id,
+      className: 'Đại học Y đa khoa',
+      completed: true,
+      linkData: { [degreeField?.key ?? 'loai_bang']: degrees.data.find((degree) => degree.name === 'Đại học')?.id, chuyen_nganh: 'Y đa khoa' },
+    },
+  });
+  expect(created.ok(), await created.text()).toBe(true);
 }
 
 async function addPlanning(page: Page, attachFile: boolean): Promise<void> {
@@ -83,8 +98,7 @@ test.afterAll(async () => {
 });
 
 test('ADMIN đặt cấp bậc cho chức vụ "Nhân viên" ở Danh mục', async () => {
-  await admin.goto('/admin/lookups');
-  await admin.getByRole('navigation', { name: 'Nhóm danh mục' }).getByRole('button', { name: 'Chức vụ' }).click();
+  await admin.goto('/admin/catalogs?c=POSITION');
   await expect(admin.getByText(/Cấp 1 là thấp nhất/)).toBeVisible();
   await admin.getByRole('button', { name: 'Sửa Nhân viên' }).click();
   await admin.getByRole('textbox', { name: 'Cấp bậc' }).fill('1');

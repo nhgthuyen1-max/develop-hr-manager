@@ -6,6 +6,7 @@ import { Badge, type BadgeTone } from '../../../components/ui/Badge';
 import { Card, CardBody, CardHeader } from '../../../components/ui/Card';
 import { ErrorState, Skeleton } from '../../../components/ui/EmptyState';
 import { formatDateTimeVN } from '../../../utils/date';
+import { CATALOG_UNIFY_NAME, CatalogUnifySection } from './CatalogUnifySection';
 
 const CONVERSION_LABEL: Record<string, string> = {
   QTCT_CHUC_VU_V1: 'Quá trình công tác: chọn chức vụ từ danh mục',
@@ -98,7 +99,8 @@ function ConversionRow({ row }: { row: DataConversion }) {
 export function ConversionsCard() {
   const conversions = useConversions();
   const pending = usePendingBadge();
-  const done = conversions.data?.some((row) => row.status === 'DONE') ?? false;
+  const others = (conversions.data ?? []).filter((row) => row.name !== CATALOG_UNIFY_NAME);
+  const done = others.some((row) => row.status === 'DONE');
 
   return (
     <Card as="section" aria-label="Chuyển đổi dữ liệu" className="mb-6">
@@ -111,27 +113,30 @@ export function ConversionsCard() {
         </div>
       ) : conversions.isError ? (
         <ErrorState title="Không tải được trạng thái chuyển đổi" error={conversions.error} onRetry={() => void conversions.refetch()} />
-      ) : conversions.data.length === 0 ? (
-        <p className="text-ink-600">Chưa có bản ghi chuyển đổi nào</p>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-left">
-            <caption className="sr-only">Chuyển đổi dữ liệu</caption>
-            <thead className="text-xs uppercase tracking-wide text-ink-600">
-              <tr>
-                <th scope="col" className="px-3 py-2 font-semibold">Chuyển đổi</th>
-                <th scope="col" className="px-3 py-2 font-semibold">Trạng thái</th>
-                <th scope="col" className="px-3 py-2 font-semibold">Thời điểm</th>
-                <th scope="col" className="px-3 py-2 font-semibold">Chi tiết</th>
-              </tr>
-            </thead>
-            <tbody>
-              {conversions.data.map((row) => (
-                <ConversionRow key={row.name} row={row} />
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <>
+          <CatalogUnifySection row={conversions.data.find((row) => row.name === CATALOG_UNIFY_NAME)} />
+          {others.length === 0 ? <p className="text-ink-600">Chưa có bản ghi chuyển đổi nào</p> : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left">
+                <caption className="sr-only">Chuyển đổi dữ liệu</caption>
+                <thead className="text-xs uppercase tracking-wide text-ink-600">
+                  <tr>
+                    <th scope="col" className="px-3 py-2 font-semibold">Chuyển đổi</th>
+                    <th scope="col" className="px-3 py-2 font-semibold">Trạng thái</th>
+                    <th scope="col" className="px-3 py-2 font-semibold">Thời điểm</th>
+                    <th scope="col" className="px-3 py-2 font-semibold">Chi tiết</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {others.map((row) => (
+                    <ConversionRow key={row.name} row={row} />
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </>
       )}
       {done && pending.data ? (
         <p className="mt-3 flex flex-wrap items-center gap-2">

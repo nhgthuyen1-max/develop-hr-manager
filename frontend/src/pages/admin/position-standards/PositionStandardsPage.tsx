@@ -114,7 +114,7 @@ function StandardsPanel({ onDirtyChange, bypass }: { onDirtyChange: (dirty: bool
       <EmptyState
         title="Chưa có chức vụ nào có cấp bậc"
         description="Gán cấp bậc cho chức vụ ở Danh mục để khai báo tiêu chuẩn."
-        action={<Link className="inline-flex h-9 items-center rounded bg-primary-600 px-4 font-medium text-white hover:bg-primary-700" to="/admin/lookups">Mở Danh mục › Chức vụ</Link>}
+        action={<Link className="inline-flex h-9 items-center rounded bg-primary-600 px-4 font-medium text-white hover:bg-primary-700" to="/admin/catalogs?c=POSITION">Mở Danh mục › Chức vụ</Link>}
       />
     );
   }

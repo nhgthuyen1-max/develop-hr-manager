@@ -14,6 +14,7 @@ import { VersionConflictDialog } from '../../components/ui/VersionConflictDialog
 import { buildZod, toFormValues, toRecordData, type RecordFormValues } from './buildZod';
 import { catalogFor, FieldInput } from './FieldInput';
 import { isPendingPositionRecord, legacyText, positionFieldOf } from './pendingPosition';
+import { useDependentOptions } from './useDependentOptions';
 
 const LARGE_FORM_FIELDS = 8; // quá ngưỡng này ngăn kéo rộng 720px, ngược lại 560px
 const VERSION_CONFLICT = 'VERSION_CONFLICT';
@@ -38,12 +39,18 @@ export function RecordFormModal({ employeeId, definition, record, onClose }: Rec
   const [reloading, setReloading] = useState(false);
   const invalidDates = useRef(new Set<string>());
 
-  const { control, handleSubmit, reset, setError, formState } = useForm<RecordFormValues>({
+  const { control, handleSubmit, reset, setError, setValue, getValues, watch, formState } = useForm<RecordFormValues>({
     defaultValues: toFormValues(fields, record?.data),
     resolver: zodResolver(schema) as unknown as Resolver<RecordFormValues>,
     mode: 'onBlur',
     reValidateMode: 'onChange',
   });
+
+  const dependent = useDependentOptions(fields, {
+    getValues: () => getValues(),
+    setValue: (key, value) => setValue(key, value, { shouldDirty: true }),
+  });
+  const context = { fields, values: watch() };
 
   const positionField = positionFieldOf(definition);
   const legacyNote = current && isPendingPositionRecord(definition, current) ? legacyText(definition, current.data) : '';
@@ -87,11 +94,13 @@ export function RecordFormModal({ employeeId, definition, record, onClose }: Rec
         return;
       }
       const leftover: string[] = [];
-      for (const [key, message] of Object.entries(cause.details)) {
-        if (knownKeys.has(key)) setError(key, { type: 'server', message });
+      // Backend có thể gắn lỗi theo `data.<khóa>` hoặc `<khóa>`.
+      const keyOf = (detailKey: string) => (detailKey.startsWith('data.') ? detailKey.slice(5) : detailKey);
+      for (const [detailKey, message] of Object.entries(cause.details)) {
+        if (knownKeys.has(keyOf(detailKey))) setError(keyOf(detailKey), { type: 'server', message });
         else leftover.push(message);
       }
-      const hasFieldErrors = Object.keys(cause.details).some((key) => knownKeys.has(key));
+      const hasFieldErrors = Object.keys(cause.details).some((detailKey) => knownKeys.has(keyOf(detailKey)));
       setGeneralError(leftover.length > 0 ? leftover.join('. ') : hasFieldErrors ? null : errorMessage(cause));
     }
   });
@@ -144,33 +153,41 @@ export function RecordFormModal({ employeeId, definition, record, onClose }: Rec
             </Callout>
           )}
           {fields.length === 0 && <p className="text-ink-600 sm:col-span-2">Chức năng này chưa có trường nào.</p>}
-          {fields.map((field) => (
-            <Controller
-              key={field.key}
-              control={control}
-              name={field.key}
-              render={({ field: controlled, fieldState }) => (
-                <div className={field.type === 'text' && field.options.multiline ? 'sm:col-span-2' : undefined}>
-                  {legacyNote && field === positionField && (
-                    <Callout tone="info" className="mb-1 !p-2 text-sm">Ghi cũ: «{legacyNote}». Hãy chọn chức vụ tương ứng trong danh mục.</Callout>
-                  )}
-                  <FieldInput
-                    id={`record-${field.key}`}
-                    field={field}
-                    catalog={field.type === 'catalog' ? catalogFor(definition.catalogs, field) : undefined}
-                    value={controlled.value}
-                    error={fieldState.error?.message}
-                    onBlur={controlled.onBlur}
-                    onChange={controlled.onChange}
-                    onDateValidity={(valid) => {
-                      if (valid) invalidDates.current.delete(field.key);
-                      else invalidDates.current.add(field.key);
-                    }}
-                  />
-                </div>
-              )}
-            />
-          ))}
+          {fields.map((field) =>
+            field.type === 'lookup_attr' ? (
+              <div key={field.key}>
+                <FieldInput id={`record-${field.key}`} field={field} value={null} onChange={() => undefined} context={context} />
+              </div>
+            ) : (
+              <Controller
+                key={field.key}
+                control={control}
+                name={field.key}
+                render={({ field: controlled, fieldState }) => (
+                  <div className={field.type === 'text' && field.options.multiline ? 'sm:col-span-2' : undefined}>
+                    {legacyNote && field === positionField && (
+                      <Callout tone="info" className="mb-1 !p-2 text-sm">Ghi cũ: «{legacyNote}». Hãy chọn chức vụ tương ứng trong danh mục.</Callout>
+                    )}
+                    <FieldInput
+                      id={`record-${field.key}`}
+                      field={field}
+                      catalog={field.type === 'catalog' ? catalogFor(definition.catalogs, field) : undefined}
+                      value={controlled.value}
+                      error={fieldState.error?.message}
+                      context={context}
+                      note={dependent.noteFor(field.key)}
+                      onBlur={controlled.onBlur}
+                      onChange={(value) => dependent.change(field.key, value, controlled.onChange)}
+                      onDateValidity={(valid) => {
+                        if (valid) invalidDates.current.delete(field.key);
+                        else invalidDates.current.add(field.key);
+                      }}
+                    />
+                  </div>
+                )}
+              />
+            ),
+          )}
         </form>
       </Drawer>
       {conflict && <VersionConflictDialog subject="bản ghi" busy={reloading} onReload={() => void reloadRecord()} onKeep={() => setConflict(false)} />}

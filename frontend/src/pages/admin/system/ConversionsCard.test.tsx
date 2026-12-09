@@ -91,4 +91,56 @@ describe('thẻ Chuyển đổi dữ liệu ở /admin/system', () => {
     await userEvent.setup().click(retry);
     expect(await within(region).findByText('Chưa có bản ghi chuyển đổi nào')).toBeInTheDocument();
   });
+
+  describe('CATALOG_UNIFY_V1', () => {
+    const unify = (status: string, details: Record<string, unknown>) => ({
+      name: 'CATALOG_UNIFY_V1', status, details, createdAt: '2026-12-09T01:15:00.000Z', updatedAt: '2026-12-09T01:15:00.000Z',
+    });
+    const section = async () => within(await screen.findByRole('region', { name: 'Chuyển đổi danh mục' }));
+
+    it('DONE: chip "Đã chuyển", 4 số liệu, cảnh báo mồ côi và danh sách tên bị đổi có liên kết Mở', async () => {
+      setup({
+        'GET /planning/conversions': jsonResponse(200, {
+          data: [unify('DONE', { catalogs: 6, items: 48, fields: 6, records: 1230, orphanValues: 2, renamedCatalogs: [{ code: 'TRINH_DO_CHUYEN_MON_LOAI_BANG', from: 'Loại bằng', to: 'Loại bằng (Trình độ chuyên môn)' }] })],
+        }),
+      });
+      renderApp('/admin/system');
+      const area = await section();
+      expect(await area.findByText('Đã chuyển')).toBeInTheDocument();
+      const stats = area.getByRole('list', { name: 'Số liệu chuyển đổi danh mục' });
+      expect(within(stats).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Danh mục6', 'Biểu ghi48', 'Trường6', 'Bản ghi đổi1.230']);
+      expect(area.getByText(/2 giá trị không rõ nguồn \(mồ côi\)/)).toBeInTheDocument();
+      expect(area.getByText('Danh mục bị đổi tên do trùng (1)')).toBeInTheDocument();
+      expect(area.getByText('TRINH_DO_CHUYEN_MON_LOAI_BANG')).toBeInTheDocument();
+      expect(area.getByRole('link', { name: 'Mở danh mục Loại bằng (Trình độ chuyên môn)' })).toHaveAttribute('href', '/admin/catalogs?c=TRINH_DO_CHUYEN_MON_LOAI_BANG');
+      expect(area.getByRole('link', { name: 'Quản trị › Danh mục' })).toHaveAttribute('href', '/admin/catalogs');
+    });
+
+    it('DONE không mồ côi, không đổi tên: không hiện cảnh báo và khối tên bị đổi', async () => {
+      setup({ 'GET /planning/conversions': jsonResponse(200, { data: [unify('DONE', { catalogs: 1, items: 2, fields: 0, records: 0, orphanValues: 0, renamedCatalogs: [] })] }) });
+      renderApp('/admin/system');
+      const area = await section();
+      await area.findByText('Đã chuyển');
+      expect(area.queryByText(/mồ côi/)).not.toBeInTheDocument();
+      expect(area.queryByText(/bị đổi tên do trùng/)).not.toBeInTheDocument();
+    });
+
+    it('NOT_NEEDED, chưa chạy và FAILED', async () => {
+      setup({ 'GET /planning/conversions': jsonResponse(200, { data: [unify('NOT_NEEDED', { reason: 'Cài mới' })] }) });
+      const first = renderApp('/admin/system');
+      expect(await (await section()).findByText('Không cần chuyển (cài mới)')).toBeInTheDocument();
+      first.unmount();
+
+      setup({ 'GET /planning/conversions': jsonResponse(200, { data: [] }) });
+      const second = renderApp('/admin/system');
+      expect(await (await section()).findByText('Chưa chạy')).toBeInTheDocument();
+      second.unmount();
+
+      setup({ 'GET /planning/conversions': jsonResponse(200, { data: [unify('FAILED', {})] }) });
+      renderApp('/admin/system');
+      const area = await section();
+      expect(await area.findByText('Lỗi — xem hướng dẫn khôi phục')).toBeInTheDocument();
+      expect(area.getByRole('alert')).toHaveTextContent('ADMIN-GUIDE');
+    });
+  });
 });

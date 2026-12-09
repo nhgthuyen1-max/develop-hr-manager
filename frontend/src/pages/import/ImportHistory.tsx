@@ -38,7 +38,7 @@ import { ImportErrorsTable } from './ImportErrorsTable';
 
 const ANY = '';
 const STATUS_OPTIONS = [{ value: ANY, label: 'Tất cả' }, ...(Object.keys(STATUS_LABEL) as ImportStatus[]).map((value) => ({ value, label: STATUS_LABEL[value] }))];
-const TARGET_OPTIONS = [{ value: ANY, label: 'Tất cả' }, { value: 'employees', label: 'Hồ sơ nhân sự' }, { value: 'function', label: 'Chức năng' }];
+const TARGET_OPTIONS = [{ value: ANY, label: 'Tất cả' }, { value: 'employees', label: 'Hồ sơ nhân sự' }, { value: 'function', label: 'Chức năng' }, { value: 'catalog', label: 'Danh mục' }];
 const STATUS_TONE: Record<ImportStatus, BadgeTone> = {
   VALIDATED: 'info',
   COMMITTING: 'warn',
@@ -55,7 +55,11 @@ export function StatusChip({ status }: { status: ImportStatus }) {
   return <Badge tone={STATUS_TONE[status]} title={hint} className={status === 'RESTORE_FAILED' ? 'font-bold' : undefined}>{STATUS_LABEL[status]}</Badge>;
 }
 
-const targetName = (row: Pick<ImportHistoryRow, 'target' | 'functionName'>): string => (row.target === 'employees' ? 'Hồ sơ nhân sự' : (row.functionName ?? 'Chức năng'));
+const targetName = (row: Pick<ImportHistoryRow, 'target' | 'functionName' | 'catalogName'>): string => {
+  if (row.target === 'employees') return 'Hồ sơ nhân sự';
+  if (row.target === 'catalog') return `Danh mục: ${row.catalogName ?? '—'}`;
+  return row.functionName ?? 'Chức năng';
+};
 
 /** Chi tiết một phiên nhập (ngăn kéo bên phải). */
 function DetailDialog({ importId, onClose }: { importId: string; onClose: () => void }) {
@@ -83,7 +87,7 @@ function DetailDialog({ importId, onClose }: { importId: string; onClose: () => 
           <dl className="grid grid-cols-[10rem_1fr] items-baseline gap-x-3 gap-y-2">
             <dt className="text-ink-600">Tên tệp</dt><dd>{data.fileName}</dd>
             <dt className="text-ink-600">Trạng thái</dt><dd><StatusChip status={data.status} /></dd>
-            <dt className="text-ink-600">Số dòng</dt><dd>{formatNumber(data.totalRows)} (thêm {formatNumber(data.created)}, cập nhật {formatNumber(data.updated)}, không đổi {formatNumber(data.unchanged)}, bỏ qua {formatNumber(data.skipped)})</dd>
+            <dt className="text-ink-600">Số dòng</dt><dd>{formatNumber(data.totalRows)} (thêm {formatNumber(data.created)}, cập nhật {formatNumber(data.updated)}, không đổi {formatNumber(data.unchanged)}, bỏ qua {data.target === 'catalog' ? 'do trùng ' : ''}{formatNumber(data.skipped)})</dd>
             {data.failedRow !== null && (<><dt className="text-ink-600">Dòng lỗi</dt><dd>{data.failedRow}</dd></>)}
             {data.rollbackMethod && (<><dt className="text-ink-600">Cách hoàn tác</dt><dd>{ROLLBACK_METHOD[data.rollbackMethod] ?? data.rollbackMethod}</dd></>)}
             {data.message && (<><dt className="text-ink-600">Thông báo</dt><dd>{data.message}</dd></>)}

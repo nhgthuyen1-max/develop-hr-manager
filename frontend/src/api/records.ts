@@ -1,5 +1,6 @@
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { apiFetch } from './client';
+import type { LinkedRef } from './lookups';
 
 export interface RecordDto {
   id: number;
@@ -7,6 +8,10 @@ export interface RecordDto {
   employeeId: number;
   staffCode: string;
   data: Record<string, unknown>;
+  /** Biểu ghi liên kết của trường `lookup` (theo khóa trường): tên hiển thị, đã ẩn/xóa. */
+  refs?: Record<string, LinkedRef>;
+  /** Giá trị trường `lookup_attr` theo danh mục hiện hành (theo khóa trường). */
+  attrs?: Record<string, unknown>;
   version: number;
   createdAt: string;
   updatedAt: string;

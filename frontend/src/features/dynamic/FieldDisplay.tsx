@@ -1,15 +1,22 @@
 import { Check, Minus } from 'lucide-react';
-import { type Catalog, type FunctionField } from '../../api/functions';
+import { type Catalog } from '../../api/functions';
+import type { LinkedRef } from '../../api/lookups';
 import { FileDownloadButton } from '../../components/ui/FileDownloadButton';
 import { cn } from '../../utils/cn';
 import { LookupDisplay } from './LookupField';
 import { isoToDisplay } from '../../utils/date';
 import { formatNumber } from '../../utils/format';
+import type { InputField } from './buildZod';
+import { formatAttr } from './useDependentOptions';
 
 export interface FieldDisplayProps {
-  field: FunctionField;
+  field: InputField;
   catalog?: Catalog;
   value: unknown;
+  /** Biểu ghi liên kết do backend nạp sẵn (`refs[khóa trường]`) cho trường `lookup`. */
+  refs?: Record<string, LinkedRef>;
+  /** Giá trị `lookup_attr` theo danh mục hiện hành (`attrs[khóa trường]`). */
+  attrs?: Record<string, unknown>;
   /** Trong ô bảng: cắt 1 dòng (nhiều dòng: 2 dòng) kèm tooltip đầy đủ. */
   compact?: boolean;
 }
@@ -21,7 +28,11 @@ const Empty = () => (
 );
 
 /** Hiển thị chỉ đọc một giá trị trường động theo kiểu (UI-SPEC 8.5). */
-export function FieldDisplay({ field, catalog, value, compact }: FieldDisplayProps) {
+export function FieldDisplay({ field, catalog, value, refs, attrs, compact }: FieldDisplayProps) {
+  if (field.type === 'lookup_attr') {
+    const text = formatAttr(attrs?.[field.key]);
+    return text === null ? <Empty /> : <span title="Theo danh mục hiện hành" className={typeof attrs?.[field.key] === 'number' ? 'tabular-nums' : undefined}>{text}</span>;
+  }
   if (field.type === 'checkbox') {
     return value === true ? (
       <span className="inline-flex items-center gap-1">
@@ -65,7 +76,7 @@ export function FieldDisplay({ field, catalog, value, compact }: FieldDisplayPro
       );
     }
     case 'lookup':
-      return <LookupDisplay field={field} value={value} />;
+      return <LookupDisplay field={field} value={value} linked={refs?.[field.key]} />;
     case 'file':
       return typeof value === 'number' ? <FileDownloadButton fileId={value} /> : <Empty />;
     default:

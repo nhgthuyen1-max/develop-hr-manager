@@ -41,6 +41,21 @@ describe('lịch sử nhập', () => {
     expect(within(table).getByRole('columnheader', { name: 'Người nhập' })).toBeInTheDocument();
   });
 
+  it('đối tượng Danh mục: cột hiện "Danh mục: <tên>", lọc target=catalog (cả từ URL), chi tiết ghi "bỏ qua do trùng"', async () => {
+    const user = userEvent.setup();
+    const { calls } = setup({
+      'GET /imports': page([job('c1', { target: 'catalog', catalogId: 10, catalogName: 'Xếp loại lương' })]),
+      'GET /imports/c1': jsonResponse(200, { ...job('c1', { target: 'catalog' }), backupId: null, failedRow: null, rollbackMethod: null, message: null, warnings: [], filesAvailable: false, errors: { data: [], total: 0, page: 1, pageSize: 100 } }),
+    });
+    renderApp('/import/history?target=catalog');
+    const table = await screen.findByRole('table', { name: 'Lịch sử nhập' });
+    expect(await within(table).findByText('Danh mục: Xếp loại lương')).toBeInTheDocument();
+    expect(calls.find((c) => c.path === '/imports')?.query.target).toBe('catalog');
+    expect(within(screen.getByLabelText('Đối tượng')).getAllByRole('option').map((o) => o.textContent)).toEqual(['Tất cả', 'Hồ sơ nhân sự', 'Chức năng', 'Danh mục']);
+    await user.click(screen.getByRole('button', { name: 'Xem chi tiết c1.xlsx' }));
+    expect(await screen.findByText(/bỏ qua do trùng 1/)).toBeInTheDocument();
+  });
+
   it('bộ lọc trạng thái có đủ 7 mục (gồm Đã khôi phục/Thất bại/Khôi phục thất bại) và gửi status', async () => {
     const user = userEvent.setup();
     const { calls } = setup();

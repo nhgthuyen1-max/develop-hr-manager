@@ -16,11 +16,30 @@ export interface CodeItem {
   isSystem?: boolean;
 }
 
+/** Biểu ghi liên kết do backend nạp sẵn (`refs[khóa trường]`). */
+export interface LinkedRef {
+  id: number;
+  code: string;
+  name: string;
+  /** Giá trị hiển thị theo `displayFieldKey` của trường (mặc định = tên). */
+  display: string;
+  isActive: boolean;
+  deleted: boolean;
+}
+
+/** Biểu ghi danh mục động (`/lookups/:type`): thêm giá trị trường, liên kết, thông tin theo liên kết, phiên bản. */
+export interface LookupItem extends CodeItem {
+  data: Record<string, unknown>;
+  refs: Record<string, LinkedRef>;
+  attrs: Record<string, unknown>;
+  version: number;
+}
+
 export interface Department extends CodeItem {
   unitId: number;
 }
 
-/** Loại danh mục chung dùng trong form hồ sơ (khớp `LOOKUP_TYPES` của backend). */
+/** 15 loại danh mục hệ thống gắn với cột hồ sơ; danh mục tùy biến có mã tự do nên `LookupType | string` ở mọi API. */
 export type LookupType =
   | 'POSITION'
   | 'PROFESSIONAL_TITLE'
@@ -50,8 +69,8 @@ export const fetchDepartments = async (unitId: number): Promise<Department[]> =>
 export const fetchAllDepartments = async (): Promise<Department[]> =>
   (await apiFetch<{ data: Department[] }>('/departments', { query: WITH_HIDDEN })).data;
 
-export const fetchLookupItems = async (type: LookupType | string): Promise<CodeItem[]> =>
-  (await apiFetch<{ data: CodeItem[] }>(`/lookups/${type}`, { query: WITH_HIDDEN })).data;
+export const fetchLookupItems = async (type: LookupType | string): Promise<LookupItem[]> =>
+  (await apiFetch<{ data: LookupItem[] }>(`/lookups/${type}`, { query: WITH_HIDDEN })).data;
 
 export const toOptions = (items: CodeItem[] | undefined): ComboboxOption[] =>
   (items ?? []).map((item) => ({ value: item.id, label: item.name, code: item.code, isActive: item.isActive, deleted: item.deleted }));
@@ -61,6 +80,6 @@ export const useUnits = () => useQuery({ queryKey: ['units'], queryFn: fetchUnit
 export const useDepartments = (unitId: number | null) =>
   useQuery({ queryKey: ['departments', unitId], queryFn: () => fetchDepartments(unitId as number), enabled: unitId !== null });
 
-export const useLookupItems = (type: LookupType | string) => useQuery({ queryKey: ['lookups', type], queryFn: () => fetchLookupItems(type) });
+export const useLookupItems = (type: LookupType | string) => useQuery({ queryKey: ['lookups', type], queryFn: () => fetchLookupItems(type), enabled: type !== '' });
 
 export const useAllDepartments = () => useQuery({ queryKey: ['departments', 'all'], queryFn: fetchAllDepartments });

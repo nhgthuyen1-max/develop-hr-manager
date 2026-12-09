@@ -13,6 +13,7 @@ import { Card } from '../../components/ui/Card';
 import { KpiCard } from '../../components/ui/KpiCard';
 import { Modal } from '../../components/ui/Modal';
 import { useToast } from '../../components/ui/Toast';
+import { cn } from '../../utils/cn';
 import { formatNumber } from '../../utils/format';
 import { ImportErrorsTable } from './ImportErrorsTable';
 import { ImportOutcomeView, type Outcome } from './ImportOutcome';
@@ -63,7 +64,31 @@ function useElapsed(active: boolean): number {
 export const rowsToWrite = (result: Pick<ValidateResult, 'target' | 'toCreate' | 'toUpdate'>): number =>
   result.target === 'employees' ? result.toCreate + result.toUpdate : result.toCreate;
 
+/** Số liệu nhập danh mục (UI-SPEC 20.8): tổng, sẽ thêm, bỏ qua do trùng, lỗi. */
+function catalogCards(result: ValidateResult) {
+  return [
+    { label: 'Tổng số dòng', value: result.totalRows, icon: Rows3, tone: 'neutral' as const },
+    { label: 'Dòng sẽ thêm', value: result.toCreate, icon: Plus, tone: 'success' as const },
+    { label: 'Bỏ qua do trùng', value: result.duplicateRows, icon: Copy, tone: 'warn' as const },
+    { label: 'Dòng lỗi', value: result.errorRows, icon: XCircle, tone: result.errorRows > 0 ? ('danger' as const) : ('neutral' as const) },
+  ];
+}
+
 function StatCards({ result }: { result: ValidateResult }) {
+  const cards: Array<{ label: string; value: number; icon: ComponentType<{ className?: string }>; tone: BadgeTone }> = result.target === 'catalog' ? catalogCards(result) : [];
+  if (cards.length === 0) cards.push(...defaultCards(result));
+  return (
+    <ul className={cn('grid grid-cols-2 gap-3', result.target === 'catalog' ? 'lg:grid-cols-4' : 'sm:grid-cols-4 2xl:grid-cols-7')} aria-label="Số liệu kiểm tra">
+      {cards.map((card) => (
+        <li key={card.label}>
+          <KpiCard label={card.label} value={formatNumber(card.value)} icon={card.icon} tone={card.tone} className="h-full !p-4" />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function defaultCards(result: ValidateResult): Array<{ label: string; value: number; icon: ComponentType<{ className?: string }>; tone: BadgeTone }> {
   const cards: Array<{ label: string; value: number; icon: ComponentType<{ className?: string }>; tone: BadgeTone }> = [
     { label: 'Tổng dòng', value: result.totalRows, icon: Rows3, tone: 'neutral' },
     { label: 'Hợp lệ', value: result.validRows, icon: CircleCheck, tone: 'success' },
@@ -74,14 +99,48 @@ function StatCards({ result }: { result: ValidateResult }) {
       ? [{ label: 'Cập nhật', value: result.toUpdate, icon: RefreshCw, tone: 'info' as const }, { label: 'Không đổi', value: result.unchanged, icon: Equal, tone: 'neutral' as const }]
       : []),
   ];
+  return cards;
+}
+
+const CATALOG_PREVIEW: Record<PreviewStatus, { label: string; tone: BadgeTone }> = {
+  OK: { label: 'Sẽ thêm', tone: 'success' },
+  DUPLICATE: { label: 'Bỏ qua — trùng', tone: 'warn' },
+  ERROR: { label: 'Lỗi', tone: 'danger' },
+  CREATE: { label: 'Sẽ thêm', tone: 'success' },
+  UPDATE: { label: 'Cập nhật', tone: 'info' },
+  UNCHANGED: { label: 'Không đổi', tone: 'neutral' },
+};
+
+/** Bảng xem trước nhập danh mục: Dòng · Mã · Tên · Kết quả · Lý do (UI-SPEC 20.8). */
+function CatalogPreviewTable({ rows, totalRows }: { rows: PreviewRow[]; totalRows: number }) {
+  if (rows.length === 0) return null;
   return (
-    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4 2xl:grid-cols-7" aria-label="Số liệu kiểm tra">
-      {cards.map((card) => (
-        <li key={card.label}>
-          <KpiCard label={card.label} value={formatNumber(card.value)} icon={card.icon} tone={card.tone} className="h-full !p-4" />
-        </li>
-      ))}
-    </ul>
+    <Card className="overflow-x-auto">
+      <table className="w-full text-left text-sm">
+        <caption className="p-2 text-left font-medium text-ink-600">Xem trước nhập danh mục</caption>
+        <thead className="bg-surface-muted text-xs font-semibold text-ink-600">
+          <tr>
+            <th scope="col" className="px-2 py-1">Dòng</th>
+            <th scope="col" className="px-2 py-1">Mã</th>
+            <th scope="col" className="px-2 py-1">Tên</th>
+            <th scope="col" className="px-2 py-1">Kết quả</th>
+            <th scope="col" className="px-2 py-1">Lý do</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.row} className="border-t border-line align-top">
+              <td className="px-2 py-1">{row.row}</td>
+              <td className="px-2 py-1 font-mono">{row.values.code ?? '—'}</td>
+              <td className="px-2 py-1">{row.values.name ?? '—'}</td>
+              <td className="px-2 py-1 whitespace-nowrap"><Badge tone={CATALOG_PREVIEW[row.status].tone}>{CATALOG_PREVIEW[row.status].label}</Badge></td>
+              <td className="px-2 py-1">{row.errors.join('; ') || '—'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {totalRows > rows.length && <p className="px-2 py-1 text-sm text-ink-600">Chỉ hiện {rows.length} dòng đầu.</p>}
+    </Card>
   );
 }
 
@@ -172,10 +231,12 @@ interface Props {
   onBack: () => void;
   /** Cập nhật số liệu khi dữ liệu đổi giữa 2 bước. */
   onResult: (result: ValidateResult) => void;
+  /** Nhập danh mục: danh mục đích (cho liên kết ở kết quả). */
+  catalog?: { code: string; name: string };
 }
 
 /** Bước ③: kết quả kiểm tra, xác nhận nhập, tiến trình và kết quả cuối. */
-export function ImportResult({ result, file, onBack, onResult }: Props) {
+export function ImportResult({ result, file, onBack, onResult, catalog }: Props) {
   const toast = useToast();
   const queryClient = useQueryClient();
   const [confirming, setConfirming] = useState(false);
@@ -205,7 +266,7 @@ export function ImportResult({ result, file, onBack, onResult }: Props) {
   }, [committing]);
 
   const refreshCaches = useCallback(() => {
-    for (const key of ['employees', 'employee', 'records', 'stats', 'employee-by-code', 'audit']) void queryClient.invalidateQueries({ queryKey: [key] });
+    for (const key of ['employees', 'employee', 'records', 'stats', 'employee-by-code', 'audit', 'lookup-catalogs', 'admin-lookups', 'lookups']) void queryClient.invalidateQueries({ queryKey: [key] });
   }, [queryClient]);
 
   const recheckAfterDisconnect = useCallback(async () => {
@@ -299,6 +360,7 @@ export function ImportResult({ result, file, onBack, onResult }: Props) {
       <ImportOutcomeView
         outcome={outcome}
         target={result.target}
+        catalog={catalog}
         onRetryCommit={() => void runCommit()}
         onDownloadErrors={() => void downloadErrors()}
         onRecheck={onBack}
@@ -332,7 +394,14 @@ export function ImportResult({ result, file, onBack, onResult }: Props) {
           <ImportErrorsTable errors={result.errors} />
         </section>
       )}
-      <PreviewTable rows={result.preview.slice(0, 20)} />
+      {result.target === 'catalog' ? (
+        <>
+          <Callout tone="info">Biểu ghi mới được thêm ở trạng thái hiển thị, đặt cuối danh sách. Các trường thông tin khác để trống — nhập tay ở tab Biểu ghi.</Callout>
+          <CatalogPreviewTable rows={result.preview.slice(0, 20)} totalRows={result.totalRows} />
+        </>
+      ) : (
+        <PreviewTable rows={result.preview.slice(0, 20)} />
+      )}
       <div className="flex flex-wrap items-start justify-between gap-3 border-t border-line pt-3">
         <Button onClick={onBack}>Kiểm tra lại với tệp khác</Button>
         <div className="flex flex-col items-end gap-1">
@@ -342,10 +411,14 @@ export function ImportResult({ result, file, onBack, onResult }: Props) {
           {locked && (
             <p id="import-lock-reason" className="max-w-md text-right text-sm text-ink-600">
               {result.errorRows > 0
-                ? `Còn ${formatNumber(result.errorRows)} dòng lỗi. Hãy sửa tệp rồi kiểm tra lại — hệ thống nhập toàn bộ hoặc không dòng nào.`
+                ? result.target === 'catalog'
+                  ? 'Sửa các dòng lỗi rồi kiểm tra lại — còn lỗi thì không dòng nào được nhập.'
+                  : `Còn ${formatNumber(result.errorRows)} dòng lỗi. Hãy sửa tệp rồi kiểm tra lại — hệ thống nhập toàn bộ hoặc không dòng nào.`
                 : expired
                   ? 'Phiên kiểm tra đã hết hạn, hãy tải tệp lên lại.'
-                  : 'Không có dòng nào để nhập.'}
+                  : result.target === 'catalog'
+                    ? 'Không có dòng mới để nhập.'
+                    : 'Không có dòng nào để nhập.'}
             </p>
           )}
         </div>

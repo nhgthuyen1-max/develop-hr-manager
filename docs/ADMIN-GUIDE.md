@@ -33,15 +33,70 @@ Người dùng thường (USER) thấy phân hệ 1 và 2 (không có Tiêu chu�
 - Nhập sai mật khẩu nhiều lần sẽ bị khóa tạm thời (hệ thống báo thời gian chờ). Mọi lần đăng nhập sai được ghi vào Nhật ký.
 - Nên có ít nhất hai tài khoản ADMIN để phòng khi một người vắng mặt.
 
-## 2. Danh mục chung
+## 2. Danh mục: hệ thống và tùy biến
 
-Vào **Danh mục**. Chọn nhóm ở bên trái (Đơn vị, Khoa/phòng, Chức vụ, Chức danh nghề nghiệp, Loại nhân viên, Loại lao động, Công việc chính, Dân tộc, Quốc tịch, Tôn giáo, Nơi cấp giấy tờ, Tình trạng hôn nhân, Trình độ văn hóa, Loại chuyên khoa, Nhóm chuyên khoa, Nhóm quản lý nhà nước, Nhóm lãnh đạo), thêm/sửa mục ở bên phải.
+Vào **Danh mục**. Cột bên trái liệt kê 3 nhóm: **Đơn vị / Khoa phòng**, **Danh mục hệ thống** và **Danh mục tùy biến** (có ô tìm không dấu và công tắc hiện danh mục đã ẩn). Chọn một danh mục để xem phần bên phải với các tab **Biểu ghi**, **Trường thông tin** và **Nhập Excel**. Nút **Tạo danh mục** ở đầu trang.
 
-- Mỗi mục có **Mã** (không đổi được sau khi tạo), **Tên**, thứ tự và công tắc **hiển thị**.
-- **Khoa/phòng** luôn thuộc một đơn vị; nhân viên chỉ chọn được khoa/phòng của đơn vị mình.
-- **Mã là khóa nhập liệu**: biểu mẫu Excel dùng mã này. Vì vậy không đổi mã mục đang dùng (hệ thống cũng không cho đổi).
-- Muốn ngừng dùng một mục mà vẫn giữ dữ liệu cũ: **tắt hiển thị** thay vì xóa. Hồ sơ đã dùng mục đó vẫn hiện "(đã ẩn)", chỉ là không chọn được cho dữ liệu mới.
-- Xóa một mục đang được dùng, hoặc xóa đơn vị còn khoa/phòng, bị từ chối kèm lý do. Xóa luôn qua 2 bước (mục 7).
+### 2.1 Danh mục hệ thống và danh mục tùy biến
+
+- **Danh mục hệ thống** (Chức vụ, Chức danh nghề nghiệp, Loại nhân viên, Loại lao động, Công việc chính, Dân tộc, Quốc tịch, Tôn giáo, Nơi cấp giấy tờ, Tình trạng hôn nhân, Trình độ văn hóa, Loại chuyên khoa, Nhóm chuyên khoa, Nhóm quản lý nhà nước, Nhóm lãnh đạo, Loại hình đào tạo…) gắn với cột trong hồ sơ nhân sự nên **không xóa và không ẩn được**. Bạn vẫn đổi được tên, mô tả, thứ tự và **thêm trường thông tin** cho chúng.
+- **Danh mục tùy biến** do bạn tạo (ví dụ Xếp loại lương, Bậc lương, Loại chứng chỉ). Bấm **Tạo danh mục**, nhập **Tên danh mục** (mã tự sinh từ tên, ví dụ `XEP_LOAI_LUONG`, sửa được trước khi lưu và **không đổi được** sau đó). Tên và mã không được trùng với danh mục nào khác, kể cả danh mục chuyển từ chức năng cũ.
+- **Đơn vị** và **Khoa/phòng** quản lý như trước: khoa/phòng luôn thuộc một đơn vị; nhân viên chỉ chọn được khoa/phòng của đơn vị mình.
+- Mỗi **biểu ghi** có **Mã** (không đổi được sau khi tạo), **Tên**, thứ tự, công tắc **Hiển thị** và các **trường thông tin** của danh mục. Mã là khóa nhập liệu: biểu mẫu Excel dùng mã này, nên không đổi mã đang dùng (hệ thống cũng không cho đổi).
+- **Chức vụ** có thêm cột **Cấp bậc** (mục 13.2); mục **Không** là mục hệ thống, không ẩn, không xóa.
+
+### 2.2 Trường thông tin của danh mục
+
+Mở tab **Trường thông tin** rồi **Thêm trường** (tối đa 20 trường mỗi danh mục). Các kiểu: Văn bản, Số, Ngày, Có/không, **Danh mục** (liên kết) và **Thông tin theo liên kết**. **Khóa (key)** sinh từ nhãn và không đổi được. Dùng nút **↑/↓** để đổi thứ tự trường; công tắc **Hiện ở bảng** chọn trường nào thành cột của bảng biểu ghi (bảng hiện tối đa 4 trường). Hộp thoại có panel **Xem trước ô nhập** ở bên cạnh (hoặc bên dưới trên màn hình nhỏ) cho thấy đúng ô mà người dùng sẽ gặp; dữ liệu nhập ở đó không được lưu.
+
+### 2.3 Liên kết giữa danh mục
+
+Trường kiểu **Danh mục** cho chọn một biểu ghi của danh mục khác (kể cả danh mục hệ thống, thậm chí chính danh mục này). Ví dụ trường **Xếp loại** của Bậc lương trỏ tới Xếp loại lương.
+
+- **Danh mục nguồn**: chỉ liệt kê danh mục đang hoạt động.
+- **Trường hiển thị**: nội dung hiện trong ô chọn và trong bảng. Mặc định là **Tên**; có thể chọn **Mã** hoặc một trường văn bản/số/ngày của danh mục nguồn (ví dụ hiện Hệ số).
+- Đổi **danh mục nguồn** của trường đã có dữ liệu bị từ chối (409); hãy tạo trường mới.
+
+### 2.4 Lọc phụ thuộc: chọn Bậc theo Xếp loại
+
+Khi một danh mục (hoặc chức năng) có hai trường liên kết, trường thứ hai có thể chỉ hiện lựa chọn thuộc giá trị của trường thứ nhất. Bật công tắc **Chỉ hiện lựa chọn thuộc giá trị của trường khác**, chọn **Trường nguồn** (trường liên kết khác cùng nơi) và **Trường đối chiếu** (trường của danh mục nguồn cùng trỏ tới một danh mục với trường nguồn). Hệ thống chỉ liệt kê lựa chọn hợp lệ và không cho lọc vòng (hai trường lọc theo nhau). Lời diễn giải ngay dưới cho biết kết quả, ví dụ "Ô này chỉ hiện biểu ghi Bậc lương có Xếp loại trùng với giá trị đã chọn ở ô Xếp loại".
+
+Trong biểu mẫu nhập: ô phụ thuộc **bị khóa khi ô nguồn còn trống** (kèm hướng dẫn "Chọn Xếp loại trước"); đổi ô nguồn thì giá trị không còn khớp **tự bị bỏ chọn** kèm chú thích "Đã bỏ chọn Bậc vì không thuộc Xếp loại mới." Nhập Excel chức năng và API cũng từ chối giá trị lệch, báo đúng dòng/cột.
+
+### 2.5 Thông tin theo liên kết (chỉ đọc) và hệ số hiện hành
+
+Kiểu **Thông tin theo liên kết** tự hiện một thông tin của biểu ghi đã chọn ở trường liên kết, ví dụ **Hệ số** theo **Bậc**. Ô này **chỉ đọc**, **không lưu** trong bản ghi, không bắt buộc, không dùng để lọc và **không có trong biểu mẫu nhập Excel**.
+
+> **Cần biết:** giá trị lấy theo danh mục **tại thời điểm xem**. Nếu bạn sửa hệ số của một bậc trong danh mục, **mọi bản ghi cũ hiện hệ số mới** (không giữ lịch sử). Cần giữ hệ số tại thời điểm nhập: thêm riêng một trường **Số** (ví dụ "Hệ số đã chốt") và nhập tay.
+
+### 2.6 Nhập Excel danh mục
+
+Tab **Nhập Excel** (chỉ ADMIN; mỗi tệp một danh mục) dùng lại các bước của trang Nhập từ Excel:
+
+1. **Tải biểu mẫu**: tệp có 2 cột **Mã** (bắt buộc, tối đa 50 ký tự) và **Tên** (bắt buộc, tối đa 200 ký tự), điền từ hàng 3. Chỉ nhận `.xlsx`, tối đa 10.000 dòng và 10 MB.
+2. **Tải tệp & kiểm tra**: xem 4 số liệu Tổng số dòng, Dòng sẽ thêm, **Bỏ qua do trùng**, Dòng lỗi. Mã trùng với biểu ghi đã có (không phân biệt hoa/thường), trùng biểu ghi đã xóa (khôi phục từ Thùng rác) hoặc lặp trong tệp thì **bị bỏ qua**, không chặn việc nhập. **Còn dòng lỗi thì không dòng nào được nhập.**
+3. **Xác nhận nhập N dòng**: hệ thống sao lưu toàn bộ dữ liệu rồi ghi, lỗi giữa chừng thì tự hoàn tác. Biểu ghi mới ở trạng thái hiển thị, đặt cuối danh sách, các trường thông tin khác để trống: nhập tay ở tab **Biểu ghi**.
+4. Kết quả kèm mã bản sao lưu, liên kết **Xem biểu ghi** và **Xem lịch sử nhập** (lịch sử lọc được theo đối tượng **Danh mục**).
+
+Trường hợp lỗi thường gặp: tệp của danh mục khác hoặc có cột lạ ("Tệp này không phải biểu mẫu của danh mục…"), đang có phiên nhập khác (thử lại sau ít phút), hệ thống đang bảo trì.
+
+### 2.7 Quy tắc chặn xóa và ẩn
+
+- **Xóa danh mục hoặc biểu ghi đang được dùng bị chặn** (409). Hộp **Nơi đang dùng** liệt kê chỗ dùng: trường của danh mục khác, trường của chức năng, nguồn tiêu chí, hồ sơ nhân sự, quy hoạch, tiêu chuẩn… Có nút **Ẩn thay vì xóa**: danh mục/biểu ghi ẩn không chọn được cho dữ liệu mới, dữ liệu cũ vẫn hiện tên kèm "(đã ẩn)".
+- Danh mục hoặc biểu ghi **hệ thống** không xóa, không ẩn được (lý do hiện ngay trên nút bị khóa).
+- Chưa dùng ở đâu thì xóa qua 2 bước (mục 7) và vào Thùng rác; khôi phục hoặc xóa vĩnh viễn ở đó. Menu **⋯ › Xem nơi dùng** cho biết trước.
+- Xóa trường đang là nguồn lọc hoặc nguồn thông tin theo liên kết của trường khác cũng bị chặn kèm danh sách trường đang phụ thuộc.
+- Hai người cùng sửa một danh mục/biểu ghi: người lưu sau nhận hộp **Dữ liệu đã thay đổi**, chọn tải lại rồi sửa lại.
+
+### 2.8 Chuyển đổi khi nâng cấp (danh mục riêng của chức năng gộp vào Danh mục)
+
+Từ bản này, **danh mục riêng của chức năng đã gộp vào Danh mục**; không còn tab Danh mục trong trang thiết kế chức năng. Khi nâng cấp, hệ thống tự chuyển đổi **một lần** (`CATALOG_UNIFY_V1`): mỗi danh mục riêng thành một danh mục tùy biến (ghi "chuyển từ chức năng …"), các trường kiểu Danh mục riêng thành kiểu **Danh mục**, bản ghi, quy hoạch và tiêu chuẩn đổi sang mã mục mới. Tên trùng với danh mục khác được thêm tên chức năng vào để phân biệt.
+
+1. **Trước khi nâng cấp**: chạy báo cáo thử, không ghi gì vào dữ liệu: `node dist/cli.js convert-catalogs --dry-run`. Đọc số danh mục, biểu ghi, trường và bản ghi sẽ đổi, danh mục sẽ bị đổi tên và số **giá trị mồ côi** (giá trị không rõ nguồn; giữ nguyên số cũ, hiện "(không rõ)").
+2. **Nâng cấp**: lấy mã mới từ git (`git pull`), cài lại gói, build rồi chạy lại dịch vụ. Hệ thống tự sao lưu trước khi chuyển đổi (tệp có nhãn `premigrate`); lỗi giữa chừng thì hoàn tác toàn bộ và dịch vụ không khởi động kèm thông báo rõ.
+3. **Đọc trạng thái**: vào **Hệ thống › Chuyển đổi dữ liệu › Chuyển đổi danh mục (CATALOG_UNIFY_V1)**: *Đã chuyển* kèm 4 số liệu, cảnh báo giá trị mồ côi và danh sách danh mục bị đổi tên (mỗi dòng có liên kết **Mở**); *Không cần chuyển (cài mới)*; *Chưa chạy*; *Lỗi*.
+4. **Khôi phục nếu cần** (cán bộ IT): dừng dịch vụ, chạy `restore.cmd` với bản sao lưu `premigrate` mới nhất ở thư mục `data\backups\` (mục 10), kiểm tra lại rồi chạy bản cũ cho đến khi xử lý xong nguyên nhân. Khôi phục đưa dữ liệu về đúng thời điểm sao lưu.
+5. Sau chuyển đổi, kiểm tra **Nguồn dữ liệu tiêu chí** (mục 13.4): cấu hình cũ vẫn chọn sẵn đúng, ô Trường chỉ liệt kê trường kiểu Danh mục (không gồm Chức vụ) kèm dòng "Danh mục: …".
 
 ## 3. Mã CBVC
 
@@ -62,7 +117,7 @@ Mã CBVC là **định danh nghiệp vụ chính** của mỗi nhân sự.
 
 "Chức năng" là một nhóm dữ liệu gắn với nhân sự, ví dụ Khen thưởng, Kỷ luật, Chứng chỉ hành nghề. Mỗi chức năng hiện thành một tab trong hồ sơ. Bạn tạo thêm chức năng và trường **mà không cần sửa code**.
 
-Vào **Chức năng** rồi **Thêm chức năng**: nhập tên, (tùy chọn) mã chức năng, thứ tự tab và mô tả. Mã dùng trong tên tệp biểu mẫu nhập và **không đổi được** sau khi tạo; nếu để trống, hệ thống tự sinh từ tên. Sau khi tạo, bạn vào trang thiết kế gồm 3 tab: **Trường**, **Danh mục**, **Xem trước**. Công tắc **Đang dùng** ẩn/hiện chức năng với người dùng.
+Vào **Chức năng** rồi **Thêm chức năng**: nhập tên, (tùy chọn) mã chức năng, thứ tự tab và mô tả. Mã dùng trong tên tệp biểu mẫu nhập và **không đổi được** sau khi tạo; nếu để trống, hệ thống tự sinh từ tên. Sau khi tạo, bạn vào trang thiết kế gồm 2 tab: **Trường** và **Xem trước**. Danh mục dùng cho các trường được quản lý riêng ở trang **Danh mục** (mục 2); đầu tab Trường có liên kết **Mở trang Danh mục** và, nếu chức năng từng có danh mục riêng, danh sách danh mục chuyển từ chức năng đó. Công tắc **Đang dùng** ẩn/hiện chức năng với người dùng.
 
 ### 4.1 Các kiểu trường
 
@@ -71,9 +126,9 @@ Vào **Chức năng** rồi **Thêm chức năng**: nhập tên, (tùy chọn) m
 | Văn bản | Số quyết định, nơi cấp, ghi chú | Nhiều dòng, độ dài tối đa (500 ký tự một dòng; 4.000 nhiều dòng) |
 | Số | Số tiền, số năm | Số nguyên, nhỏ nhất, lớn nhất |
 | Ngày | Ngày cấp, ngày hết hạn | Nhập và hiển thị `dd/MM/yyyy` |
-| Danh mục | Chọn một mục trong danh sách riêng của chức năng | Chọn danh mục (xem mục 5) |
-| Danh mục hệ thống | Chọn một mục trong danh mục chung của hệ thống (hiện có: Chức vụ, Chức danh…) | Chọn loại danh mục (xem mục 13.1) |
-| Hộp chọn | Có/không | |
+| Danh mục | Chọn một biểu ghi của bất kỳ danh mục nào (hệ thống hoặc tùy biến) | Danh mục nguồn, trường hiển thị, lọc theo trường khác (mục 2.3, 2.4) |
+| Thông tin theo liên kết | Hiện chỉ đọc một thông tin của biểu ghi đã chọn ở trường Danh mục (ví dụ Hệ số theo Bậc) | Trường liên kết, thông tin cần hiện (mục 2.5) |
+| Có/không | Có/không | |
 | Tệp đính kèm | Bản scan văn bằng, quyết định | PDF, DOC, DOCX, XLS, XLSX, JPG, PNG, tối đa 10 MB |
 
 ### 4.2 Các tùy chọn chung của trường
@@ -90,17 +145,16 @@ Dữ liệu của mọi bản ghi được lưu theo từng kiểu (ví dụ dan
 
 ### 4.4 Xem trước
 
-Tab **Xem trước** hiển thị form đúng như người dùng sẽ thấy. Hãy kiểm tra trước khi thông báo cho người dùng.
+Tab **Xem trước** hiển thị form đúng như người dùng sẽ thấy, kể cả ô bị khóa theo lọc phụ thuộc và ô chỉ đọc. Hộp thoại thêm/sửa trường cũng có panel **Xem trước ô nhập**. Hãy kiểm tra trước khi thông báo cho người dùng.
 
-## 5. Danh mục riêng của chức năng
+## 5. Danh mục cho trường của chức năng
 
-Trường kiểu **Danh mục** chọn từ danh sách riêng của chính chức năng (khác với Danh mục chung ở mục 2).
+Kiểu "Danh mục riêng của chức năng" **đã gộp vào Danh mục** (mục 2). Muốn có danh sách lựa chọn cho một trường:
 
-1. Trong trang thiết kế chức năng, mở tab **Danh mục**, bấm **Thêm danh mục** và đặt tên (ví dụ "Loại chứng chỉ").
-2. Chọn danh mục, bấm **Thêm mục**, nhập **Mã** (không đổi được, nên đặt ngắn, không dấu, ví dụ `CCHN`) và **Tên**.
-3. Ở tab **Trường**, thêm trường kiểu Danh mục và chọn danh mục vừa tạo.
+1. Vào **Danh mục › Tạo danh mục** (ví dụ "Loại chứng chỉ") rồi thêm biểu ghi: **Thêm biểu ghi**, nhập **Mã** (không đổi được, nên đặt ngắn, không dấu, ví dụ `CCHN`) và **Tên**; hoặc nhập hàng loạt ở tab **Nhập Excel** (mục 2.6).
+2. Trong trang thiết kế chức năng, tab **Trường**, thêm trường kiểu **Danh mục** và chọn danh mục vừa tạo ở ô **Danh mục nguồn**.
 
-Mục không bao giờ bị xóa cứng, nên dữ liệu cũ luôn hiển thị được tên. Dùng công tắc **Hiển thị** để ngừng cho chọn mục đó cho dữ liệu mới (dữ liệu cũ hiện "(đã ẩn)"). Không đổi mã mục đang dùng trong biểu mẫu Excel đã phát cho người khác.
+Biểu ghi đang được dùng không xóa được mà chỉ ẩn (mục 2.7); dữ liệu cũ vẫn hiện tên kèm "(đã ẩn)". Không đổi mã biểu ghi đang dùng trong biểu mẫu Excel đã phát cho người khác. Danh mục dùng chung được cho nhiều chức năng.
 
 ## 6. Tìm kiếm và thống kê trên dữ liệu chức năng: những giới hạn cần biết
 
@@ -140,13 +194,13 @@ Vào **Thùng rác**: lọc theo loại, bấm **Khôi phục** ở dòng cần 
 | Bản ghi chức năng | Biến mất khỏi tab, lọc, xuất | Thùng rác |
 | Chức năng | Tab biến mất khỏi mọi hồ sơ, kèm toàn bộ bản ghi của chức năng | Thùng rác |
 | **Trường đã có dữ liệu** | Trường biến mất khỏi form, bảng, bộ lọc, xuất Excel và biểu mẫu nhập. **Giá trị đã nhập vẫn được giữ trong cơ sở dữ liệu** (không hiển thị, không kiểm tra) để khôi phục được | Thùng rác (chỉ khi chưa có trường khác cùng khóa) |
-| Danh mục / mục danh mục riêng | Danh mục đang gắn với trường thì không xóa được (409). Xóa mục: dữ liệu cũ vẫn phân giải được tên | Thùng rác |
+| Danh mục / biểu ghi danh mục | **Đang được dùng thì không xóa được** (409, hộp "Nơi đang dùng", gợi ý Ẩn — mục 2.7). Chưa dùng thì vào Thùng rác | Thùng rác |
 
 Lưu ý: sau khi xóa trường, các biểu mẫu Excel đã tải trước đó có thể còn cột của trường này; cột không còn tồn tại sẽ không được nhập (xem mục 8.9).
 
 ## 8. Nhập dữ liệu từ Excel (`.xlsx`)
 
-Menu **Nhập từ Excel** (cả ADMIN và USER dùng được, với quyền khác nhau như bảng đầu tài liệu). Quy trình luôn gồm: **tải biểu mẫu → điền → kiểm tra → xác nhận**.
+Menu **Nhập từ Excel** (cả ADMIN và USER dùng được, với quyền khác nhau như bảng đầu tài liệu). Quy trình luôn gồm: **tải biểu mẫu → điền → kiểm tra → xác nhận**. Nhập biểu ghi cho một danh mục (Mã, Tên) làm ở tab **Nhập Excel** của trang Danh mục, chỉ ADMIN (mục 2.6).
 
 ### 8.1 Chỉ nhận tệp `.xlsx`
 
@@ -167,7 +221,7 @@ Biểu mẫu có các sheet:
 
 - **Dữ liệu**: nơi bạn điền. **Hàng 1** là tên cột (cột bắt buộc có dấu `*`); **hàng 2** là mã kỹ thuật; **dữ liệu bắt đầu từ hàng 3**. **Không sửa, không xóa, không chèn thêm hai hàng tiêu đề và không đổi thứ tự/xóa cột.**
 - **Hướng dẫn**: quy tắc chung và mô tả từng cột.
-- **Danh mục**: bảng **Mã** và **Tên** của mọi danh mục dùng trong biểu mẫu (đơn vị, khoa/phòng, chức vụ… hoặc danh mục riêng của chức năng).
+- **Danh mục**: bảng **Mã** và **Tên** của mọi danh mục dùng trong biểu mẫu (đơn vị, khoa/phòng, chức vụ… hoặc danh mục tùy biến mà trường của chức năng trỏ tới).
 - `_meta` (ẩn): thông tin để hệ thống nhận biết biểu mẫu thuộc đối tượng nào và phiên bản định nghĩa nào. Đừng xóa.
 
 ### 8.3 Cách điền
@@ -276,17 +330,18 @@ Mục tiêu: theo dõi chứng chỉ hành nghề của nhân viên với 3 thô
 1. Menu **Chức năng → Thêm chức năng**.
 2. Tên chức năng: `Chứng chỉ hành nghề`. Để trống mã (hệ thống tự sinh). Bấm **Lưu**. Hệ thống mở trang thiết kế của chức năng.
 
-### Bước 2. Tạo danh mục riêng "Loại chứng chỉ"
+### Bước 2. Tạo danh mục "Loại chứng chỉ"
 
-1. Tab **Danh mục → Thêm danh mục**, tên `Loại chứng chỉ`, **Lưu**.
-2. Chọn danh mục, **Thêm mục**: mã `CCHN`, tên `Chứng chỉ hành nghề khám bệnh`.
-3. **Thêm mục** lần nữa: mã `CCDUOC`, tên `Chứng chỉ hành nghề dược`.
+1. Menu **Danh mục → Tạo danh mục**, tên `Loại chứng chỉ`, **Lưu**. (Nếu hệ thống báo tên đã tồn tại, đặt tên khác, ví dụ `Loại chứng chỉ hành nghề`.)
+2. Ở tab **Biểu ghi**, **Thêm biểu ghi**: mã `CCHN`, tên `Chứng chỉ hành nghề khám bệnh`.
+3. **Thêm biểu ghi** lần nữa: mã `CCDUOC`, tên `Chứng chỉ hành nghề dược`.
+4. Quay lại **Chức năng → Chứng chỉ hành nghề**.
 
 ### Bước 3. Thêm 3 trường
 
 Tab **Trường → Thêm trường**:
 
-1. Nhãn `Loại chứng chỉ`, kiểu **Danh mục**, chọn danh mục `Loại chứng chỉ`, tick **Bắt buộc** và **Cho phép lọc** (để lọc nhân sự theo loại chứng chỉ và thống kê). **Lưu**.
+1. Nhãn `Loại chứng chỉ`, kiểu **Danh mục**, ở ô **Danh mục nguồn** chọn danh mục vừa tạo, tick **Bắt buộc** và **Cho phép lọc** (để lọc nhân sự theo loại chứng chỉ và thống kê). **Lưu**.
 2. Nhãn `Số chứng chỉ`, kiểu **Văn bản**, tick **Bắt buộc**. **Lưu**.
 3. Nhãn `Bản scan`, kiểu **Tệp đính kèm**, **không** tick Bắt buộc. **Lưu**. (Nếu để bắt buộc, chức năng sẽ không nhập được bằng Excel.)
 
@@ -307,7 +362,7 @@ Mở một hồ sơ nhân sự, chọn tab **Chứng chỉ hành nghề**, **Th�
    | NV002 | CCDUOC | CCD-0002 |
    | NV002 | CCHN | CCHN-0003 |
 
-   Cột Loại chứng chỉ nhập **mã** (`CCHN`, `CCDUOC`) theo sheet **Danh mục**. Lưu tệp ở dạng `.xlsx`.
+   Cột Loại chứng chỉ nhập **mã** (`CCHN`, `CCDUOC`) theo sheet **Danh mục** của biểu mẫu. Lưu tệp ở dạng `.xlsx`.
 3. Bước ②: kéo thả tệp vào vùng tải lên (hoặc **Chọn tệp**). Nếu chọn nhầm `.csv`, hệ thống chặn và nhắc "Lưu thành .xlsx". Bấm **Kiểm tra tệp**.
 4. Nếu có lỗi (ví dụ một dòng ghi mã `SAI`), bảng lỗi chỉ rõ **dòng** và **cột**, nút **Xác nhận nhập** bị khóa. Sửa tệp (bấm **Tải tệp lỗi** nếu cần), chọn **Kiểm tra lại với tệp khác**, tải tệp đã sửa và kiểm tra cho tới khi 0 lỗi.
 5. Bấm **Xác nhận nhập 3 dòng**. Hộp thoại nêu số dòng sẽ thêm, thông báo hệ thống **sao lưu toàn bộ dữ liệu và tạm dừng lưu của mọi người tối đa khoảng 20 giây**. Bấm **Nhập dữ liệu**.
@@ -327,10 +382,10 @@ Nếu việc nhập gặp sự cố giữa chừng, hãy xem bảng trạng thá
 
 ## 13. Quy hoạch – Bổ nhiệm (bản 1.1)
 
-### 13.1 Kiểu trường "Danh mục hệ thống"
-- Khi thêm trường, chọn kiểu **Danh mục hệ thống** rồi chọn loại (ví dụ **Chức vụ**). Giá trị lưu là mục của **Danh mục chung**, nên đổi tên chức vụ ở Danh mục thì mọi bản ghi tự hiện tên mới.
-- Mục đã ẩn/xóa đang được dùng vẫn hiện kèm "(đã ẩn)" / "(đã xóa)" để không mất dữ liệu cũ. Kiểu trường không đổi được sau khi tạo (như mục 4.3).
-- Nhập Excel: ở cột kiểu này **điền MÃ của mục** (ví dụ `TRUONGKHOA`), không điền tên. Xem mã ở Danh mục chung. Mã không có trong danh mục sẽ bị báo lỗi đúng dòng/cột.
+### 13.1 Trường Danh mục trỏ tới danh mục hệ thống
+- Khi thêm trường, chọn kiểu **Danh mục** rồi chọn **Danh mục nguồn** là danh mục hệ thống (ví dụ **Chức vụ**). Giá trị lưu là biểu ghi của danh mục đó, nên đổi tên chức vụ ở Danh mục thì mọi bản ghi tự hiện tên mới.
+- Biểu ghi đã ẩn/xóa đang được dùng vẫn hiện kèm "(đã ẩn)" / "(đã xóa)" để không mất dữ liệu cũ. Kiểu trường không đổi được sau khi tạo (như mục 4.3).
+- Nhập Excel: ở cột kiểu này **điền MÃ của biểu ghi** (ví dụ `TRUONGKHOA`), không điền tên. Xem mã ở trang Danh mục. Mã không có trong danh mục sẽ bị báo lỗi đúng dòng/cột.
 
 ### 13.2 Cấp bậc chức vụ và mục "Không"
 - Vào **Danh mục › Chức vụ**: mỗi chức vụ có cột **Cấp bậc** (1–20; **1 là thấp nhất**, ví dụ Điều dưỡng trưởng = 1, Phó trưởng khoa = 2, Trưởng khoa = 3). Chức vụ chưa có cấp bậc **không dùng được** để quy hoạch, đặt tiêu chuẩn hoặc rà soát; trang hiện dòng "N chức vụ chưa có cấp bậc".
@@ -346,10 +401,10 @@ Nếu việc nhập gặp sự cố giữa chừng, hãy xem bảng trạng thá
 6. Khi hiện **"Đã chuẩn hóa xong"**, bạn có thể xóa trường **Chức vụ (ghi cũ)** ở Chức năng › Quá trình công tác (xóa 2 bước, khôi phục được từ Thùng rác).
 
 ### 13.4 Nguồn dữ liệu tiêu chí và Tiêu chuẩn chức vụ
-1. **Nguồn dữ liệu tiêu chí** (phân hệ Quản trị phần mềm; làm trước, một lần): với *Trình độ chuyên môn* và *Lý luận chính trị* chọn chức năng + trường kiểu Danh mục rồi **xếp bậc** các mục (bậc cao hơn = trình độ cao hơn; cho phép bằng nhau; để trống = mục không dùng được làm tiêu chuẩn). Với *Kinh nghiệm giữ chức vụ* chọn chức năng Quá trình công tác và các trường Từ ngày, Đến ngày, Chức vụ, (tùy chọn) Loại và các loại bị loại. Đổi nguồn đã cấu hình sẽ hỏi xác nhận. Không xóa được chức năng/trường đang là nguồn. **Chứng chỉ quản lý không cần cấu hình nguồn**: xem bên dưới.
+1. **Nguồn dữ liệu tiêu chí** (phân hệ Quản trị phần mềm; làm trước, một lần): với *Trình độ chuyên môn* và *Lý luận chính trị* chọn chức năng + trường kiểu **Danh mục** (không gồm Chức vụ; ô Trường có dòng phụ "Danh mục: <tên>") rồi **xếp bậc** các biểu ghi của danh mục đó (bậc cao hơn = trình độ cao hơn; cho phép bằng nhau; để trống = mục không dùng được làm tiêu chuẩn). Với *Kinh nghiệm giữ chức vụ* chọn chức năng Quá trình công tác và các trường Từ ngày, Đến ngày, Chức vụ, (tùy chọn) Loại và các loại bị loại. Đổi nguồn đã cấu hình sẽ hỏi xác nhận. Không xóa được chức năng/trường đang là nguồn. **Chứng chỉ quản lý không cần cấu hình nguồn**: xem bên dưới.
 2. **Tiêu chuẩn chức vụ** (phân hệ Quy hoạch – Tiêu chuẩn chức vụ, chỉ ADMIN): chọn chức vụ ở danh sách, khai báo 4 tiêu chí (trình độ tối thiểu, lý luận chính trị tối thiểu, chứng chỉ (2 nhóm, xem bên dưới), kinh nghiệm ở cấp liền kề thấp hơn) rồi **Lưu tiêu chuẩn**. Chức vụ chưa khai báo thì mọi tiêu chí là "Không yêu cầu".
 
-**Chứng chỉ quản lý lấy từ chức năng cùng tên:** danh sách chứng chỉ ở form tiêu chuẩn và dữ liệu rà soát đều lấy từ chức năng có tên **Chứng chỉ quản lý** (không phân biệt hoa/thường và dấu). Chức năng này cần có một trường kiểu Danh mục riêng; nếu có nhiều trường như vậy, hệ thống dùng trường có tên chứa "chứng chỉ", nếu không có thì trường danh mục đứng đầu. Các mục chưa xóa của danh mục đó là danh sách chứng chỉ để chọn; không cần xếp bậc. Bản cài mới đã có sẵn chức năng này. Bản cài cũ: chức năng "Chứng chỉ bồi dưỡng" của bản chuẩn được tự đổi tên thành "Chứng chỉ quản lý" khi nâng cấp (dữ liệu và tiêu chuẩn đã khai báo giữ nguyên); nếu bạn đã dùng chức năng khác làm nguồn, hãy tạo chức năng "Chứng chỉ quản lý" hoặc đổi tên chức năng đang dùng.
+**Chứng chỉ quản lý lấy từ chức năng cùng tên:** danh sách chứng chỉ ở form tiêu chuẩn và dữ liệu rà soát đều lấy từ chức năng có tên **Chứng chỉ quản lý** (không phân biệt hoa/thường và dấu). Chức năng này cần có một trường kiểu Danh mục; nếu có nhiều trường như vậy, hệ thống dùng trường có tên chứa "chứng chỉ", nếu không có thì trường danh mục đứng đầu. Các mục chưa xóa của danh mục đó là danh sách chứng chỉ để chọn; không cần xếp bậc. Bản cài mới đã có sẵn chức năng này. Bản cài cũ: chức năng "Chứng chỉ bồi dưỡng" của bản chuẩn được tự đổi tên thành "Chứng chỉ quản lý" khi nâng cấp (dữ liệu và tiêu chuẩn đã khai báo giữ nguyên); nếu bạn đã dùng chức năng khác làm nguồn, hãy tạo chức năng "Chứng chỉ quản lý" hoặc đổi tên chức năng đang dùng.
 
 **Chứng chỉ quản lý có 2 nhóm độc lập, bật cùng lúc được:**
 - Tick **Có 1 trong các chứng chỉ sau**: chọn 1–3 chứng chỉ; người được rà soát cần có ít nhất 1.
@@ -360,8 +415,8 @@ Nếu việc nhập gặp sự cố giữa chừng, hãy xem bảng trạng thá
 
 ### 13.4a Tiêu chuẩn chức vụ: 2 trình độ, chuyên ngành, nhóm khoa/phòng
 **Danh mục và trường "Chuyên ngành" (làm một lần, để chọn chuyên ngành trong tiêu chuẩn):**
-1. Vào Chức năng › **Trình độ chuyên môn** (chức năng đang là nguồn Trình độ chuyên môn), tạo **danh mục riêng** tên **Chuyên ngành** và nhập các chuyên ngành (vd Quản lý bệnh viện, Y tế công cộng, Nội khoa).
-2. Thêm 1 trường kiểu **Danh mục riêng** dùng danh mục đó (vd nhãn "Chuyên ngành (DM)"), rồi nhập chuyên ngành cho từng văn bằng (tay hoặc Excel).
+1. Vào **Danh mục › Tạo danh mục** tên **Chuyên ngành** (nếu chưa có) và nhập các chuyên ngành (vd Quản lý bệnh viện, Y tế công cộng, Nội khoa); sau chuyển đổi, danh mục này có thể đã được tạo sẵn từ chức năng Trình độ chuyên môn.
+2. Thêm 1 trường kiểu **Danh mục** dùng danh mục đó (vd nhãn "Chuyên ngành (DM)"), rồi nhập chuyên ngành cho từng văn bằng (tay hoặc Excel).
 3. Lưu ý: trường **Chuyên ngành** dạng văn bản đã có dữ liệu **không đổi kiểu được** sang danh mục (hệ thống báo `FIELD_TYPE_LOCKED`) và không được tự chuyển. Hãy tạo trường mới như bước 2 và nhập lại. Trình độ và chuyên ngành được ghép trên **cùng một bản ghi văn bằng**.
 4. Chưa có danh mục thì ô Chuyên ngành bị khóa kèm thông báo và link (**Cấu hình nguồn**, **Tạo ở Chức năng**, **Mở chức năng**); các tiêu chí khác vẫn lưu được. Để trống chuyên ngành = không yêu cầu chuyên ngành.
 

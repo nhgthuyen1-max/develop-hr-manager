@@ -9,6 +9,8 @@ export type DeleteEntity =
   | 'catalog'
   | 'catalogItem'
   | 'lookup'
+  | 'lookupCatalog'
+  | 'lookupField'
   | 'unit'
   | 'department'
   | 'libraryFile'
@@ -34,6 +36,8 @@ const ROUTE_PREFIX: Record<Exclude<DeleteEntity, 'lookup'>, string> = {
   field: '/fields',
   catalog: '/catalogs',
   catalogItem: '/catalog-items',
+  lookupCatalog: '/lookup-catalogs',
+  lookupField: '/lookup-fields',
   unit: '/units',
   department: '/departments',
   libraryFile: '/library',

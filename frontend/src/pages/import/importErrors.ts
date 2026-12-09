@@ -15,12 +15,27 @@ export interface ImportErrorView {
   notSupported: boolean;
 }
 
-/** Chuẩn hóa lỗi của bước kiểm tra tệp/tải biểu mẫu thành thông điệp tiếng Việt (UI-SPEC 8.10). */
-export function describeImportError(cause: unknown): ImportErrorView {
+const CATALOG_TEMPLATE_CODES = ['TEMPLATE_MISMATCH', 'UNKNOWN_COLUMN', 'MISSING_REQUIRED_COLUMN', 'MISSING_STAFF_CODE_COLUMN'];
+
+/** Lỗi 400/404 riêng của nhập danh mục (UI-SPEC 20.8): `null` nếu không thuộc nhóm này. */
+function describeCatalogError(cause: { status: number; code: string }, catalogName: string): ImportErrorView | null {
+  const base = { details: [], retryable: false, notSupported: false };
+  if (cause.status === 404) return { ...base, message: `Danh mục "${catalogName}" không còn tồn tại. Hãy tải lại trang.` };
+  if (cause.status !== 400) return null;
+  if (cause.code === 'TOO_MANY_ROWS') return { ...base, message: 'Tệp có quá 10.000 dòng. Hãy chia nhỏ.' };
+  if (cause.code === 'NO_DATA_ROWS') return { ...base, message: 'Tệp không có dòng dữ liệu nào.' };
+  if (CATALOG_TEMPLATE_CODES.includes(cause.code)) return { ...base, message: `Tệp này không phải biểu mẫu của danh mục "${catalogName}". Hãy tải biểu mẫu ở bước 1 và nhập lại.` };
+  return null;
+}
+
+/** Chuẩn hóa lỗi của bước kiểm tra tệp/tải biểu mẫu thành thông điệp tiếng Việt (UI-SPEC 8.10). `catalogName`: đang nhập vào danh mục. */
+export function describeImportError(cause: unknown, catalogName?: string): ImportErrorView {
   const base: ImportErrorView = { message: errorMessage(cause), details: [], retryable: false, notSupported: false };
   if (!isApiError(cause)) return base;
   if (cause.isNetworkError) return { ...base, retryable: true };
   if (isGateError(cause)) return { ...base, message: 'Hệ thống đang nhập dữ liệu, vui lòng thử lại sau ít phút', retryable: true };
+  const forCatalog = catalogName === undefined ? null : describeCatalogError(cause, catalogName);
+  if (forCatalog) return forCatalog;
   switch (cause.status) {
     case 415:
       return { ...base, message: XLSX_ONLY_MESSAGE };

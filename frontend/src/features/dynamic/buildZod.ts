@@ -1,7 +1,19 @@
 import { z } from 'zod';
-import type { FunctionField } from '../../api/functions';
+import type { FieldOptions, FieldType } from '../../api/functions';
 import { parseNumber } from '../../components/ui/NumberInput';
 import { isValidDateIso } from '../../utils/date';
+
+/**
+ * Trường tối thiểu mà bộ nhập dùng: khớp cả trường chức năng (`FunctionField`) lẫn trường danh mục (`CatalogField`,
+ * không có `required`) nên một bộ nhập phục vụ cả hai nơi (UI-SPEC 20.6.3).
+ */
+export interface InputField {
+  key: string;
+  label: string;
+  type: FieldType;
+  required?: boolean;
+  options: FieldOptions;
+}
 
 /** Giá trị một trường trong form: chuỗi (text/number/date), số (id mục danh mục/tệp), boolean (checkbox). */
 export type FieldValue = string | number | boolean | null;
@@ -11,7 +23,7 @@ export type RecordFormValues = Record<string, FieldValue>;
 export const TEXT_MAX_SINGLE_LINE = 500;
 export const TEXT_MAX_MULTILINE = 4000;
 
-export const textLimit = (field: FunctionField): number => {
+export const textLimit = (field: InputField): number => {
   const hard = field.options.multiline ? TEXT_MAX_MULTILINE : TEXT_MAX_SINGLE_LINE;
   return Math.min(field.options.maxLength ?? hard, hard);
 };
@@ -19,7 +31,7 @@ export const textLimit = (field: FunctionField): number => {
 const isBlank = (value: unknown): boolean => value === undefined || value === null || (typeof value === 'string' && value.trim() === '');
 
 /** Thông điệp bám đúng backend (`dynamic-validator.ts`) để client và server báo giống nhau. */
-function fieldSchema(field: FunctionField): z.ZodType {
+function fieldSchema(field: InputField): z.ZodType {
   const { label } = field;
   const required = `${label} là bắt buộc`;
   return z.any().superRefine((raw, ctx) => {
@@ -63,14 +75,16 @@ function fieldSchema(field: FunctionField): z.ZodType {
 }
 
 /** Zod phía client cho một chức năng, sinh từ định nghĩa trường (khớp quy tắc kiểm tra của backend). */
-export function buildZod(fields: FunctionField[]) {
-  return z.object(Object.fromEntries(fields.map((field) => [field.key, fieldSchema(field)])));
+export function buildZod(fields: InputField[]) {
+  // `lookup_attr` chỉ đọc, không có giá trị trong form nên không có trong schema.
+  return z.object(Object.fromEntries(fields.filter((field) => field.type !== 'lookup_attr').map((field) => [field.key, fieldSchema(field)])));
 }
 
 /** Giá trị form ban đầu: bản ghi có sẵn (sửa) hoặc mặc định trống (thêm). */
-export function toFormValues(fields: FunctionField[], data: Record<string, unknown> = {}): RecordFormValues {
+export function toFormValues(fields: InputField[], data: Record<string, unknown> = {}): RecordFormValues {
   const values: RecordFormValues = {};
   for (const field of fields) {
+    if (field.type === 'lookup_attr') continue;
     const stored = data[field.key];
     switch (field.type) {
       case 'checkbox':
@@ -92,9 +106,10 @@ export function toFormValues(fields: FunctionField[], data: Record<string, unkno
 }
 
 /** Form → `data` gửi backend: bỏ trường trống, số parse từ chuỗi, checkbox luôn gửi boolean. */
-export function toRecordData(fields: FunctionField[], values: RecordFormValues): Record<string, unknown> {
+export function toRecordData(fields: InputField[], values: RecordFormValues): Record<string, unknown> {
   const data: Record<string, unknown> = {};
   for (const field of fields) {
+    if (field.type === 'lookup_attr') continue;
     const value = values[field.key];
     if (field.type === 'checkbox') data[field.key] = value === true;
     else if (isBlank(value)) continue;

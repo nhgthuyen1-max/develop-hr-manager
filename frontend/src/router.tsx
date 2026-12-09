@@ -11,7 +11,8 @@ import { ChangePasswordPage } from './pages/login/ChangePasswordPage';
 import { LoginPage } from './pages/login/LoginPage';
 import { FunctionDetailPage } from './pages/admin/functions/FunctionDetail';
 import { FunctionListPage } from './pages/admin/functions/FunctionList';
-import { LookupsPage } from './pages/admin/lookups/LookupsPage';
+import { CatalogsPage } from './pages/admin/catalogs/CatalogsPage';
+import { LookupsRedirect } from './pages/admin/catalogs/LookupsRedirect';
 import { DashboardPage } from './pages/dashboard/DashboardPage';
 import { StatsPage } from './pages/stats/StatsPage';
 import { AuditPage } from './pages/admin/audit/AuditPage';
@@ -58,7 +59,8 @@ const appRoutes: RouteObject[] = [
             children: [
               { path: '/admin/functions', element: <FunctionListPage /> },
               { path: '/admin/functions/:id', element: <FunctionDetailPage /> },
-              { path: '/admin/lookups', element: <LookupsPage /> },
+              { path: '/admin/catalogs', element: <CatalogsPage /> },
+              { path: '/admin/lookups', element: <LookupsRedirect /> },
               { path: '/admin/position-standards', element: <PositionStandardsPage /> },
               { path: '/admin/criteria-sources', element: <CriteriaSourcesPage /> },
               { path: '/admin/users', element: <UsersPage /> },

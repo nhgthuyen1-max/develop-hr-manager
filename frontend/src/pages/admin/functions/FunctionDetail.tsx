@@ -12,15 +12,14 @@ import { Switch } from '../../../components/ui/Switch';
 import { panelId, Tabs, tabId } from '../../../components/ui/Tabs';
 import { useToast } from '../../../components/ui/Toast';
 import { ResourceNotFound } from '../../errors/ErrorPages';
-import { CatalogsTab } from './CatalogsTab';
 import { FieldsTab } from './FieldsTab';
 import { FunctionFormModal } from './FunctionFormModal';
 import { PreviewTab } from './PreviewTab';
 
-type TabKey = 'fields' | 'catalogs' | 'preview';
+type TabKey = 'fields' | 'preview';
 const ID_PREFIX = 'function';
 
-/** `/admin/functions/:id`: tên, mã, trạng thái + 3 tab Trường | Danh mục | Xem trước. */
+/** `/admin/functions/:id`: tên, mã, trạng thái + 2 tab Trường | Xem trước. */
 export function FunctionDetailPage() {
   const params = useParams();
   const id = Number(params.id);
@@ -52,7 +51,6 @@ export function FunctionDetailPage() {
 
   const tabs = [
     { key: 'fields', label: `Trường (${definition.fields.length})` },
-    { key: 'catalogs', label: `Danh mục (${definition.catalogs.length})` },
     { key: 'preview', label: 'Xem trước' },
   ];
 
@@ -72,8 +70,7 @@ export function FunctionDetailPage() {
       />
       <Tabs items={tabs} value={tab} onChange={(key) => setTab(key as TabKey)} label="Thiết kế chức năng" idPrefix={ID_PREFIX} />
       <div role="tabpanel" id={panelId(ID_PREFIX, tab)} aria-labelledby={tabId(ID_PREFIX, tab)} className="pt-4">
-        {tab === 'fields' && <FieldsTab definition={definition} onGoToCatalogs={() => setTab('catalogs')} />}
-        {tab === 'catalogs' && <CatalogsTab definition={definition} />}
+        {tab === 'fields' && <FieldsTab definition={definition} />}
         {tab === 'preview' && <PreviewTab definition={definition} />}
       </div>
       {editing && (
