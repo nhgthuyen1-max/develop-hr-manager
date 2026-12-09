@@ -152,8 +152,11 @@ describe('thêm hồ sơ', () => {
     mockApi(base());
     renderApp('/employees/new');
     const fnTab = await screen.findByRole('tab', { name: 'Khen thưởng' });
-    expect(fnTab).toBeDisabled();
+    expect(fnTab).toHaveAttribute('aria-disabled', 'true');
     expect(fnTab).toHaveAttribute('title', 'Lưu hồ sơ trước khi thêm dữ liệu này.');
+    await userEvent.setup().click(fnTab);
+    expect(await screen.findByText(/rồi bấm Lưu\. Sau khi lưu, tab này sẽ mở/)).toBeInTheDocument();
+    expect(fnTab).toHaveAttribute('aria-selected', 'false');
     expect(screen.getByText('Lưu hồ sơ rồi mới thêm ảnh')).toBeInTheDocument();
   });
 });
