@@ -7,6 +7,7 @@ import { Card, CardBody, CardHeader } from '../../../components/ui/Card';
 import { ErrorState, Skeleton } from '../../../components/ui/EmptyState';
 import { formatDateTimeVN } from '../../../utils/date';
 import { CATALOG_UNIFY_NAME, CatalogUnifySection } from './CatalogUnifySection';
+import { TRAINING_CONVERSION_NAME, TrainingConversionSection } from './TrainingConversionSection';
 
 const CONVERSION_LABEL: Record<string, string> = {
   QTCT_CHUC_VU_V1: 'Quá trình công tác: chọn chức vụ từ danh mục',
@@ -99,7 +100,7 @@ function ConversionRow({ row }: { row: DataConversion }) {
 export function ConversionsCard() {
   const conversions = useConversions();
   const pending = usePendingBadge();
-  const others = (conversions.data ?? []).filter((row) => row.name !== CATALOG_UNIFY_NAME);
+  const others = (conversions.data ?? []).filter((row) => row.name !== CATALOG_UNIFY_NAME && row.name !== TRAINING_CONVERSION_NAME);
   const done = others.some((row) => row.status === 'DONE');
 
   return (
@@ -116,6 +117,7 @@ export function ConversionsCard() {
       ) : (
         <>
           <CatalogUnifySection row={conversions.data.find((row) => row.name === CATALOG_UNIFY_NAME)} />
+          <TrainingConversionSection row={conversions.data.find((row) => row.name === TRAINING_CONVERSION_NAME)} />
           {others.length === 0 ? <p className="text-ink-600">Chưa có bản ghi chuyển đổi nào</p> : (
             <div className="overflow-x-auto">
               <table className="w-full text-left">

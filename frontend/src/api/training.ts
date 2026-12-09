@@ -188,3 +188,12 @@ export interface LinkConfigRow {
 export const getLinkConfig = async (): Promise<LinkConfigRow[]> => (await apiFetch<{ data: LinkConfigRow[] }>('/training/link-config')).data;
 
 export const useLinkConfig = () => useQuery({ queryKey: trainingKeys.linkConfig, queryFn: getLinkConfig });
+
+export interface ResyncResult {
+  resynced: number;
+  unchanged: number;
+}
+
+/** Lưu ánh xạ của một loại hình (`null`/thiếu = không ánh xạ) rồi máy chủ đồng bộ lại các bản ghi liên kết. */
+export const putLinkConfig = (typeCode: string, fieldMap: Partial<Record<MapKey, string | null>>): Promise<ResyncResult> =>
+  apiFetch<ResyncResult>(`/training/link-config/${encodeURIComponent(typeCode)}`, { method: 'PUT', body: { fieldMap } });

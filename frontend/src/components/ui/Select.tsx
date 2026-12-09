@@ -5,6 +5,7 @@ import { describedBy, FieldShell, inputClass } from './Input';
 export interface SelectOption {
   value: string;
   label: string;
+  disabled?: boolean;
 }
 
 export interface SelectProps extends Omit<SelectHTMLAttributes<HTMLSelectElement>, 'id' | 'onChange' | 'value'> {
@@ -35,7 +36,7 @@ export function Select({ id, label, options, value, onChange, error, hint, requi
         {...rest}
       >
         {options.map((option) => (
-          <option key={option.value} value={option.value}>
+          <option key={option.value} value={option.value} disabled={option.disabled}>
             {option.label}
           </option>
         ))}
