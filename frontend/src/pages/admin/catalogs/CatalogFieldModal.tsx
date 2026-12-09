@@ -12,7 +12,8 @@ import { NumberInput, parseNumber } from '../../../components/ui/NumberInput';
 import { Select } from '../../../components/ui/Select';
 import { Switch } from '../../../components/ui/Switch';
 import { toSubmitError, type SubmitError } from '../formErrors';
-import { LookupAttrOptionsEditor, LookupOptionsEditor, type SiblingField } from './FieldOptionEditors';
+import { FieldPreviewPanel } from './FieldPreviewPanel';
+import { buildLinkOptions, LookupAttrOptionsEditor, LookupOptionsEditor, type SiblingField } from './FieldOptionEditors';
 
 export const CATALOG_FIELD_TYPE_LABEL: Record<CatalogFieldType, string> = {
   text: 'Văn bản',
@@ -49,9 +50,8 @@ function buildOptions(type: CatalogFieldType, options: CatalogFieldOptions, text
       return { ...(options.integer ? { integer: true } : {}), ...(min !== null ? { min } : {}), ...(max !== null ? { max } : {}) };
     }
     case 'lookup':
-      return { lookupType: options.lookupType, ...(options.displayFieldKey ? { displayFieldKey: options.displayFieldKey } : {}), ...(options.filter ? { filter: options.filter } : {}) };
     case 'lookup_attr':
-      return { sourceFieldKey: options.sourceFieldKey, targetFieldKey: options.targetFieldKey };
+      return buildLinkOptions(type, options);
     default:
       return {};
   }
@@ -126,7 +126,7 @@ export function CatalogFieldModal({ catalog, field, onClose, onSaved }: Props) {
   return (
     <Modal
       title={editing ? 'Sửa trường' : 'Thêm trường'}
-      size="md"
+      size="lg"
       busy={busy}
       onClose={onClose}
       footer={
@@ -136,55 +136,58 @@ export function CatalogFieldModal({ catalog, field, onClose, onSaved }: Props) {
         </>
       }
     >
-      <form className="flex flex-col gap-3" noValidate onSubmit={(event) => { event.preventDefault(); void submit(); }}>
-        {locked && <Callout tone="danger">Trường đã có dữ liệu nên không đổi kiểu hoặc danh mục nguồn được. Hãy tạo trường mới. ({error?.message})</Callout>}
-        {general && <Callout tone="danger">{general}</Callout>}
-        <Input label="Nhãn" required maxLength={100} value={label} error={fieldError('label')} onChange={(event) => setLabel(event.target.value)} />
-        {editing && <p className="-mt-2 text-xs text-ink-600">Khóa: <code className="font-mono">{field.key}</code> (không đổi được)</p>}
-        <Select
-          label="Kiểu"
-          required
-          value={type}
-          options={TYPE_OPTIONS}
-          error={fieldError('type')}
-          hint="Không đổi được kiểu khi trường đã có dữ liệu — hãy tạo trường mới."
-          onChange={(value) => changeType(value as CatalogFieldType)}
-        />
-        {type === 'text' && (
-          <>
-            <Checkbox label="Nhiều dòng" checked={options.multiline === true} onChange={(checked) => setOptions({ ...options, multiline: checked })} />
-            <NumberInput label="Độ dài tối đa" integer value={text.maxLength} error={fieldError('options.maxLength')} onChange={(value) => setText({ ...text, maxLength: value })} />
-          </>
-        )}
-        {type === 'number' && (
-          <>
-            <Checkbox label="Số nguyên" checked={options.integer === true} onChange={(checked) => setOptions({ ...options, integer: checked })} />
-            <div className="grid gap-3 sm:grid-cols-2">
-              <NumberInput label="Tối thiểu" value={text.min} error={fieldError('options.min')} onChange={(value) => setText({ ...text, min: value })} />
-              <NumberInput label="Tối đa" value={text.max} error={fieldError('options.max')} onChange={(value) => setText({ ...text, max: value })} />
-            </div>
-          </>
-        )}
-        {type === 'lookup' && (
-          <>
-            {filterReset && <p role="status" className="text-xs text-warn-800">Đã bỏ cài đặt lọc vì đổi danh mục nguồn</p>}
-            <LookupOptionsEditor
-              value={options}
-              onChange={setOptions}
-              siblings={siblings}
-              errors={errors}
-              selfKey={field?.key ?? null}
-              ownerCode={catalog.code}
-              onFilterReset={() => setFilterReset(true)}
-            />
-          </>
-        )}
-        {type === 'lookup_attr' && <LookupAttrOptionsEditor value={options} onChange={setOptions} siblings={siblings} errors={errors} />}
-        {type === 'lookup_attr' ? (
-          <p className="text-sm text-ink-600">Trường này chỉ để xem, không bắt buộc và không dùng để lọc.</p>
-        ) : null}
-        <Switch label="Hiện ở bảng" checked={showInList} onChange={setShowInList} />
-      </form>
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_16rem]">
+        <form className="flex flex-col gap-3" noValidate onSubmit={(event) => { event.preventDefault(); void submit(); }}>
+          {locked && <Callout tone="danger">Trường đã có dữ liệu nên không đổi kiểu hoặc danh mục nguồn được. Hãy tạo trường mới. ({error?.message})</Callout>}
+          {general && <Callout tone="danger">{general}</Callout>}
+          <Input label="Nhãn" required maxLength={100} value={label} error={fieldError('label')} onChange={(event) => setLabel(event.target.value)} />
+          {editing && <p className="-mt-2 text-xs text-ink-600">Khóa: <code className="font-mono">{field.key}</code> (không đổi được)</p>}
+          <Select
+            label="Kiểu"
+            required
+            value={type}
+            options={TYPE_OPTIONS}
+            error={fieldError('type')}
+            hint="Không đổi được kiểu khi trường đã có dữ liệu — hãy tạo trường mới."
+            onChange={(value) => changeType(value as CatalogFieldType)}
+          />
+          {type === 'text' && (
+            <>
+              <Checkbox label="Nhiều dòng" checked={options.multiline === true} onChange={(checked) => setOptions({ ...options, multiline: checked })} />
+              <NumberInput label="Độ dài tối đa" integer value={text.maxLength} error={fieldError('options.maxLength')} onChange={(value) => setText({ ...text, maxLength: value })} />
+            </>
+          )}
+          {type === 'number' && (
+            <>
+              <Checkbox label="Số nguyên" checked={options.integer === true} onChange={(checked) => setOptions({ ...options, integer: checked })} />
+              <div className="grid gap-3 sm:grid-cols-2">
+                <NumberInput label="Tối thiểu" value={text.min} error={fieldError('options.min')} onChange={(value) => setText({ ...text, min: value })} />
+                <NumberInput label="Tối đa" value={text.max} error={fieldError('options.max')} onChange={(value) => setText({ ...text, max: value })} />
+              </div>
+            </>
+          )}
+          {type === 'lookup' && (
+            <>
+              {filterReset && <p role="status" className="text-xs text-warn-800">Đã bỏ cài đặt lọc vì đổi danh mục nguồn</p>}
+              <LookupOptionsEditor
+                value={options}
+                onChange={setOptions}
+                siblings={siblings}
+                errors={errors}
+                selfKey={field?.key ?? null}
+                ownerCode={catalog.code}
+                onFilterReset={() => setFilterReset(true)}
+              />
+            </>
+          )}
+          {type === 'lookup_attr' && <LookupAttrOptionsEditor value={options} onChange={setOptions} siblings={siblings} errors={errors} />}
+          {type === 'lookup_attr' ? (
+            <p className="text-sm text-ink-600">Trường này chỉ để xem, không bắt buộc và không dùng để lọc.</p>
+          ) : null}
+          <Switch label="Hiện ở bảng" checked={showInList} onChange={setShowInList} />
+        </form>
+        <FieldPreviewPanel label={label} type={type} options={buildOptions(type, options, text)} siblings={siblings} />
+      </div>
     </Modal>
   );
 }

@@ -9,9 +9,10 @@ import { Button } from '../../../components/ui/Button';
 import { ConfirmDeleteDialog } from '../../../components/ui/ConfirmDeleteDialog';
 import { EmptyState } from '../../../components/ui/EmptyState';
 import { useToast } from '../../../components/ui/Toast';
+import { CatalogsNotice } from './CatalogsNotice';
 import { FIELD_TYPE_LABEL, FieldModal, type FieldSaved } from './FieldModal';
 
-/** "Danh mục hệ thống · Chức vụ" cho trường `lookup`; các kiểu khác chỉ tên kiểu. */
+/** "Danh mục · Chức vụ" cho trường `lookup`; các kiểu khác chỉ tên kiểu. */
 function fieldTypeText(field: FunctionField, types: Array<{ type: string; label: string }> | undefined): string {
   if (field.type !== 'lookup') return FIELD_TYPE_LABEL[field.type];
   const lookupType = field.options.lookupType;
@@ -32,11 +33,10 @@ export function moveItem<T>(items: T[], from: number, to: number): T[] {
 
 interface Props {
   definition: FunctionDefinition;
-  onGoToCatalogs: () => void;
 }
 
 /** Tab "Trường": bảng, kéo thả (hoặc nút ↑/↓) lưu thứ tự ngay, thêm/sửa/xóa trường. */
-export function FieldsTab({ definition, onGoToCatalogs }: Props) {
+export function FieldsTab({ definition }: Props) {
   const toast = useToast();
   const lookupTypes = useLookupTypes();
   const queryClient = useQueryClient();
@@ -78,6 +78,7 @@ export function FieldsTab({ definition, onGoToCatalogs }: Props) {
 
   return (
     <div className="flex flex-col gap-3">
+      <CatalogsNotice definition={definition} />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-ink-600">
           {definition.fields.length}/{MAX_FIELDS} trường, {filterableCount}/{MAX_FILTERABLE} trường lọc
@@ -152,10 +153,6 @@ export function FieldsTab({ definition, onGoToCatalogs }: Props) {
           field={editing === 'new' ? undefined : editing}
           onClose={() => setEditing(null)}
           onSaved={handleSaved}
-          onGoToCatalogs={() => {
-            setEditing(null);
-            onGoToCatalogs();
-          }}
         />
       )}
       {deleting && (

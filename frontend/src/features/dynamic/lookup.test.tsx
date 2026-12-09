@@ -43,6 +43,10 @@ const setup = (extra: Handlers = {}, records: unknown[] = []) =>
     'GET /lookups/POSITION': jsonResponse(200, { data: positions, total: positions.length }),
     'GET /employees/1': jsonResponse(200, detail()),
     'GET /employees/1/records': jsonResponse(200, { data: records }),
+    'GET /lookup-catalogs': jsonResponse(200, { data: [
+      { id: 1, code: 'POSITION', name: 'Chức vụ', description: null, sortOrder: 1, isActive: true, isSystem: true, origin: 'SYSTEM', originFunction: null, version: 1, deleted: false, itemCount: 4, fieldCount: 0 },
+    ], total: 1 }),
+    'GET /lookup-catalogs/1': jsonResponse(200, { id: 1, code: 'POSITION', name: 'Chức vụ', description: null, sortOrder: 1, isActive: true, isSystem: true, origin: 'SYSTEM', originFunction: null, version: 1, deleted: false, itemCount: 4, fieldCount: 0, fields: [] }),
     'GET /lookups/types': jsonResponse(200, { data: [{ type: 'POSITION', label: 'Chức vụ' }, { type: 'PROFESSIONAL_TITLE', label: 'Chức danh nghề nghiệp' }] }),
     ...extra,
   });
@@ -155,7 +159,7 @@ describe('lọc, thống kê và thiết kế trường lookup', () => {
     await waitFor(() => expect(within(within(card).getByLabelText('Chức năng')).getAllByRole('option').map((o) => o.textContent)).toEqual(['Khen thưởng', 'Quá trình công tác']));
   });
 
-  it('modal trường: kiểu "Danh mục hệ thống" ẩn ô Danh mục, bắt chọn loại, gửi options.lookupType', async () => {
+  it('modal trường: kiểu "Danh mục" bắt chọn danh mục nguồn, gửi options.lookupType', async () => {
     const user = userEvent.setup();
     const { calls } = setup({ 'POST /functions/7/fields': jsonResponse(201, { ...qtct.fields[0], id: 99 }) });
     renderApp('/admin/functions/7');
@@ -163,12 +167,12 @@ describe('lọc, thống kê và thiết kế trường lookup', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Thêm trường' });
     await user.type(within(dialog).getByLabelText(/^Nhãn/), 'Chức vụ phụ');
     await user.selectOptions(within(dialog).getByLabelText(/^Kiểu/), 'lookup');
-    expect(within(dialog).queryByRole('option', { name: 'Hình thức khen thưởng' })).not.toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Lưu' }));
-    expect(await within(dialog).findByText('Chọn loại danh mục hệ thống')).toBeInTheDocument();
+    expect(await within(dialog).findByText('Chọn một danh mục đang hoạt động.')).toBeInTheDocument();
     expect(calls.some((c) => c.method === 'POST')).toBe(false);
 
-    await user.click(within(dialog).getByRole('combobox', { name: /Loại danh mục hệ thống/ }));
+    await user.click(within(dialog).getByRole('combobox', { name: /Danh mục nguồn/ }));
+    await user.keyboard('{ArrowDown}');
     await user.click(await screen.findByRole('option', { name: /Chức vụ/ }));
     await user.click(within(dialog).getByRole('button', { name: 'Lưu' }));
     await waitFor(() => expect(calls.some((c) => c.method === 'POST')).toBe(true));
@@ -177,13 +181,13 @@ describe('lọc, thống kê và thiết kế trường lookup', () => {
     });
   });
 
-  it('bảng trường hiện "Danh mục hệ thống · Chức vụ"; xem trước dùng được ô lookup', async () => {
+  it('bảng trường hiện "Danh mục · Chức vụ"; xem trước dùng được ô lookup', async () => {
     setup();
     const user = userEvent.setup();
     renderApp('/admin/functions/7');
     const table = await screen.findByRole('table', { name: 'Trường của chức năng' });
-    expect(await within(table).findByText('Danh mục hệ thống · Chức vụ')).toBeInTheDocument();
-    expect(within(table).getByText('Danh mục hệ thống · Chức danh nghề nghiệp')).toBeInTheDocument();
+    expect(await within(table).findByText('Danh mục · Chức vụ')).toBeInTheDocument();
+    expect(within(table).getByText('Danh mục · Chức danh nghề nghiệp')).toBeInTheDocument();
     await user.click(screen.getByRole('tab', { name: 'Xem trước' }));
     expect(await screen.findByRole('combobox', { name: /Chức vụ/ })).toBeInTheDocument();
   });

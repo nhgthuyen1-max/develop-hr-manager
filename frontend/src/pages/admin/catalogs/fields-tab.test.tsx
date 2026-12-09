@@ -41,6 +41,8 @@ const setup = (extra: Handlers = {}) =>
     'GET /lookup-catalogs/20': jsonResponse(200, { ...BAC, fields: BAC_FIELDS }),
     'GET /lookup-catalogs/30': jsonResponse(200, { ...LUONG, fields: LUONG_FIELDS }),
     'GET /lookups/LUONG_CAN_BO': list([]),
+    'GET /lookups/BAC_LUONG': list([]),
+    'GET /lookups/XEP_LOAI_LUONG': list([]),
     ...extra,
   });
 
@@ -184,6 +186,10 @@ describe('modal trường', () => {
     expect(within(within(dialog).getByLabelText(/^Trường đối chiếu/)).getAllByRole('option').map((o) => o.textContent)).toEqual(['Chọn trường đối chiếu', 'Xếp loại']);
     await user.selectOptions(within(dialog).getByLabelText(/^Trường đối chiếu/), 'xep_loai');
     expect(within(dialog).getByText('Ô này chỉ hiện biểu ghi Bậc lương có Xếp loại trùng với giá trị đã chọn ở ô Xếp loại.')).toBeInTheDocument();
+    const preview = within(dialog).getByRole('complementary');
+    expect(within(preview).getByRole('heading', { name: 'Xem trước ô nhập' })).toBeInTheDocument();
+    expect(within(preview).getByRole('combobox', { name: /Bậc 2/ })).toBeDisabled();
+    expect(within(preview).getByText(/Chọn Xếp loại trước/)).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Lưu' }));
     await waitFor(() => expect(calls.find((c) => c.method === 'POST')?.body).toEqual({
       label: 'Bậc 2', type: 'lookup', showInList: true,

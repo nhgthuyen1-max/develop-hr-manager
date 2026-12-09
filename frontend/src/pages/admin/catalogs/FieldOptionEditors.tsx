@@ -25,6 +25,14 @@ export const BUILT_IN_DISPLAY = [
 const DISPLAY_TYPES = ['text', 'number', 'date'];
 const ATTR_TYPES = ['text', 'number', 'date', 'checkbox', 'lookup'];
 
+/** Tùy chọn gửi backend của hai kiểu liên kết; bỏ khóa thừa (vd `displayFieldKey` rỗng, bộ lọc đã tắt). */
+export function buildLinkOptions(type: 'lookup' | 'lookup_attr', options: CatalogFieldOptions): CatalogFieldOptions {
+  if (type === 'lookup') {
+    return { lookupType: options.lookupType, ...(options.displayFieldKey ? { displayFieldKey: options.displayFieldKey } : {}), ...(options.filter ? { filter: options.filter } : {}) };
+  }
+  return { sourceFieldKey: options.sourceFieldKey, targetFieldKey: options.targetFieldKey };
+}
+
 /** Khóa `a` có phụ thuộc (trực tiếp hay qua chuỗi) vào `target` không — để không cho lọc vòng. */
 function dependsOn(siblings: SiblingField[], startKey: string, target: string): boolean {
   const seen = new Set<string>();
