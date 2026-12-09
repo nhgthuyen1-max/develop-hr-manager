@@ -4,6 +4,7 @@ import { axe } from 'jest-axe';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { errorResponse, jsonResponse, mockApi, adminUser, healthOk, normalUser } from '../../test/mockApi';
 import { renderApp } from '../../test/renderApp';
+import { coursePage, linkConfig, typeLookup } from '../../test/trainingFixtures';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -83,7 +84,15 @@ describe('mục Rà soát thông tin còn thiếu', () => {
 describe('phân hệ Đào tạo, bồi dưỡng (DT-F02)', () => {
   it('USER và ADMIN đều vào được /training; mục menu sáng; phân hệ nằm giữa Nhân sự và Quy hoạch', async () => {
     for (const user of [normalUser, adminUser]) {
-      setup(user, errorResponse(409, 'CONFLICT', 'x'));
+      mockApi({
+        'GET /auth/me': jsonResponse(200, { user }),
+        'GET /health': jsonResponse(200, healthOk),
+        [PENDING]: errorResponse(409, 'CONFLICT', 'x'),
+        'GET /training-courses': jsonResponse(200, coursePage([])),
+        'GET /training/link-config': jsonResponse(200, { data: linkConfig() }),
+        'GET /lookups/LOAI_HINH_DAO_TAO': typeLookup(),
+        'GET /units': jsonResponse(200, { data: [], total: 0 }),
+      });
       const view = renderApp('/training');
       expect(await screen.findByRole('heading', { level: 1, name: 'Thông tin đào tạo, bồi dưỡng' })).toBeInTheDocument();
       const menu = await nav();
