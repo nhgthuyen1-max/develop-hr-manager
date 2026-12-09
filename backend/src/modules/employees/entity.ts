@@ -7,6 +7,7 @@ import { auditViewOfEmployee } from './service';
 /** Xóa vĩnh viễn hồ sơ: bản ghi chức năng (+ giá trị lọc, tệp), mục quy hoạch, lịch sử mã CBVC, ảnh đại diện. */
 async function purgeEmployee(tx: Tx, row: DbRow): Promise<PurgeOutcome> {
   const outcome = newOutcome();
+  addChild(outcome, 'trainingCourses', await affected(tx, sql`DELETE FROM training_courses WHERE employee_id = ${row.id}`));
   await purgeRecordsWhere(tx, outcome, sql`employee_id = ${row.id}`);
   addChild(outcome, 'filterValues', await affected(tx, sql`DELETE FROM record_filter_values WHERE employee_id = ${row.id}`));
   addChild(outcome, 'planningEntries', await affected(tx, sql`DELETE FROM planning_entries WHERE employee_id = ${row.id}`));

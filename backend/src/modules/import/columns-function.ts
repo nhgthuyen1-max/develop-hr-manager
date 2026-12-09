@@ -29,6 +29,41 @@ const staffCodeColumn: ImportColumn = {
   key: 'staffCode', label: 'Mã CBVC', kind: 'text', required: true, textFormat: true, maxLength: 20,
 };
 
+/** Cột biểu mẫu của một trường chức năng (không phải `file`/`lookup_attr`). */
+export function columnOfField(
+  definition: FunctionDefinition,
+  field: FunctionDefinition['fields'][number],
+  lookupChoices: readonly LookupChoice[],
+): ImportColumn {
+  const column: ImportColumn = { key: field.key, label: field.label, kind: field.type as ImportColumn['kind'], required: field.required };
+  const { options } = field;
+  if (field.type === 'text') {
+    const hardLimit = options.multiline ? TEXT_MAX_MULTILINE : TEXT_MAX_SINGLE_LINE;
+    column.maxLength = Math.min(options.maxLength ?? hardLimit, hardLimit);
+    column.multiline = options.multiline === true;
+  }
+  if (field.type === 'number') {
+    column.integer = options.integer === true;
+    column.min = options.min;
+    column.max = options.max;
+  }
+  if (field.type === 'catalog') {
+    const catalog = definition.catalogs.find((c) => c.id === options.catalogId);
+    column.catalogId = options.catalogId;
+    column.catalogName = catalog?.name ?? field.label;
+    column.choices = (catalog?.items ?? [])
+      .filter((item) => item.isActive && !item.deleted)
+      .map((item): Choice => ({ code: item.code, name: item.name }));
+  }
+  if (field.type === 'lookup') {
+    const type = options.lookupType as string;
+    column.lookupType = type;
+    column.catalogName = LOOKUP_LABELS.get(type) ?? field.label;
+    column.choices = lookupChoices.filter((item) => item.type === type).map((item): Choice => ({ code: item.code, name: item.name }));
+  }
+  return column;
+}
+
 /**
  * Cột biểu mẫu của một chức năng: Mã CBVC + mọi trường chưa xóa có kiểu khác `file` và `lookup_attr` (chỉ đọc), theo `sort_order`.
  * 409 nếu có trường `file` bắt buộc hoặc không còn trường nhập được (bản ghi nhập sẽ luôn thiếu tệp/không có dữ liệu).
@@ -50,34 +85,6 @@ export function buildFunctionColumns(definition: FunctionDefinition, lookupChoic
       'IMPORT_NOT_SUPPORTED',
     );
   }
-  const columns = importable.map((field): ImportColumn => {
-    const column: ImportColumn = { key: field.key, label: field.label, kind: field.type as ImportColumn['kind'], required: field.required };
-    const { options } = field;
-    if (field.type === 'text') {
-      const hardLimit = options.multiline ? TEXT_MAX_MULTILINE : TEXT_MAX_SINGLE_LINE;
-      column.maxLength = Math.min(options.maxLength ?? hardLimit, hardLimit);
-      column.multiline = options.multiline === true;
-    }
-    if (field.type === 'number') {
-      column.integer = options.integer === true;
-      column.min = options.min;
-      column.max = options.max;
-    }
-    if (field.type === 'catalog') {
-      const catalog = definition.catalogs.find((c) => c.id === options.catalogId);
-      column.catalogId = options.catalogId;
-      column.catalogName = catalog?.name ?? field.label;
-      column.choices = (catalog?.items ?? [])
-        .filter((item) => item.isActive && !item.deleted)
-        .map((item): Choice => ({ code: item.code, name: item.name }));
-    }
-    if (field.type === 'lookup') {
-      const type = options.lookupType as string;
-      column.lookupType = type;
-      column.catalogName = LOOKUP_LABELS.get(type) ?? field.label;
-      column.choices = lookupChoices.filter((item) => item.type === type).map((item): Choice => ({ code: item.code, name: item.name }));
-    }
-    return column;
-  });
+  const columns = importable.map((field) => columnOfField(definition, field, lookupChoices));
   return [staffCodeColumn, ...columns];
 }

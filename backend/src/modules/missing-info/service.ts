@@ -41,6 +41,9 @@ function missingCondition(def: MissingFieldDef): SqlCondition {
     case 'fn':
       return sql<boolean>`NOT EXISTS (SELECT 1 FROM function_records r
         WHERE r.employee_id = e.id AND r.function_id = ${def.functionId} AND r.deleted_at IS NULL)`;
+    case 'tr':
+      return sql<boolean>`NOT EXISTS (SELECT 1 FROM training_courses c
+        WHERE c.employee_id = e.id AND c.type_item_id = ${def.typeItemId} AND c.deleted_at IS NULL)`;
     case 'ff':
       return sql<boolean>`NOT EXISTS (SELECT 1 FROM function_records r
         WHERE r.employee_id = e.id AND r.function_id = ${def.functionId} AND r.deleted_at IS NULL

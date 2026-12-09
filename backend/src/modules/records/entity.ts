@@ -2,6 +2,7 @@ import { sql } from 'kysely';
 import { conflict } from '../../lib/errors';
 import { newOutcome, purgeRecordDependents } from '../../lib/purge-helpers';
 import { DbRow, registerSoftDeleteEntity, Tx } from '../../lib/soft-delete';
+import { assertRecordNotLinked } from '../training/managed';
 import { recordAuditView } from './service';
 
 export const RECORD_CONFIRM_TEXT = 'XOA';
@@ -25,7 +26,10 @@ export function registerRecordEntity(): void {
         WHERE r.id = ${row.id}`) as DbRow;
       return `Bản ghi "${info.function_name}" của ${info.full_name} (Mã CBVC ${info.staff_code}) sẽ bị ẩn khỏi hồ sơ, tìm kiếm và thống kê`;
     },
+    assertDeletable: (tx, row) => assertRecordNotLinked(tx, row.id, 'xóa'),
     canRestore: async (tx, row) => {
+      const course = await oneRow(tx, sql<DbRow>`SELECT id FROM training_courses WHERE linked_record_id = ${row.id}`);
+      if (course) throw conflict('Bản ghi thuộc một lớp đào tạo đã xóa, hãy khôi phục lớp đào tạo từ Thùng rác', { trainingCourseId: course.id });
       const parents = await oneRow(tx, sql<DbRow>`
         SELECT f.deleted_at AS function_deleted, e.deleted_at AS employee_deleted FROM function_records r
         JOIN functions f ON f.id = r.function_id JOIN employees e ON e.id = r.employee_id WHERE r.id = ${row.id}`) as DbRow;

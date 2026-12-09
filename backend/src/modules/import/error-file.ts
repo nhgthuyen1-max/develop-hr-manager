@@ -18,9 +18,12 @@ const RED_BORDER: Partial<ExcelJS.Borders> = {
 };
 
 export interface ErrorFileInput {
-  target: 'employees' | 'function' | 'catalog';
+  target: 'employees' | 'function' | 'catalog' | 'training';
   functionCode?: string;
   catalogCode?: string;
+  trainingType?: string;
+  /** Băm định nghĩa của bộ xử lý (lớp đào tạo) để tệp lỗi tải lên lại được. */
+  definitionHash?: string;
   columns: ImportColumn[];
   maxRows: number;
   rows: SheetRow[];
@@ -52,7 +55,8 @@ function groupByRow(errors: RowIssue[]): Map<number, string[]> {
 /** Tệp lỗi: biểu mẫu hiện hành + mọi dòng của tệp gốc (đúng số hàng) + cột "Lỗi" cuối. Tải lên lại được (cột "Lỗi" bị bỏ qua). */
 export async function buildErrorFile(input: ErrorFileInput): Promise<Buffer> {
   const { workbook, dataSheet } = buildTemplateWorkbook({
-    target: input.target, functionCode: input.functionCode, catalogCode: input.catalogCode, columns: input.columns, maxRows: input.maxRows,
+    target: input.target, functionCode: input.functionCode, catalogCode: input.catalogCode,
+    trainingType: input.trainingType, definitionHash: input.definitionHash, columns: input.columns, maxRows: input.maxRows,
   });
   const errorColumn = input.columns.length + 1;
   dataSheet.getCell(1, errorColumn).value = ERRORS_COLUMN_LABEL;

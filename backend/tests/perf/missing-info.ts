@@ -1,7 +1,7 @@
 /**
  * Đo hiệu năng Rà soát thông tin còn thiếu (PLAN-DAO-TAO DT-US1, DT-B02): `npm run perf:missing-info -w backend`.
- * DB tạm `seed:large` (3.000 nhân sự), ứng dụng thật. Rà soát 10 trường (5 thông tin chung + 3 trường chức năng + ảnh +
- * 1 "Chưa có bản ghi"; loại hình đào tạo chưa có ở giai đoạn A) — p95 ≤ 500 ms trên các trang tuần tự; xuất Excel ≤ 3 s.
+ * DB tạm `seed:large` (3.000 nhân sự) + ~30.000 lớp đào tạo (`seedLargeTraining`), ứng dụng thật. Rà soát 14 trường (5 thông tin chung +
+ * 3 trường chức năng + ảnh + 1 "Chưa có bản ghi" + 4 loại hình đào tạo `tr.<id>`) — p95 ≤ 500 ms trên các trang tuần tự; xuất Excel ≤ 3 s.
  */
 import fs from 'node:fs';
 import type { AddressInfo } from 'node:net';
@@ -14,7 +14,7 @@ import { parseConfig } from '../../src/config';
 import { closeDb, getDb, getSqlite, openDb } from '../../src/db/connection';
 import { migrateToLatest } from '../../src/db/migrations';
 import { seedBase } from '../../src/db/seed/base';
-import { seedLarge } from '../../src/db/seed/large';
+import { seedLarge, seedLargeTraining } from '../../src/db/seed/large';
 import { CSRF_HEADER, CSRF_VALUE } from '../../src/middleware/csrf';
 import { hashPassword } from '../../src/modules/auth/password';
 
@@ -25,14 +25,14 @@ const REQUESTS = 60;
 
 const percentile = (sorted: number[], p: number): number => sorted[Math.min(sorted.length - 1, Math.ceil(p * sorted.length) - 1)];
 
-interface FieldsBody { general: { key: string }[]; photo: { key: string }[]; functions: { items: { key: string }[] }[] }
+interface FieldsBody { general: { key: string }[]; photo: { key: string }[]; functions: { items: { key: string }[] }[]; training: { key: string }[] }
 
-function pickTenKeys(body: FieldsBody): string[] {
+function pickKeys(body: FieldsBody): string[] {
   const general = body.general.slice(0, 5).map((i) => i.key);
   const withRecords = body.functions.filter((f) => f.items.length >= 4);
   const fieldKeys = withRecords.flatMap((f) => f.items.filter((i) => i.key.startsWith('ff.')).slice(0, 3)).slice(0, 3).map((i) => i.key);
   const fn = body.functions[0].items[0].key;
-  return [...general, ...fieldKeys, body.photo[0].key, fn].slice(0, 10);
+  return [...general, ...fieldKeys, body.photo[0].key, fn, ...body.training.map((i) => i.key)];
 }
 
 async function main(): Promise<void> {
@@ -45,6 +45,7 @@ async function main(): Promise<void> {
     await migrateToLatest(db);
     await seedBase();
     await seedLarge();
+    await seedLargeTraining();
     await db.insertInto('users')
       .values({ username: 'perf', full_name: 'Perf', password_hash: await hashPassword(PASSWORD, 4), role: 'ADMIN', must_change_password: 0 })
       .execute();
@@ -60,7 +61,7 @@ async function main(): Promise<void> {
       });
       if (login.status !== 200) throw new Error(`Đăng nhập thất bại: ${login.status}`);
       const headers = { cookie: (login.headers.getSetCookie()[0] ?? '').split(';')[0], [CSRF_HEADER]: CSRF_VALUE };
-      const keys = pickTenKeys((await (await fetch(`${base}/api/missing-info/fields`, { headers })).json()) as FieldsBody);
+      const keys = pickKeys((await (await fetch(`${base}/api/missing-info/fields`, { headers })).json()) as FieldsBody);
       process.stdout.write(`Trường (${keys.length}): ${keys.join(', ')}\n`);
 
       const timings: number[] = [];

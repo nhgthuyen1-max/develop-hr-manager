@@ -77,10 +77,12 @@ export interface TargetHandler {
   columns: ImportColumn[];
   definitionHash: string;
   /** Giá trị `target` trong sheet `_meta` của biểu mẫu. */
-  metaTarget: 'employees' | 'function' | 'catalog';
+  metaTarget: 'employees' | 'function' | 'catalog' | 'training';
   functionCode?: string;
   /** Mã danh mục (chỉ khi nhập biểu ghi danh mục) để so với `_meta`. */
   catalogCode?: string;
+  /** Mã loại hình đào tạo (chỉ khi nhập lớp đào tạo) để so với `_meta`. */
+  trainingType?: string;
   mode: ImportMode;
   /** Kiểm tra cấu trúc cột (400 mã riêng khi sai); cột đã ánh xạ về mã kỹ thuật. */
   checkStructure(columns: SheetColumn[]): void;

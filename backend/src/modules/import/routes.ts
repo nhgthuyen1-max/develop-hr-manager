@@ -6,16 +6,18 @@ import type { AppConfig } from '../../config';
 import { asyncHandler } from '../../lib/async-handler';
 import { todayVN } from '../../lib/age';
 import { XLSX_MIME } from '../../lib/excel';
-import { badRequest, conflict, notFound } from '../../lib/errors';
+import { badRequest, notFound } from '../../lib/errors';
 import { parsePagination } from '../../lib/pagination';
 import { currentUser, requireAuth } from '../../middleware/auth';
 import { validateBody, validateParams, validateQuery } from '../../middleware/validate';
 import { isRealDate } from '../audit/service';
 import { listDefinitions } from '../functions/service';
+import { assertImportableFunction } from './function-importer';
 import { requireAdmin } from '../../middleware/rbac';
 import { requireCatalogById, CATALOG_COLUMNS } from './columns-catalog';
 import { buildEmployeeColumns } from './columns-employee';
 import { buildFunctionColumns, loadLookupChoices } from './columns-function';
+import { loadTrainingDefinition } from './columns-training';
 import {
   buildJobErrorFile, commitImport, getImportDetail, ImportDeps, listImports, requireVisibleJob, validateUpload,
 } from './service';
@@ -34,14 +36,19 @@ const catalogParams = z.object({
   catalogId: z.coerce.number({ error: 'catalogId không hợp lệ' }).int('catalogId không hợp lệ').positive('catalogId không hợp lệ'),
 });
 
+const trainingParams = z.object({
+  typeCode: z.string().regex(/^[A-Za-z0-9_]{1,50}$/, 'Mã loại hình không hợp lệ'),
+});
+
 const jobParams = z.object({
   id: z.string().regex(/^[A-Za-z0-9-]{1,64}$/, 'Mã phiên nhập không hợp lệ'),
 });
 
 const validateBodySchema = z.object({
-  target: z.enum(['employees', 'function', 'catalog'], { error: 'target phải là employees, function hoặc catalog' }),
+  target: z.enum(['employees', 'function', 'catalog', 'training'], { error: 'target phải là employees, function, catalog hoặc training' }),
   functionId: z.coerce.number({ error: 'functionId không hợp lệ' }).int('functionId không hợp lệ').positive('functionId không hợp lệ').optional(),
   catalogId: z.coerce.number({ error: 'catalogId không hợp lệ' }).int('catalogId không hợp lệ').positive('catalogId không hợp lệ').optional(),
+  trainingType: z.string({ error: 'trainingType không hợp lệ' }).regex(/^[A-Za-z0-9_]{1,50}$/, 'trainingType không hợp lệ').optional(),
   mode: z.enum(['CREATE', 'UPDATE', 'UPSERT'], { error: 'mode phải là CREATE, UPDATE hoặc UPSERT' }).default('CREATE'),
   duplicatePolicy: z.enum(['SKIP', 'ALLOW'], { error: 'duplicatePolicy phải là SKIP hoặc ALLOW' }).default('SKIP'),
 });
@@ -49,7 +56,7 @@ const validateBodySchema = z.object({
 const dateParam = z.string().refine(isRealDate, 'Ngày phải có dạng YYYY-MM-DD hợp lệ');
 const historyQuerySchema = z.object({
   userId: z.coerce.number().int().positive('userId không hợp lệ').optional(),
-  target: z.enum(['employees', 'function', 'catalog']).optional(),
+  target: z.enum(['employees', 'function', 'catalog', 'training']).optional(),
   status: z.enum(['VALIDATED', 'COMMITTING', 'COMMITTED', 'ROLLED_BACK', 'FAILED', 'RESTORE_FAILED', 'EXPIRED']).optional(),
   from: dateParam.optional(),
   to: dateParam.optional(),
@@ -107,9 +114,7 @@ export function createImportsRouter(config: AppConfig, routerDeps: ImportsRouter
     const { functionId } = req.params as unknown as z.infer<typeof functionParams>;
     const [definition] = await listDefinitions({ includeInactive: true, functionId });
     if (!definition) throw notFound('Không tìm thấy chức năng');
-    if (!definition.isActive) {
-      throw conflict(`Chức năng "${definition.name}" đang tắt nên không nhập được`, { functionId: 'Chức năng đang tắt' }, 'IMPORT_NOT_SUPPORTED');
-    }
+    assertImportableFunction(definition);
     const columns = buildFunctionColumns(definition, await loadLookupChoices(definition));
     const buffer = await buildTemplate({ target: 'function', functionCode: definition.code, columns, maxRows: config.importMaxRows });
     sendTemplate(res, `mau-nhap-${safeFileName(definition.code)}-${compactToday()}.xlsx`, buffer);
@@ -120,6 +125,15 @@ export function createImportsRouter(config: AppConfig, routerDeps: ImportsRouter
     const catalog = await requireCatalogById(catalogId);
     const buffer = await buildTemplate({ target: 'catalog', catalogCode: catalog.code, columns: CATALOG_COLUMNS, maxRows: config.importMaxRows });
     sendTemplate(res, `mau-nhap-danh-muc-${safeFileName(catalog.code.toLowerCase())}-${compactToday()}.xlsx`, buffer);
+  }));
+
+  router.get('/templates/training/:typeCode', validateParams(trainingParams), asyncHandler(async (req, res) => {
+    const { typeCode } = req.params as unknown as z.infer<typeof trainingParams>;
+    const definition = await loadTrainingDefinition(typeCode);
+    const buffer = await buildTemplate({
+      target: 'training', trainingType: definition.type.code, definitionHash: definition.definitionHash, columns: definition.columns, maxRows: config.importMaxRows,
+    });
+    sendTemplate(res, `mau-nhap-dao-tao-${safeFileName(definition.type.code.toLowerCase())}-${compactToday()}.xlsx`, buffer);
   }));
 
   router.post(

@@ -274,7 +274,7 @@ export interface RecordFilterValuesTable {
   v_date: string | null;
 }
 
-export type ImportTarget = 'EMPLOYEE' | 'FUNCTION_RECORD' | 'CATALOG';
+export type ImportTarget = 'EMPLOYEE' | 'FUNCTION_RECORD' | 'CATALOG' | 'TRAINING';
 export type ImportMode = 'CREATE' | 'UPDATE' | 'UPSERT';
 export type ImportStatus =
   | 'VALIDATED'
@@ -292,6 +292,8 @@ export interface ImportJobsTable {
   target: ImportTarget;
   function_id: number | null;
   catalog_id: number | null;
+  /** Mã loại hình đào tạo của phiên nhập target TRAINING (010). */
+  training_type: string | null;
   mode: ColumnType<ImportMode, ImportMode | undefined, ImportMode>;
   duplicate_policy: ColumnType<'SKIP' | 'ALLOW', 'SKIP' | 'ALLOW' | undefined, 'SKIP' | 'ALLOW'>;
   original_name: string;
@@ -320,6 +322,35 @@ export interface ImportJobsTable {
 }
 
 export type ConversionStatus = 'DONE' | 'SKIPPED' | 'NOT_NEEDED' | 'FAILED';
+
+export type TrainingLinkStatus = 'LINKED' | 'NOT_COMPLETED' | 'NO_LINK';
+
+export interface TrainingCoursesTable extends AuditColumns {
+  id: Generated<number>;
+  employee_id: number;
+  type_item_id: number;
+  class_name: string;
+  start_date: string | null;
+  end_date: string | null;
+  school_name: string | null;
+  cost: number | null;
+  dossier_date: string | null;
+  completed: ColumnType<number, number | undefined, number>;
+  /** JSON text { key: value } giá trị trường của chức năng đích. */
+  link_data: ColumnType<string, string | undefined, string>;
+  linked_record_id: number | null;
+  link_status: ColumnType<TrainingLinkStatus, TrainingLinkStatus | undefined, TrainingLinkStatus>;
+  search_text: ColumnType<string, string | undefined, string>;
+  version: ColumnType<number, number | undefined, number>;
+}
+
+export interface TrainingLinkConfigTable {
+  type_code: 'CHUYEN_MON' | 'LY_LUAN_CHINH_TRI' | 'CHUNG_CHI_QUAN_LY';
+  /** JSON text { SCHOOL?, END_DATE?, END_YEAR?, START_DATE?, CLASS_NAME? } (giá trị = key trường đích). */
+  field_map: ColumnType<string, string | undefined, string>;
+  updated_by: number | null;
+  updated_at: Timestamp;
+}
 
 export interface DataConversionsTable {
   name: string;
@@ -440,6 +471,8 @@ export interface Database {
   function_records: FunctionRecordsTable;
   record_filter_values: RecordFilterValuesTable;
   import_jobs: ImportJobsTable;
+  training_courses: TrainingCoursesTable;
+  training_link_config: TrainingLinkConfigTable;
   data_conversions: DataConversionsTable;
   library_files: LibraryFilesTable;
   criteria_sources: CriteriaSourcesTable;

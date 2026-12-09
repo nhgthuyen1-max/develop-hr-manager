@@ -767,3 +767,52 @@ Các điểm đơn giản hóa so UI-SPEC (MultiCombobox chưa chân popup/gập
 Không có Critical/High. Không có bug nào chạm giới hạn 3 lần: không tạo `docs/BLOCKED-*.md`.
 
 ### Kết luận (lần kiểm 1/3): **PASS**
+
+
+---
+
+## Review backend Đào tạo, bồi dưỡng (DT-B03..DT-B10) — 2026-12-09
+
+### Kết quả chạy
+| Lệnh | Kết quả |
+|------|---------|
+| `npx tsc --noEmit` (backend) | Sạch |
+| `npm test` (backend) | 72 tệp / 1055 test xanh + 1 expected fail sẵn có (L1 missing-info), 0 đỏ |
+| Test QA mới `backend/tests/training-qa.test.ts` | 7 xanh |
+
+Test QA gồm: USER PUT link-config 403, thiếu CSRF 403, chưa đăng nhập 401 (danh sách/xuất/link-config); `sort`/`q`/`typeItemId`/ngày/`pageSize`/`page` lạ không gây 500, injection không phá bảng; biên POST (cost sai kiểu/âm/thập phân/quá lớn, tên lớp trắng/quá dài, `linkData` sai kiểu, ngày không có thật, `employeeId`/`typeItemId` không tồn tại, id sai, thân JSON mảng/null); xuất Excel với tên lớp `=HYPERLINK(...)` và trường `+cmd|calc` (không ô nào thành công thức); sửa/xóa/thêm bản ghi liên kết qua API hồ sơ đều 409; PATCH lệch/thiếu `version`, đổi `employeeId`.
+
+### Đối chiếu yêu cầu
+| Task | Đánh giá |
+|------|----------|
+| DT-B03 migration 010, danh mục hệ thống thứ 16, dựng lại `import_jobs` | Đạt (13 test migration, `foreign_key_check` rỗng) |
+| DT-B04 link-config, chặn xóa/đổi tên/đổi nguồn | Đạt (14 test; PUT ADMIN, GET mọi vai trò) |
+| DT-B05 CRUD lớp + đồng bộ | Đạt (31 test + 7 test QA); mọi lỗi 400 theo khóa, version 409 |
+| DT-B06 bảo vệ bản ghi liên kết, xóa/khôi phục/xóa vĩnh viễn | Đạt (16 test + QA); USER 403 xóa/khôi phục |
+| DT-B07 danh sách/xuất/rà soát `tr.` | Đạt (13 test; p95 73 ms) |
+| DT-B08 nhập Excel lớp | Đạt (18 test; 10.000 dòng kiểm tra 0,8 s, ghi 6,6 s) |
+| DT-B09 chuyển dữ liệu cũ + dry-run | Đạt (10 test; so sánh JSON rà soát giống hệt trên seed:demo; seed:large 0,4 s) |
+| DT-B10 seed + hiệu năng + hồi quy | Đạt, kèm 2 điểm cần quyết bên dưới |
+
+### Bảo mật
+- Phân quyền: PUT link-config `requireAdmin`; xóa/khôi phục/xóa vĩnh viễn lớp chỉ ADMIN (đã test 403 cho USER); thêm/sửa/xem/xuất/nhập Excel mở cho USER theo kế hoạch.
+- CSRF: cả `/api/training`, `/api/training-courses`, `/api/employees/:id/training-courses` nằm dưới `requireCsrfHeader`; test thiếu header → 403.
+- Injection: `sort` là enum ánh xạ sang chuỗi cố định; mọi giá trị khác là tham số ràng buộc; `q` qua `escapeLike`; không phát hiện lỗ hổng.
+- Chống công thức Excel: ô dữ liệu xuất lớp qua `safeCell` (đã test); tiêu đề cột xuất lớp là hằng số nên không bị ảnh hưởng. Nhập Excel đọc kết quả đã tính của ô công thức, không ghi công thức vào DB. Lỗi L1 cũ (tiêu đề cột `addTableSheet` không qua `safeCell`) vẫn mở, không thuộc phạm vi phân hệ này nhưng nay ảnh hưởng thêm nhãn "Đào tạo › <loại hình>" của rà soát (do ADMIN đặt).
+- Không thấy secret trong mã mới.
+
+### Lỗi và điểm cần quyết
+| Mức | Vị trí | Vấn đề | Cách tái hiện | Gợi ý sửa | Lần kiểm |
+|-----|--------|--------|---------------|-----------|----------|
+| Medium (Q1, cần quyết) | `backend/src/db/seed/planning-sample.ts:202-209` (`createWriter.write` chèn thẳng `function_records`), gọi từ `seed/demo.ts`, `seed/large.ts` | Quy hoạch mẫu vẫn ghi trực tiếp bản ghi Trình độ chuyên môn/LLCT/Chứng chỉ quản lý (chức năng do Đào tạo quản lý) mà không có lớp tương ứng. Dữ liệu demo/large mâu thuẫn quy tắc DT-US5 (bản ghi tồn tại không qua lớp) và rà soát `tr.<loại>` báo "chưa có lớp" cho người đã có văn bằng. Không ảnh hưởng dữ liệu thật hay migration. | `npm run seed:demo`, so `function_records` của 3 chức năng đích với `training_courses.linked_record_id` | Nên sửa (S): trong `planning-sample.ts` bỏ qua chức năng thuộc `managedFunctions` và nhờ `seedTrainingSample` sinh lớp mang đúng mức bằng/LLCT/chứng chỉ mà quy hoạch cần (hoặc gọi `createCourseInTx`). Nếu không sửa, phải ghi chú rõ "dữ liệu mẫu quy hoạch không đi qua lớp" ở ADMIN-GUIDE/seed | 1/3 |
+| Medium (Q2, cần quyết) | `backend/src/db/migrations/010_training.ts:59-60`; cách tránh ở `modules/missing-info/service.ts` (điều kiện `tr`, `+c.type_item_id`) | Thiếu chỉ mục kép `training_courses(employee_id, type_item_id)` (lọc `deleted_at IS NULL`). Coder phải ép SQLite bỏ `ix_training_courses_type` bằng `+c.type_item_id` (lần đo đầu p95 263 ms, xuất 13,6 s). Đây là cách vá dựa vào bộ lập kế hoạch truy vấn, dễ hỏng khi đổi truy vấn khác (vd. `levelKeys`, `EXISTS` ở nơi khác); số liệu hiện tại (p95 13 ms) vẫn đạt | `EXPLAIN QUERY PLAN` truy vấn `tr.` trên `seed:large` nếu bỏ dấu `+` | Nên thêm: `CREATE INDEX ix_training_courses_employee_type ON training_courses(employee_id, type_item_id)` (thay `ix_training_courses_employee`, vì tiền tố trùng). Nếu 010 chưa phát hành cho khách thì sửa thẳng 010; nếu đã phát hành thì migration 011. Giữ `+` cũng được nhưng nên bỏ sau khi có index | 1/3 |
+| Low (Q3) | `modules/training/list-query.ts` `levelKeysByType()` | Mỗi lần gọi danh sách/xuất chạy 3 lần `resolveTarget` (3-9 truy vấn nhỏ) kể cả khi trang rỗng; không N+1 theo số dòng nên chấp nhận được | Bật log SQL, gọi `GET /api/training-courses` | Lưu đệm theo yêu cầu hoặc bỏ qua khi `rows` rỗng | 1/3 |
+| Low (Q4) | `modules/records/service.ts` (chặn sửa bản ghi liên kết đặt sau kiểm tra 400, ghi nhận ở B06 điểm 8) | PATCH bản ghi liên kết với `data` thiếu trường bắt buộc trả 400 (VALIDATION_ERROR) thay vì 409 `RECORD_LINKED_TRAINING`; thông báo dẫn người dùng sửa dữ liệu thay vì sang lớp. Chặn vẫn đúng khi dữ liệu hợp lệ | PATCH `/api/employees/:id/records/:rid` với `data` thiếu `loai_bang` trên bản ghi liên kết | Cân nhắc kiểm tra liên kết trước validate khi giá trị khác (chấp nhận vì UI luôn gửi đủ) | 1/3 |
+| Low (L1, cũ) | `backend/src/lib/excel.ts:42` | Xem mục missing-info phía trên, vẫn mở (`it.fails`) | — | — | 1/3 (giữ nguyên) |
+
+Không có Critical/High. Không bug nào chạm giới hạn 3 lần: không tạo `docs/BLOCKED-*.md`. Phạm vi chưa kiểm: frontend (DT-F*), e2e (DT-T01), hiệu năng không đo lại (dựa số liệu coder, đã chạy lại bộ test 1055 xanh).
+
+- **Q1 — Đã sửa:** `planning-sample.ts` bỏ qua chức năng thuộc `managedFunctions` (khi DB đã có 010); bản ghi trình độ/LLCT/chứng chỉ chỉ sinh qua lớp của `seedTrainingSample`.
+- **Q2 — Đã sửa:** `010_training.ts` thay `ix_training_courses_employee` bằng `ix_training_courses_employee_type(employee_id, type_item_id)`; cập nhật test migration; bỏ `+c.type_item_id` ở missing-info (perf p95 15 ms, xuất 516 ms, đạt).
+
+### Kết luận (lần kiểm 1/3): **PASS** (không Critical/High; 2 điểm Q1, Q2 cần Thuyen quyết)

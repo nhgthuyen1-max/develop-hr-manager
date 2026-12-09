@@ -9,6 +9,7 @@ import type { CatalogItemInfo, FieldDef, LookupItemInfo, RecordData } from '../.
 import { buildFilterRows, buildRecordSearchText } from '../../modules/records/indexer';
 import { LOOKUP_EMPLOYEE_FIELDS } from '../../modules/lookups/columns';
 import { LOOKUP_TYPES } from '../../modules/lookups/types';
+import { managedFunctions } from '../../modules/training/managed';
 import { createRng, Rng } from './rng';
 
 const FAMILY_NAMES = ['Nguyễn', 'Trần', 'Lê', 'Phạm', 'Hoàng', 'Huỳnh', 'Phan', 'Vũ', 'Võ', 'Đặng', 'Bùi', 'Đỗ', 'Hồ', 'Ngô', 'Dương', 'Lý'];
@@ -130,11 +131,13 @@ async function loadFunctionLookups(): Promise<Map<number, LookupItemInfo>> {
   return new Map(rows.map((r) => [r.id, { type: r.type, name: r.name, usable: true }]));
 }
 
-/** Chức năng dùng được cho dữ liệu mẫu: đang bật và không có trường tệp bắt buộc. */
+/** Chức năng dùng được cho dữ liệu mẫu: đang bật, không có trường tệp bắt buộc, không do Đào tạo, bồi dưỡng quản lý (các chức năng đó sinh qua lớp, xem `training-sample.ts`). */
 async function loadFunctionPlans(lookupIds: Map<string, number[]>): Promise<FunctionPlan[]> {
   const plans: FunctionPlan[] = [];
+  const managed = await getDb().transaction().execute((tx) => managedFunctions(tx));
   const functionLookups = await loadFunctionLookups();
   for (const definition of await listDefinitions({ includeInactive: false, legacyCatalogs: true })) {
+    if (managed.has(definition.id)) continue;
     if (definition.fields.some((f) => f.type === 'file' && f.required)) continue;
     // Trường chỉ đọc/lọc phụ thuộc cần giá trị nhất quán giữa các ô; dữ liệu ngẫu nhiên sẽ vi phạm.
     if (definition.fields.some((f) => f.type === 'lookup_attr')) continue;

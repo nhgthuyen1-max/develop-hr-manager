@@ -159,11 +159,11 @@ describe('DM-US1 danh mục hệ thống', () => {
 });
 
 describe('DM-US1 danh sách và phân quyền', () => {
-  it('GET kèm itemCount/fieldCount/isSystem/origin; 15 danh mục hệ thống', async () => {
+  it('GET kèm itemCount/fieldCount/isSystem/origin; 16 danh mục hệ thống (15 cũ + Loại hình đào tạo)', async () => {
     const res = await user.agent.get('/api/lookup-catalogs');
     expect(res.status).toBe(200);
     const system = (res.body.data as { isSystem: boolean; origin: string; itemCount: number; fieldCount: number }[]).filter((c) => c.isSystem);
-    expect(system).toHaveLength(LOOKUP_TYPES.length);
+    expect(system).toHaveLength(LOOKUP_TYPES.length + 1);
     expect(system.every((c) => c.origin === 'SYSTEM' && typeof c.itemCount === 'number' && c.fieldCount === 0)).toBe(true);
   });
 

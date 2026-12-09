@@ -19,10 +19,14 @@ interface RangeValidations {
 
 export interface TemplateSpec {
   /** `employees`, `function` hoặc `catalog` (ghi vào `_meta`). */
-  target: 'employees' | 'function' | 'catalog';
+  target: 'employees' | 'function' | 'catalog' | 'training';
   functionCode?: string;
   /** Mã danh mục (chỉ khi `target = catalog`). */
   catalogCode?: string;
+  /** Mã loại hình đào tạo (chỉ khi `target = training`). */
+  trainingType?: string;
+  /** Băm định nghĩa riêng (mặc định băm theo cột); lớp đào tạo băm thêm ánh xạ trường. */
+  definitionHash?: string;
   columns: ImportColumn[];
   /** Số dòng dữ liệu tối đa (để phủ data validation và định dạng). */
   maxRows: number;
@@ -49,6 +53,19 @@ const CATALOG_RULES = [
   'Các trường thông tin khác của biểu ghi để trống, nhập tay sau khi nhập xong.',
   'Nếu có bất kỳ dòng nào lỗi thì không dòng nào được nhập; sửa lỗi rồi tải lại.',
   'Khi bạn xác nhận nhập, hệ thống sao lưu dữ liệu trước khi ghi và tạm khóa ghi với mọi người trong lúc nhập.',
+];
+
+const TRAINING_RULES = [
+  ...GENERAL_RULES.slice(0, 2),
+  'Mỗi dòng là một lớp đào tạo của đúng loại hình ghi trong tên tệp biểu mẫu. Tối đa 10.000 dòng và 10 MB mỗi tệp. Dòng trống được bỏ qua.',
+  'Ngày nhập theo dạng dd/MM/yyyy (ví dụ 31/12/2020); Ngày kết thúc không được trước Ngày bắt đầu. Kinh phí là số nguyên không âm (đồng).',
+  'Cột "Đã hoàn thành (C/K)": nhập C (đã hoàn thành) hoặc K (chưa); để trống được hiểu là C. Chỉ lớp đã hoàn thành mới sinh bản ghi văn bằng ở hồ sơ.',
+  'Các cột sau cột "Đã hoàn thành" là thông tin văn bằng của hồ sơ. Nếu Ngày kết thúc/Tên trường đã nhập thì giá trị của lớp được ưu tiên so với ô cùng ý nghĩa ở phần văn bằng.',
+  'Cột danh mục: nhập MÃ của mục (xem sheet "Danh mục"), không nhập tên. Mã không phân biệt hoa/thường.',
+  'Mã CBVC là bắt buộc và không phân biệt hoa/thường (cb001 được hiểu là CB001).',
+  'Lớp trùng (cùng Mã CBVC, cùng loại hình, cùng Tên lớp — không phân biệt dấu/hoa thường — và cùng Ngày bắt đầu) với lớp đã có hoặc dòng phía trên sẽ bị bỏ qua, trừ khi bạn chọn "Vẫn nhập".',
+  'Nếu có bất kỳ dòng nào lỗi thì không dòng nào được nhập; sửa lỗi rồi tải lại. Nếu quản trị viên đổi cấu hình liên kết, hãy tải biểu mẫu mới.',
+  GENERAL_RULES[GENERAL_RULES.length - 1],
 ];
 
 const KIND_LABEL: Record<ImportColumn['kind'], string> = {
@@ -192,7 +209,8 @@ function addMetaSheet(workbook: ExcelJS.Workbook, spec: TemplateSpec, createdAt:
     ['target', spec.target],
     ['functionCode', spec.functionCode ?? ''],
     ...(spec.target === 'catalog' ? [['catalogCode', spec.catalogCode ?? ''] as [string, string]] : []),
-    ['definitionHash', definitionHash(spec.columns)],
+    ...(spec.target === 'training' ? [['trainingType', spec.trainingType ?? ''] as [string, string]] : []),
+    ['definitionHash', spec.definitionHash ?? definitionHash(spec.columns)],
     ['createdAt', createdAt.toISOString()],
   ];
   rows.forEach(([key, value], i) => {
@@ -210,7 +228,7 @@ export function buildTemplateWorkbook(spec: TemplateSpec, now: Date = new Date()
     addMetaSheet(workbook, spec, now);
     return { workbook, dataSheet };
   }
-  addGuideSheet(workbook, dataSheet, spec.columns);
+  addGuideSheet(workbook, dataSheet, spec.columns, spec.target === 'training' ? TRAINING_RULES : GENERAL_RULES);
   const positions = addCatalogSheet(workbook, spec.columns);
   addValidations(dataSheet, spec, positions);
   addMetaSheet(workbook, spec, now);

@@ -14,7 +14,7 @@ export type UsageScope = 'live' | 'all';
 
 /** Số lượng nơi dùng của biểu ghi: `label` là danh từ tiếng Việt ("hồ sơ nhân sự", "biểu ghi Bậc lương", ...). */
 export interface UsageCount {
-  kind: 'employees' | 'planning' | 'standards' | 'ranks' | 'experience' | 'records' | 'items';
+  kind: 'employees' | 'planning' | 'standards' | 'ranks' | 'experience' | 'records' | 'items' | 'courses';
   label: string;
   count: number;
 }
@@ -76,6 +76,14 @@ async function countExcludedExperience(tx: Tx, items: RawBuilder<unknown>): Prom
   return [{ kind: 'experience', label: 'cấu hình loại trừ kinh nghiệm', count }];
 }
 
+/** Lớp đào tạo, bồi dưỡng dùng biểu ghi làm loại hình (chỉ danh mục `LOAI_HINH_DAO_TAO`). */
+async function countTrainingCourses(tx: Tx, type: string, items: RawBuilder<unknown>, scope: UsageScope): Promise<UsageCount[]> {
+  if (type !== 'LOAI_HINH_DAO_TAO') return [];
+  const count = await countOf(tx, sql<{ n: number }>`
+    SELECT COUNT(*) AS n FROM training_courses c WHERE c.type_item_id IN ${items} ${liveOnly(scope, 'c')}`);
+  return [{ kind: 'courses', label: 'lớp đào tạo', count }];
+}
+
 /** Bản ghi chức năng chọn biểu ghi, qua mọi trường `lookup` trỏ danh mục `type` (mỗi chức năng một dòng). */
 async function countRecords(tx: Tx, type: string, items: RawBuilder<unknown>, scope: UsageScope): Promise<UsageCount[]> {
   const { rows: fields } = await sql<{ function_id: number; key: string; function_name: string }>`
@@ -119,6 +127,7 @@ export async function itemUsages(
   const all = [
     ...(await countLinkingItems(tx, type, items, scope, exceptCatalogCode)),
     ...(await countRecords(tx, type, items, scope)),
+    ...(await countTrainingCourses(tx, type, items, scope)),
     ...(await countEmployees(tx, type, items, scope)),
     ...(await countPlanning(tx, type, items, scope)),
     ...(await countStandards(tx, type, items)),

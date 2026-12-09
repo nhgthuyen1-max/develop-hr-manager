@@ -5,6 +5,7 @@ import type { PurgeOutcome, Tx } from './soft-delete';
 /** Nhãn tiếng Việt cho các khóa trong `PurgeOutcome.children` (dùng ở hộp xác nhận). */
 export const PURGE_CHILD_LABEL: Record<string, string> = {
   records: 'bản ghi chức năng',
+  trainingCourses: 'lớp đào tạo',
   filterValues: 'giá trị lọc',
   attachments: 'tệp đính kèm',
   photos: 'ảnh đại diện',
