@@ -23,7 +23,7 @@ const create = async (key: string, body: Record<string, unknown>) => {
 const list = async (qs = '') => {
   const res = await user.agent.get(`/api/training-courses${qs ? `?${qs}` : ''}`);
   expect(res.status, res.text).toBe(200);
-  return res.body as { data: { id: number; staffCode: string; className: string; levelName: string | null }[]; total: number; page: number; pageSize: number };
+  return res.body as { data: { id: number; staffCode: string; className: string; levelName: string | null }[]; total: number; totalCost: number; page: number; pageSize: number };
 };
 const names = async (qs = '') => (await list(qs)).data.map((r) => r.className);
 
@@ -61,7 +61,7 @@ beforeAll(async () => {
     linkData: { trinh_do: w.item.TRUNG_CAP },
   });
   await create('giaotiep', { employeeId: employeeOther, typeItemId: w.type.CHUNG_CHI_KHAC, className: 'Kỹ năng giao tiếp', startDate: '2022-09-01' });
-  await create('xoa', { employeeId: w.employeeA, typeItemId: w.type.CHUNG_CHI_KHAC, className: 'Lớp đã xóa', startDate: '2025-01-01' });
+  await create('xoa', { employeeId: w.employeeA, typeItemId: w.type.CHUNG_CHI_KHAC, className: 'Lớp đã xóa', startDate: '2025-01-01', cost: 7000000 });
   await db.updateTable('training_courses').set({ deleted_at: '2025-02-01T00:00:00.000Z' }).where('id', '=', course.xoa).execute();
 });
 afterAll(async () => {
@@ -159,6 +159,19 @@ describe('GET /api/training-courses (DT-B07, DT-US9)', () => {
     expect([p1.data.length, p1.total, p3.data.length, p3.total]).toEqual([2, 5, 1, 5]);
     expect(await list('pageSize=2&page=9')).toMatchObject({ data: [], total: 5, page: 9 });
     expect((await list('pageSize=500')).pageSize).toBe(100);
+  });
+});
+
+describe('GET /api/training-courses: totalCost (DT-B11)', () => {
+  it('tổng kinh phí theo cùng bộ lọc: bỏ qua lớp không có kinh phí, lớp đã xóa; không đổi theo trang', async () => {
+    expect((await list()).totalCost).toBe(51000000);
+    expect((await list('pageSize=1&page=2')).totalCost).toBe(51000000);
+    expect((await list('pageSize=2&page=9')).totalCost).toBe(51000000);
+    expect((await list(`typeItemId=${w.type.CHUYEN_MON}`)).totalCost).toBe(45000000);
+    expect((await list(`employeeId=${w.employeeB}`)).totalCost).toBe(1000000);
+    expect((await list('completed=0')).totalCost).toBe(0);
+    expect((await list('q=khong-co-lop-nao')).totalCost).toBe(0);
+    expect((await list('includeLeft=true')).totalCost).toBe(51000000);
   });
 });
 

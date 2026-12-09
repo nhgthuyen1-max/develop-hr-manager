@@ -138,14 +138,26 @@ async function toRows(rows: DbRow[]): Promise<CourseListRow[]> {
   }));
 }
 
-/** Danh sách lớp đào tạo, phân trang (tổng số lấy bằng hàm cửa sổ; trang vượt cuối đếm riêng). */
-export async function listCourses(query: CourseListQuery, params: PageParams): Promise<Page<CourseListRow>> {
+/** Trang danh sách lớp kèm tổng kinh phí của toàn bộ lớp khớp bộ lọc (không chỉ trang hiện tại). */
+export interface CourseListPage extends Page<CourseListRow> {
+  totalCost: number;
+}
+
+/** Tổng kinh phí các lớp khớp bộ lọc; lớp không có kinh phí (NULL) bị bỏ qua, không có lớp nào → 0. */
+export async function sumCourseCost(query: CourseListQuery): Promise<number> {
+  const where = sql.join(conditions(query), sql` AND `);
+  const { rows } = await sql<DbRow>`SELECT COALESCE(SUM(c.cost), 0) AS total_cost ${FROM} WHERE ${where}`.execute(getDb());
+  return Number(rows[0].total_cost);
+}
+
+/** Danh sách lớp đào tạo, phân trang (tổng số lấy bằng hàm cửa sổ; trang vượt cuối đếm riêng) + tổng kinh phí theo bộ lọc. */
+export async function listCourses(query: CourseListQuery, params: PageParams): Promise<CourseListPage> {
   const where = sql.join(conditions(query), sql` AND `);
   const { rows } = await sql<DbRow>`${SELECT}, COUNT(*) OVER () AS total_count ${FROM} WHERE ${where}
     ${orderBy(query.sort)} LIMIT ${params.pageSize} OFFSET ${params.offset}`.execute(getDb());
   let total = rows.length > 0 ? Number(rows[0].total_count) : 0;
   if (rows.length === 0 && params.offset > 0) total = await countCourses(query);
-  return toPage(await toRows(rows), total, params);
+  return { ...toPage(await toRows(rows), total, params), totalCost: await sumCourseCost(query) };
 }
 
 export async function countCourses(query: CourseListQuery): Promise<number> {

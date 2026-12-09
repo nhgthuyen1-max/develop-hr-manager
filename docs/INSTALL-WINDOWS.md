@@ -2,7 +2,7 @@
 
 Dành cho người làm IT. Hệ thống chạy trong mạng LAN, **một máy chủ Windows** chạy dịch vụ "HR Manager"; người dùng mở trình duyệt vào `http://<IP-máy-chủ>:<cổng>`. Dữ liệu nằm trong một tệp SQLite (`hr.db`) cùng thư mục tệp đính kèm, không cần cài máy chủ cơ sở dữ liệu.
 
-> **Quan trọng — phiên bản Node.js:** kế hoạch ban đầu ghi Node 20; Thuyen đã chốt Node 22 (2026-12-03) vì `better-sqlite3` 13.2.0 (thư viện CSDL) **bị crash (SIGSEGV) trên Node 20.20.2** và khai báo cần Node >= 22. Vì vậy bản release yêu cầu **Node.js 22 LTS trở lên**; `install.cmd` từ chối chạy trên bản thấp hơn. Xem mục [Đã kiểm thử](#17-đã-kiểm-thử).
+> **Quan trọng — phiên bản Node.js:** kế hoạch ban đầu ghi Node 20; Thuyen đã chốt Node 22 (2026-12-03) vì `better-sqlite3` 13.2.0 (thư viện CSDL) **bị crash (SIGSEGV) trên Node 20.20.2** và khai báo cần Node >= 22. Vì vậy hệ thống yêu cầu **Node.js 22 LTS trở lên**; `install.cmd` từ chối chạy trên bản thấp hơn. Xem mục [Đã kiểm thử](#17-đã-kiểm-thử).
 
 ## 1. Yêu cầu máy chủ
 
@@ -10,11 +10,11 @@ Dành cho người làm IT. Hệ thống chạy trong mạng LAN, **một máy c
 |----------|---------|
 | Hệ điều hành | Windows 10/11 hoặc Windows Server 2016 trở lên, 64-bit |
 | CPU / RAM | 2 nhân, 4 GB RAM là đủ cho ~30 người dùng đồng thời |
-| Ổ đĩa | Thư mục cài đặt ~110 MB. Dữ liệu: dự phòng tối thiểu **2 × kích thước `hr.db`** trống (sao lưu trước nhập Excel + bản khôi phục), cộng dung lượng tệp đính kèm và các bản sao lưu hằng ngày (giữ 30 bản) |
+| Ổ đĩa | Thư mục cài đặt (mã nguồn + `node_modules` + bản build) vài trăm MB. Dữ liệu: dự phòng tối thiểu **2 × kích thước `hr.db`** trống (sao lưu trước nhập Excel + bản khôi phục), cộng dung lượng tệp đính kèm và các bản sao lưu hằng ngày (giữ 30 bản) |
 | Node.js | **22 LTS trở lên, 64-bit** (bản `.msi` từ nodejs.org) |
 | Mạng | IP tĩnh hoặc DHCP giữ chỗ cho máy chủ; máy khách cùng LAN truy cập được cổng đã chọn |
 | Quyền | Tài khoản Administrator để cài service và rule tường lửa |
-| Internet | **Không cần** (bản release đã gồm `node_modules`) |
+| Internet | **Cần** khi cài và khi cập nhật (git lấy mã, `npm ci` tải gói). Lúc chạy hằng ngày không cần |
 
 ## 2. Cài Node.js offline
 
@@ -22,13 +22,16 @@ Dành cho người làm IT. Hệ thống chạy trong mạng LAN, **một máy c
 2. Chạy tệp `.msi`, để mặc định (có tùy chọn "Add to PATH"). Không cần "Tools for Native Modules".
 3. Mở **Command Prompt mới** và kiểm tra: `node -v` phải in `v22.x.x` hoặc cao hơn.
 
-## 3. Giải nén bản release
+## 3. Lấy mã nguồn bằng git
 
-1. Chép `hr-manager-<phiên bản>.zip` sang máy chủ (USB).
-2. Giải nén vào thư mục **không chứa dấu cách hoặc ký tự đặc biệt**, ví dụ `C:\HRManager` (tránh `Program Files`, vì phần mềm ghi `.env`, `data`, `daemon` vào thư mục này). Sau khi giải nén phải có `C:\HRManager\backend\dist\server.js`.
-3. Nếu zip có thư mục con `hr-manager-<phiên bản>` thì dùng chính thư mục đó làm thư mục cài đặt (gọi là `<cài đặt>` trong tài liệu này).
+Không còn đóng gói tệp zip (quy tắc từ 2026-12-09). Cài mới và cập nhật đều lấy mã từ git; các bước chi tiết ở [mục 19](#19-cài-và-cập-nhật-từ-git).
 
-Cấu trúc: `backend\dist`, `frontend\dist`, `node_modules`, `scripts\windows`, `.env.example`, `RELEASE.txt`; sau khi cài thêm `.env`, `data\`, `daemon\`.
+1. Cài **Git for Windows** và Node.js 22 (mục 2), mở PowerShell mới.
+2. Chọn thư mục **không chứa dấu cách hoặc ký tự đặc biệt**, ví dụ `C:\HRManager` (tránh `Program Files`, vì phần mềm ghi `.env`, `data`, `daemon` vào thư mục này).
+3. `git clone <địa chỉ repo> C:\HRManager`, rồi trong thư mục đó chạy `npm ci --ignore-scripts` và `npm run build`. Sau khi build phải có `C:\HRManager\backend\dist\server.js`.
+4. Thư mục vừa clone là thư mục cài đặt (gọi là `<cài đặt>` trong tài liệu này).
+
+Cấu trúc: mã nguồn, `backend\dist`, `frontend\dist`, `node_modules`, `scripts\windows`, `.env.example`; sau khi cài thêm `.env`, `data\`, `daemon\`.
 
 ## 4. Chạy `install.cmd`
 
@@ -142,7 +145,7 @@ Hiếm khi hệ thống tự đưa dữ liệu về được sau một lần nh�
 
 1. Chạy `backup-now.cmd` và chép bản sao lưu sang ổ khác.
 2. `net stop "HR Manager"`.
-3. Giải nén bản release mới ra thư mục tạm. Thay các thư mục **`backend`, `frontend`, `node_modules`, `scripts`** và các tệp `package.json`, `RELEASE.txt`, `.env.example` trong thư mục cài đặt bằng bản mới. **Giữ nguyên `.env`, `data\`, `daemon\`.**
+3. Trong thư mục cài đặt: `git pull`, `npm ci --ignore-scripts`, `npm run build` (hoặc bấm đúp `scripts\windows\cap-nhat.cmd`). `.env`, `data\`, `daemon\` nằm ngoài git nên không bị đụng tới.
 4. `net start "HR Manager"`. Migration tự chạy khi khởi động và tự sao lưu DB trước khi migrate (tệp có nhãn `premigrate` trong `backups\`).
 5. Nếu service không nhận bản mới (hiếm), chạy `install.cmd` lại (an toàn) hoặc `uninstall.cmd` rồi `install.cmd`.
 
@@ -196,6 +199,8 @@ Ngày kiểm: 2026-12-03. **Không có máy Windows trong môi trường phát t
 
 ### 17.1 Đã kiểm (Linux, Node 22.23.5)
 
+> Ghi chú: hai dòng `npm run release` và `npm run release:verify` dưới đây là kết quả kiểm cũ của cách đóng gói zip (2026-12-03). Cách đó đã bỏ; giữ lại làm lịch sử.
+
 | Hạng mục | Kết quả |
 |----------|---------|
 | `npm run release` (build frontend + backend, cài `node_modules` production theo `package-lock.json`, tạo thư mục + zip) | Đạt: `release/hr-manager-0.1.0/` ~107 MB, zip ~26 MB, ~10.200 tệp; có `better-sqlite3/prebuilds/win32-x64.node` |
@@ -222,17 +227,15 @@ Ngày kiểm: 2026-12-03. **Không có máy Windows trong môi trường phát t
 - [ ] Rule `netsh advfirewall` và truy cập từ máy khác trong LAN.
 - [ ] `better-sqlite3` nạp được `win32-x64.node` trên Windows với Node 22 (tệp có trong bản release nhưng chưa chạy trên Windows).
 - [ ] Hướng dẫn HTTPS (Caddy) ở mục 15.
-- [ ] Nâng cấp theo mục 12.1 (thay thư mục, giữ `.env`/`data`/`daemon`).
+- [ ] Nâng cấp theo mục 12.1 (`git pull`, `npm ci --ignore-scripts`, `npm run build`; `.env`/`data`/`daemon` giữ nguyên).
 
-## 18. Bản chạy một tệp exe (không cần cài Node)
+## 18. Bản chạy một tệp exe (đã bỏ)
 
-`npm run release:exe` (cần Node 22 và mạng) tạo `release/hr-manager-<ver>-win-x64.zip`: giải nén, bấm đúp `HR-Manager.exe`
-(Node SEA + `app\`). Lần đầu tự tạo `.env`, CSDL `data\`, tài khoản admin (mật khẩu ở cửa sổ và `MAT-KHAU-ADMIN.txt`) rồi mở trình duyệt.
-Dữ liệu nằm cạnh exe. Đã kiểm tra logic khởi chạy bằng bản SEA Linux cùng launcher; **chưa chạy thử trên Windows thật** (exe chưa ký số nên SmartScreen có thể cảnh báo).
+Không còn đóng gói `HR-Manager.exe` hay tệp zip Windows (quy tắc từ 2026-12-09). Máy đã có bản cài từ các lần tải trước tự cập nhật bằng git, xem mục 19.
 
-## 19. Cài và cập nhật từ git (thay cho tải zip)
+## 19. Cài và cập nhật từ git
 
-Chạy trực tiếp từ mã nguồn bằng Node 22 + git. Dữ liệu (`.env`, `data\`) nằm ngoài git nên `git pull` không bao giờ đụng tới.
+Đây là cách duy nhất để cài và cập nhật. Chạy trực tiếp từ mã nguồn bằng Node 22 + git. Dữ liệu (`.env`, `data\`) nằm ngoài git nên `git pull` không bao giờ đụng tới.
 Repo là **private**: lần `git clone` đầu, Git for Windows (đã gồm Git Credential Manager) sẽ mở cửa sổ đăng nhập GitHub; đăng nhập tài khoản có quyền vào repo là xong. Nếu không hiện, tạo Personal Access Token (GitHub → Settings → Developer settings → Fine-grained tokens, quyền Contents: Read-only cho repo này) và dùng làm mật khẩu.
 
 ### 19.1 Thiết lập một lần (chuyển từ bản zip cũ)

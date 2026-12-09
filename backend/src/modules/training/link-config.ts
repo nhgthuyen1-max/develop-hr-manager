@@ -7,6 +7,7 @@ import {
   effectiveFieldMap, fieldFitsMapKey, isLinkTypeCode, linkedCountOf, LINK_TYPE_CODES, LINK_TYPE_NAMES, MAP_KEYS, MAP_KEY_FIELD_TYPE,
   resolveTarget, type FieldMap, type LinkTarget, type LinkTypeCode, type MapKey,
 } from './link-target';
+import { listDefinitions, type FunctionDefinition } from '../functions/service';
 import { findCertSource } from '../planning/cert-source';
 import { resyncType, type ResyncResult } from './sync';
 
@@ -27,6 +28,8 @@ export interface LinkConfigItem {
   isDefault: boolean;
   formFields: { key: string; label: string; type: string; required: boolean; isLevel: boolean }[];
   linkedCount: number;
+  /** Định nghĩa đầy đủ của chức năng đích, kể cả khi đang tắt (để form lớp vẫn dựng được khối văn bằng). */
+  targetDefinition: FunctionDefinition | null;
 }
 
 /** Các trường đích sẽ hiện ở phần văn bằng: trừ Tệp, `lookup_attr` và trường đang được ánh xạ; trường mức luôn đứng đầu. */
@@ -53,15 +56,23 @@ async function loadItem(tx: Tx, typeCode: LinkTypeCode): Promise<LinkConfigItem>
     isDefault: map.isDefault,
     formFields: target ? formFieldsOf(target, map.fieldMap) : [],
     linkedCount: await linkedCountOf(tx, typeCode),
+    targetDefinition: null,
   };
 }
 
-export const getLinkConfig = (): Promise<LinkConfigItem[]> =>
-  getDb().transaction().execute(async (tx) => {
-    const items: LinkConfigItem[] = [];
-    for (const code of LINK_TYPE_CODES) items.push(await loadItem(tx, code));
-    return items;
+export async function getLinkConfig(): Promise<LinkConfigItem[]> {
+  const items = await getDb().transaction().execute(async (tx) => {
+    const loaded: LinkConfigItem[] = [];
+    for (const code of LINK_TYPE_CODES) loaded.push(await loadItem(tx, code));
+    return loaded;
   });
+  for (const item of items) {
+    if (!item.target) continue;
+    const [definition] = await listDefinitions({ includeInactive: true, functionId: item.target.functionId });
+    item.targetDefinition = definition ?? null;
+  }
+  return items;
+}
 
 const fieldError = (key: MapKey, message: string) => badRequest(message, { [`fieldMap.${key}`]: message });
 

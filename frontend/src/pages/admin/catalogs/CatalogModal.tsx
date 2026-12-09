@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { createCatalog, fetchCatalog, updateCatalog, type LookupCatalog } from '../../../api/catalogs';
 import { GATE_ERROR_CODES, GATE_SAVE_MESSAGE, isApiError } from '../../../api/client';
@@ -38,6 +38,13 @@ export function CatalogModal({ catalog, onClose, onSaved }: Props) {
   const [busy, setBusy] = useState(false);
   const [conflict, setConflict] = useState(false);
   const [reloading, setReloading] = useState(false);
+
+  const snapshot = (...parts: unknown[]) => JSON.stringify(parts);
+  const initial = useRef(snapshot(catalog?.name ?? '', catalog?.code ?? '', catalog?.description ?? '', catalog ? String(catalog.sortOrder) : '', catalog?.isActive ?? true));
+  const dirty = snapshot(name, code, description, sortOrder, isActive) !== initial.current;
+  const [confirmClose, setConfirmClose] = useState(false);
+  /** Esc/Hủy/X: đã sửa dở thì hỏi lại trước khi bỏ. */
+  const requestClose = () => (dirty ? setConfirmClose(true) : onClose());
 
   const isSystem = current?.isSystem === true;
   const changeName = (value: string) => {
@@ -117,10 +124,10 @@ export function CatalogModal({ catalog, onClose, onSaved }: Props) {
         title={editing ? 'Sửa danh mục' : 'Tạo danh mục'}
         size="md"
         busy={busy}
-        onClose={onClose}
+        onClose={requestClose}
         footer={
           <>
-            <Button onClick={onClose} disabled={busy}>Hủy</Button>
+            <Button onClick={requestClose} disabled={busy}>Hủy</Button>
             <Button variant="primary" loading={busy} loadingText="Đang lưu…" onClick={() => void submit()}>Lưu</Button>
           </>
         }
@@ -172,6 +179,22 @@ export function CatalogModal({ catalog, onClose, onSaved }: Props) {
           )}
         </form>
       </Modal>
+      {confirmClose && (
+        <Modal
+          title="Bạn có thay đổi chưa lưu"
+          size="sm"
+          role="alertdialog"
+          onClose={() => setConfirmClose(false)}
+          footer={
+            <>
+              <Button variant="danger-ghost" onClick={onClose}>Bỏ thay đổi</Button>
+              <Button variant="primary" onClick={() => setConfirmClose(false)}>Tiếp tục sửa</Button>
+            </>
+          }
+        >
+          <p>Đóng lúc này sẽ bỏ các thay đổi chưa lưu của danh mục.</p>
+        </Modal>
+      )}
       {conflict && <VersionConflictDialog subject="danh mục" busy={reloading} onReload={() => void reload()} onKeep={() => setConflict(false)} />}
     </>
   );

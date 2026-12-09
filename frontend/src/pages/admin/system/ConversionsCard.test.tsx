@@ -144,3 +144,38 @@ describe('thẻ Chuyển đổi dữ liệu ở /admin/system', () => {
     });
   });
 });
+
+describe('hàng chuyển đổi TRAINING_FROM_RECORDS_V1', () => {
+  const trainingRow = (status: string, details: Record<string, unknown>) => ({ ...conversion(status, details), name: 'TRAINING_FROM_RECORDS_V1' });
+
+  it('DONE: Badge "Đã chuyển", Lớp đã tạo, bảng theo loại hình, loại bị bỏ qua, liên kết sang Liên kết đào tạo', async () => {
+    setup({
+      'GET /planning/conversions': jsonResponse(200, {
+        data: [trainingRow('DONE', {
+          courses: 8100,
+          types: [
+            { typeCode: 'CHUYEN_MON', courses: 5200, softDeletedRecords: 12, emptyLevel: 3 },
+            { typeCode: 'LY_LUAN_CHINH_TRI', courses: 2900, softDeletedRecords: 0, emptyLevel: 0 },
+          ],
+          skipped: [{ typeCode: 'CHUNG_CHI_QUAN_LY', reason: 'Không có chức năng "Chứng chỉ quản lý"' }],
+        })],
+      }),
+    });
+    renderApp('/admin/system');
+    const region = await within(await card()).findByRole('region', { name: 'Chuyển đổi bằng cấp sang đào tạo' });
+    expect(within(region).getByText('Đã chuyển')).toBeInTheDocument();
+    expect(within(region).getByText('8.100')).toBeInTheDocument();
+    const row = within(region).getByRole('rowheader', { name: 'Đào tạo chuyên môn' }).closest('tr') as HTMLElement;
+    expect(row).toHaveTextContent('5.200');
+    expect(within(region).getByText(/Bỏ qua 1 loại hình: Chứng chỉ quản lý — Không có chức năng/)).toBeInTheDocument();
+    expect(within(region).getByRole('link', { name: /Liên kết đào tạo/ })).toHaveAttribute('href', '/admin/training-links');
+  });
+
+  it('NOT_NEEDED: Badge trung tính kèm lý do', async () => {
+    setup({ 'GET /planning/conversions': jsonResponse(200, { data: [trainingRow('NOT_NEEDED', { reason: 'Không có chức năng đích nào' })] }) });
+    renderApp('/admin/system');
+    const region = await within(await card()).findByRole('region', { name: 'Chuyển đổi bằng cấp sang đào tạo' });
+    expect(within(region).getByText('Không cần chuyển')).toBeInTheDocument();
+    expect(within(region).getByText('Không có chức năng đích nào')).toBeInTheDocument();
+  });
+});

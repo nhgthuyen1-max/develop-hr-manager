@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { TriangleAlert } from 'lucide-react';
 import { confirmDelete, requestDelete, type DeleteRequestResult, type DeleteTarget } from '../../api/deleteRequests';
@@ -16,6 +16,8 @@ export interface ConfirmDeleteDialogProps {
   onClose: () => void;
   /** Gọi sau khi xóa thành công (để invalidate cache); hộp thoại tự đóng sau đó. */
   onDeleted: () => void;
+  /** Dòng bổ sung đặt phía trên "Tác động:" ở hộp bước 1 (vd bản ghi liên kết cũng bị xóa). */
+  preface?: ReactNode;
   /**
    * Bước 1 bị chặn vì đang được dùng (409 `CATALOG_IN_USE`, `CATALOG_ITEM_IN_USE`, `FIELD_IN_USE`): nếu có hàm này thì hộp xóa
    * không hiện lỗi mà giao lỗi cho nơi gọi (mở hộp "nơi dùng"); nơi gọi tự đóng hộp xóa.
@@ -39,7 +41,7 @@ export const formatCountdown = (seconds: number): string =>
  * Xóa 2 bước (chỉ ADMIN): mở hộp → gọi delete-request → hộp 1 (tác động) → hộp 2 (gõ lại mã) → DELETE.
  * Là xóa mềm: mục chuyển vào Thùng rác, khôi phục được.
  */
-export function ConfirmDeleteDialog({ target, title, onClose, onDeleted, onBlocked }: ConfirmDeleteDialogProps) {
+export function ConfirmDeleteDialog({ target, title, onClose, onDeleted, preface, onBlocked }: ConfirmDeleteDialogProps) {
   const toast = useToast();
   const [phase, setPhase] = useState<Phase>('loading');
   const [request, setRequest] = useState<DeleteRequestResult | null>(null);
@@ -150,6 +152,7 @@ export function ConfirmDeleteDialog({ target, title, onClose, onDeleted, onBlock
             )}
             {request && !error && (
               <>
+                {preface && <p>{preface}</p>}
                 <p><span className="font-semibold">Tác động:</span> {request.impact}</p>
                 <p className="text-ink-600">Mục xóa sẽ được chuyển vào Thùng rác, có thể khôi phục.</p>
               </>

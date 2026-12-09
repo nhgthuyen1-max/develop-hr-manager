@@ -2,12 +2,13 @@
 
 Tài liệu này dành cho người giữ vai trò **ADMIN** của hệ thống quản lý nhân sự. Cách cài đặt trên máy chủ Windows nằm ở tài liệu của cán bộ IT (`docs/INSTALL-WINDOWS.md`).
 
-Menu bên trái chia thành 3 phân hệ:
-1. **QUẢN LÝ THÔNG TIN NHÂN SỰ**: Danh sách nhân sự, Nhập nhân sự từ Excel, Thống kê.
-2. **QUY HOẠCH – TIÊU CHUẨN CHỨC VỤ**: Thêm chức vụ quy hoạch, Tiêu chuẩn chức vụ (chỉ ADMIN), Rà soát tiêu chuẩn, Chuẩn hóa chức vụ cũ (chỉ hiện khi còn dòng chờ).
-3. **QUẢN TRỊ PHẦN MỀM** (chỉ ADMIN thấy): Chức năng, Danh mục, Nguồn dữ liệu tiêu chí, Thư viện tệp, Tài khoản, Nhật ký, Thùng rác, Hệ thống.
+Menu bên trái chia thành 4 phân hệ (bấm tên phân hệ để thu gọn/bung):
+1. **QUẢN LÝ THÔNG TIN NHÂN SỰ**: Danh sách nhân sự, Nhập nhân sự từ Excel, Rà soát thông tin còn thiếu, Thống kê.
+2. **ĐÀO TẠO, BỒI DƯỠNG**: Thông tin đào tạo, bồi dưỡng (mục 14).
+3. **QUY HOẠCH – TIÊU CHUẨN CHỨC VỤ**: Thêm chức vụ quy hoạch, Tiêu chuẩn chức vụ (chỉ ADMIN), Rà soát tiêu chuẩn, Chuẩn hóa chức vụ cũ (chỉ hiện khi còn dòng chờ).
+4. **QUẢN TRỊ PHẦN MỀM** (chỉ ADMIN thấy): Chức năng, Danh mục, Nguồn dữ liệu tiêu chí, Liên kết đào tạo, Thư viện tệp, Tài khoản, Nhật ký, Thùng rác, Hệ thống.
 
-Người dùng thường (USER) thấy phân hệ 1 và 2 (không có Tiêu chuẩn chức vụ). Mục Thư viện tệp nằm ở phân hệ 3 nên USER không thấy trong menu; USER vẫn chọn tệp từ thư viện khi nhập quyết định quy hoạch.
+Người dùng thường (USER) thấy phân hệ 1, 2 và 3 (không có Tiêu chuẩn chức vụ). Mục Thư viện tệp nằm ở phân hệ 3 nên USER không thấy trong menu; USER vẫn chọn tệp từ thư viện khi nhập quyết định quy hoạch.
 
 | Thao tác | ADMIN | USER |
 |----------|:-----:|:----:|
@@ -437,3 +438,30 @@ Nếu việc nhập gặp sự cố giữa chừng, hãy xem bảng trạng thá
 ### 13.6 Quy hoạch và Rà soát
 - **Quy hoạch**: mỗi người tối đa **3** chức vụ quy hoạch (không trùng chức vụ + khoa/phòng), nhiệm kỳ tối đa 10 năm. Thêm/sửa ở tab **Quy hoạch** của hồ sơ hoặc ở trang **Thêm chức vụ quy hoạch** (thêm theo Mã CBVC). Chỉ ADMIN xóa mục quy hoạch (ở tab hồ sơ). Nhân sự đã nghỉ việc không thêm/sửa được.
 - **Rà soát tiêu chuẩn quy hoạch**: chọn chức vụ + khoa/phòng, bấm **Rà soát**. Tab **Đạt tiêu chuẩn** gồm người quy hoạch tại chính khoa/phòng và người quy hoạch cấp tương đương ở nơi khác; tab **Chưa đạt tiêu chuẩn** nêu lý do từng tiêu chí (Đạt / Không đạt / Thiếu dữ liệu / Không yêu cầu). **Xuất Excel** lưu đúng kết quả đang xem. Cảnh báo "dòng chưa chọn chức vụ" nghĩa là chưa chuẩn hóa xong (13.3).
+
+---
+
+## 14. Đào tạo, bồi dưỡng và Rà soát thông tin còn thiếu (bản 1.2)
+
+### 14.1 Rà soát thông tin còn thiếu
+Vào **Rà soát thông tin còn thiếu** (phân hệ Quản lý thông tin nhân sự; ADMIN và USER dùng như nhau). Chọn một hoặc nhiều trường (tối đa 30; gồm trường thông tin chung, Ảnh, "chưa có bản ghi" của từng chức năng và "chưa có lớp" của từng loại hình đào tạo), có thể lọc theo đơn vị, khoa/phòng, loại nhân viên, tìm theo Mã CBVC/họ tên, "Gồm cả người đã nghỉ việc", rồi bấm **Rà soát**. Một người được liệt kê nếu thiếu **ít nhất một** trường đã chọn. Bấm Mã CBVC để mở hồ sơ đúng tab chứa trường thiếu đầu tiên; bổ sung xong quay lại trang, danh sách tự rà soát lại. **Xuất Excel** lưu đúng điều kiện đang xem (tối đa 5.000 người; nhiều hơn thì thu hẹp bộ lọc).
+
+### 14.2 Danh mục "Loại hình đào tạo"
+Vào **Danh mục › Loại hình đào tạo**. Có **4 mục cố định**: Đào tạo chuyên môn, Lý luận chính trị, Chứng chỉ quản lý, Chứng chỉ khác. Mục cố định không xóa, không ẩn, không đổi mã. Muốn thêm loại mới (ví dụ "Tập huấn ngắn hạn") thì thêm biểu ghi vào danh mục này; **loại thêm mới không liên kết** với hồ sơ: lớp chỉ nằm trong Đào tạo, bồi dưỡng. Loại đang có lớp thì không xóa được (hộp "Nơi đang dùng" nêu số lớp).
+
+### 14.3 Liên kết lớp đào tạo với hồ sơ
+- Ba loại hình đầu **liên kết** với ba chức năng bằng cấp: Đào tạo chuyên môn → "Trình độ chuyên môn", Lý luận chính trị → "Lý luận chính trị", Chứng chỉ quản lý → "Chứng chỉ quản lý". **Chức năng nhận** được xác định theo **Nguồn dữ liệu tiêu chí** (mục 13.4): trình độ chuyên môn và lý luận chính trị theo nguồn đã chọn, chứng chỉ quản lý tìm theo **tên** chức năng "Chứng chỉ quản lý". Vì vậy **không đổi tên** chức năng "Chứng chỉ quản lý" khi đang có bản ghi lấy từ đào tạo (hệ thống chặn). Chưa có nơi nhận thì trang Liên kết đào tạo báo "Chưa có nơi nhận" và hệ thống không lưu được lớp thuộc loại đó (báo "Chưa cấu hình nơi nhận"); hãy cấu hình ở Nguồn dữ liệu tiêu chí.
+- Lớp **Đã hoàn thành** tự ghi một bản ghi vào chức năng nhận; lớp chưa hoàn thành ("Chờ hoàn thành") chưa ghi. Sửa hoặc xóa lớp thì bản ghi đổi theo (xóa lớp = bản ghi vào Thùng rác cùng lớp; khôi phục lớp thì bản ghi trở lại).
+- Ba tab bằng cấp trong hồ sơ **chỉ để xem** (có dòng nhắc "Mục này chỉ để xem. Muốn thêm hoặc sửa, vào Đào tạo, bồi dưỡng."). Bản ghi lấy từ lớp không sửa/xóa được ở tab; vẫn **đính kèm tệp** được. Bản ghi nhập tay cũ (nhãn "Nhập tay (dữ liệu cũ)") vẫn sửa/xóa như trước.
+- **Quản trị › Liên kết đào tạo** (chỉ ADMIN): mỗi loại hình có thẻ gồm nơi nhận (chỉ đọc; đổi ở Nguồn dữ liệu tiêu chí) và bảng chọn **trường đích** cho 5 thông tin của lớp: Tên lớp, Ngày bắt đầu, Ngày kết thúc, Năm của Ngày kết thúc, Tên trường. Mỗi trường đích nhận một nguồn, không chọn trường mức. Bấm **Lưu ánh xạ**: nếu đã có bản ghi liên kết, hệ thống hỏi và **đồng bộ lại toàn bộ** các bản ghi đó theo ánh xạ mới trong một lần; nếu có một lớp không hợp lệ thì **không gì bị đổi** và trang nêu lớp lỗi kèm liên kết **Mở lớp** để sửa.
+- Xóa trường đang được ánh xạ, hoặc đổi chức năng nguồn khi còn bản ghi lấy từ đào tạo, bị hệ thống chặn kèm lý do.
+
+### 14.4 Nhập Excel danh sách lớp
+Vào **Nhập nhân sự từ Excel**, nhóm **Đào tạo, bồi dưỡng**, chọn "Đào tạo, bồi dưỡng — <loại hình>" rồi **Tải biểu mẫu** (mỗi loại hình một biểu mẫu, một tệp một loại). Cột bắt buộc: Mã CBVC, Tên lớp; cột "Đã hoàn thành (C/K)" để trống nghĩa là C; loại có liên kết có thêm cột văn bằng (nhập danh mục bằng **Mã**). Chỉ **thêm mới**; dòng trùng (cùng Mã CBVC, loại hình, Tên lớp, Ngày bắt đầu) bị bỏ qua; còn dòng lỗi thì không dòng nào được nhập; hệ thống sao lưu trước khi ghi như mục 8.8. Ba chức năng bằng cấp **không còn nhập trực tiếp** từ Excel (mục chọn bị khóa, ghi "Nhập tại Đào tạo, bồi dưỡng"). Lịch sử lọc được theo "Đào tạo, bồi dưỡng".
+
+### 14.5 Chuyển dữ liệu bằng cấp cũ sang lớp đào tạo (một lần khi nâng cấp)
+Khi nâng cấp, hệ thống tự tạo **một lớp tương ứng cho mỗi bản ghi cũ** của ba chức năng bằng cấp (`TRAINING_FROM_RECORDS_V1`); dữ liệu bản ghi không đổi.
+1. **Trước khi nâng cấp**, chạy báo cáo thử, không ghi gì vào dữ liệu (trong thư mục `backend`): `node dist/cli.js convert-training --dry-run`. Đọc số lớp sẽ tạo theo loại hình, số bản ghi đã xóa mềm, số bản ghi trống mức và loại hình bị bỏ qua (kèm lý do, ví dụ chưa có chức năng nhận).
+2. **Nâng cấp**: `git pull`, cài lại gói, build rồi chạy lại dịch vụ. Hệ thống tự sao lưu trước (tệp nhãn `premigrate` ở `data\backups\`); lỗi giữa chừng thì hoàn tác toàn bộ.
+3. **Đọc trạng thái**: **Hệ thống › Chuyển đổi dữ liệu › Chuyển dữ liệu bằng cấp sang Đào tạo, bồi dưỡng**: *Đã chuyển* (số lớp theo loại hình), *Không cần chuyển* (cài mới hoặc chưa có chức năng nhận), *Chưa chạy*, *Lỗi*. Loại hình bị bỏ qua hiện thành cảnh báo kèm lý do.
+4. **Khôi phục nếu cần** (cán bộ IT): dừng dịch vụ, chạy `restore.cmd` với bản `premigrate` mới nhất (mục 10) rồi chạy lại bản cũ cho đến khi xử lý xong nguyên nhân. Khôi phục đưa dữ liệu về đúng thời điểm sao lưu.

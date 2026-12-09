@@ -51,6 +51,13 @@ export interface Catalog {
   items: CatalogItem[];
 }
 
+/** Chức năng nhận dữ liệu từ Đào tạo, bồi dưỡng: bản ghi chỉ thêm/sửa qua lớp đào tạo (tại hồ sơ chỉ để xem). */
+export interface ManagedBy {
+  kind: 'TRAINING';
+  typeCode: string;
+  typeName: string;
+}
+
 export interface FunctionDefinition {
   id: number;
   code: string;
@@ -58,6 +65,8 @@ export interface FunctionDefinition {
   description: string | null;
   sortOrder: number;
   isActive: boolean;
+  /** Luôn có từ máy chủ; null/thiếu = nhập trực tiếp. */
+  managedBy?: ManagedBy | null;
   fields: FunctionField[];
   catalogs: Catalog[];
 }

@@ -3,7 +3,7 @@ import { downloadBlob, saveBlob, type DownloadedFile } from './download';
 import type { Page } from './employees';
 import { todayCompact } from '../utils/date';
 
-export type ImportTarget = 'employees' | 'function' | 'catalog';
+export type ImportTarget = 'employees' | 'function' | 'catalog' | 'training';
 export type ImportMode = 'CREATE' | 'UPDATE' | 'UPSERT';
 export type DuplicatePolicy = 'SKIP' | 'ALLOW';
 export type ImportStatus = 'VALIDATED' | 'COMMITTING' | 'COMMITTED' | 'ROLLED_BACK' | 'FAILED' | 'RESTORE_FAILED' | 'EXPIRED';
@@ -51,6 +51,8 @@ export interface ValidateParams {
   functionId?: number;
   /** Chỉ khi `target = 'catalog'`: danh mục nhận biểu ghi (mỗi tệp một danh mục). */
   catalogId?: number;
+  /** Chỉ khi `target = 'training'`: mã loại hình (mỗi tệp một loại hình). */
+  trainingType?: string;
   mode: ImportMode;
   duplicatePolicy: DuplicatePolicy;
 }
@@ -90,6 +92,7 @@ export interface ImportHistoryRow extends ImportSummary {
   user: { id: number; fullName: string };
   functionName: string | null;
   catalogName?: string | null;
+  trainingTypeName?: string | null;
 }
 
 export interface ImportDetail extends ImportSummary {
@@ -126,6 +129,12 @@ export async function downloadTemplate(target: ImportTarget, functionId?: number
   saveBlob(file.blob, file.fileName ?? fallback);
 }
 
+/** Tải biểu mẫu nhập lớp đào tạo, bồi dưỡng của một loại hình (`typeCode` = mã mục `LOAI_HINH_DAO_TAO`). */
+export async function downloadTrainingTemplate(typeCode: string): Promise<void> {
+  const file = await downloadBlob(`/imports/templates/training/${encodeURIComponent(typeCode)}`);
+  saveBlob(file.blob, file.fileName ?? `mau-nhap-dao-tao-${typeCode.toLowerCase()}-${todayCompact()}.xlsx`);
+}
+
 /** Tải biểu mẫu nhập biểu ghi của một danh mục (chỉ ADMIN); tên tệp lấy từ máy chủ. */
 export async function downloadCatalogTemplate(catalogId: number, catalogCode: string): Promise<void> {
   const file = await downloadBlob(templatePath('catalog', catalogId));
@@ -142,6 +151,7 @@ export function validateImport(file: File, params: ValidateParams): Promise<Vali
   form.append('target', params.target);
   if (params.functionId !== undefined) form.append('functionId', String(params.functionId));
   if (params.catalogId !== undefined) form.append('catalogId', String(params.catalogId));
+  if (params.trainingType !== undefined) form.append('trainingType', params.trainingType);
   form.append('mode', params.mode);
   form.append('duplicatePolicy', params.duplicatePolicy);
   return apiFetch('/imports/validate', { method: 'POST', body: form });

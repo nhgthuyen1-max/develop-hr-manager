@@ -28,14 +28,32 @@ function describeCatalogError(cause: { status: number; code: string }, catalogNa
   return null;
 }
 
-/** Chuẩn hóa lỗi của bước kiểm tra tệp/tải biểu mẫu thành thông điệp tiếng Việt (UI-SPEC 8.10). `catalogName`: đang nhập vào danh mục. */
-export function describeImportError(cause: unknown, catalogName?: string): ImportErrorView {
+/** Lỗi riêng của nhập lớp đào tạo, bồi dưỡng (UI-SPEC 23.1): `null` nếu không thuộc nhóm này. */
+function describeTrainingError(cause: { status: number; code: string }, typeName: string): ImportErrorView | null {
+  const base = { details: [], retryable: false, notSupported: false };
+  if (cause.status === 404) return { ...base, message: 'Loại hình này không còn tồn tại.' };
+  if (cause.code === 'TRAINING_TYPE_INACTIVE') return { ...base, message: `Loại hình "${typeName}" đang bị ẩn nên không nhập được. Hãy chọn loại hình khác hoặc báo quản trị viên.` };
+  if (cause.code === 'TRAINING_LINK_UNAVAILABLE') return { ...base, message: `Chưa cấu hình nơi nhận cho loại hình "${typeName}" — báo quản trị viên (Quản trị › Nguồn dữ liệu tiêu chí).` };
+  if (cause.code === 'FUNCTION_MANAGED_BY_TRAINING') return { ...base, message: `Chức năng này nay được nhập tại Đào tạo, bồi dưỡng. Hãy chọn "Đào tạo, bồi dưỡng — ${typeName}".` };
+  if (cause.status !== 400) return null;
+  if (cause.code === 'TOO_MANY_ROWS') return { ...base, message: 'Tệp có quá 10.000 dòng. Hãy chia nhỏ.' };
+  if (cause.code === 'NO_DATA_ROWS') return { ...base, message: 'Tệp không có dòng dữ liệu nào.' };
+  if (CATALOG_TEMPLATE_CODES.includes(cause.code)) {
+    return { ...base, message: `Tệp này không phải biểu mẫu mới nhất của "Đào tạo, bồi dưỡng — ${typeName}". Hãy tải biểu mẫu ở bước 1 và nhập lại.` };
+  }
+  return null;
+}
+
+/** Chuẩn hóa lỗi của bước kiểm tra tệp/tải biểu mẫu thành thông điệp tiếng Việt (UI-SPEC 8.10). `catalogName`: đang nhập vào danh mục; `trainingTypeName`: đang nhập lớp đào tạo. */
+export function describeImportError(cause: unknown, catalogName?: string, trainingTypeName?: string): ImportErrorView {
   const base: ImportErrorView = { message: errorMessage(cause), details: [], retryable: false, notSupported: false };
   if (!isApiError(cause)) return base;
   if (cause.isNetworkError) return { ...base, retryable: true };
   if (isGateError(cause)) return { ...base, message: 'Hệ thống đang nhập dữ liệu, vui lòng thử lại sau ít phút', retryable: true };
   const forCatalog = catalogName === undefined ? null : describeCatalogError(cause, catalogName);
   if (forCatalog) return forCatalog;
+  const forTraining = trainingTypeName === undefined ? null : describeTrainingError(cause, trainingTypeName);
+  if (forTraining) return forTraining;
   switch (cause.status) {
     case 415:
       return { ...base, message: XLSX_ONLY_MESSAGE };

@@ -2028,7 +2028,7 @@ Giữ mục 3.4: ≤ 150 ms, chỉ đổi màu/độ mờ/dịch chuyển ≤ 8p
   - Tên mục, thứ tự, route, điều kiện hiển thị: **giữ nguyên** (không đổi nhãn: e2e dùng `Danh sách nhân sự`, `Tài khoản`, `Nguồn dữ liệu tiêu chí`, `Thư viện tệp`).
 - **Mục menu:** cao 36px, bo `rounded-md`, padding ngang 12px, icon 18px + chữ 14px/500 `sidebar-text`; hover `sidebar-hover`; **đang chọn** nền `sidebar-active`, chữ + icon `primary-700` đậm 600, `aria-current="page"` (NavLink có sẵn). Bỏ `border-l-4`. Badge số (chuỗi chờ chuẩn hóa) là `Badge tone="warn"` (19.7.3), vẫn giữ `aria-label` hiện có.
 - **Thu gọn:** mục chỉ còn icon, chữ `sr-only` (giữ tên truy cập), `title` + tooltip hiện khi hover/focus; tiêu đề nhóm thay bằng vạch kẻ; badge thành chấm số nhỏ góc icon (vẫn có `aria-label`).
-- **Nhóm gập (P1):** mỗi tiêu đề nhóm là nút `aria-expanded` gập/mở bằng mũi tên; trạng thái lưu `localStorage` `hr.nav.<nhóm>`; nhóm chứa route hiện tại **không** cho gập. Nhóm "Quản trị" mặc định mở với ADMIN (nhớ lựa chọn sau đó).
+- **Nhóm gập:** thay bằng **mục 24** (phân hệ thu gọn/bung, khóa `localStorage` `hr.nav.collapsed`, mặc định bung hết, phân hệ chứa trang thu được nhưng còn dòng đang sáng).
 - **Chân sidebar:** "Phiên bản x.y.z" (đã có từ `/api/health`), 12px `sidebar-muted`.
 - Điều hướng bàn phím: Tab đi tuần tự các mục; phím mũi tên không bắt buộc (là danh sách liên kết, không phải `menu`).
 

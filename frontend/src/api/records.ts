@@ -12,6 +12,8 @@ export interface RecordDto {
   refs?: Record<string, LinkedRef>;
   /** Giá trị trường `lookup_attr` theo danh mục hiện hành (theo khóa trường). */
   attrs?: Record<string, unknown>;
+  /** Lớp đào tạo sinh ra bản ghi (chỉ đọc ở hồ sơ); null nếu nhập trực tiếp. */
+  trainingCourseId?: number | null;
   version: number;
   createdAt: string;
   updatedAt: string;

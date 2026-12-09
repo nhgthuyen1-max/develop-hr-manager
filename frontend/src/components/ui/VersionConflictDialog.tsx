@@ -3,7 +3,7 @@ import { Modal } from './Modal';
 
 interface VersionConflictDialogProps {
   /** Đối tượng bị sửa (chữ thường) — dùng trong tiêu đề và nút: "hồ sơ", "bản ghi", "tệp", "mục quy hoạch", "tiêu chuẩn". */
-  subject: 'hồ sơ' | 'bản ghi' | 'tệp' | 'mục quy hoạch' | 'tiêu chuẩn' | 'danh mục' | 'biểu ghi' | 'trường';
+  subject: 'hồ sơ' | 'lớp' | 'bản ghi' | 'tệp' | 'mục quy hoạch' | 'tiêu chuẩn' | 'danh mục' | 'biểu ghi' | 'trường';
   onReload: () => void;
   onKeep: () => void;
   busy?: boolean;

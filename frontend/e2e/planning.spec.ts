@@ -35,28 +35,20 @@ async function addWorkHistory(page: Page): Promise<void> {
 }
 
 /**
- * Trình độ chuyên môn do Đào tạo, bồi dưỡng quản lý (bản ghi chỉ sinh qua lớp đào tạo): thêm bằng bằng cách tạo lớp
- * loại hình "Đào tạo chuyên môn" đã hoàn thành cho nhân sự hiện tại. Giao diện Đào tạo chưa có nên dùng API (DT-F).
+ * Trình độ chuyên môn do Đào tạo, bồi dưỡng quản lý (bản ghi chỉ sinh qua lớp đào tạo): thêm bằng cách tạo lớp
+ * loại hình "Đào tạo chuyên môn" đã hoàn thành ở tab "Đào tạo, bồi dưỡng" của hồ sơ (nhân sự đã được khóa sẵn).
  */
 async function addDegree(page: Page): Promise<void> {
-  const headers = { 'X-Requested-With': 'hr-manager' };
-  const employeeId = Number(/\/employees\/(\d+)/.exec(page.url())?.[1]);
-  const functions = (await (await page.request.get('/api/functions')).json()) as { data: { name: string; fields: { key: string; label: string; options: { lookupType?: string } }[] }[] };
-  const degreeField = functions.data.find((fn) => fn.name === 'Trình độ chuyên môn')?.fields.find((field) => field.label === 'Loại bằng');
-  expect(degreeField?.options.lookupType, 'Chức năng Trình độ chuyên môn phải có trường Loại bằng kiểu Danh mục').toBeTruthy();
-  const degrees = (await (await page.request.get(`/api/lookups/${degreeField?.options.lookupType}`)).json()) as { data: { id: number; name: string }[] };
-  const types = (await (await page.request.get('/api/lookups/LOAI_HINH_DAO_TAO')).json()) as { data: { id: number; code: string }[] };
-  const created = await page.request.post('/api/training-courses', {
-    headers,
-    data: {
-      employeeId,
-      typeItemId: types.data.find((type) => type.code === 'CHUYEN_MON')?.id,
-      className: 'Đại học Y đa khoa',
-      completed: true,
-      linkData: { [degreeField?.key ?? 'loai_bang']: degrees.data.find((degree) => degree.name === 'Đại học')?.id, chuyen_nganh: 'Y đa khoa' },
-    },
-  });
-  expect(created.ok(), await created.text()).toBe(true);
+  await page.getByRole('tab', { name: /^Đào tạo, bồi dưỡng/ }).click();
+  await page.getByRole('button', { name: 'Thêm lớp' }).first().click();
+  const drawer = page.getByRole('dialog', { name: /Thêm lớp đào tạo, bồi dưỡng/ });
+  await pickOption(page, 'Loại hình', 'Đào tạo chuyên môn');
+  await drawer.getByRole('textbox', { name: /^Tên lớp/ }).fill('Đại học Y đa khoa');
+  await pickOption(page, 'Loại bằng', 'Đại học');
+  await drawer.getByRole('textbox', { name: /^Chuyên ngành/ }).fill('Y đa khoa');
+  await drawer.getByRole('button', { name: 'Lưu' }).click();
+  await expect(drawer).toBeHidden();
+  await expect(page.getByRole('table', { name: /^Lớp đào tạo, bồi dưỡng của/ }).getByText('Đại học Y đa khoa')).toBeVisible();
 }
 
 async function addPlanning(page: Page, attachFile: boolean): Promise<void> {

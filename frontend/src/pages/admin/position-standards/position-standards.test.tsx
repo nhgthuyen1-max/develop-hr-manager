@@ -113,7 +113,7 @@ describe('trang Tiêu chuẩn chức vụ', () => {
     expect(options[2]).toHaveTextContent('Chưa khai báo');
     expect(options[2]).toHaveAttribute('aria-selected', 'true');
     await panel('Trưởng khoa');
-    expect(screen.getByRole('status')).toHaveTextContent('Chưa chọn nguồn dữ liệu cho một số tiêu chí');
+    expect(screen.getByText(/Chưa chọn nguồn dữ liệu cho một số tiêu chí/).closest('[role="status"]')).toHaveTextContent('Chưa chọn nguồn dữ liệu cho một số tiêu chí');
   });
 
   it('ô Trình độ chỉ liệt kê mục đã xếp bậc kèm "bậc N"; Lý luận chính trị chưa có nguồn thì khóa kèm hướng dẫn', async () => {

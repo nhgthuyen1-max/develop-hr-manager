@@ -50,6 +50,8 @@
 10. **Nhập dữ liệu chỉ từ tệp `.xlsx`** (mục 5.9): biểu mẫu do hệ thống tự tạo cho thông tin chung và cho từng chức năng động (cột 1 Mã CBVC + các trường chưa xóa, sheet "Hướng dẫn", sheet "Danh mục"); danh mục nhập bằng mã; kiểm tra (xem trước lỗi, không ghi DB) → xác nhận nhập (toàn bộ hoặc không); **sao lưu toàn bộ DB trước khi ghi, khóa ghi toàn hệ thống trong lúc nhập, lỗi lúc ghi → khôi phục về trạng thái trước nhập**; 3 chế độ nhập hồ sơ (chỉ thêm mới / chỉ cập nhật / thêm mới hoặc cập nhật); phát hiện trùng; tệp lỗi `.xlsx`; lịch sử nhập; bản ghi nhập đi qua cùng cơ chế version/`search_text`/chỉ mục lọc/audit.
 
 ### 2.2 Ngoài phạm vi
+> **Cập nhật 2026-12-09:** mục "đào tạo" ở danh sách dưới nay **đã vào phạm vi** (phân hệ Đào tạo, bồi dưỡng, rà soát thông tin còn thiếu, liên kết với 3 chức năng bằng cấp), xem `docs/PLAN-DAO-TAO.md`.
+
 > **Cập nhật 2026-12-09:** việc "nhập danh mục, định nghĩa chức năng… qua Excel" ở danh sách dưới nay **chỉ còn đúng với định nghĩa chức năng và tài khoản**; nhập biểu ghi (Mã, Tên) cho danh mục qua Excel đã nằm trong phạm vi, xem `docs/PLAN-DANH-MUC.md` (DM-US7).
 
 - Chấm công, nghỉ phép, lương, hợp đồng, tuyển dụng, đào tạo, đánh giá; báo cáo theo mẫu Bộ (2C…); in lý lịch.

@@ -6,6 +6,7 @@ import { isApiError } from '../../api/client';
 import { employeeQueryKey, fetchEmployee, type EmployeeDetail, type Ref } from '../../api/employees';
 import { useFunctions } from '../../api/functions';
 import { PLANNING_MAX_ENTRIES, useLoadedPlanningCount } from '../../api/planning';
+import { useEmployeeCourses } from '../../api/training';
 import { useLoadedRecordLists } from '../../api/records';
 import { useIsAdmin } from '../../auth/AuthProvider';
 import { PageHeader } from '../../components/layout/PageHeader';
@@ -18,6 +19,7 @@ import { countPendingPosition } from '../../features/dynamic/pendingPosition';
 import { RecordTab } from '../../features/dynamic/RecordTab';
 import { useDeepLinkTab } from './deepLink';
 import { PlanningTab } from './planning/PlanningTab';
+import { TrainingTab } from './training/TrainingTab';
 import { cn } from '../../utils/cn';
 import { isoToDisplay } from '../../utils/date';
 import { rememberProfile } from '../../utils/recentProfiles';
@@ -31,7 +33,8 @@ const TAB_PREFIX = 'employee-view';
 const INFO_TAB = 'info';
 const HISTORY_TAB = 'history';
 const PLANNING_TAB = 'planning';
-const STATIC_TABS = [INFO_TAB, PLANNING_TAB, HISTORY_TAB] as const;
+const TRAINING_TAB = 'training';
+const STATIC_TABS = [INFO_TAB, TRAINING_TAB, PLANNING_TAB, HISTORY_TAB] as const;
 const NOT_FOUND_DESCRIPTION = 'Không tìm thấy hồ sơ (có thể đã bị xóa).';
 
 const GROUP_ICON: Record<string, ReactNode> = {
@@ -151,6 +154,7 @@ function EmployeeView({ employee }: { employee: EmployeeDetail }) {
   const definitions = functions.data ?? [];
   const lists = useLoadedRecordLists(employee.id, definitions.map((definition) => definition.id));
   const planningCount = useLoadedPlanningCount(employee.id);
+  const trainingCourses = useEmployeeCourses(employee.id);
   const [tab, setTab] = useState(INFO_TAB);
   const [visited, setVisited] = useState<Set<string>>(() => new Set([INFO_TAB]));
   const [menuOpen, setMenuOpen] = useState(false);
@@ -174,6 +178,7 @@ function EmployeeView({ employee }: { employee: EmployeeDetail }) {
       const warn = records && countPendingPosition(definition, records) > 0 ? ' ⚠' : '';
       return { key: `fn-${definition.id}`, label: records === undefined ? definition.name : `${definition.name} (${records.length})${warn}` };
     }),
+    { key: TRAINING_TAB, label: trainingCourses.data ? `Đào tạo, bồi dưỡng (${trainingCourses.data.length})` : 'Đào tạo, bồi dưỡng' },
     { key: PLANNING_TAB, label: planningCount === undefined ? 'Quy hoạch' : `Quy hoạch (${planningCount}/${PLANNING_MAX_ENTRIES})` },
     ...(isAdmin ? [{ key: HISTORY_TAB, label: 'Lịch sử thay đổi' }] : []),
   ];
@@ -229,10 +234,15 @@ function EmployeeView({ employee }: { employee: EmployeeDetail }) {
               const key = `fn-${definition.id}`;
               return (
                 <div key={key} role="tabpanel" id={panelId(TAB_PREFIX, key)} aria-labelledby={tabId(TAB_PREFIX, key)} hidden={tab !== key} className="pt-4">
-                  <RecordTab employeeId={employee.id} definition={definition} readOnly openRecordId={deepRecord?.functionId === definition.id ? deepRecord.recordId : undefined} />
+                  <RecordTab employeeId={employee.id} employee={employee} definition={definition} readOnly openRecordId={deepRecord?.functionId === definition.id ? deepRecord.recordId : undefined} />
                 </div>
               );
             })}
+          {visited.has(TRAINING_TAB) && (
+            <div role="tabpanel" id={panelId(TAB_PREFIX, TRAINING_TAB)} aria-labelledby={tabId(TAB_PREFIX, TRAINING_TAB)} hidden={tab !== TRAINING_TAB} className="pt-4">
+              <TrainingTab employee={employee} />
+            </div>
+          )}
           {visited.has(PLANNING_TAB) && (
             <div role="tabpanel" id={panelId(TAB_PREFIX, PLANNING_TAB)} aria-labelledby={tabId(TAB_PREFIX, PLANNING_TAB)} hidden={tab !== PLANNING_TAB} className="pt-4">
               <PlanningTab employee={employee} readOnly />
