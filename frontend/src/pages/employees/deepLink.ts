@@ -18,7 +18,7 @@ interface Options {
 }
 
 /**
- * Đường dẫn sâu (UI-SPEC 15.12): `?tab=planning` | `?tab=<mã chức năng>` [`&recordId=<id>`].
+ * Đường dẫn sâu (UI-SPEC 15.12, 21.7): `?tab=planning` | `?tab=<mã chức năng>` | `?tab=fn-<id chức năng>` [`&recordId=<id>`].
  * Mở đúng tab một lần; trả về bản ghi cần tự mở hộp Sửa (nếu có `recordId`).
  */
 export function useDeepLinkTab({ staticTabs, definitions, ready, enabled, onTab }: Options): DeepLinkRecord | null {
@@ -27,7 +27,7 @@ export function useDeepLinkTab({ staticTabs, definitions, ready, enabled, onTab 
   const rawRecord = params.get('recordId');
   const recordId = rawRecord && /^\d+$/.test(rawRecord) ? Number(rawRecord) : null;
   const applied = useRef(false);
-  const definition = requested ? definitions.find((candidate) => candidate.code === requested) : undefined;
+  const definition = requested ? definitions.find((candidate) => candidate.code === requested || `fn-${candidate.id}` === requested) : undefined;
 
   useEffect(() => {
     if (applied.current || !enabled || !requested) return;

@@ -728,3 +728,42 @@ Phạm vi: `Tabs.tsx` (prop `onDisabledClick`), `Edit.tsx` (toast hướng dẫn
 Review: `handleKeyDown` vẫn lọc `enabled` nên bàn phím bỏ qua tab khóa; tab khóa `tabIndex=-1` (không vào bằng Tab), vẫn có `aria-disabled`. Không có Critical/High. Low: toast không có `aria-live` riêng cho người dùng đọc màn hình ngoài cơ chế sẵn có của Toast (chưa kiểm).
 
 ### Kết luận: **PASS**
+
+## Giai đoạn A — Rà soát thông tin còn thiếu (DT-B01, DT-B02, DT-U01, DT-F01)
+
+Phạm vi: `backend/src/modules/missing-info/*`, `db/dialect.ts` (`jsonHasValue`), `frontend/src/pages/missing-info/*`, `api/missingInfo.ts`, `router.tsx`, `Sidebar.tsx`, `employees/deepLink.ts`. Lần kiểm: 1/3 (mỗi bug đếm riêng, hiện mọi bug ở lần 1).
+
+### Kết quả chạy
+| Kiểm tra | Kết quả |
+|----------|---------|
+| `npm test -w backend` | 61 tệp / 925 test xanh |
+| `npm test -w frontend` | 40 tệp / 485 test xanh |
+| `npm run build` (frontend + backend `tsc`) | thành công (chỉ cảnh báo chunk > 500 kB có sẵn) |
+| `npm run perf:missing-info -w backend` (seed:large 3.000 NV, 29.949 bản ghi) | p50 10 ms, p95 13 ms (≤ 500); xuất 3.000 dòng 461 ms (≤ 3 s): ĐẠT |
+| Test QA mới `backend/tests/missing-info-qa.test.ts` | 3 xanh + 1 `it.fails` (L1) |
+
+### Đối chiếu yêu cầu (DT-US1)
+Hợp OR, mỗi người 1 dòng, `missing` đúng thứ tự chọn, `fn.`/`ff.`/`photo`, bản ghi xóa mềm không tính, nhân sự xóa mềm bị loại, `includeLeft`, lọc đơn vị/khoa/loại + `q`, sắp xếp, phân trang (kể cả trang vượt cuối), 400 theo khóa `fields`, 401, USER dùng được, xuất 2 sheet, chặn > 5.000: đều có test sẵn của coder và xanh. Route `/employees/missing-info` khai báo trước `/employees/:id` và có test. Đạt.
+
+### Bảo mật
+- SQL injection: `fields` chỉ chấp nhận khóa có trong bảng tra (khóa lạ → 400), `jsonHasValue` kiểm khóa JSON bằng regex, mọi giá trị khác là tham số ràng buộc; `q` qua `escapeLike` + tham số. Đã thử `emp.email'; DROP TABLE employees;--`, `ff.1 OR 1=1`, `' OR 1=1 --`, `%`, `_`, `\`, chuỗi 5.000 ký tự, `unitId=1;DROP`, `page=-5`, `pageSize=99999`, `fields[]=photo`: không có 500, bảng còn nguyên. Đạt.
+- 401: cả 3 route dưới `requireAuth()`. Đạt.
+- Chống công thức Excel: ô dữ liệu và sheet "Điều kiện" qua `safeCell`; riêng tiêu đề cột chưa (L1).
+- Hiệu năng: không N+1 (2 truy vấn/trang; xuất chia lô 500); số liệu ở trên. Đạt.
+
+### Lỗi
+| Mức | Vị trí | Vấn đề | Cách tái hiện | Gợi ý sửa | Lần kiểm |
+|-----|--------|--------|---------------|-----------|----------|
+| Low (L1) | `backend/src/lib/excel.ts:42` (`addTableSheet`, `sheet.addRow([...headers])`), gọi từ `missing-info/export.ts:51` | Tiêu đề cột không qua `safeCell`. Nhãn chức năng/trường do ADMIN đặt, bắt đầu bằng `=` thì tiêu đề thành `=HYPERLINK(...) › Chưa có bản ghi`. ExcelJS ghi chuỗi (không phải công thức) nên Excel không tự chạy; rủi ro chỉ khi người dùng chuyển sang CSV. Là lỗi có sẵn của helper dùng chung, không riêng giai đoạn A | Test `missing-info-qa.test.ts` ("xuất: nhãn chức năng bắt đầu bằng =") đang đánh `it.fails` | Dùng `headers.map(safeCell)` trong `addTableSheet`; rồi đổi `it.fails` thành `it` | 1/3 |
+| Medium (M1) | `FieldPicker.tsx:40` + `components/ui/MultiCombobox` | Chưa có chân popup "Xong / Đã chọn N/30", tiêu đề nhóm chưa dính đầu nhóm, chưa tìm theo tên nhóm, chưa có hint mục (UI-SPEC 21.5). Chức năng vẫn dùng được (tìm, chọn, giới hạn 30, "Bỏ chọn tất cả") | Mở hộp chọn trường | Mở rộng `MultiCombobox` (prop `footer`, `groupSticky`, `searchGroups`, `hint` mỗi mục) | 1/3 |
+| Medium (M2) | `MissingInfoPage.tsx:176-318` | Chưa responsive < 640px: không có khối gập "Bộ lọc", bottom sheet; cột Mã CBVC chỉ `stickyFirstColumn` (UI-SPEC 21.9). Bảng cuộn ngang được, không hỏng chức năng | Thu cửa sổ còn 390px | Thêm khối gập bộ lọc + bố cục thẻ theo UI-SPEC 21.9 | 1/3 |
+| Low (L2) | `MissingInfoPage.tsx:30-31,107` | Chip gập ở 4 chip với nút "+N trường khác" thay vì 8 chip + "Xem thêm N trường" của UI-SPEC; chấp nhận được, có `aria-expanded` | Chọn > 4 trường, 1 người thiếu hết | Đồng bộ UI-SPEC hoặc cập nhật UI-SPEC theo bản đang làm | 1/3 |
+| Low (L3) | `MissingInfoPage.tsx:121-128` | Khóa lạ trong URL bị tự bỏ kèm ghi chú, chưa có nút "Bỏ trường lỗi" cho 400 từ máy chủ (chỉ hiện thông báo). Hiếm gặp vì khóa lạ đã bị lọc phía client | Sửa `fields` trong URL thành khóa hợp lệ ở client nhưng đã bị ẩn ở máy chủ giữa chừng (race) | Thêm nút "Bỏ trường lỗi" theo UI-SPEC | 1/3 |
+| Low (L4) | `service.ts:79` | Sắp theo `search_text` (không phải họ tên không dấu thuần): chỉ lệch khi trùng họ tên; coder đã ghi chú | Hai người trùng họ tên khác bí danh | Chấp nhận hoặc thêm cột chuẩn hóa sau | 1/3 |
+| Low (L5) | `MissingInfoPage.tsx:53` | `includeLeft` đọc từ URL chỉ nhận `true` (không nhận `1`) trong khi API nhận `1/0/true/false`; đường dẫn gõ tay `includeLeft=1` bị bỏ qua | Mở `/employees/missing-info?fields=photo&includeLeft=1` | `['true','1'].includes(...)` | 1/3 |
+
+Các điểm đơn giản hóa so UI-SPEC (MultiCombobox chưa chân popup/gập chip, chưa responsive < 640px, chưa "Bỏ trường lỗi") đã ghi ở M1, M2, L2, L3: mức Medium/Low, không chặn. Chưa có e2e (thuộc DT-T01, đã ghi trong PLAN). Lưu ý đã biết: mục "Danh sách nhân sự" dùng `end` nên không sáng ở `/employees/:id` (đổi hành vi có chủ đích, Low, không ghi lỗi riêng).
+
+Không có Critical/High. Không có bug nào chạm giới hạn 3 lần: không tạo `docs/BLOCKED-*.md`.
+
+### Kết luận (lần kiểm 1/3): **PASS**

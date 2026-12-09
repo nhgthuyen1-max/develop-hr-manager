@@ -3012,3 +3012,203 @@ Story → thiết kế: DM-US1 → 20.3–20.4, DM-US2 → 20.6, DM-US3 → 20.5
 | U10 | Nhập Excel: còn dòng lỗi thì cho nhập phần hợp lệ hay chặn toàn bộ? | **Chặn toàn bộ** (như nhập hồ sơ hiện có); trùng không chặn |
 | U11 | Danh mục "tùy biến" sinh từ chức năng được xếp chung nhóm Tùy biến (có dòng phụ) hay thêm nhóm thứ 4 "Từ chức năng"? | **Chung nhóm Tùy biến** (đúng PLAN DM-U01) |
 | U12 | Có cần mockup HTML `docs/mockups/catalogs.html`? | **Chưa** (ASCII đủ); làm nếu Thuyen muốn duyệt thị giác trước DM-F02 |
+
+---
+
+## 21. Rà soát thông tin còn thiếu — `/employees/missing-info` (DT-U01, 2026-12-09)
+
+> Nguồn: `docs/PLAN-DAO-TAO.md` DT-US1 (mục 1.4), API 4.1, ghi chú thực hiện DT-B01/B02. Giao diện theo **v2 (mục 19)**: `PageHeader` + `Breadcrumb`, `Card`, `Table`/`Pagination` (19.7.4), `MultiCombobox` (18.4 + 19.7.2), `Badge`, `EmptyState`/`ErrorState`/`Callout`. Không thêm thư viện, không thêm token mới. Dùng cho task **DT-F01**.
+
+### 21.1 Luồng
+
+1. Menu "Rà soát thông tin còn thiếu" → trang trống, hướng dẫn "Chọn các trường cần kiểm tra".
+2. Mở hộp chọn trường → gõ tìm (không dấu) → tick nhiều trường (danh sách giữ mở) → chip hiện bên dưới.
+3. (Tùy chọn) lọc Đơn vị / Khoa-phòng / Loại nhân viên / "Gồm cả người đã nghỉ việc" / ô tìm Mã CBVC-họ tên.
+4. Bấm **[Rà soát]** (hoặc Enter ở ô tìm) → URL cập nhật → bảng người còn thiếu.
+5. Bấm hàng (hoặc Mã CBVC) → `/employees/:id/edit?tab=…` mở đúng tab chứa trường thiếu đầu tiên → bổ sung → Quay lại trình duyệt → trang tự rà soát lại từ URL (người đã đủ biến mất).
+6. **[Xuất Excel]** (đúng điều kiện đã rà soát) → tải `ra-soat-thong-tin-thieu-YYYYMMDD.xlsx`.
+
+Mọi vai trò (USER, ADMIN) dùng như nhau; chỉ đọc nên không bị cổng ghi khóa (banner cổng ghi vẫn hiện như mọi trang).
+
+### 21.2 Điều hướng
+
+| Mục | Quy định |
+|-----|----------|
+| Route | `/employees/missing-info`, khai báo **trước** `/employees/:id` trong `router.tsx` (có test chống bắt nhầm) |
+| Sidebar | Nhóm `QUẢN LÝ THÔNG TIN NHÂN SỰ`, mục **"Rà soát thông tin còn thiếu"** đặt sau "Nhập nhân sự từ Excel", trước "Thống kê"; icon `ClipboardList`; mọi vai trò. Mục "Danh sách nhân sự" phải dùng `NavLink end` (hoặc tương đương) để **không** sáng khi ở `/employees/missing-info` |
+| Breadcrumb | `Nhân sự › Rà soát thông tin còn thiếu` (bổ sung bảng 19.5.3) |
+| Tiêu đề | `h1` "Rà soát thông tin còn thiếu"; `usePageTitle` cùng chuỗi; mô tả: "Chọn các trường cần kiểm tra để xem ai còn thiếu và đôn đốc bổ sung." |
+| Hành động `PageHeader` | chỉ **[↓ Xuất Excel]** (secondary). **Primary duy nhất của trang** là [Rà soát] trong thẻ lọc (hai vùng khác nhau, mỗi vùng ≤ 1 primary) |
+
+### 21.3 Bố cục (≥ 1280)
+
+```
+ Nhân sự › Rà soát thông tin còn thiếu
+ Rà soát thông tin còn thiếu                                               [↓ Xuất Excel]
+ Chọn các trường cần kiểm tra để xem ai còn thiếu và đôn đốc bổ sung.
+ ┌ Thẻ 1 — Điều kiện rà soát ─────────────────────────────────────────────────────────────┐
+ │ Trường cần rà soát *                                                                    │
+ │ [🔍 Tìm trường: Email, Điện thoại, Quá trình công tác…                       ▾ ]        │
+ │ Người được liệt kê nếu thiếu ít nhất một trong các trường đã chọn.                      │
+ │ Đã chọn 3/30: (Email ✕) (Điện thoại ✕) (Ảnh ✕)                  [Bỏ chọn tất cả]       │
+ │ ────────────────────────────────────────────────────────────────────────────────────── │
+ │ [Đơn vị ▾]  [Khoa/phòng ▾]  [Loại nhân viên ▾]  [🔍 Mã CBVC hoặc họ tên      ]          │
+ │ ☐ Gồm cả người đã nghỉ việc                                              [Rà soát]*     │
+ └─────────────────────────────────────────────────────────────────────────────────────────┘
+ ┌ Thẻ 2 — Kết quả ───────────────────────────────────────────────────────────────────────┐
+ │ 37 người còn thiếu thông tin · đã kiểm tra 3 trường           Mỗi trang [50 ▾]          │
+ │ Mã CBVC │ Họ tên           │ Khoa/phòng        │ Các trường thiếu        │ Số trường thiếu│
+ │ NV003   │ Trần Văn B       │ Khoa Nội          │ (Email) (Điện thoại)    │ 2              │
+ │         │                  │ Bệnh viện A       │                         │                │
+ │ NV001   │ Lê Thị C ⓘĐã nghỉ│ Khoa Ngoại        │ (Email)                 │ 1              │
+ ├─────────────────────────────────────────────────────────────────────────────────────────┤
+ │ Hiển thị 1–37 / 37                                      ‹ Trước  1  Sau ›               │
+ └─────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+- Hai thẻ xếp dọc, cách 16px; thẻ 1 luôn hiện (không gập). Padding thẻ 20px; khoảng giữa các ô lọc 12px (nhịp 4px).
+- Hàng lọc: 3 `Combobox`/`Select` rộng đều (flex-1, tối thiểu 200px) + ô tìm (flex-2); dưới là checkbox bên trái, **[Rà soát]** bên phải. ≥ 1280 một hàng; 1024–1279 ô tìm xuống hàng riêng.
+- **Sắp xếp cố định theo máy chủ** (thứ tự khoa/phòng, họ tên không dấu, Mã CBVC): không có nút sắp xếp ở đầu cột; ghi chú dưới số kết quả (12px `ink-600`): "Sắp theo khoa/phòng, rồi họ tên."
+
+### 21.4 Thành phần
+
+| Thành phần | Tệp | Ghi chú |
+|-----------|-----|---------|
+| `MissingInfoPage` | `pages/missing-info/MissingInfoPage.tsx` | Giữ trạng thái "bản nháp" (draft) tách khỏi "đã áp dụng" (applied, lấy từ URL) |
+| `FieldPicker` | `pages/missing-info/FieldPicker.tsx` | Bọc `MultiCombobox` (18.4) với `options` có `group`; xem 21.5 |
+| `MissingChips` | cùng thư mục (hoặc trong trang) | Danh sách `Badge tone="warn" size="sm"` ở cột "Các trường thiếu" |
+| Dùng lại | — | `Card`, `Combobox`/`Select` (Đơn vị, Khoa/phòng, Loại nhân viên — **cùng nguồn dữ liệu và cách phụ thuộc đơn vị → khoa/phòng như `/employees`**), `Input` (leading `Search`), `Checkbox`, `Button`, `Table`, `Pagination`, `EmptyState`, `ErrorState`, `Callout`, `Badge`, toast |
+
+`api/missingInfo.ts`: `getFields()`, `getMissing(params)`, `exportMissing(params)` (fetch blob + tên tệp từ `Content-Disposition`, cùng cách `/appointment/review/export` ở 15.13).
+
+### 21.5 `FieldPicker` — hộp chọn nhiều có nhóm
+
+- Nhãn thấy được **"Trường cần rà soát"** + dấu `*` (`danger-700`); tên truy cập combobox = "Trường cần rà soát". Placeholder (`ink-500`, trên nền trắng): "Tìm trường: Email, Điện thoại, Quá trình công tác…".
+- **Nhóm trong danh sách** (tiêu đề nhóm 12px/600 `ink-600` nền `surface-muted`, dính đầu nhóm khi cuộn, `role="group"` + `aria-labelledby`), thứ tự đúng API:
+  1. **Thông tin chung** (`general`, thứ tự form).
+  2. **Ảnh** (`photo`, dùng `label` do API trả).
+  3. **Chức năng › `<Tên chức năng>`** — mỗi chức năng 1 nhóm: mục đầu **"Chưa có bản ghi"** (hint: "Người chưa có bản ghi nào trong mục này"), rồi các trường (hint: "Thiếu khi chưa có bản ghi nào có giá trị ở trường này"). Chức năng không có trường nào khác vẫn hiện (chỉ có "Chưa có bản ghi").
+  4. **Đào tạo, bồi dưỡng** (`training`) — **chỉ hiện khi mảng khác rỗng** (giai đoạn A luôn rỗng → không render nhóm, không để tiêu đề trống).
+- Tên truy cập của `option` trường chức năng: "`<Tên chức năng>` › `<Nhãn>`" (khớp nhãn chip, tránh mơ hồ khi nhiều chức năng có cùng tên trường); thị giác chỉ hiện `<Nhãn>` thụt vào dưới tiêu đề nhóm.
+- **Tìm không dấu, không phân biệt hoa thường** trên nhãn **và** tên nhóm (gõ "quá trình" ra cả nhóm). Nhóm không còn mục khớp thì ẩn; không mục nào → "Không tìm thấy trường phù hợp".
+- Danh sách **giữ mở** sau mỗi lần chọn; popup `shadow-md rounded-md`, `max-h` 360px cuộn, rộng bằng ô (tối thiểu 480px); chân popup: "Đã chọn N/30" (trái) + nút ghost **[Xong]** (đóng). Bàn phím/ARIA theo 18.4 (↑/↓, Enter/Space, Esc, Backspace bỏ chip cuối, `aria-multiselectable`, `aria-live` "Đã chọn …, tổng N").
+- **Giới hạn 30:** khi đủ 30, các mục chưa chọn `aria-disabled` + hint "Tối đa 30 trường"; chân popup "Đã chọn 30/30 — đã đạt tối đa".
+- **Chip đã chọn** (dưới ô, `role="list"`, `aria-label="Đã chọn: N"`): nền `primary-50`, chữ `primary-700`, viền `primary-200`, bo `rounded`, nút `✕` `aria-label="Bỏ <nhãn đầy đủ>"`. Nhãn chip: trường chức năng = "`<Chức năng>` › `<Nhãn>`", mục "Chưa có bản ghi" = "`<Chức năng>` › Chưa có bản ghi"; chip dài cắt ở 280px + `title` đầy đủ. Quá 8 chip: hiện 8 + nút ghost "Xem thêm N trường" (`aria-expanded`) / "Thu gọn".
+- **[Bỏ chọn tất cả]** (ghost, cạnh dòng chip, chỉ hiện khi N ≥ 1): xóa hết lựa chọn **bản nháp**, trả focus về ô trường, đọc "Đã bỏ chọn tất cả trường". Không tự xóa kết quả đã áp dụng.
+- Lỗi dưới ô (bấm Rà soát khi N = 0): "Hãy chọn ít nhất 1 trường" (`role="alert"`, viền ô `danger-700` + icon).
+- Đang tải danh sách trường: ô `disabled` + `loading` (skeleton 3 dòng khi mở). Lỗi tải: `Callout danger` thay ô: "Không tải được danh sách trường." + [Thử lại]; [Rà soát] bị tắt.
+- Danh sách trường lấy 1 lần khi vào trang (`staleTime` 5 phút).
+
+### 21.6 Hành vi, URL và đồng bộ
+
+| Tham số URL | Giá trị | Ghi chú |
+|-------------|---------|---------|
+| `fields` | khóa cách nhau dấu phẩy, vd `emp.email,emp.phone,fn.12` | giữ **thứ tự chọn** |
+| `unitId`, `departmentId`, `employeeTypeId` | số | bỏ khỏi URL khi trống |
+| `includeLeft` | `true` | bỏ khi tắt |
+| `q` | chuỗi | chỉ áp dụng khi bấm Rà soát/Enter (không debounce) |
+| `page`, `pageSize` | số; mặc định 1 / 50 (chọn 20, 50, 100) | đổi trang/cỡ trang **tự gọi lại**, dùng `replace` |
+
+- **Chỉ rà soát khi bấm [Rà soát] / Enter** trong ô tìm, hoặc khi vào trang có `fields` trong URL (tự chạy). Bấm [Rà soát] ghi bản nháp vào URL (về `page=1`) rồi gọi `GET /api/missing-info`. Đổi bản nháp sau khi có kết quả **không tự chạy lại**: hiện dòng gợi ý trên bảng "Điều kiện đã đổi — bấm Rà soát để cập nhật." (`role="status"`, như 15.13), bảng giữ kết quả cũ.
+- **[Xuất Excel]** luôn dùng **tham số đã áp dụng (URL)**, không dùng bản nháp. Tắt (`aria-disabled`) khi chưa có kết quả, `total = 0`, đang tải hoặc đang xuất. `total > 5000` cũng tắt, kèm `title` + dòng dưới số kết quả: "Có hơn 5.000 người — hãy thu hẹp bộ lọc để xuất Excel." Đang xuất: nút "Đang xuất…" + spinner.
+- **Khóa trong URL không còn trong danh sách trường** (trường/chức năng đã xóa hoặc ẩn, liên kết cũ): sau khi tải danh sách trường, **bỏ** các khóa lạ khỏi bản nháp/URL **trước** khi gọi API; hiện `Callout warn` đóng được "Đã bỏ N trường không còn tồn tại: …". Còn ≥ 1 khóa hợp lệ → chạy tiếp; không còn khóa nào → về trạng thái "chưa chọn".
+- Khoa/phòng phụ thuộc Đơn vị như danh sách nhân sự (đổi Đơn vị mà Khoa/phòng không thuộc → xóa Khoa/phòng).
+- Người đã nghỉ việc chỉ có khi bật `includeLeft`: tên kèm `Badge neutral` "Đã nghỉ việc".
+
+### 21.7 Bảng kết quả
+
+`Table` (19.7.4), `caption` (sr-only) **"Danh sách nhân sự còn thiếu thông tin"**, `aria-label="Bảng …"` ở vùng cuộn như quy ước, mật độ **Thoáng**, đầu cột dính, **cột 1 dính trái** khi cuộn ngang. Mỗi nhân sự **đúng 1 hàng**.
+
+| Cột | Nội dung | Rộng |
+|-----|----------|------|
+| Mã CBVC | `font-mono` 13px; là `<Link>` tới hồ sơ đúng tab (dưới), `aria-label="Bổ sung hồ sơ NV003"` (tên truy cập chứa Mã như e2e hiện có) | 120px |
+| Họ tên | 14px/500 (+ `Badge neutral` "Đã nghỉ việc" nếu có) | 200px |
+| Khoa/phòng | tên khoa/phòng 14px; dòng dưới đơn vị 12px `ink-600` | 220px |
+| Các trường thiếu | `MissingChips`: các `Badge warn size="sm"` (nhãn như chip 21.5, cắt 240px + `title`), theo **thứ tự đã chọn**; > 4 nhãn → 4 nhãn + nút ghost "+N trường khác" (`aria-expanded`, bấm xổ hết trong ô, `stopPropagation` để không mở hồ sơ) | co giãn (min 280px) |
+| Số trường thiếu | số `tabular-nums`, căn phải; `aria-label="Thiếu 2 trong 3 trường đã chọn"` | 110px |
+
+- **Mở hồ sơ:** hàng bấm được (`tabIndex=0`, Enter mở; chuột giữa/Ctrl+click qua liên kết Mã CBVC). Đích `/employees/:id/edit?tab=<tab>`, `<tab>` xác định bởi **khóa thiếu đầu tiên theo thứ tự đã chọn**:
+  - `emp.*` → tab chứa trường đó trong form: `info1` hoặc `info2` (tra từ `employeeForm.ts`: nhóm trường → tab);
+  - `photo` → `info1` (nơi có `PhotoUpload`);
+  - `fn.<id>` / `ff.<id>` → tab của chức năng `<id>`;
+  - `tr.*` (khi DT-B07 bật) → tab **"Đào tạo, bồi dưỡng"** (khóa tab tĩnh `training`, do task tab Đào tạo thêm; tới lúc đó chưa có khóa `tr.*` nên chưa cần).
+  - `useDeepLinkTab` hiện chỉ nhận `?tab=<mã chức năng>` hoặc khóa tĩnh; DT-F01 **mở rộng `deepLink.ts` nhận thêm `?tab=fn-<id>`** (khớp khóa tab nội bộ `fn-<id>`, khỏi phải tải `GET /functions` chỉ để tra mã; `/fields` chỉ trả `functionId`, không trả mã chức năng). Tab không tồn tại → ở lại `info1` im lặng (hành vi hiện có).
+- Không đặt `recordId` (rà soát theo người, không theo bản ghi).
+- Dòng tóm tắt trên bảng (`aria-live="polite"`): "**37** người còn thiếu thông tin · đã kiểm tra **3** trường"; `total = 1` → "1 người còn thiếu thông tin…".
+- `Pagination` trong thẻ (19.7.4): "Hiển thị 1–50 / 120"; `total ≤ pageSize` vẫn giữ dòng "Hiển thị…" và ẩn các nút trang.
+
+### 21.8 Trạng thái bắt buộc
+
+| Vùng | Chưa chọn / ban đầu | Đang tải | Rỗng | Lỗi | Thành công | Không quyền |
+|------|--------------------|----------|------|-----|-----------|-------------|
+| **Trang / Kết quả** | Thẻ 2 hiện `EmptyState` icon `ClipboardList`: "Chọn các trường cần kiểm tra" + "Chọn ít nhất 1 trường ở trên rồi bấm Rà soát để xem ai còn thiếu."; [Xuất Excel] tắt; không gọi API | Bảng skeleton 8 hàng (thanh `h-3`), `aria-busy`, chữ ẩn "Đang tải dữ liệu…"; đổi trang giữ dữ liệu cũ mờ 60% | `EmptyState` icon `CircleCheck` (tông `success`): **"Không ai thiếu các trường đã chọn"** + "Đã kiểm tra N trường với bộ lọc hiện tại." + liên kết ghost "Đổi điều kiện" (focus về ô trường); [Xuất Excel] tắt | `ErrorState` trong thẻ 2: "Không tải được kết quả rà soát." + lý do + "Mã lỗi" + [Thử lại] (giữ bản nháp). Lỗi 400 `fields` hiện bằng `Callout danger` trong thẻ 1 dưới ô trường (microcopy 21.11), không dùng `ErrorState` | Bảng + dòng tóm tắt | 401 → `/login` theo cơ chế chung; mọi vai trò đều vào được nên **không có `/403`** |
+| **FieldPicker** | Không chip, "Bỏ chọn tất cả" ẩn | Ô `disabled` + skeleton | "Không tìm thấy trường phù hợp" khi tìm ra rỗng | `Callout danger` "Không tải được danh sách trường." + [Thử lại] | Chip hiện ngay | — |
+| **Xuất Excel** | tắt | nút "Đang xuất…" | tắt khi total = 0 | toast lỗi (21.11) | toast "Đã tải tệp ra-soat-thong-tin-thieu-YYYYMMDD.xlsx" | — |
+
+### 21.9 Responsive
+
+| Dải | Hành vi |
+|-----|---------|
+| ≥ 1280 | Bố cục 21.3; bảng đủ 5 cột |
+| 1024–1279 | Ô tìm xuống hàng riêng; [Rà soát] căn phải ở hàng cuối; bảng đủ cột (chip xuống dòng) |
+| 640–1023 | Bộ lọc 2 cột; bảng cuộn ngang trong thẻ, cột Mã CBVC dính trái; popup chọn trường rộng bằng ô |
+| < 640 | Mọi ô 1 cột, rộng 100%; **bộ lọc (Đơn vị/Khoa-phòng/Loại/Ô tìm/Gồm cả người nghỉ việc) nằm trong khối gập** "Bộ lọc (n)" (`aria-expanded`, mặc định đóng, tự mở khi URL đã có điều kiện lọc); popup chọn trường thành **bottom sheet** toàn chiều ngang, `max-h` 70vh, nút [Xong] cố định ở chân (cao 44px); [Rà soát] rộng 100% dưới thẻ 1; [Xuất Excel] xuống dòng, rộng 100%, secondary; bảng cuộn ngang (cột Mã CBVC dính; chữ ≥ 13px; vùng bấm hàng ≥ 40px); phân trang rút gọn "‹ Trước | Trang x/y | Sau ›"; breadcrumb chỉ "‹ Nhân sự" |
+
+### 21.10 Accessibility
+
+- `h1` nhận focus khi vào trang (như mọi trang); thẻ 1 `section role="region" aria-label="Điều kiện rà soát"`, thẻ 2 `aria-label="Kết quả rà soát"`.
+- Thứ tự Tab: ô trường → nút ✕ từng chip → "Bỏ chọn tất cả" → Đơn vị → Khoa/phòng → Loại NV → ô tìm → checkbox → [Rà soát] → [Xuất Excel] → bảng.
+- Sau [Rà soát] thành công: không cướp focus; thông báo bằng dòng tóm tắt `aria-live="polite"`. Lỗi xác thực (chưa chọn trường): focus về ô trường.
+- Tương phản: chip chọn `primary-700` trên `primary-50` ≈ 7,1:1; chip thiếu `warn-800` trên `warn-50` ≈ 7,0:1; chữ phụ trên `surface` dùng `ink-500` (≥ 12px), trên `surface-muted`/`canvas` dùng `ink-600`. "Thiếu" luôn bằng **chữ** (tên trường), không chỉ màu; icon trạng thái rỗng luôn kèm chữ.
+- Mỗi ô lọc có `<label>`; ô tìm `type="search"` nhãn "Tìm theo Mã CBVC hoặc họ tên"; nút ✕ chip có `aria-label`; "+N trường khác" có `aria-expanded` + `aria-controls`.
+- Tên truy cập gợi ý cho test: `heading` "Rà soát thông tin còn thiếu"; `combobox` "Trường cần rà soát"; `button` "Rà soát", "Xuất Excel", "Bỏ chọn tất cả"; `checkbox` "Gồm cả người đã nghỉ việc"; `searchbox` "Tìm theo Mã CBVC hoặc họ tên"; `table` "Danh sách nhân sự còn thiếu thông tin"; `link` "Bổ sung hồ sơ NV003". Thêm `jest-axe` cho trang (trạng thái chưa chọn và có kết quả).
+- `forced-colors`, `prefers-reduced-motion`: theo 19.10 / 19.4.5.
+
+### 21.11 Microcopy
+
+| Ngữ cảnh | Văn bản |
+|----------|---------|
+| Mục menu / tiêu đề / breadcrumb | "Rà soát thông tin còn thiếu" |
+| Mô tả trang | "Chọn các trường cần kiểm tra để xem ai còn thiếu và đôn đốc bổ sung." |
+| Nhãn / placeholder ô trường | "Trường cần rà soát" / "Tìm trường: Email, Điện thoại, Quá trình công tác…" |
+| Gợi ý dưới ô | "Người được liệt kê nếu thiếu ít nhất một trong các trường đã chọn." |
+| Bộ đếm | "Đã chọn 3/30" · "Đã chọn 30/30 — đã đạt tối đa" · hint mục bị khóa "Tối đa 30 trường" |
+| Nhóm | "Thông tin chung", "Ảnh", "Chức năng › <tên>", "Đào tạo, bồi dưỡng"; mục "Chưa có bản ghi" |
+| Nút | "Rà soát", "Xuất Excel", "Đang xuất…", "Bỏ chọn tất cả", "Xong", "Thử lại", "Đổi điều kiện", "Xem thêm N trường", "Thu gọn", "+N trường khác" |
+| Bộ lọc | "Đơn vị", "Khoa/phòng", "Loại nhân viên", "Tất cả", "Gồm cả người đã nghỉ việc", "Tìm theo Mã CBVC hoặc họ tên" |
+| Chưa chọn (trang) | "Chọn các trường cần kiểm tra" / "Chọn ít nhất 1 trường ở trên rồi bấm Rà soát để xem ai còn thiếu." |
+| Điều kiện đã đổi | "Điều kiện đã đổi — bấm Rà soát để cập nhật." |
+| Tóm tắt | "37 người còn thiếu thông tin · đã kiểm tra 3 trường" |
+| Rỗng | "Không ai thiếu các trường đã chọn" / "Đã kiểm tra 3 trường với bộ lọc hiện tại." |
+| Đầu cột | "Mã CBVC", "Họ tên", "Khoa/phòng", "Các trường thiếu", "Số trường thiếu" |
+| 400 — chưa chọn trường | "Hãy chọn ít nhất 1 trường" |
+| 400 — quá 30 trường * | "Chỉ rà soát tối đa 30 trường mỗi lần. Hãy bỏ bớt trường." |
+| 400 — khóa không hợp lệ * | "Có trường không còn dùng được: <khóa>. Hãy bỏ trường này và rà soát lại." + nút "Bỏ trường lỗi" (xóa các khóa nêu trong thông báo khỏi bản nháp) |
+| Bỏ khóa lạ từ URL * | "Đã bỏ N trường không còn tồn tại: <nhãn/khóa>." |
+| Lỗi tải trường * | "Không tải được danh sách trường." |
+| Lỗi tải kết quả * | "Không tải được kết quả rà soát." (+ lý do/mã lỗi API theo 5.2) |
+| Xuất: quá 5.000 dòng (400) * | "Có hơn 5.000 người — hãy thu hẹp bộ lọc rồi xuất lại." |
+| Xuất thành công / lỗi * | "Đã tải tệp ra-soat-thong-tin-thieu-YYYYMMDD.xlsx" / "Không xuất được tệp. Hãy thử lại." |
+| Nhãn nghỉ việc | "Đã nghỉ việc" |
+
+(* = câu mới; thông báo 400 lấy `message` từ API khi có, bảng này là mặc định/dự phòng.)
+
+### 21.12 Ánh xạ API và ghi chú cho DT-F01
+
+| Hành động | API |
+|-----------|-----|
+| Nạp hộp chọn trường | `GET /api/missing-info/fields` → `{general[], photo[], functions[{functionId,name,items[]}], training[]}`, mỗi mục `{key,label,group}` |
+| Rà soát / đổi trang | `GET /api/missing-info?fields=…&unitId&departmentId&employeeTypeId&includeLeft&q&page&pageSize` (≤ 100 dòng/trang) |
+| Xuất Excel | `GET /api/missing-info/export?…` (cùng tham số, không `page`) |
+| Đơn vị / Khoa-phòng / Loại NV | nguồn dữ liệu có sẵn của `/employees` (không API mới) |
+
+Ghi chú: (1) nhãn chip/ô bảng cho trường chức năng do **client** ghép "`<Tên chức năng>` › `<Nhãn>`" từ `functions[].name` + `items[].label` (xuất Excel cũng ghép như vậy, ghi chú DT-B02); (2) `missing[]` trong từng dòng là danh sách khóa → tra nhãn bằng bản `/fields` đã tải, khóa không tra được thì hiện khóa thô (không bỏ); (3) chưa có migration 010: nhóm `training` rỗng, giao diện **không** hiển thị gì về đào tạo; sau DT-B07 chỉ cần `training[]` có phần tử là nhóm tự hiện (không đổi mã giao diện); (4) cần đối chiếu dạng chính xác của dòng kết quả (`missing[]`, tên khóa đơn vị/khoa-phòng) trong `backend/src/modules/missing-info/service.ts` khi code.
+
+### 21.13 Điểm mở (mặc định đang dùng, không chặn DT-F01)
+
+| # | Câu hỏi | Mặc định |
+|---|---------|----------|
+| R1 | Nút "Chọn cả nhóm" ở tiêu đề nhóm? | **Không** (tối đa 30 trường, dễ chạm giới hạn) |
+| R2 | Lưu bộ trường hay dùng? | **Không**; lưu bằng URL/dấu trang trình duyệt |
+| R3 | Bảng < 640px dạng thẻ thay vì cuộn ngang? | **Cuộn ngang** (nhất quán 19.8); dạng thẻ là P2 |
+| R4 | Tự rà soát khi đổi bộ lọc? | **Không**, chỉ khi bấm Rà soát (tránh gọi API theo từng lần chọn) |

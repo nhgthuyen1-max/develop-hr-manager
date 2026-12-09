@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { NavLink } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { BookOpen, ChartColumn, ClipboardCheck, Database, FileSpreadsheet, FolderOpen, History, LayoutDashboard, LayoutList, ListChecks, PanelLeftClose, PanelLeftOpen, Scale, Server, Trash2, UserCog, Users, Wrench, type LucideIcon } from 'lucide-react';
+import { BookOpen, ChartColumn, ClipboardCheck, ClipboardList, Database, FileSpreadsheet, FolderOpen, History, LayoutDashboard, LayoutList, ListChecks, PanelLeftClose, PanelLeftOpen, Scale, Server, Trash2, UserCog, Users, Wrench, type LucideIcon } from 'lucide-react';
 import { fetchHealth } from '../../api/health';
 import { usePendingBadge } from '../../api/planning';
 import { useIsAdmin } from '../../auth/AuthProvider';
@@ -18,8 +18,9 @@ interface NavItem {
 
 const PERSONNEL_ITEMS: NavItem[] = [
   { to: '/dashboard', label: 'Tổng quan', icon: LayoutDashboard },
-  { to: '/employees', label: 'Danh sách nhân sự', icon: Users },
+  { to: '/employees', label: 'Danh sách nhân sự', icon: Users, end: true },
   { to: '/import', label: 'Nhập nhân sự từ Excel', icon: FileSpreadsheet },
+  { to: '/employees/missing-info', label: 'Rà soát thông tin còn thiếu', icon: ClipboardList },
   { to: '/stats', label: 'Thống kê', icon: ChartColumn },
 ];
 

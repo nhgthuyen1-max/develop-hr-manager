@@ -20,6 +20,7 @@ import { TrashPage } from './pages/admin/trash/TrashPage';
 import { UsersPage } from './pages/admin/users/UsersPage';
 import { ImportHistoryPage } from './pages/import/ImportHistory';
 import { ImportPage } from './pages/import/ImportPage';
+import { MissingInfoPage } from './pages/missing-info/MissingInfoPage';
 import { ReviewPage } from './pages/appointment/ReviewPage';
 import { LibraryPage } from './pages/library/LibraryPage';
 import { PendingWorkHistoryPage } from './pages/planning/PendingWorkHistoryPage';
@@ -40,6 +41,7 @@ const appRoutes: RouteObject[] = [
           { path: '/', element: <Navigate to="/employees" replace /> },
           { path: '/employees', element: <EmployeeListPage /> },
           { path: '/employees/new', element: <EmployeeEditPage /> },
+          { path: '/employees/missing-info', element: <MissingInfoPage /> },
           { path: '/employees/code/:staffCode', element: <EmployeeByCodePage /> },
           { path: '/employees/:id', element: <EmployeeViewPage /> },
           { path: '/employees/:id/edit', element: <EmployeeEditPage /> },

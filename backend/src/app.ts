@@ -25,6 +25,7 @@ import { createFunctionsRouter } from './modules/functions/routes';
 import { createImportsRouter } from './modules/import/routes';
 import type { ImportTestHooks } from './modules/import/types';
 import { createLibraryRouter } from './modules/library/routes';
+import { createMissingInfoRouter } from './modules/missing-info/routes';
 import { createLookupsRouter } from './modules/lookups/routes';
 import { createEmployeePlanningRouter, createPlanningEntriesRouter } from './modules/planning/entries-routes';
 import { createPlanningRouter } from './modules/planning/routes';
@@ -81,6 +82,7 @@ export function createApp({ config, logger, importTestHooks }: AppDeps): Express
   api.use('/employees/:id/records', createRecordsRouter());
   api.use('/employees/:id/planning-entries', createEmployeePlanningRouter());
   api.use('/employees', createEmployeesRouter(config));
+  api.use('/missing-info', createMissingInfoRouter());
   api.use('/files', createFilesRouter(config));
   api.use('/library', createLibraryRouter(config));
   api.use('/imports', createImportsRouter(config, { logger, testHooks: importTestHooks }));

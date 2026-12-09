@@ -24,6 +24,16 @@ export function jsonExtract(column: string, key: string): RawBuilder<unknown> {
   return sql`json_extract(${sql.ref(column)}, ${'$.' + key})`;
 }
 
+/**
+ * Điều kiện "cột JSON có giá trị ở khóa này": khác NULL, khác chuỗi rỗng/chỉ khoảng trắng và khác danh sách rỗng `[]`.
+ * `column` có thể kèm bí danh bảng (vd `r.data`).
+ */
+export function jsonHasValue(column: string, key: string): RawBuilder<boolean> {
+  if (!/^[A-Za-z0-9_]+$/.test(key)) throw new Error(`Khóa JSON không hợp lệ: ${key}`);
+  const value = sql`json_extract(${sql.ref(column)}, ${'$.' + key})`;
+  return sql<boolean>`(${value} IS NOT NULL AND trim(CAST(${value} AS TEXT)) <> '' AND CAST(${value} AS TEXT) <> '[]')`;
+}
+
 /** Thoát ký tự đặc biệt của LIKE (dùng kèm ESCAPE '\'). */
 export function escapeLike(value: string): string {
   return value.replace(/[\\%_]/g, (c) => `\\${c}`);
