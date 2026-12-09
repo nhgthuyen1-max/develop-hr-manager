@@ -66,7 +66,7 @@ export function RecordTab({ employeeId, definition, readOnly = false, openRecord
             {legacyText(definition, row.data) && <span className="block text-xs text-ink-600">Ghi cũ: {legacyText(definition, row.data)}</span>}
           </span>
         ) : (
-          <FieldDisplay field={field} catalog={catalogFor(definition.catalogs, field)} value={row.data[field.key]} compact />
+          <FieldDisplay field={field} catalog={catalogFor(definition.catalogs, field)} value={row.data[field.key]} refs={row.refs} attrs={row.attrs} compact />
         ),
     }));
     if (canWrite || canDelete) {

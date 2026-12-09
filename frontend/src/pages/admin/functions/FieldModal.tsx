@@ -19,10 +19,12 @@ export const FIELD_TYPE_LABEL: Record<FieldType, string> = {
   date: 'Ngày',
   catalog: 'Danh mục',
   lookup: 'Danh mục hệ thống',
+  lookup_attr: 'Thông tin theo liên kết',
   checkbox: 'Hộp chọn',
   file: 'Tệp đính kèm',
 };
-const TYPE_OPTIONS = (Object.keys(FIELD_TYPE_LABEL) as FieldType[]).map((value) => ({ value, label: FIELD_TYPE_LABEL[value] }));
+// `lookup_attr` chỉ cấu hình được ở FieldModal mới (DM-F05); modal hiện tại chưa chọn được kiểu này.
+const TYPE_OPTIONS = (Object.keys(FIELD_TYPE_LABEL) as FieldType[]).filter((value) => value !== 'lookup_attr').map((value) => ({ value, label: FIELD_TYPE_LABEL[value] }));
 const KNOWN = ['label', 'type', 'options.maxLength', 'options.min', 'options.max', 'options.catalogId', 'options.lookupType', 'lookupType', 'filterable', 'key'];
 
 export interface FieldSaved {

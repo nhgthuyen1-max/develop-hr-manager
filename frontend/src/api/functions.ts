@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { apiFetch } from './client';
 
-export type FieldType = 'text' | 'number' | 'date' | 'catalog' | 'lookup' | 'checkbox' | 'file';
+/** `lookup_attr`: thông tin chỉ đọc lấy theo trường `lookup` cùng chức năng (không lưu trong bản ghi). */
+export type FieldType = 'text' | 'number' | 'date' | 'catalog' | 'lookup' | 'lookup_attr' | 'checkbox' | 'file';
 
 export interface FieldOptions {
   multiline?: boolean;

@@ -2,12 +2,16 @@ import { useState } from 'react';
 import type { FunctionDefinition } from '../../../api/functions';
 import { EmptyState } from '../../../components/ui/EmptyState';
 import { catalogFor, FieldInput } from '../../../features/dynamic/FieldInput';
-import { toFormValues, type RecordFormValues } from '../../../features/dynamic/buildZod';
+import { toFormValues, type FieldValue, type RecordFormValues } from '../../../features/dynamic/buildZod';
+import { useDependentOptions } from '../../../features/dynamic/useDependentOptions';
 
 /** Tab "Xem trước": form bản ghi dựng bằng đúng `FieldInput`, không lưu gì. */
 export function PreviewTab({ definition }: { definition: FunctionDefinition }) {
   const [values, setValues] = useState<RecordFormValues>(() => toFormValues(definition.fields));
   const listFields = definition.fields.filter((field) => field.showInList);
+  const setValue = (key: string, value: FieldValue) => setValues((current) => ({ ...current, [key]: value }));
+  const dependent = useDependentOptions(definition.fields, { getValues: () => values, setValue });
+  const context = { fields: definition.fields, values };
 
   if (definition.fields.length === 0) return <EmptyState title="Chức năng chưa có trường nào" description="Thêm trường ở tab Trường để xem trước." />;
 
@@ -21,7 +25,9 @@ export function PreviewTab({ definition }: { definition: FunctionDefinition }) {
             field={field}
             catalog={catalogFor(definition.catalogs, field)}
             value={values[field.key] ?? null}
-            onChange={(value) => setValues((current) => ({ ...current, [field.key]: value }))}
+            context={context}
+            note={dependent.noteFor(field.key)}
+            onChange={(value) => dependent.change(field.key, value, (next) => setValue(field.key, next))}
           />
         ))}
       </form>

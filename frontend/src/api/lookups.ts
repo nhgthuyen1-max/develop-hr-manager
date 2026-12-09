@@ -69,8 +69,8 @@ export const fetchDepartments = async (unitId: number): Promise<Department[]> =>
 export const fetchAllDepartments = async (): Promise<Department[]> =>
   (await apiFetch<{ data: Department[] }>('/departments', { query: WITH_HIDDEN })).data;
 
-export const fetchLookupItems = async (type: LookupType | string): Promise<CodeItem[]> =>
-  (await apiFetch<{ data: CodeItem[] }>(`/lookups/${type}`, { query: WITH_HIDDEN })).data;
+export const fetchLookupItems = async (type: LookupType | string): Promise<LookupItem[]> =>
+  (await apiFetch<{ data: LookupItem[] }>(`/lookups/${type}`, { query: WITH_HIDDEN })).data;
 
 export const toOptions = (items: CodeItem[] | undefined): ComboboxOption[] =>
   (items ?? []).map((item) => ({ value: item.id, label: item.name, code: item.code, isActive: item.isActive, deleted: item.deleted }));
@@ -80,6 +80,6 @@ export const useUnits = () => useQuery({ queryKey: ['units'], queryFn: fetchUnit
 export const useDepartments = (unitId: number | null) =>
   useQuery({ queryKey: ['departments', unitId], queryFn: () => fetchDepartments(unitId as number), enabled: unitId !== null });
 
-export const useLookupItems = (type: LookupType | string) => useQuery({ queryKey: ['lookups', type], queryFn: () => fetchLookupItems(type) });
+export const useLookupItems = (type: LookupType | string) => useQuery({ queryKey: ['lookups', type], queryFn: () => fetchLookupItems(type), enabled: type !== '' });
 
 export const useAllDepartments = () => useQuery({ queryKey: ['departments', 'all'], queryFn: fetchAllDepartments });
