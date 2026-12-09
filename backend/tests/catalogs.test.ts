@@ -155,10 +155,10 @@ describe('US-03 khoa/phòng', () => {
 });
 
 describe('US-03 danh mục dùng chung', () => {
-  it('GET /types liệt kê 15 loại; type lạ → 404 (đọc, ghi, sửa, xóa)', async () => {
+  it('GET /types liệt kê 16 loại (15 cũ + Loại hình đào tạo); type lạ → 404 (đọc, ghi, sửa, xóa)', async () => {
     const types = await user.agent.get('/api/lookups/types');
     expect(types.status).toBe(200);
-    expect(types.body.data).toHaveLength(15);
+    expect(types.body.data).toHaveLength(16);
     expect((await user.agent.get('/api/lookups/XYZ')).status).toBe(404);
     expect((await admin.agent.post('/api/lookups/XYZ').send({ code: 'A', name: 'B' })).status).toBe(404);
     expect((await admin.agent.patch('/api/lookups/XYZ/1').send({ name: 'B' })).status).toBe(404);

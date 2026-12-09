@@ -33,6 +33,7 @@ import { createPositionStandardsRouter } from './modules/position-standards/rout
 import { createRecordsRouter } from './modules/records/routes';
 import { createSystemRouter } from './modules/system/routes';
 import { createStatsRouter } from './modules/stats/routes';
+import { createEmployeeTrainingRouter, createTrainingCoursesRouter, createTrainingRouter } from './modules/training/routes';
 import { createUnitsRouter } from './modules/units/routes';
 import { createUsersRouter } from './modules/users/routes';
 
@@ -80,6 +81,7 @@ export function createApp({ config, logger, importTestHooks }: AppDeps): Express
   api.use('/lookup-fields', createLookupFieldsRouter());
   api.use('/lookups', createLookupsRouter());
   api.use('/employees/:id/records', createRecordsRouter());
+  api.use('/employees/:id/training-courses', createEmployeeTrainingRouter());
   api.use('/employees/:id/planning-entries', createEmployeePlanningRouter());
   api.use('/employees', createEmployeesRouter(config));
   api.use('/missing-info', createMissingInfoRouter());
@@ -89,6 +91,8 @@ export function createApp({ config, logger, importTestHooks }: AppDeps): Express
   api.use(createFunctionsRouter());
   api.use('/stats', createStatsRouter());
   api.use('/system', createSystemRouter(config));
+  api.use('/training', createTrainingRouter());
+  api.use('/training-courses', createTrainingCoursesRouter());
   api.use('/planning', createPlanningRouter());
   api.use('/planning-entries', createPlanningEntriesRouter());
   api.use('/position-standards', createPositionStandardsRouter());

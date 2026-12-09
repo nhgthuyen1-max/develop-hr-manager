@@ -9,6 +9,7 @@ let ctx: TestContext;
 let admin: Awaited<ReturnType<TestContext['loginAs']>>;
 let user: Awaited<ReturnType<TestContext['loginAs']>>;
 let employeeId: number;
+let employeeTypeId: number;
 
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from('png-data')]);
 const JPG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from('jpg-data')]);
@@ -24,6 +25,7 @@ beforeAll(async () => {
   const unit = await db.insertInto('units').values({ code: 'DV', name: 'A' }).returning('id').executeTakeFirstOrThrow();
   const dept = await db.insertInto('departments').values({ unit_id: unit.id, code: 'K', name: 'K' }).returning('id').executeTakeFirstOrThrow();
   const type = await db.insertInto('lookup_items').values({ type: 'EMPLOYEE_TYPE', code: 'VC', name: 'VC' }).returning('id').executeTakeFirstOrThrow();
+  employeeTypeId = type.id; // id không còn là 1 vì migration 010 đã chèn 4 mục "Loại hình đào tạo"
   const res = await admin.agent.post('/api/employees').send({
     staffCode: 'F1', fullName: 'Nguyễn Thị Ánh', gender: 'FEMALE', dateOfBirth: '1990-01-01',
     unitId: unit.id, departmentId: dept.id, employeeTypeId: type.id,
@@ -90,7 +92,7 @@ describe('US-05 ảnh đại diện', () => {
   it('hồ sơ chưa có ảnh → GET 404', async () => {
     const other = await admin.agent.post('/api/employees').send({
       staffCode: 'F2', fullName: 'Không Ảnh', gender: 'MALE', dateOfBirth: '1990-01-01',
-      unitId: 1, departmentId: 1, employeeTypeId: 1,
+      unitId: 1, departmentId: 1, employeeTypeId,
     });
     expect(other.status).toBe(201);
     expect((await user.agent.get(`/api/employees/${other.body.id}/photo`)).status).toBe(404);

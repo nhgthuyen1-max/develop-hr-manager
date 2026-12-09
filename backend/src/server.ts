@@ -25,7 +25,10 @@ async function main(): Promise<void> {
 
   const logger = createLogger(config);
   openDb(config.dbPath);
-  const applied = await migrateWithBackup(config, logger);
+  const applied = await migrateWithBackup(config, logger).catch((err: unknown) => {
+    logger.error({ err }, 'Migration thất bại và đã ROLLBACK, CSDL giữ nguyên. Nếu cần, chạy restore.cmd với bản sao lưu "premigrate" mới nhất trong thư mục sao lưu');
+    throw err;
+  });
   if (applied.length > 0) logger.info({ applied }, 'Đã chạy migration');
 
   // Chuyển đổi dữ liệu một lần (sau khi đã sao lưu + migrate); lỗi chỉ ghi log/trạng thái FAILED, dịch vụ vẫn chạy.

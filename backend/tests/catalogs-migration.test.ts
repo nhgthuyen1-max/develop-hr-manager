@@ -4,7 +4,6 @@ import path from 'node:path';
 import { Migrator } from 'kysely';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { closeDb, getDb, getSqlite, openDb } from '../src/db/connection';
-import { migrateToLatest } from '../src/db/migrations';
 import { migration001Core } from '../src/db/migrations/001_core';
 import { migration002Functions } from '../src/db/migrations/002_functions';
 import { migration003Import } from '../src/db/migrations/003_import';
@@ -13,6 +12,7 @@ import { migration005Planning } from '../src/db/migrations/005_planning';
 import { migration006CertGroupsPurge } from '../src/db/migrations/006_cert_groups_purge';
 import { migration007CertFromFunction } from '../src/db/migrations/007_cert_from_function';
 import { migration008StandardGroups } from '../src/db/migrations/008_standard_groups';
+import { migration009DynamicCatalogs } from '../src/db/migrations/009_dynamic_catalogs';
 import { LOOKUP_EMPLOYEE_FIELDS } from '../src/modules/lookups/columns';
 import { LOOKUP_TYPES } from '../src/modules/lookups/types';
 
@@ -81,14 +81,32 @@ const snapshot = () => ({
   audit: rows("SELECT id, import_job_id FROM audit_logs WHERE entity <> 'dataConversion' ORDER BY id"),
 });
 
+/** Chạy riêng migration 009 (các test dưới đây kiểm 009; 010 có test riêng ở training-migration.test.ts). */
+async function migrateTo009(): Promise<string[]> {
+  const migrator = new Migrator({
+    db: getDb() as never,
+    provider: {
+      getMigrations: async () => ({
+        '001_core': migration001Core, '002_functions': migration002Functions, '003_import': migration003Import,
+        '004_list_performance': migration004ListPerformance, '005_planning': migration005Planning,
+        '006_cert_groups_purge': migration006CertGroupsPurge, '007_cert_from_function': migration007CertFromFunction,
+        '008_standard_groups': migration008StandardGroups, '009_dynamic_catalogs': migration009DynamicCatalogs,
+      }),
+    },
+  });
+  const { error, results } = await migrator.migrateToLatest();
+  if (error) throw error;
+  return (results ?? []).filter((r) => r.status === 'Success').map((r) => r.migrationName);
+}
+
 describe('DM-B01 migration 009_dynamic_catalogs', () => {
   it('DB cũ: giữ nguyên dữ liệu/id/FK, tạo 15 danh mục hệ thống + danh mục CUSTOM cho loại lạ, dựng search_text; chạy lại không lỗi', async () => {
     await migrateTo008();
     const legacy = insertLegacyData();
     const before = snapshot();
 
-    expect(await migrateToLatest(getDb())).toEqual(['009_dynamic_catalogs']);
-    expect(await migrateToLatest(getDb())).toEqual([]);
+    expect(await migrateTo009()).toEqual(['009_dynamic_catalogs']);
+    expect(await migrateTo009()).toEqual([]);
 
     const after = snapshot();
     expect(after).toEqual(before);
@@ -117,7 +135,7 @@ describe('DM-B01 migration 009_dynamic_catalogs', () => {
   it('function_fields nhận lookup_attr (giữ index, FK với record_filter_values); import_jobs nhận CATALOG + catalog_id (giữ id, nhật ký, index)', async () => {
     await migrateTo008();
     const legacy = insertLegacyData();
-    await migrateToLatest(getDb());
+    await migrateTo009();
     const sqlite = getSqlite();
 
     const fn = (rows<{ function_id: number }>(`SELECT function_id FROM function_fields WHERE id = ${legacy.field}`)[0]).function_id;
@@ -145,7 +163,7 @@ describe('DM-B01 migration 009_dynamic_catalogs', () => {
 
   it('ràng buộc bảng mới: mã danh mục UNIQUE kể cả đã xóa, origin/type CHECK, khóa trường duy nhất trong danh mục (trừ đã xóa), bản đồ id', async () => {
     await migrateTo008();
-    await migrateToLatest(getDb());
+    await migrateTo009();
     const sqlite = getSqlite();
     const insertCatalog = (code: string, extra = '') => Number(sqlite.prepare(`INSERT INTO lookup_catalogs (code, name${extra ? ', deleted_at' : ''}) VALUES (?, ?${extra ? ', ?' : ''})`).run(...[code, code, ...(extra ? [extra] : [])]).lastInsertRowid);
 
@@ -171,7 +189,7 @@ describe('DM-B01 migration 009_dynamic_catalogs', () => {
 
   it('DB mới (chưa có dữ liệu): vẫn có đúng 15 danh mục hệ thống, không có danh mục CUSTOM; cột mới của lookup_items có mặc định', async () => {
     await migrateTo008();
-    await migrateToLatest(getDb());
+    await migrateTo009();
     expect(count('lookup_catalogs')).toBe(LOOKUP_TYPES.length);
     expect(count('lookup_catalogs', 'is_system = 1')).toBe(LOOKUP_TYPES.length);
     getSqlite().prepare("INSERT INTO lookup_items (type, code, name) VALUES ('POSITION', 'P', 'P')").run();

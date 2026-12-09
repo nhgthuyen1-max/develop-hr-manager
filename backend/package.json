@@ -16,7 +16,9 @@
     "seed:large": "tsx src/cli.ts seed large",
     "perf": "tsx tests/perf/load.ts",
     "perf:planning": "tsx tests/perf/planning-review.ts",
-    "perf:missing-info": "tsx tests/perf/missing-info.ts"
+    "perf:missing-info": "tsx tests/perf/missing-info.ts",
+    "perf:training-list": "tsx tests/perf/training-list.ts",
+    "perf:training": "tsx tests/perf/training.ts"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

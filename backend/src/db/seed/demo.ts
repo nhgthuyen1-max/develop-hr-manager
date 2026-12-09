@@ -1,6 +1,7 @@
 import { SalarySampleResult, seedSalarySample } from './catalog-sample';
 import { SampleResult, seedSampleEmployees } from './sample-data';
 import { PlanningSampleResult, seedPlanningSample } from './planning-sample';
+import { TrainingSampleResult, seedTrainingSample } from './training-sample';
 
 export const DEMO_EMPLOYEES = 50;
 
@@ -14,3 +15,6 @@ export const seedDemoPlanning = (): Promise<PlanningSampleResult> =>
 
 /** Ví dụ lương (Xếp loại lương → Bậc lương → Hệ số) cho nhân sự `DM`. Tách khỏi `seedDemo` để không đụng bảng danh mục trên DB chưa lên 009. */
 export const seedDemoSalary = (): Promise<SalarySampleResult> => seedSalarySample({ prefix: 'DM' });
+
+/** Lớp đào tạo mẫu (~3 lớp/người, đủ 4 loại hình, có lớp chưa hoàn thành) cho nhân sự `DM`, tạo qua đường chính thức (có bản ghi liên kết). */
+export const seedDemoTraining = (): Promise<TrainingSampleResult> => seedTrainingSample({ prefix: 'DM', coursesPerEmployee: 3, seed: 41 });

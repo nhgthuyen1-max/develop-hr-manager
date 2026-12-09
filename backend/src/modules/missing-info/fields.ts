@@ -11,6 +11,8 @@ const EXCLUDED_EMPLOYEE_KEYS: ReadonlySet<string> = new Set(['leftDate', 'status
 /** Kiểu trường chức năng không rà soát: có/không không phân biệt "chưa nhập" với "không"; `lookup_attr` không lưu giá trị. */
 const EXCLUDED_FIELD_TYPES = ['checkbox', 'lookup_attr'];
 
+const TRAINING_TYPE_CATALOG = 'LOAI_HINH_DAO_TAO';
+
 export type MissingGroup = 'general' | 'photo' | 'functions' | 'training';
 
 /** Mục hiển thị trong hộp chọn trường. */
@@ -30,7 +32,7 @@ export interface MissingFieldCatalog {
   general: MissingFieldItem[];
   photo: MissingFieldItem[];
   functions: MissingFunctionGroup[];
-  /** Loại hình đào tạo — bật ở giai đoạn Đào tạo (cần migration 010); hiện luôn rỗng. */
+  /** Mỗi mục Loại hình đào tạo đang hoạt động (khóa `tr.<id>`). */
   training: MissingFieldItem[];
 }
 
@@ -41,6 +43,7 @@ export type MissingFieldDef = MissingFieldItem &
     | { kind: 'photo' }
     | { kind: 'fn'; functionId: number }
     | { kind: 'ff'; functionId: number; fieldKey: string }
+    | { kind: 'tr'; typeItemId: number }
   );
 
 export interface LoadedMissingFields {
@@ -80,9 +83,18 @@ async function loadFunctionDefs(): Promise<{ groups: MissingFunctionGroup[]; def
   return { groups, defs };
 }
 
+/** Loại hình đào tạo đang hoạt động, theo thứ tự danh mục (`tr.<id>` = "chưa có lớp loại này"). */
+async function loadTrainingDefs(): Promise<MissingFieldDef[]> {
+  const { rows } = await sql<DbRow>`
+    SELECT id, name FROM lookup_items
+    WHERE type = ${TRAINING_TYPE_CATALOG} AND deleted_at IS NULL AND is_active = 1 ORDER BY sort_order, name, id`.execute(getDb());
+  return rows.map((r) => ({ key: `tr.${r.id}`, label: r.name as string, group: 'training', kind: 'tr', typeItemId: r.id as number }));
+}
+
 /** Nhãn đầy đủ của khóa trong danh sách/xuất Excel: kèm tên chức năng cho khóa `fn.`/`ff.`. */
 export function fullLabel(def: MissingFieldDef, functionNames: ReadonlyMap<number, string>): string {
   if (def.kind === 'fn' || def.kind === 'ff') return `${functionNames.get(def.functionId) ?? ''} › ${def.label}`;
+  if (def.kind === 'tr') return `Đào tạo › ${def.label}`;
   return def.label;
 }
 
@@ -90,10 +102,11 @@ export function fullLabel(def: MissingFieldDef, functionNames: ReadonlyMap<numbe
 export async function loadMissingFields(): Promise<LoadedMissingFields> {
   const general = generalDefs();
   const { groups, defs: functionDefs } = await loadFunctionDefs();
-  const all = [...general, PHOTO_DEF, ...functionDefs];
+  const trainingDefs = await loadTrainingDefs();
+  const all = [...general, PHOTO_DEF, ...functionDefs, ...trainingDefs];
   const toItem = ({ key, label, group }: MissingFieldDef): MissingFieldItem => ({ key, label, group });
   return {
-    catalog: { general: general.map(toItem), photo: [toItem(PHOTO_DEF)], functions: groups, training: [] },
+    catalog: { general: general.map(toItem), photo: [toItem(PHOTO_DEF)], functions: groups, training: trainingDefs.map(toItem) },
     byKey: new Map(all.map((d) => [d.key, d])),
   };
 }

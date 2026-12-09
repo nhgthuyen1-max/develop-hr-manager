@@ -6,6 +6,7 @@ import { formatDateVN } from '../../lib/excel';
 import type { ImportCounts, ImportWriteContext } from '../../lib/import-safety';
 import { RowWriteError } from '../../lib/import-safety';
 import { listDefinitions } from '../functions/service';
+import { FUNCTION_MANAGED_BY_TRAINING } from '../training/managed';
 import type { FunctionDefinition } from '../functions/service';
 import { filterRelationErrors } from '../catalogs/values';
 import type { ValueField } from '../catalogs/values';
@@ -30,7 +31,7 @@ import type { SheetColumn } from './xlsx-reader';
 
 const PREVIEW_ROWS = 20;
 
-interface CatalogChoice {
+export interface CatalogChoice {
   id: number;
   code: string;
   name: string;
@@ -44,9 +45,56 @@ interface PlannedRow {
 }
 
 /** Lỗi mà `createRecordInTx` ném (400/409) gói thành lỗi dòng: gộp mọi thông điệp theo trường. */
-function describeRecordError(error: AppError): string {
+export function describeRecordError(error: AppError): string {
   const parts = error.details ? Object.values(error.details).filter((v): v is string => typeof v === 'string') : [];
   return parts.length > 0 ? parts.join('; ') : error.message;
+}
+
+/** Mục chọn được theo cột `lookup` (chung) và `catalog` (riêng chức năng). */
+export interface ChoicePools {
+  lookupChoices: readonly LookupChoice[];
+  choicesByCatalog: ReadonlyMap<number, CatalogChoice[]>;
+}
+
+/** Chuyển giá trị ô theo kiểu cột của trường chức năng; danh mục nhập bằng mã → id. */
+export function convertColumnCell(column: ImportColumn, raw: RawCell | undefined, pools: ChoicePools): CellResult<unknown> {
+  switch (column.kind) {
+    case 'text': return convertText(raw, { maxLength: column.maxLength });
+    case 'number': return convertNumber(raw, { integer: column.integer, min: column.min, max: column.max });
+    case 'date': return convertDate(raw);
+    case 'checkbox': return convertCheckbox(raw);
+    default: {
+      const code = convertCode(raw);
+      if (!code.ok || code.value === null) return code;
+      const items = column.kind === 'lookup'
+        ? pools.lookupChoices.filter((l) => l.type === column.lookupType)
+        : (pools.choicesByCatalog.get(column.catalogId as number) ?? []);
+      const item = resolveCatalogCode(code.value, items, column.catalogName ?? column.label);
+      return item.ok ? { ok: true, value: item.value.id } : item;
+    }
+  }
+}
+
+/** Giá trị hiển thị ở xem trước (danh mục hiện "mã — tên"). */
+export function displayColumnValue(column: ImportColumn, value: unknown, pools: ChoicePools): string | null {
+  if (value === undefined || value === null) return null;
+  if (column.kind === 'date') return formatDateVN(String(value));
+  if (column.kind === 'checkbox') return value === true ? 'Có' : 'Không';
+  if (column.kind === 'catalog' || column.kind === 'lookup') {
+    const pool = column.kind === 'lookup' ? pools.lookupChoices : (pools.choicesByCatalog.get(column.catalogId as number) ?? []);
+    const item = pool.find((c) => c.id === value);
+    return item ? `${item.code} — ${item.name}` : String(value);
+  }
+  return String(value);
+}
+
+/** Mục danh mục riêng của chức năng, chỉ mục đang hoạt động chưa xóa. */
+export function catalogChoicesOf(definition: FunctionDefinition): Map<number, CatalogChoice[]> {
+  const byCatalog = new Map<number, CatalogChoice[]>();
+  for (const catalog of definition.catalogs) {
+    byCatalog.set(catalog.id, catalog.items.filter((i) => i.isActive && !i.deleted).map((i) => ({ id: i.id, code: i.code, name: i.name })));
+  }
+  return byCatalog;
 }
 
 class FunctionHandler implements TargetHandler {
@@ -55,7 +103,7 @@ class FunctionHandler implements TargetHandler {
   readonly columns: ImportColumn[];
   readonly definitionHash: string;
   readonly functionCode: string;
-  private readonly choicesByCatalog = new Map<number, CatalogChoice[]>();
+  private readonly choicesByCatalog: Map<number, CatalogChoice[]>;
 
   constructor(
     private readonly definition: FunctionDefinition,
@@ -65,12 +113,7 @@ class FunctionHandler implements TargetHandler {
     this.columns = buildFunctionColumns(definition, lookupChoices);
     this.definitionHash = definitionHash(this.columns);
     this.functionCode = definition.code;
-    for (const catalog of definition.catalogs) {
-      this.choicesByCatalog.set(
-        catalog.id,
-        catalog.items.filter((i) => i.isActive && !i.deleted).map((i) => ({ id: i.id, code: i.code, name: i.name })),
-      );
-    }
+    this.choicesByCatalog = catalogChoicesOf(definition);
   }
 
   checkStructure(columns: SheetColumn[]): void {
@@ -91,33 +134,15 @@ class FunctionHandler implements TargetHandler {
   }
 
   private convertCell(column: ImportColumn, raw: RawCell | undefined): CellResult<unknown> {
-    switch (column.kind) {
-      case 'text': return convertText(raw, { maxLength: column.maxLength });
-      case 'number': return convertNumber(raw, { integer: column.integer, min: column.min, max: column.max });
-      case 'date': return convertDate(raw);
-      case 'checkbox': return convertCheckbox(raw);
-      default: {
-        const code = convertCode(raw);
-        if (!code.ok || code.value === null) return code;
-        const items = column.kind === 'lookup'
-          ? this.lookupChoices.filter((l) => l.type === column.lookupType)
-          : (this.choicesByCatalog.get(column.catalogId as number) ?? []);
-        const item = resolveCatalogCode(code.value, items, column.catalogName ?? column.label);
-        return item.ok ? { ok: true, value: item.value.id } : item;
-      }
-    }
+    return convertColumnCell(column, raw, this.pools());
   }
 
   private display(column: ImportColumn, value: unknown): string | null {
-    if (value === undefined || value === null) return null;
-    if (column.kind === 'date') return formatDateVN(String(value));
-    if (column.kind === 'checkbox') return value === true ? 'Có' : 'Không';
-    if (column.kind === 'catalog' || column.kind === 'lookup') {
-      const pool = column.kind === 'lookup' ? this.lookupChoices : (this.choicesByCatalog.get(column.catalogId as number) ?? []);
-      const item = pool.find((c) => c.id === value);
-      return item ? `${item.code} — ${item.name}` : String(value);
-    }
-    return String(value);
+    return displayColumnValue(column, value, this.pools());
+  }
+
+  private pools(): ChoicePools {
+    return { lookupChoices: this.lookupChoices, choicesByCatalog: this.choicesByCatalog };
   }
 
   async validate(input: ValidateInput): Promise<Validation> {
@@ -242,6 +267,19 @@ class FunctionHandler implements TargetHandler {
   }
 }
 
+/** 409 nếu chức năng tắt hoặc do Đào tạo, bồi dưỡng quản lý (dùng chung cho biểu mẫu và kiểm tra tệp). */
+export function assertImportableFunction(definition: FunctionDefinition): void {
+  if (definition.managedBy) {
+    throw conflict(
+      `Chức năng "${definition.name}" được nhập tại Đào tạo, bồi dưỡng — hãy dùng biểu mẫu nhập Đào tạo (loại hình "${definition.managedBy.typeName}")`,
+      { functionId: 'Chức năng do Đào tạo, bồi dưỡng quản lý', typeCode: definition.managedBy.typeCode }, FUNCTION_MANAGED_BY_TRAINING,
+    );
+  }
+  if (!definition.isActive) {
+    throw conflict(`Chức năng "${definition.name}" đang tắt nên không nhập được`, { functionId: 'Chức năng đang tắt' }, 'IMPORT_NOT_SUPPORTED');
+  }
+}
+
 /** Nạp định nghĩa hiện hành của chức năng: 404 không có/đã xóa; 409 không nhập được (tắt, trường tệp bắt buộc, không còn trường). */
 export async function createFunctionHandler(
   functionId: number,
@@ -249,9 +287,7 @@ export async function createFunctionHandler(
 ): Promise<TargetHandler> {
   const [definition] = await listDefinitions({ includeInactive: true, functionId });
   if (!definition) throw notFound('Không tìm thấy chức năng');
-  if (!definition.isActive) {
-    throw conflict(`Chức năng "${definition.name}" đang tắt nên không nhập được`, { functionId: 'Chức năng đang tắt' }, 'IMPORT_NOT_SUPPORTED');
-  }
+  assertImportableFunction(definition);
   return new FunctionHandler(definition, duplicatePolicy, await loadLookupChoices(definition));
 }
 

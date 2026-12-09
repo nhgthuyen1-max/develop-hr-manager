@@ -37,8 +37,14 @@ export interface CodeListItem {
 }
 
 export const SYSTEM_POSITION_CODE = 'KHONG';
-export const isSystemLookupRow = (row: DbRow): boolean =>
-  row.type === 'POSITION' && String(row.code).toUpperCase() === SYSTEM_POSITION_CODE;
+export const TRAINING_TYPE_CATALOG = 'LOAI_HINH_DAO_TAO';
+/** 4 mã cố định của danh mục "Loại hình đào tạo" (migration 010; đồng bộ với `TRAINING_TYPE_ITEMS` ở đó). */
+export const SYSTEM_TRAINING_TYPE_CODES: readonly string[] = ['CHUYEN_MON', 'LY_LUAN_CHINH_TRI', 'CHUNG_CHI_QUAN_LY', 'CHUNG_CHI_KHAC'];
+export const isSystemLookupRow = (row: DbRow): boolean => {
+  const code = String(row.code).toUpperCase();
+  if (row.type === 'POSITION') return code === SYSTEM_POSITION_CODE;
+  return row.type === TRAINING_TYPE_CATALOG && SYSTEM_TRAINING_TYPE_CODES.includes(code);
+};
 
 export const codeSchema = z
   .string({ error: 'Mã là bắt buộc' })

@@ -15,6 +15,7 @@ import {
   RecordData,
   ValidatorContext,
 } from './dynamic-validator';
+import { assertFunctionNotManaged, assertRecordNotLinked, trainingCourseIdsOf } from '../training/managed';
 import { buildFilterRows, buildRecordSearchText, replaceFilterValues } from './indexer';
 
 export interface RecordDto {
@@ -27,6 +28,8 @@ export interface RecordDto {
   refs: Record<string, LinkedRef>;
   /** Giá trị trường `lookup_attr` (tính khi đọc theo danh mục hiện hành, không lưu). */
   attrs: Record<string, unknown>;
+  /** Lớp đào tạo sinh ra bản ghi này (chỉ đọc tại hồ sơ); null nếu không liên kết. */
+  trainingCourseId: number | null;
   version: number;
   createdAt: string;
   updatedAt: string;
@@ -150,12 +153,30 @@ async function reindex(tx: Tx, ctx: ValidatorContext, row: DbRow, data: RecordDa
 const searchTextOf = (ctx: ValidatorContext, data: RecordData): string =>
   buildRecordSearchText(ctx.fields, data, ctx.items, ctx.files, ctx.lookups);
 
-export interface CreateRecordOptions {
+/** Tùy chọn nội bộ cho bản ghi do Đào tạo, bồi dưỡng sinh ra/đồng bộ (không lộ ra API). */
+export interface TrainingRecordOptions {
+  /** Bỏ qua chặn "chức năng/bản ghi do Đào tạo quản lý" (DT-B06); chỉ module training truyền cờ này. */
+  bypassTrainingGuard?: boolean;
+  /** Chức năng đích đang tắt vẫn nhận bản ghi liên kết. */
+  allowInactiveFunction?: boolean;
+  /** Lớp đào tạo sinh ra bản ghi (ghi vào nhật ký `after.trainingCourseId`). */
+  trainingCourseId?: number;
+}
+
+export interface CreateRecordOptions extends TrainingRecordOptions {
   /** Phiên nhập Excel sinh ra bản ghi (ghi vào nhật ký). */
   importJobId?: number;
   /** Ngữ cảnh đã nạp sẵn (`loadRecordContext`) để khỏi nạp lại cho từng dòng. */
   context?: ValidatorContext;
 }
+
+export interface UpdateRecordOptions extends TrainingRecordOptions {
+  /** Ngữ cảnh đã nạp sẵn (`loadRecordContext`); `recordId` được đặt theo bản ghi đang sửa. */
+  context?: ValidatorContext;
+}
+
+const trainingAuditExtra = (options: TrainingRecordOptions): AuditData =>
+  options.trainingCourseId === undefined ? {} : { trainingCourseId: options.trainingCourseId };
 
 /** Tạo bản ghi trong transaction của người gọi (dùng chung cho API và nhập Excel). */
 export async function createRecordInTx(
@@ -167,7 +188,8 @@ export async function createRecordInTx(
   options: CreateRecordOptions = {},
 ): Promise<DbRow> {
   await requireEmployee(tx, employeeId);
-  await requireFunction(tx, functionId, true);
+  await requireFunction(tx, functionId, !options.allowInactiveFunction);
+  if (!options.bypassTrainingGuard) await assertFunctionNotManaged(tx, functionId);
   const ctx = options.context ?? (await buildContext(tx, functionId, null, input, {}));
   const data = await assertValidWithRelations(tx, ctx, input, {});
   const row = await untyped(tx)
@@ -186,7 +208,8 @@ export async function createRecordInTx(
   await reindex(tx, ctx, row, data);
   await audit(tx, {
     userId: actorId, action: 'CREATE', entity: 'record', entityId: row.id, employeeId,
-    importJobId: options.importJobId, after: recordAuditView(row),
+    importJobId: options.importJobId, after: { ...recordAuditView(row), ...trainingAuditExtra(options) },
+    alwaysKeys: Object.keys(trainingAuditExtra(options)),
   });
   return row as DbRow;
 }
@@ -203,6 +226,14 @@ async function loadLiveRecord(tx: Tx, employeeId: number, recordId: number): Pro
 /** Dạng chuẩn để so sánh dữ liệu không phụ thuộc thứ tự khóa. */
 const canonical = (data: RecordData): string => JSON.stringify(Object.keys(data).sort().map((k) => [k, data[k]]));
 
+/** Bản ghi liên kết với lớp đào tạo chỉ được đổi trường Tệp; đổi trường khác → 409 `RECORD_LINKED_TRAINING`. */
+async function assertOnlyFilesChangedIfLinked(tx: Tx, ctx: ValidatorContext, recordId: number, before: RecordData, after: RecordData): Promise<void> {
+  const fileKeys = new Set(ctx.fields.filter((f) => f.type === 'file').map((f) => f.key));
+  const withoutFiles = (data: RecordData): RecordData => Object.fromEntries(Object.entries(data).filter(([key]) => !fileKeys.has(key)));
+  if (canonical(withoutFiles(before)) === canonical(withoutFiles(after))) return;
+  await assertRecordNotLinked(tx, recordId, 'sửa');
+}
+
 /**
  * Sửa bản ghi trong transaction: 404 → 409 version → 400 dữ liệu → ghi.
  * Trả `null` khi không có gì đổi (không tăng version, không audit).
@@ -214,15 +245,17 @@ export async function updateRecordInTx(
   recordId: number,
   input: unknown,
   version: number,
+  options: UpdateRecordOptions = {},
 ): Promise<DbRow | null> {
   await requireEmployee(tx, employeeId);
   const row = await loadLiveRecord(tx, employeeId, recordId);
-  await requireFunction(tx, row.function_id, true);
+  await requireFunction(tx, row.function_id, !options.allowInactiveFunction);
   if (version !== row.version) throw conflict('Bản ghi đã được người khác cập nhật, vui lòng tải lại', undefined, VERSION_CONFLICT);
   const existing = parseData(row);
-  const ctx = await buildContext(tx, row.function_id, recordId, input, existing);
+  const ctx = options.context ? { ...options.context, recordId } : await buildContext(tx, row.function_id, recordId, input, existing);
   const data = await assertValidWithRelations(tx, ctx, input, existing);
   if (canonical(data) === canonical(existing)) return null;
+  if (!options.bypassTrainingGuard) await assertOnlyFilesChangedIfLinked(tx, ctx, recordId, existing, data);
   const updated = await untyped(tx)
     .updateTable('function_records')
     .set({
@@ -241,7 +274,8 @@ export async function updateRecordInTx(
   await reindex(tx, ctx, updated, data);
   await audit(tx, {
     userId: actorId, action: 'UPDATE', entity: 'record', entityId: recordId, employeeId,
-    before: recordAuditView(row), after: recordAuditView(updated),
+    before: { ...recordAuditView(row), ...trainingAuditExtra(options) }, after: { ...recordAuditView(updated), ...trainingAuditExtra(options) },
+    alwaysKeys: Object.keys(trainingAuditExtra(options)),
   });
   return updated as DbRow;
 }
@@ -249,12 +283,12 @@ export async function updateRecordInTx(
 // ---------- đọc / API ----------
 
 /** Chỉ trả giá trị của trường chưa xóa; giá trị của trường đã xóa nằm lại trong DB. */
-function toDto(row: DbRow, staffCode: string, liveKeys: ReadonlySet<string>, enrichment: Enrichment): RecordDto {
+function toDto(row: DbRow, staffCode: string, liveKeys: ReadonlySet<string>, enrichment: Enrichment, trainingCourseId: number | null): RecordDto {
   const data: RecordData = {};
   for (const [key, value] of Object.entries(parseData(row))) if (liveKeys.has(key)) data[key] = value;
   return {
     id: row.id, functionId: row.function_id, employeeId: row.employee_id, staffCode, data,
-    refs: enrichment.refs, attrs: enrichment.attrs,
+    refs: enrichment.refs, attrs: enrichment.attrs, trainingCourseId,
     version: row.version, createdAt: row.created_at, updatedAt: row.updated_at,
   };
 }
@@ -272,7 +306,8 @@ async function dtoFor(tx: Tx, employeeId: number, row: DbRow): Promise<RecordDto
   const employee = await requireEmployee(tx, employeeId);
   const fields = await loadFieldDefs(tx, row.function_id);
   const [enrichment] = await enrichRows(tx, fields, [row]);
-  return toDto(row, employee.staffCode, liveKeysOf(fields), enrichment);
+  const courseIds = await trainingCourseIdsOf(tx, [row.id]);
+  return toDto(row, employee.staffCode, liveKeysOf(fields), enrichment, courseIds.get(row.id) ?? null);
 }
 
 /** Sắp xếp: trường ngày (chưa xóa) đầu tiên giảm dần; không có thì theo ngày tạo giảm dần. */
@@ -297,7 +332,8 @@ export async function listRecords(employeeId: number, functionId: number): Promi
   const live = liveKeysOf(fields);
   const sorted = sortRecords(rows, fields);
   const enrichments = await enrichRows(db, fields, sorted);
-  return { data: sorted.map((r, i) => toDto(r, employee.staffCode, live, enrichments[i])) };
+  const courseIds = await trainingCourseIdsOf(db, sorted.map((r) => r.id));
+  return { data: sorted.map((r, i) => toDto(r, employee.staffCode, live, enrichments[i], courseIds.get(r.id) ?? null)) };
 }
 
 export async function getRecord(employeeId: number, recordId: number): Promise<RecordDto> {

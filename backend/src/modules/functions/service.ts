@@ -9,6 +9,8 @@ import type { FieldDto } from './fields-service';
 import { toFieldDto } from './fields-service';
 import { assertNameFree, findSameName } from './shared';
 import { slugify, uniqueSlug } from './slug';
+import { assertCertFunctionRenameAllowed } from '../training/link-config';
+import { managedFunctions, type ManagedBy } from '../training/managed';
 import type { z } from 'zod';
 import type { createFunctionSchema, updateFunctionSchema } from './schemas';
 
@@ -89,6 +91,7 @@ export async function updateFunction(actorId: number, id: number, input: z.infer
         if (rows.length === 0) throw notFound('Không tìm thấy chức năng hoặc chức năng đã bị xóa');
         const before = rows[0];
         if (input.name !== undefined) assertNameFree(await findSameName(tx, input.name, id), 'Tên chức năng');
+        if (input.name !== undefined && input.name !== before.name) await assertCertFunctionRenameAllowed(tx, id);
         const changes: Record<string, string | number | null> = { updated_at: nowIso(), updated_by: actorId };
         if (input.name !== undefined) changes.name = input.name;
         if (input.description !== undefined) changes.description = input.description;
@@ -124,6 +127,8 @@ export interface CatalogDto {
   items: CatalogItemDto[];
 }
 export interface FunctionDefinition extends FunctionDto {
+  /** Chức năng nhận dữ liệu từ Đào tạo, bồi dưỡng (chỉ đọc tại hồ sơ); null nếu nhập trực tiếp. */
+  managedBy: ManagedBy | null;
   fields: FieldDto[];
   catalogs: CatalogDto[];
 }
@@ -175,8 +180,10 @@ export async function listDefinitions(options: { includeInactive: boolean; funct
     SELECT * FROM function_fields WHERE deleted_at IS NULL AND function_id IN (${ids}) ORDER BY sort_order, id`.execute(db);
   const catalogs = options.legacyCatalogs ? await loadLegacyCatalogs(ids) : new Map<number, CatalogDto[]>();
   const fieldsByFunction = groupBy(fields, (f) => f.function_id);
+  const managed = await managedFunctions(db as unknown as Tx);
   return functions.map((f) => ({
     ...toFunctionDto(f),
+    managedBy: managed.get(f.id) ?? null,
     fields: (fieldsByFunction.get(f.id) ?? []).map(toFieldDto),
     catalogs: catalogs.get(f.id) ?? [],
   }));

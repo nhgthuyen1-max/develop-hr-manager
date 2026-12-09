@@ -198,7 +198,7 @@ describe('DM-B02 chuyển đổi CATALOG_UNIFY_V1 trên DB cũ', () => {
     const oldEmployees = dump('employees');
     const oldDepartments = dump('position_standard_group_departments');
 
-    expect(await migrateToLatest(getDb())).toEqual(['009_dynamic_catalogs']);
+    expect(await migrateToLatest(getDb())).toEqual(['009_dynamic_catalogs', '010_training']);
     expect(await migrateToLatest(getDb())).toEqual([]);
 
     // Danh mục: 15 hệ thống + 4 danh mục FUNCTION (kể cả của chức năng đã xóa), mã slug + hậu tố, tên trùng đổi theo P5.
@@ -209,7 +209,7 @@ describe('DM-B02 chuyển đổi CATALOG_UNIFY_V1 trên DB cũ', () => {
       { code: 'KHAC_LOAI_BANG', name: 'Loại bằng (Khác)', origin: 'FUNCTION', origin_function_id: L.fnOther, is_system: 0, is_active: 1, deleted_at: null, created_by: null },
       { code: 'DM_2024_CU_DA_XOA', name: 'Đã xóa', origin: 'FUNCTION', origin_function_id: L.fnGone, is_system: 0, is_active: 1, deleted_at: '2025-02-01T00:00:00.000Z', created_by: null },
     ]);
-    expect(count('lookup_catalogs', 'is_system = 1')).toBe(15);
+    expect(count('lookup_catalogs', 'is_system = 1')).toBe(16); // 15 loại cũ + LOAI_HINH_DAO_TAO (010)
 
     // Mục: chép đủ (kể cả ẩn/xóa mềm/mã khác hoa-thường), giữ mã/tên/thứ tự/ẩn/xóa/người tạo; id hệ thống không đổi.
     const map = rows<{ old_item_id: number; new_item_id: number; old_catalog_id: number; new_catalog_id: number }>('SELECT * FROM catalog_item_map ORDER BY old_item_id');
@@ -288,7 +288,9 @@ describe('DM-B02 chuyển đổi CATALOG_UNIFY_V1 trên DB cũ', () => {
     expect(details.records).toBe(4);
     expect(details.renamedCatalogs).toEqual([{ code: 'KHAC_LOAI_BANG', from: 'Loại bằng', to: 'Loại bằng (Khác)' }]);
     expect(details.caseDuplicateItemCodes).toEqual([{ catalog: 'TRINH_DO_LOAI_BANG', codes: ['THS', 'ths'] }]);
-    expect(rows("SELECT entity, action FROM audit_logs WHERE entity = 'dataConversion'")).toEqual([{ entity: 'dataConversion', action: 'UPDATE' }]);
+    // 009 ghi 1 dòng tóm tắt; 010 (chuyển bản ghi đào tạo thành lớp, DT-B09) ghi thêm 1 dòng.
+    expect(rows<{ after: string }>("SELECT action, after FROM audit_logs WHERE entity = 'dataConversion' ORDER BY id").map((r) => [JSON.parse(r.after).name]))
+      .toEqual([[CATALOG_UNIFY_NAME], ['TRAINING_FROM_RECORDS_V1']]);
   });
 
   it('chạy lại không đổi: runCatalogUnify trả ALREADY, không ghi gì', async () => {
@@ -318,7 +320,7 @@ describe('DM-B02 chuyển đổi CATALOG_UNIFY_V1 trên DB cũ', () => {
     expect(rows('PRAGMA foreign_key_check')).toEqual([]);
 
     getSqlite().exec('DROP TRIGGER boom');
-    expect(await migrateToLatest(getDb())).toEqual(['009_dynamic_catalogs']);
+    expect(await migrateToLatest(getDb())).toEqual(['009_dynamic_catalogs', '010_training']);
     expect(unifyRow().status).toBe('DONE');
   });
 
@@ -326,7 +328,7 @@ describe('DM-B02 chuyển đổi CATALOG_UNIFY_V1 trên DB cũ', () => {
     await migrateTo008();
     await migrateToLatest(getDb());
     expect(unifyRow().status).toBe('NOT_NEEDED');
-    expect(count('lookup_catalogs')).toBe(15);
+    expect(count('lookup_catalogs')).toBe(16);
     expect(count('catalog_item_map')).toBe(0);
     for (const table of ['criteria_item_ranks', 'position_standard_groups', 'position_standard_pro_options', 'position_standard_pro_majors', 'position_standard_certs']) {
       expect(count(table)).toBe(0);
@@ -458,7 +460,7 @@ describe('DM-B02 so sánh trước/sau nâng cấp trên dữ liệu seed:demo',
     const oldNames = new Map(rows<{ id: number; name: string }>('SELECT id, name FROM function_catalog_items').map((i) => [i.id, i.name]));
     const before = await runtimeSnapshot((id) => oldNames.get(id) ?? `?${id}`);
 
-    expect(await migrateToLatest(getDb())).toEqual(['009_dynamic_catalogs']);
+    expect(await migrateToLatest(getDb())).toEqual(['009_dynamic_catalogs', '010_training']);
     expect(unifyRow().status).toBe('DONE');
     expect(rows('PRAGMA foreign_key_check')).toEqual([]);
     const newNames = new Map(rows<{ id: number; name: string }>('SELECT id, name FROM lookup_items').map((i) => [i.id, i.name]));
@@ -493,7 +495,7 @@ describe('DM-B02 hiệu năng trên dữ liệu seed:large', () => {
     expect(count('function_records')).toBeGreaterThan(20_000);
 
     const started = Date.now();
-    expect(await migrateToLatest(getDb())).toEqual(['009_dynamic_catalogs']);
+    expect(await migrateToLatest(getDb())).toEqual(['009_dynamic_catalogs', '010_training']);
     const elapsed = Date.now() - started;
     expect(unifyRow().status).toBe('DONE');
     expect(rows('PRAGMA foreign_key_check')).toEqual([]);

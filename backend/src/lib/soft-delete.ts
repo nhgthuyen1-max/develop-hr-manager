@@ -36,8 +36,8 @@ export interface SoftDeleteEntity {
   assertDeletable?: (tx: Tx, row: DbRow) => Promise<void>;
   /** Chạy trong transaction xóa (kiểm tra ràng buộc → ném lỗi 409, hoặc xóa lan). */
   onDelete?: (tx: Tx, row: DbRow, actorId: number) => Promise<void>;
-  /** Chạy trong transaction khôi phục; ném lỗi 409 nếu không khôi phục được. */
-  canRestore?: (tx: Tx, row: DbRow) => Promise<void>;
+  /** Chạy trong transaction khôi phục; ném lỗi 409 nếu không khôi phục được (có thể khôi phục kèm dòng con, ghi nhật ký theo `actorId`). */
+  canRestore?: (tx: Tx, row: DbRow, actorId: number) => Promise<void>;
   /**
    * Xóa vĩnh viễn (chỉ từ Thùng rác), chạy trong transaction TRƯỚC khi xóa dòng chính: ném lỗi 409 nếu còn dữ liệu
    * khác tham chiếu tới mục, ngược lại xóa các dòng con "sở hữu" và trả số lượng + tệp trên đĩa cần xóa.
@@ -116,7 +116,7 @@ export async function softDeleteRow(tx: Tx, def: SoftDeleteEntity, row: DbRow, a
 
 /** Khôi phục trong transaction: canRestore → xóa dấu xóa mềm → audit RESTORE. */
 export async function restoreRow(tx: Tx, def: SoftDeleteEntity, row: DbRow, actorId: number): Promise<void> {
-  await def.canRestore?.(tx, row);
+  await def.canRestore?.(tx, row, actorId);
   await sql`UPDATE ${sql.table(def.table)} SET deleted_at = NULL, deleted_by = NULL, updated_at = ${nowIso()}
             WHERE id = ${row.id}`.execute(tx);
   await audit(tx, {

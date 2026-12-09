@@ -1,6 +1,7 @@
 import { getDb, getSqlite } from '../connection';
 import { listDefinitions } from '../../modules/functions/service';
 import type { FunctionDefinition } from '../../modules/functions/service';
+import { managedFunctions } from '../../modules/training/managed';
 import { LOOKUP_TYPES } from '../../modules/lookups/types';
 import type { CatalogItemInfo, FieldDef, LookupItemInfo, RecordData } from '../../modules/records/dynamic-validator';
 import { buildFilterRows, buildRecordSearchText } from '../../modules/records/indexer';
@@ -83,6 +84,13 @@ async function loadTargets(): Promise<Map<string, Target>> {
   }
   for (const code of wanted) if (!targets.has(code)) throw new Error(`Thiếu chức năng mặc định ${code}; hãy chạy seed cơ bản trước.`);
   return targets;
+}
+
+/** Chức năng do Đào tạo quản lý; rỗng trên DB chưa có phân hệ Đào tạo (010) — dữ liệu cũ vẫn ghi thẳng để thử nâng cấp. */
+async function loadManagedFunctionIds(): Promise<Set<number>> {
+  const hasTraining = getSqlite().prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'training_courses'").get();
+  if (!hasTraining) return new Set();
+  return new Set((await getDb().transaction().execute((tx) => managedFunctions(tx))).keys());
 }
 
 async function loadPositions(): Promise<Position[]> {
@@ -235,8 +243,11 @@ function writeWorkHistory(writer: Writer, rng: Rng, target: Target, employeeId: 
   return count;
 }
 
-/** Trình độ/LLCT/chứng chỉ mẫu để rà soát có cả người đạt lẫn chưa đạt. */
-function writeQualifications(writer: Writer, rng: Rng, targets: Map<string, Target>, employeeId: number): number {
+/**
+ * Trình độ/LLCT/chứng chỉ mẫu để rà soát có cả người đạt lẫn chưa đạt. Chức năng do Đào tạo, bồi dưỡng quản lý bị bỏ qua:
+ * bản ghi của chúng chỉ sinh từ lớp (`seedTrainingSample`), không chèn thẳng.
+ */
+function writeQualifications(writer: Writer, rng: Rng, targets: Map<string, Target>, managed: Set<number>, employeeId: number): number {
   const pro = targets.get(PRO_CODE) as Target;
   const political = targets.get(POLITICAL_CODE) as Target;
   const cert = targets.get(CERT_CODE) as Target;
@@ -244,16 +255,24 @@ function writeQualifications(writer: Writer, rng: Rng, targets: Map<string, Targ
   let written = 0;
   const proCount = rng.int(1, 2);
   for (let i = 0; i < proCount; i += 1) {
-    writer.write(pro, employeeId, { loai_bang: pick(pro, ['TRUNGCAP', 'CAODANG', 'DAIHOC', 'DAIHOC', 'THS', 'CKI', 'CKII', 'TS']), chuyen_nganh: 'Quản lý bệnh viện' });
+    const level = pick(pro, ['TRUNGCAP', 'CAODANG', 'DAIHOC', 'DAIHOC', 'THS', 'CKI', 'CKII', 'TS']);
+    if (managed.has(pro.definition.id)) continue;
+    writer.write(pro, employeeId, { loai_bang: level, chuyen_nganh: 'Quản lý bệnh viện' });
     written += 1;
   }
   if (rng.chance(0.7)) {
-    writer.write(political, employeeId, { trinh_do: pick(political, ['SO_CAP', 'TRUNG_CAP', 'TRUNG_CAP', 'CAO_CAP', 'CU_NHAN']) });
-    written += 1;
+    const level = pick(political, ['SO_CAP', 'TRUNG_CAP', 'TRUNG_CAP', 'CAO_CAP', 'CU_NHAN']);
+    if (!managed.has(political.definition.id)) {
+      writer.write(political, employeeId, { trinh_do: level });
+      written += 1;
+    }
   }
   if (rng.chance(0.5)) {
-    writer.write(cert, employeeId, { loai_chung_chi: pick(cert, ['QLNN_CV', 'QLNN_CVC', 'QL_BENHVIEN', 'BDLD_PHONG', 'KHAC']) });
-    written += 1;
+    const level = pick(cert, ['QLNN_CV', 'QLNN_CVC', 'QL_BENHVIEN', 'BDLD_PHONG', 'KHAC']);
+    if (!managed.has(cert.definition.id)) {
+      writer.write(cert, employeeId, { loai_chung_chi: level });
+      written += 1;
+    }
   }
   return written;
 }
@@ -284,6 +303,7 @@ function writeEntries(rng: Rng, employeeId: number, count: number, ranked: Posit
  */
 export async function seedPlanningSample(options: PlanningSampleOptions): Promise<PlanningSampleResult> {
   const targets = await loadTargets();
+  const managed = await loadManagedFunctionIds();
   const positions = await loadPositions();
   const ranked = positions.filter((p) => p.rank !== null).sort((a, b) => (a.rank as number) - (b.rank as number));
   if (ranked.length === 0) throw new Error('Chưa có chức vụ nào có cấp bậc; hãy chạy seed cơ bản trước.');
@@ -311,7 +331,7 @@ export async function seedPlanningSample(options: PlanningSampleOptions): Promis
       if (planned.has(id)) continue;
       const rng = createRng(options.seed * 1_000_003 + id);
       result.recordsAdded += writeWorkHistory(writer, rng, targets.get(WORK_HISTORY_CODE) as Target, id, options.workHistoryPerEmployee, { ranked, unranked, titleIds });
-      result.recordsAdded += writeQualifications(writer, rng, targets, id);
+      result.recordsAdded += writeQualifications(writer, rng, targets, managed, id);
       result.entriesAdded += writeEntries(rng, id, options.entriesPerEmployee, ranked, departmentIds, (row) => void insertEntry.run(...row));
     }
   })();

@@ -10,6 +10,7 @@ import { buildErrorFile } from './error-file';
 import { createEmployeeHandler } from './employee-importer';
 import { createCatalogHandler, requireCatalogImportMode } from './catalog-importer';
 import { createFunctionHandler, requireFunctionImportMode } from './function-importer';
+import { createTrainingHandler, requireTrainingImportMode } from './training-importer';
 import type { ImportColumn } from './columns';
 import {
   createImportJob, findImportJob, ImportJob, readSessionResult, readSessionRows,
@@ -18,14 +19,14 @@ import type { ImportTestHooks, StoredResult, TargetHandler, ValidateInput, Valid
 import { CATALOG_IDENTITY, MB, normalizeLabel, readXlsxUpload, STAFF_CODE_KEY, STAFF_IDENTITY } from './xlsx-reader';
 import type { ParsedSheet, SheetColumn, UploadedXlsx } from './xlsx-reader';
 
-export type ApiTarget = 'employees' | 'function' | 'catalog';
+export type ApiTarget = 'employees' | 'function' | 'catalog' | 'training';
 export const MAX_CONCURRENT_VALIDATIONS = 2;
 /** Số lỗi trả trong response kiểm tra; toàn bộ (đến giới hạn lưu) nằm trong `result.json`. */
 const MAX_RESPONSE_ERRORS = 1000;
 const MAX_STORED_ERRORS = 20_000;
 
-const DB_TARGETS: Record<ApiTarget, ImportTarget> = { employees: 'EMPLOYEE', function: 'FUNCTION_RECORD', catalog: 'CATALOG' };
-const API_TARGETS: Record<ImportTarget, ApiTarget> = { EMPLOYEE: 'employees', FUNCTION_RECORD: 'function', CATALOG: 'catalog' };
+const DB_TARGETS: Record<ApiTarget, ImportTarget> = { employees: 'EMPLOYEE', function: 'FUNCTION_RECORD', catalog: 'CATALOG', training: 'TRAINING' };
+const API_TARGETS: Record<ImportTarget, ApiTarget> = { EMPLOYEE: 'employees', FUNCTION_RECORD: 'function', CATALOG: 'catalog', TRAINING: 'training' };
 export const toDbTarget = (target: ApiTarget): ImportTarget => DB_TARGETS[target];
 export const toApiTarget = (target: ImportTarget): ApiTarget => API_TARGETS[target];
 
@@ -33,6 +34,8 @@ export interface ImportParams {
   target: ApiTarget;
   functionId?: number;
   catalogId?: number;
+  /** Mã loại hình đào tạo (bắt buộc khi `target = training`). */
+  trainingType?: string;
   mode: ImportMode;
   duplicatePolicy: 'SKIP' | 'ALLOW';
 }
@@ -63,6 +66,11 @@ export async function loadHandler(params: ImportParams): Promise<TargetHandler> 
     if (params.functionId === undefined) throw badRequest('Thiếu functionId', { functionId: 'functionId là bắt buộc khi nhập chức năng' });
     return createFunctionHandler(params.functionId, params.duplicatePolicy);
   }
+  if (params.target === 'training') {
+    requireTrainingImportMode(params.mode);
+    if (params.trainingType === undefined) throw badRequest('Thiếu trainingType', { trainingType: 'trainingType là bắt buộc khi nhập lớp đào tạo' });
+    return createTrainingHandler(params.trainingType, params.duplicatePolicy);
+  }
   return createEmployeeHandler(params.mode);
 }
 
@@ -85,6 +93,17 @@ function checkMeta(meta: Record<string, string>, handler: TargetHandler): void {
   }
   if (handler.catalogCode && meta.catalogCode && meta.catalogCode !== handler.catalogCode) {
     throw new AppError(400, 'TEMPLATE_MISMATCH', 'Biểu mẫu không đúng danh mục đã chọn');
+  }
+  if (handler.trainingType !== undefined) checkTrainingMeta(meta, handler);
+}
+
+/** Biểu mẫu lớp đào tạo: đúng loại hình và đúng định nghĩa hiện hành (đổi cấu hình liên kết/trường → phải tải mẫu mới). */
+function checkTrainingMeta(meta: Record<string, string>, handler: TargetHandler): void {
+  if (meta.trainingType && meta.trainingType !== handler.trainingType) {
+    throw new AppError(400, 'TEMPLATE_MISMATCH', 'Biểu mẫu không đúng loại hình đào tạo đã chọn. Hãy tải biểu mẫu mới');
+  }
+  if (meta.definitionHash && meta.definitionHash !== handler.definitionHash) {
+    throw new AppError(400, 'TEMPLATE_MISMATCH', 'Định nghĩa biểu mẫu đã thay đổi. Hãy tải biểu mẫu mới');
   }
 }
 
@@ -134,6 +153,7 @@ export interface ValidateRequest {
 export async function validateUpload(request: ValidateRequest, deps: ImportDeps): Promise<ValidateResponse> {
   const { actor, file, params } = request;
   const { config } = deps;
+  if (params.target === 'training') requireTrainingImportMode(params.mode);
   assertModeAllowed(actor.role, params.mode);
   assertTargetAllowed(actor.role, params.target);
   const handler = await loadHandler(params);
@@ -170,6 +190,7 @@ export async function validateUpload(request: ValidateRequest, deps: ImportDeps)
       target: toDbTarget(params.target),
       functionId: params.functionId ?? null,
       catalogId: params.catalogId ?? null,
+      trainingType: params.trainingType ?? null,
       mode: params.mode,
       duplicatePolicy: params.duplicatePolicy,
       originalName: file.originalname,
@@ -211,7 +232,7 @@ function createAdapter(config: AppConfig, actor: ImportActor, hooks: ImportTestH
       try {
         handler = await loadHandlerForJob(job);
       } catch (error) {
-        if (error instanceof AppError && (error.status === 404 || error.code === 'IMPORT_NOT_SUPPORTED')) {
+        if (error instanceof AppError && (error.status === 404 || DEFINITION_GONE_CODES.has(error.code))) {
           throw conflict('Định nghĩa chức năng đã thay đổi, vui lòng kiểm tra lại', undefined, 'IMPORT_DEFINITION_CHANGED');
         }
         throw error;
@@ -235,11 +256,14 @@ function createAdapter(config: AppConfig, actor: ImportActor, hooks: ImportTestH
   };
 }
 
+const DEFINITION_GONE_CODES = new Set(['IMPORT_NOT_SUPPORTED', 'TRAINING_LINK_UNAVAILABLE', 'TRAINING_TYPE_INACTIVE']);
+
 async function loadHandlerForJob(job: ImportJob): Promise<TargetHandler> {
   return loadHandler({
     target: toApiTarget(job.target),
     functionId: job.function_id ?? undefined,
     catalogId: job.catalog_id ?? undefined,
+    trainingType: job.training_type ?? undefined,
     mode: job.mode,
     duplicatePolicy: job.duplicate_policy,
   });
@@ -284,6 +308,7 @@ const jobSummary = (job: ImportJob) => ({
   target: toApiTarget(job.target),
   functionId: job.function_id,
   catalogId: job.catalog_id,
+  trainingType: job.training_type,
   mode: job.mode,
   duplicatePolicy: job.duplicate_policy,
   fileName: job.original_name,
@@ -343,7 +368,8 @@ export async function listImports(viewer: Viewer, filter: HistoryFilter, params:
     .selectFrom('import_jobs as j')
     .innerJoin('users as u', 'u.id', 'j.user_id')
     .leftJoin('functions as f', 'f.id', 'j.function_id')
-    .leftJoin('lookup_catalogs as c', 'c.id', 'j.catalog_id');
+    .leftJoin('lookup_catalogs as c', 'c.id', 'j.catalog_id')
+    .leftJoin('lookup_items as t', (join) => join.onRef('t.code', '=', 'j.training_type').on('t.type', '=', 'LOAI_HINH_DAO_TAO').on('t.deleted_at', 'is', null));
   if (viewer.role !== 'ADMIN') query = query.where('j.user_id', '=', viewer.id);
   else if (filter.userId !== undefined) query = query.where('j.user_id', '=', filter.userId);
   if (filter.target) query = query.where('j.target', '=', toDbTarget(filter.target));
@@ -353,7 +379,7 @@ export async function listImports(viewer: Viewer, filter: HistoryFilter, params:
   const { total } = await query.select((eb) => eb.fn.countAll<number>().as('total')).executeTakeFirstOrThrow();
   const rows = await query
     .selectAll('j')
-    .select(['u.full_name as user_name', 'f.name as function_name', 'c.name as catalog_name'])
+    .select(['u.full_name as user_name', 'f.name as function_name', 'c.name as catalog_name', 't.name as training_type_name'])
     .orderBy('j.created_at', 'desc')
     .orderBy('j.id', 'desc')
     .limit(params.pageSize)
@@ -364,6 +390,7 @@ export async function listImports(viewer: Viewer, filter: HistoryFilter, params:
     user: { id: row.user_id, fullName: row.user_name },
     functionName: row.function_name,
     catalogName: row.catalog_name,
+    trainingTypeName: row.training_type_name,
   }));
   return toPage(data, Number(total), params);
 }
@@ -385,6 +412,8 @@ export async function buildJobErrorFile(config: AppConfig, job: ImportJob): Prom
     target: toApiTarget(job.target),
     functionCode: handler?.functionCode,
     catalogCode: handler?.catalogCode,
+    trainingType: handler?.trainingType,
+    definitionHash: handler?.trainingType === undefined ? undefined : handler.definitionHash,
     columns,
     maxRows: config.importMaxRows,
     rows: sheet.rows,

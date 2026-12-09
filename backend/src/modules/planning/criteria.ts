@@ -4,6 +4,7 @@ import type { CriterionCode } from '../../db/schema';
 import { audit, AuditData } from '../../lib/audit';
 import { badRequest, conflict, notFound } from '../../lib/errors';
 import type { Tx } from '../../lib/soft-delete';
+import { assertCriterionSourceChangeAllowed } from '../training/link-config';
 import { itemSourceOf, loadLiveItems, type ItemSource } from './item-source';
 
 export const CATALOG_CRITERIA = ['PRO', 'POLITICAL'] as const;
@@ -126,6 +127,7 @@ export async function setCatalogSource(actorId: number, criterion: CriterionCode
     const itemIds = ranks.map((r) => r.catalogItemId);
     if (new Set(itemIds).size !== itemIds.length) throw badRequest('Một mục chỉ được xếp bậc một lần', { ranks: 'Mục bị trùng trong danh sách bậc' });
     await assertItemsInCatalog(tx, source, itemIds, 'ranks');
+    if (criterion === 'PRO' || criterion === 'POLITICAL') await assertCriterionSourceChangeAllowed(tx, criterion, input.functionId);
     const before = await saveSource(tx, actorId, criterion, { functionId: input.functionId, fieldId: input.fieldId, fieldMap: null });
     await replaceRanks(tx, criterion, ranks);
     const after = await loadSource(tx, criterion);

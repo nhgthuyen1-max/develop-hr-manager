@@ -85,7 +85,7 @@ describe('GET /api/missing-info/fields (DT-B01)', () => {
     expect((await ctx.anonymous().get('/api/missing-info/fields')).status).toBe(401);
   });
 
-  it('nhóm general theo thứ tự form, bỏ trường bắt buộc/leftDate/status; photo; training rỗng', async () => {
+  it('nhóm general theo thứ tự form, bỏ trường bắt buộc/leftDate/status; photo; training = 4 loại hình', async () => {
     const res = await user.get('/api/missing-info/fields');
     expect(res.status).toBe(200);
     const keys = res.body.general.map((i: { key: string }) => i.key);
@@ -96,7 +96,11 @@ describe('GET /api/missing-info/fields (DT-B01)', () => {
     expect(keys).toEqual(expect.arrayContaining(['emp.email', 'emp.phone', 'emp.positionId', 'emp.note']));
     expect(res.body.general[0]).toEqual({ key: 'emp.code2', label: 'Mã 2', group: 'general' });
     expect(res.body.photo).toEqual([{ key: 'photo', label: 'Ảnh', group: 'photo' }]);
-    expect(res.body.training).toEqual([]);
+    expect(res.body.training.map((i: { label: string }) => i.label)).toEqual(
+      expect.arrayContaining(['Đào tạo chuyên môn', 'Lý luận chính trị', 'Chứng chỉ quản lý', 'Chứng chỉ khác']),
+    );
+    expect(res.body.training).toHaveLength(4);
+    expect(res.body.training[0]).toEqual({ key: expect.stringMatching(/^tr\.\d+$/), label: expect.any(String), group: 'training' });
   });
 
   it('functions: chỉ chức năng đang hoạt động, mục "Chưa có bản ghi" + trường (trừ checkbox)', async () => {
@@ -208,7 +212,7 @@ describe('GET /api/missing-info (DT-B02)', () => {
     await bad('?fields=emp.leftDate');
     await bad('?fields=emp.status');
     await bad(`?fields=ff.${fieldIds.dep}`);
-    await bad('?fields=tr.1');
+    await bad('?fields=tr.999999');
     await bad('?fields=fn.999999');
     await bad(`?fields=fn.${fnHidden}`);
     expect((await user.get('/api/missing-info?fields=emp.email&unitId=abc')).status).toBe(400);
@@ -271,5 +275,48 @@ describe('GET /api/missing-info/export (DT-B02)', () => {
     expect(String(res.body)).toContain('vượt giới hạn 5000');
     // API danh sách vẫn phân trang bình thường trên tập lớn
     expect((await query(`fields=emp.email&unitId=${unitB}&pageSize=100`)).res.body.total).toBe(5002);
+  });
+});
+
+describe('tr.<id> theo loại hình đào tạo (DT-B07, DT-US1)', () => {
+  const itemOf = async (code: string) =>
+    (await getDb().selectFrom('lookup_items').select('id').where('type', '=', 'LOAI_HINH_DAO_TAO').where('code', '=', code).executeTakeFirstOrThrow()).id;
+  const addCourse = async (who: string, typeId: number, deletedAt: string | null = null) => {
+    await getDb().insertInto('training_courses')
+      .values({ employee_id: emp[who], type_item_id: typeId, class_name: 'Lớp', deleted_at: deletedAt } as never).execute();
+  };
+  const codesOf = (res: { body: { data: { staffCode: string }[] } }) => res.body.data.map((r) => r.staffCode);
+
+  it('tr.<id>: người chưa có lớp loại đó (lớp xóa mềm không tính); loại hình tự thêm rồi ẩn → 400, biến mất khỏi danh sách', async () => {
+    const chuyenMon = await itemOf('CHUYEN_MON');
+    const khac = await itemOf('CHUNG_CHI_KHAC');
+    await addCourse('NV001', chuyenMon);
+    await addCourse('NV002', chuyenMon, '2025-01-01T00:00:00.000Z');
+    await addCourse('NV003', khac);
+
+    const res = await user.get(`/api/missing-info?fields=tr.${chuyenMon}&pageSize=100&q=NV0`);
+    expect(res.status, res.text).toBe(200);
+    expect(codesOf(res)).not.toContain('NV001');
+    expect(codesOf(res)).toEqual(expect.arrayContaining(['NV002', 'NV003', 'NV004']));
+    expect(res.body.data.find((r: { staffCode: string }) => r.staffCode === 'NV002').missing).toEqual([`tr.${chuyenMon}`]);
+
+    const both = await user.get(`/api/missing-info?fields=tr.${chuyenMon},tr.${khac}&pageSize=100&q=Lê`);
+    expect(codesOf(both)).toEqual(expect.arrayContaining(['NV001', 'NV003']));
+    expect(both.body.data.find((r: { staffCode: string }) => r.staffCode === 'NV003').missing).toEqual([`tr.${chuyenMon}`]);
+
+    const { workbook } = await readWorkbook(`fields=tr.${chuyenMon}&q=NV0`);
+    expect((workbook.getWorksheet('Danh sách')?.getRow(1).values as unknown[]).slice(1)).toContain('Đào tạo › Đào tạo chuyên môn');
+
+    const custom = (await post(admin, '/api/lookups/LOAI_HINH_DAO_TAO', { code: 'NGOAI_NGU', name: 'Ngoại ngữ' })).id as number;
+    expect((await user.get('/api/missing-info/fields')).body.training).toHaveLength(5);
+    await getDb().updateTable('lookup_items').set({ is_active: 0 }).where('id', '=', custom).execute();
+    expect((await user.get(`/api/missing-info?fields=tr.${custom}`)).status).toBe(400);
+    expect((await user.get('/api/missing-info/fields')).body.training).toHaveLength(4);
+  });
+
+  it('khóa tr.<id> lạ hoặc không phải loại hình → 400 theo khóa fields', async () => {
+    const res = await user.get('/api/missing-info?fields=tr.999999');
+    expect(res.status).toBe(400);
+    expect(res.body.error.details.fields).toContain('tr.999999');
   });
 });

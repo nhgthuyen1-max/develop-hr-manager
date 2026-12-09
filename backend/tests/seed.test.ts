@@ -6,8 +6,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getDb, getSqlite } from '../src/db/connection';
 import { ADMIN_USERNAME, generatePassword, seedBase } from '../src/db/seed/base';
 import { DEFAULT_FUNCTIONS, PLANNING_FUNCTIONS } from '../src/db/seed/functions';
-import { seedDemo, seedDemoPlanning } from '../src/db/seed/demo';
-import { seedLarge } from '../src/db/seed/large';
+import { seedDemo, seedDemoPlanning, seedDemoTraining } from '../src/db/seed/demo';
+import { seedLarge, seedLargeTraining } from '../src/db/seed/large';
 import { normalizeStaffCode } from '../src/lib/staff-code';
 import { createEmployeeSchema, EMPLOYEE_FIELDS } from '../src/modules/employees/schemas';
 import { listDefinitions } from '../src/modules/functions/service';
@@ -59,8 +59,8 @@ describe('B18 seed cơ bản', () => {
     const codes = getSqlite().prepare(`SELECT type, code FROM lookup_items WHERE type IN (${systemTypes})`).all() as { type: string; code: string }[];
     expect(codes.every((c) => /^[A-Z0-9]+$/.test(c.code))).toBe(true);
     expect(new Set(codes.map((c) => `${c.type}|${c.code}`)).size).toBe(codes.length);
-    // 15 danh mục hệ thống có sẵn (migration 009).
-    expect(count('lookup_catalogs', 'is_system = 1')).toBe(15);
+    // 15 danh mục hệ thống có sẵn (migration 009) + Loại hình đào tạo (migration 010).
+    expect(count('lookup_catalogs', 'is_system = 1')).toBe(16);
   });
 
   it('9 chức năng mặc định đúng 5.5 (+2 chức năng Quy hoạch): trường, bắt buộc, lọc, danh mục riêng mã in hoa không dấu', async () => {
@@ -131,10 +131,12 @@ describe('B18 seed cơ bản', () => {
     await db.updateTable('functions').set({ deleted_at: null }).where('code', '=', 'ky_luat').execute();
   });
 
-  it('biểu mẫu nhập của chức năng seed dùng được; "Tập tin đính kèm" trả 409 (có trường tệp bắt buộc)', async () => {
+  it('biểu mẫu nhập của chức năng seed dùng được; "Trình độ chuyên môn" (do Đào tạo quản lý) và "Tập tin đính kèm" (có trường tệp bắt buộc) trả 409', async () => {
     const { agent } = await ctx.loginAs('USER');
+    const reward = await getDb().selectFrom('functions').select('id').where('code', '=', 'khen_thuong').executeTakeFirstOrThrow();
+    expect((await agent.get(`/api/imports/templates/functions/${reward.id}`)).status).toBe(200);
     const degree = await getDb().selectFrom('functions').select('id').where('code', '=', 'trinh_do_chuyen_mon').executeTakeFirstOrThrow();
-    expect((await agent.get(`/api/imports/templates/functions/${degree.id}`)).status).toBe(200);
+    expect((await agent.get(`/api/imports/templates/functions/${degree.id}`)).status).toBe(409);
     const attach = await getDb().selectFrom('functions').select('id').where('code', '=', 'tap_tin_dinh_kem').executeTakeFirstOrThrow();
     expect((await agent.get(`/api/imports/templates/functions/${attach.id}`)).status).toBe(409);
   });
@@ -169,6 +171,25 @@ describe('B18 dữ liệu mẫu', () => {
     expect(again).toEqual({ employeesAdded: 0, recordsAdded: 0 });
     expect(count('employees', "staff_code LIKE 'DM%'")).toBe(50);
   });
+
+  it('seed:demo đào tạo: seedDemo không sinh bản ghi vào chức năng do Đào tạo quản lý; lớp mẫu đủ 4 loại hình, có lớp chưa hoàn thành, bản ghi liên kết đúng; chạy lại không thêm', async () => {
+    const managed = `SELECT function_id FROM criteria_sources WHERE criterion IN ('PRO', 'POLITICAL') UNION SELECT id FROM functions WHERE code = 'chung_chi_boi_duong'`;
+    expect(count('function_records', `function_id IN (${managed})`)).toBe(0);
+    const result = await seedDemoTraining();
+    expect(result.coursesAdded).toBeGreaterThan(100);
+    expect(result.incompleteAdded).toBeGreaterThan(0);
+    const types = getSqlite().prepare(
+      `SELECT it.code, COUNT(*) AS n FROM training_courses c JOIN lookup_items it ON it.id = c.type_item_id GROUP BY it.code`,
+    ).all() as { code: string; n: number }[];
+    expect(types.map((t) => t.code).sort()).toEqual(['CHUNG_CHI_KHAC', 'CHUNG_CHI_QUAN_LY', 'CHUYEN_MON', 'LY_LUAN_CHINH_TRI']);
+    expect(count('training_courses', 'completed = 0')).toBe(result.incompleteAdded);
+    expect(count('training_courses', 'linked_record_id IS NOT NULL')).toBe(result.linkedAdded);
+    expect(count('training_courses', "link_status = 'NOT_COMPLETED' AND linked_record_id IS NOT NULL")).toBe(0);
+    expect(count('training_courses', "link_status = 'LINKED'")).toBe(result.linkedAdded);
+    expect(count('function_records', `function_id IN (${managed})`)).toBe(result.linkedAdded);
+    expect(count('audit_logs', "entity = 'trainingCourse' AND action = 'CREATE'")).toBe(result.coursesAdded);
+    expect(await seedDemoTraining()).toEqual({ coursesAdded: 0, linkedAdded: 0, incompleteAdded: 0 });
+  }, 60_000);
 
   it('seed:demo quy hoạch: mục quy hoạch ≤ 3/người, tiêu chuẩn chức vụ, QTCT có chức vụ/chức danh; rà soát chạy được; chạy lại không thêm', async () => {
     const result = await seedDemoPlanning();
@@ -240,6 +261,16 @@ describe('B18 dữ liệu mẫu', () => {
     // Mở rộng lên 250: chỉ thêm 50 người còn thiếu.
     expect((await seedLarge({ employees: 250, recordsPerEmployee: 10 })).employeesAdded).toBe(50);
   }, 60_000);
+
+  it('seed:large đào tạo: ~10 lớp/người tạo qua đường chính thức (có bản ghi liên kết); chạy lại không thêm', async () => {
+    const people = count('employees', "staff_code LIKE 'LG%'");
+    const result = await seedLargeTraining();
+    expect(result.coursesAdded / people).toBeGreaterThan(8);
+    expect(result.coursesAdded / people).toBeLessThan(12);
+    expect(count('training_courses c JOIN employees e ON e.id = c.employee_id', "e.staff_code LIKE 'LG%'")).toBe(result.coursesAdded);
+    expect(result.linkedAdded).toBeGreaterThan(result.coursesAdded / 2);
+    expect(await seedLargeTraining()).toEqual({ coursesAdded: 0, linkedAdded: 0, incompleteAdded: 0 });
+  }, 120_000);
 });
 
 describe('B18 cli.ts seed', () => {

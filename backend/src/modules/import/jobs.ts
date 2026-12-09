@@ -18,6 +18,8 @@ export interface NewImportJob {
   target: ImportTarget;
   functionId?: number | null;
   catalogId?: number | null;
+  /** Mã loại hình đào tạo (khi nhập lớp đào tạo). */
+  trainingType?: string | null;
   mode?: ImportMode;
   duplicatePolicy?: 'SKIP' | 'ALLOW';
   originalName: string;
@@ -56,6 +58,7 @@ export async function createImportJob(config: Pick<AppConfig, 'importsDir'>, inp
         target: input.target,
         function_id: input.functionId ?? null,
         catalog_id: input.catalogId ?? null,
+        training_type: input.trainingType ?? null,
         mode: input.mode ?? 'CREATE',
         duplicate_policy: input.duplicatePolicy ?? 'SKIP',
         original_name: input.originalName,

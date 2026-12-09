@@ -1,8 +1,8 @@
 import type { AppConfig } from '../../config';
 import { migrateWithBackup } from '../migrate-safely';
 import { ADMIN_USERNAME, seedBase } from './base';
-import { seedDemo, seedDemoPlanning, seedDemoSalary } from './demo';
-import { seedLarge, seedLargePlanning } from './large';
+import { seedDemo, seedDemoPlanning, seedDemoSalary, seedDemoTraining } from './demo';
+import { seedLarge, seedLargePlanning, seedLargeTraining } from './large';
 
 export type SeedMode = 'base' | 'demo' | 'large';
 
@@ -30,6 +30,8 @@ export async function runSeed(config: AppConfig, mode: SeedMode): Promise<string
       const salary = await seedDemoSalary();
       lines.push(`Ví dụ lương: thêm ${salary.catalogsAdded} danh mục (${salary.itemsAdded} biểu ghi), ${salary.recordsAdded} bản ghi "Diễn biến lương".`);
     }
+    const training = mode === 'demo' ? await seedDemoTraining() : await seedLargeTraining();
+    lines.push(`Đào tạo ${mode}: thêm ${training.coursesAdded} lớp (${training.linkedAdded} có bản ghi liên kết, ${training.incompleteAdded} chưa hoàn thành).`);
     const planning = mode === 'demo' ? await seedDemoPlanning() : await seedLargePlanning();
     lines.push(`Quy hoạch ${mode}: thêm ${planning.entriesAdded} mục quy hoạch, ${planning.recordsAdded} bản ghi (QTCT/trình độ/LLCT/chứng chỉ), ${planning.standardsAdded} tiêu chuẩn chức vụ.`);
   }
