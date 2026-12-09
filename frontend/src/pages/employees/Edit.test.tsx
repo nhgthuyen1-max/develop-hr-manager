@@ -312,6 +312,19 @@ describe('sửa hồ sơ', () => {
   });
 });
 
+describe('đường dẫn sâu theo tab', () => {
+  it('?tab=fn-<id> mở đúng tab chức năng (không cần mã chức năng); tab lạ ở lại Thông tin 1', async () => {
+    mockApi(base({ 'GET /employees/1': jsonResponse(200, detail()), 'GET /employees/1/records': jsonResponse(200, { data: [] }) }));
+    const first = renderApp('/employees/1/edit?tab=fn-1');
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Khen thưởng' })).toHaveAttribute('aria-selected', 'true'));
+    first.unmount();
+
+    renderApp('/employees/1/edit?tab=fn-999');
+    await screen.findByRole('tab', { name: 'Khen thưởng' });
+    expect(screen.getByRole('tab', { name: 'Thông tin 1' })).toHaveAttribute('aria-selected', 'true');
+  });
+});
+
 describe('ảnh đại diện', () => {
   const setup = () => {
     const createUrl = vi.fn(() => 'blob:preview');

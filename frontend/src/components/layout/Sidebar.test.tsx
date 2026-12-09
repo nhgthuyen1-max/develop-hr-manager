@@ -23,7 +23,7 @@ describe('sidebar 3 phân hệ', () => {
     renderApp('/planning');
     const menu = await nav();
     expect(within(menu).getAllByRole('heading').map((h) => h.textContent)).toEqual(HEADINGS.slice(0, 2));
-    expect(linksOf(menu, HEADINGS[0])).toEqual(['Tổng quan', 'Danh sách nhân sự', 'Nhập nhân sự từ Excel', 'Thống kê']);
+    expect(linksOf(menu, HEADINGS[0])).toEqual(['Tổng quan', 'Danh sách nhân sự', 'Nhập nhân sự từ Excel', 'Rà soát thông tin còn thiếu', 'Thống kê']);
     expect(linksOf(menu, HEADINGS[1])).toEqual(['Thêm chức vụ quy hoạch', 'Rà soát tiêu chuẩn']);
     expect(within(menu).queryByRole('link', { name: 'Thư viện tệp' })).not.toBeInTheDocument();
     expect(within(menu).queryByRole('link', { name: /Tiêu chuẩn chức vụ/ })).not.toBeInTheDocument();
@@ -57,6 +57,23 @@ describe('sidebar 3 phân hệ', () => {
     const menu = await nav();
     await vi.waitFor(() => expect(calls.some((c) => c.path === '/planning/work-history/pending')).toBe(true));
     expect(within(menu).queryByRole('link', { name: /Chuẩn hóa chức vụ cũ/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('mục Rà soát thông tin còn thiếu', () => {
+  it('USER thấy mục; ở /employees/missing-info chỉ mục này sáng, "Danh sách nhân sự" không sáng', async () => {
+    mockApi({
+      'GET /auth/me': jsonResponse(200, { user: normalUser }),
+      'GET /health': jsonResponse(200, healthOk),
+      'GET /planning/work-history/pending': errorResponse(409, 'CONFLICT', 'x'),
+      'GET /missing-info/fields': jsonResponse(200, { general: [], photo: [], functions: [], training: [] }),
+      'GET /units': jsonResponse(200, { data: [], total: 0 }),
+      'GET /lookups/EMPLOYEE_TYPE': jsonResponse(200, { data: [], total: 0 }),
+    });
+    renderApp('/employees/missing-info');
+    const menu = await nav();
+    expect(within(menu).getByRole('link', { name: 'Rà soát thông tin còn thiếu' })).toHaveAttribute('aria-current', 'page');
+    expect(within(menu).getByRole('link', { name: 'Danh sách nhân sự' })).not.toHaveAttribute('aria-current');
   });
 });
 
