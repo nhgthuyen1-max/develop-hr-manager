@@ -366,3 +366,13 @@ Bảng seed nhân sự giả (tên gốc sau khi bỏ hậu tố → mã CBVC gi
 | GIA020 | Châu Văn Giả Mười Chín |
 | GIA021 | Hồ Thị Giả Hai Mươi |
 | (không có) | Người Không Tồn Tại (dòng phải báo lỗi "không tìm thấy") |
+
+## 10. Quyết định của Thuyen khi duyệt (2026-12-18) — có hiệu lực cho EX-B01..B11
+
+1. **Mã số và đánh số:** sửa lỗi của Excel: đánh lại số thứ tự liên tục (mục "6. Kinh phí" thành "5."), điền cột "Mã số" theo thứ tự dòng (01, 02, … do ta đặt, khai báo trong `ROWS[].code`); khoảng trắng đôi ở nhãn dòng 46, 47, 78 sửa thành một khoảng trắng.
+2. **Đào tạo nước ngoài:** theo kế hoạch (GA4): gộp "TS, CKII" và "ThS, CKI" cho cả trong nước và nước ngoài.
+3. **ANQP:** dòng "ANQP đối tượng 1" luôn bằng 0 (giữ dòng trong biểu, không thêm loại hình). Các đối tượng còn lại có thống kê: thêm vào danh mục loại hình ANQP đối tượng 2, 3, 4 (tổng 5 loại hình mới cùng "Bồi dưỡng" và "Bồi dưỡng theo tiêu chuẩn CDNN" — Q3 mở rộng thêm đối tượng 2).
+4. **Dân tộc thiểu số:** theo Q7 (mọi dân tộc khác "Kinh"; dân tộc rỗng là thiếu dữ liệu).
+5. **THONG KE (VCQH):** theo tệp Excel: người đã tính ở cột Quản lý thì **không** tính lại ở cột Quy hoạch (quản lý ưu tiên hơn quy hoạch). Sửa EX-US5 theo đó; các chi tiết khác của THONG KE (cột VC, NLĐ, khóa lớp) theo mục 8.1(9) này, trừ khi coder phát hiện mâu thuẫn thì báo lại.
+6. **BC BD, mẫu số "x/154 Bác sĩ", "y/451 Điều dưỡng":** là số **nhập tay** — thêm tham số cấu hình ADMIN (tổng số bác sĩ, tổng số điều dưỡng của đơn vị), không tính tự động.
+Các điểm lệch còn lại ở mục 8.1 (ô trống cả nhóm, chặn theo hạng/tuổi, dòng tổng không kiểm chéo, nhóm thời gian tự tính Q5…): theo kế hoạch, ghi chú khác biệt vào ADMIN-GUIDE (EX-B11).

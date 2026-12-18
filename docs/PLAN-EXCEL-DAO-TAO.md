@@ -1,5 +1,6 @@
 # Kế hoạch — Đưa chức năng tệp Excel "Thống kê đào tạo 2026" vào phân hệ "Đào tạo, bồi dưỡng"
 
+> Phiên bản 1.2 — 2026-12-18 (bổ sung: theo `docs/MAU-BNV-0208b.md` mục 10 — Thuyen duyệt bố cục và 6 quyết định; mục 10 **ưu tiên hơn** nội dung cũ trong tệp này nếu mâu thuẫn)
 > Phiên bản 1.1 — 2026-12-18 — Người lập: planner. Trạng thái: **Thuyen đã chốt Q1–Q7 (2026-12-18); chờ duyệt kế hoạch**.
 > Đầu vào: `docs/PHAN-TICH-EXCEL-DAO-TAO-2026.md` (gọi tắt **PT**), `docs/PLAN-DAO-TAO.md` (gọi tắt **PDT**, đã làm xong), mã nguồn tại 2026-12-18.
 > Bổ sung cho PLAN.md / PDT, **không thay thế**. Quy ước chung giữ nguyên: Mã CBVC là định danh, 2 vai trò ADMIN/USER, SQLite, nhập `.xlsx` có sao lưu trước + hoàn tác, xóa 2 bước, cổng ghi, CSRF, audit. Task đánh số `EX-B..` (backend), `EX-U..` (thiết kế), `EX-F..` (frontend), `EX-T..` (kiểm thử).
@@ -198,7 +199,7 @@ Một truy vấn lấy mọi lớp có `start_date` thuộc năm Y (lớp, nhân
 
 ### 4.1 Giai đoạn 1 — [BACKEND] (1 PR)
 
-- [ ] **EX-B00 — Đặc tả mẫu từ tệp gốc**
+- [x] **EX-B00 — Đặc tả mẫu từ tệp gốc**
   Phụ thuộc: — | Agent: coder | Đầu vào: tệp gốc `/mnt/user-data/uploads/3961c1fb-DE_AN_CTCL_-_THONG_KE_DAO_TAO_2026.xlsx` (chỉ đọc, `python3 -I` + openpyxl, đọc từng vùng), PT | Đầu ra: `docs/MAU-BNV-0208b.md`; `backend/tests/fixtures/nhap-tt-mau.xlsx` (≤ 30 dòng, **tên giả**, giữ đúng tiêu đề/cột NHAP TT, có vài tên mang hậu tố "-19xx" và 1 cặp trùng tên sau khi bỏ hậu tố)
   Xong khi: tài liệu có (1) mọi dòng biểu BNV: số thứ tự, nhãn nguyên văn, điều kiện tính (ghi ô nguồn), (2) 12 cột và tiêu đề/mã biểu/đơn vị, (3) tiêu đề cột NHAP TT (nhập tay/công thức), (4) cột của BC BD, BC CM, THONG KE, (5) công thức đếm bác sĩ/điều dưỡng (BE/BF), (6) công thức tính tuổi của Excel (để biết chênh lệch so với quy tắc 31/12). Fixture không chứa tên người thật. Chỗ lệch với §3 ghi rõ để planner cập nhật.
 
