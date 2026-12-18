@@ -248,9 +248,10 @@ Một truy vấn lấy mọi lớp có `start_date` thuộc năm Y (lớp, nhân
   Xong khi: đủ tiêu chí EX-US4; 30.000 lớp vẫn p95 ≤ 300 ms (PDT DT-US9) với bộ lọc mới.
   Ghi chú thực hiện: `year` nhận 2000–2100; `totalCost` vẫn là tổng kinh phí NSNN (nguồn khác xuất riêng ở dòng tổng của tệp Excel); 6 cột mới nối cuối tệp xuất (Phạm vi, Kinh phí nguồn khác, Ghi chú, Chức vụ, Chức danh nghề nghiệp, Loại nhân viên). Test `tests/training-list-filters.test.ts`; `perf:training-list` thêm 5 kiểu lọc mới + quy hoạch: p95 106 ms.
 
-- [ ] **EX-B10 — Nhập tệp NHAP TT**
+- [x] **EX-B10 — Nhập tệp NHAP TT**
   Phụ thuộc: EX-B00, EX-B02 | Agent: coder | File: `import/nhaptt-columns.ts` (tiêu đề + đồng nghĩa), `import/nhaptt-importer.ts` (hàm `stripYearSuffix` regex `\s*-\s*(19|20)\d{2}\s*$`), sửa `import/routes.ts`, `import/service.ts`, `import/jobs.ts`; test dùng `fixtures/nhap-tt-mau.xlsx`
   Xong khi: đủ tiêu chí EX-US9; có test: bỏ hậu tố (các dạng ở EX-US9, kể cả không bị bỏ nhầm), trùng tên sau khi bỏ hậu tố → lỗi liệt kê Mã CBVC, cột Mã CBVC ưu tiên + mã không tồn tại, dòng rỗng, loại hình lạ; tiêm lỗi giữa commit → DB y nguyên; lịch sử nhập hiện "NHAP TT".
+  Ghi chú thực hiện: thêm `import/nhaptt-reader.ts` (tìm dòng tiêu đề trong 10 dòng đầu, tiêu đề lặp lấy lần đầu, ô công thức lấy `result`, bỏ dòng mã kỹ thuật của tệp lỗi để tệp lỗi tải lên lại được); `service.ts` chọn bộ đọc/bộ xử lý theo `trainingType=NHAP_TT`, lịch sử hiện "NHAP TT"; `routes.ts`, `jobs.ts` không cần sửa. Phạm vi trống/"Chưa xác định" ghi chưa có phạm vi (không tự đặt Trong nước; cảnh báo số dòng); trình độ không khớp mục Loại bằng chỉ cảnh báo; câu "N lớp cần xác nhận hoàn thành" nằm ở cảnh báo của bước kiểm tra/chi tiết phiên (kết quả commit giữ nguyên dạng đếm). Test `tests/import-nhaptt.test.ts`.
 
 - [ ] **EX-B11 — Tài liệu quản trị**
   Phụ thuộc: EX-B02..EX-B10 | Agent: coder | File: `docs/ADMIN-GUIDE.md` (mục "Báo cáo đào tạo": cấu hình, quy tắc tính, nhập NHAP TT)
