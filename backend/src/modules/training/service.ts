@@ -6,10 +6,11 @@ import { badRequest, conflict, notFound } from '../../lib/errors';
 import { normalize } from '../../lib/normalize';
 import type { DbRow, Tx } from '../../lib/soft-delete';
 import { VERSION_CONFLICT } from '../employees/service';
+import type { CourseScope, ForeignContent } from '../training-reports/constants';
 import { syncCourseRecord, type SyncInput, type SyncPrepared } from './sync';
 import {
-  assertDateOrder, cleanLinkData, loadTrainingType, requireTrainingType,
-  type CourseValues, type CreateCourseInput, type LookupTypeItem, type UpdateCourseInput,
+  assertDateOrder, assertForeignContent, cleanLinkData, loadTrainingType, requireTrainingType,
+  type BulkCourseInput, type CourseValues, type CreateCourseInput, type LookupTypeItem, type UpdateCourseInput,
 } from './validation';
 
 export interface CourseDto {
@@ -27,6 +28,10 @@ export interface CourseDto {
   completed: boolean;
   linkData: Record<string, unknown>;
   linkStatus: TrainingLinkStatus;
+  scope: CourseScope | null;
+  foreignContent: ForeignContent | null;
+  costOther: number | null;
+  note: string | null;
   linkedRecord: { id: number; functionId: number; functionName: string } | null;
   version: number;
   createdAt: string;
@@ -53,6 +58,7 @@ function toDto(row: DbRow): CourseDto {
     className: row.class_name, startDate: row.start_date, endDate: row.end_date, schoolName: row.school_name, cost: row.cost,
     dossierDate: row.dossier_date, completed: row.completed === 1, linkData: JSON.parse(row.link_data || '{}'),
     linkStatus: row.link_status,
+    scope: row.scope, foreignContent: row.foreign_content, costOther: row.cost_other, note: row.note,
     linkedRecord: row.linked_record_id !== null && row.record_function_id !== null
       ? { id: row.linked_record_id, functionId: row.record_function_id, functionName: row.record_function_name } : null,
     version: row.version, createdAt: row.created_at, updatedAt: row.updated_at,
@@ -96,13 +102,14 @@ export async function listEmployeeCourses(employeeId: number): Promise<{ data: C
 const valuesOf = (row: DbRow): CourseValues => ({
   typeItemId: row.type_item_id, className: row.class_name, startDate: row.start_date, endDate: row.end_date, schoolName: row.school_name,
   cost: row.cost, dossierDate: row.dossier_date, completed: row.completed === 1, linkData: JSON.parse(row.link_data || '{}'),
+  scope: row.scope, foreignContent: row.foreign_content, costOther: row.cost_other, note: row.note,
 });
 
 const sortedJson = (values: CourseValues): string =>
   JSON.stringify({ ...values, linkData: Object.fromEntries(Object.entries(values.linkData).sort(([a], [b]) => a.localeCompare(b))) });
 
 const searchTextOf = (values: CourseValues, type: LookupTypeItem): string =>
-  normalize([values.className, values.schoolName, type.name].filter(Boolean).join(' '));
+  normalize([values.className, values.schoolName, values.note, type.name].filter(Boolean).join(' '));
 
 const auditView = (values: CourseValues, linkStatus: TrainingLinkStatus, linkedRecordId: number | null): AuditData =>
   ({ ...values, linkData: values.linkData, linkStatus, linkedRecordId });
@@ -138,12 +145,15 @@ export async function createCourseInTx(tx: Tx, actorId: number, input: CreateCou
     typeItemId: input.typeItemId, className: input.className, startDate: input.startDate ?? null, endDate: input.endDate ?? null,
     schoolName: input.schoolName ?? null, cost: input.cost ?? null, dossierDate: input.dossierDate ?? null,
     completed: input.completed ?? true, linkData: cleanLinkData(input.linkData),
+    scope: input.scope ?? null, foreignContent: input.foreignContent ?? null, costOther: input.costOther ?? null, note: input.note ?? null,
   };
   assertDateOrder(values);
+  assertForeignContent(values);
   const row = await tx.insertInto('training_courses').values({
     employee_id: input.employeeId, type_item_id: values.typeItemId, class_name: values.className, start_date: values.startDate,
     end_date: values.endDate, school_name: values.schoolName, cost: values.cost, dossier_date: values.dossierDate,
     completed: values.completed ? 1 : 0, link_data: JSON.stringify(values.linkData), search_text: searchTextOf(values, type),
+    scope: values.scope, foreign_content: values.foreignContent, cost_other: values.costOther, note: values.note,
     created_by: actorId, updated_by: actorId,
   }).returning('id').executeTakeFirstOrThrow();
   const outcome = await syncAndStore(tx, actorId, row.id, input.employeeId, type, values, null, options);
@@ -171,6 +181,10 @@ function mergeValues(current: CourseValues, input: UpdateCourseInput): CourseVal
     dossierDate: pick('dossierDate', input.dossierDate),
     completed: pick('completed', input.completed),
     linkData: input.linkData === undefined ? current.linkData : cleanLinkData(input.linkData),
+    scope: pick('scope', input.scope),
+    foreignContent: pick('foreignContent', input.foreignContent),
+    costOther: pick('costOther', input.costOther),
+    note: pick('note', input.note),
   };
 }
 
@@ -187,11 +201,13 @@ export async function updateCourse(actorId: number, id: number, input: UpdateCou
     const next = mergeValues(before, input);
     const type = next.typeItemId === before.typeItemId ? await loadTrainingType(tx, next.typeItemId) : await requireTrainingType(tx, next.typeItemId);
     assertDateOrder(next);
+    assertForeignContent(next);
     if (sortedJson(next) === sortedJson(before)) return dtoOf(tx, id);
 
     const updated = await tx.updateTable('training_courses').set({
       type_item_id: next.typeItemId, class_name: next.className, start_date: next.startDate, end_date: next.endDate, school_name: next.schoolName,
       cost: next.cost, dossier_date: next.dossierDate, completed: next.completed ? 1 : 0, link_data: JSON.stringify(next.linkData),
+      scope: next.scope, foreign_content: next.foreignContent, cost_other: next.costOther, note: next.note,
       search_text: searchTextOf(next, type), version: row.version + 1, updated_at: nowIso(), updated_by: actorId,
     }).where('id', '=', id).where('version', '=', row.version).returning('id').executeTakeFirst();
     if (!updated) throw conflict('Lớp đào tạo đã được người khác cập nhật, vui lòng tải lại', undefined, VERSION_CONFLICT);
@@ -201,5 +217,38 @@ export async function updateCourse(actorId: number, id: number, input: UpdateCou
       before: auditView(before, row.link_status, row.linked_record_id), after: auditView(next, outcome.linkStatus, outcome.linkedRecordId),
     });
     return dtoOf(tx, id);
+  });
+}
+
+/** Mã lỗi theo vị trí khi người thứ `index` trong danh sách không dùng được. */
+async function assertBulkEmployees(tx: Tx, employeeIds: number[]): Promise<void> {
+  const unique = new Set(employeeIds);
+  if (unique.size !== employeeIds.length) {
+    const errors: Record<string, string> = {};
+    const seen = new Set<number>();
+    employeeIds.forEach((id, index) => {
+      if (seen.has(id)) errors[`employeeIds.${index}`] = 'Nhân sự bị trùng trong danh sách';
+      seen.add(id);
+    });
+    throw badRequest('Dữ liệu không hợp lệ', errors);
+  }
+  const { rows } = await sql<DbRow>`SELECT id FROM employees WHERE deleted_at IS NULL AND id IN (${sql.join(employeeIds)})`.execute(tx);
+  const live = new Set(rows.map((r) => r.id as number));
+  const errors: Record<string, string> = {};
+  employeeIds.forEach((id, index) => {
+    if (!live.has(id)) errors[`employeeIds.${index}`] = 'Không tìm thấy hồ sơ hoặc hồ sơ đã bị xóa';
+  });
+  if (Object.keys(errors).length > 0) throw badRequest('Dữ liệu không hợp lệ', errors);
+}
+
+/** Thêm 1 lớp cho nhiều người (Q6): mỗi người một lớp + audit riêng, cùng một transaction — 1 người lỗi thì không tạo lớp nào. */
+export async function createCoursesBulk(actorId: number, input: BulkCourseInput): Promise<{ created: number[] }> {
+  const { employeeIds, ...shared } = input;
+  return getDb().transaction().execute(async (tx) => {
+    await assertBulkEmployees(tx, employeeIds);
+    const type = await requireTrainingType(tx, input.typeItemId);
+    const created: number[] = [];
+    for (const employeeId of employeeIds) created.push(await createCourseInTx(tx, actorId, { ...shared, employeeId }, { type }));
+    return { created };
   });
 }

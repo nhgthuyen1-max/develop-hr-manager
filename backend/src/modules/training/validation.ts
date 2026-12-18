@@ -2,12 +2,15 @@ import { z } from 'zod';
 import { badRequest } from '../../lib/errors';
 import type { Tx } from '../../lib/soft-delete';
 import { isValidDate } from '../records/dynamic-validator';
+import { COURSE_SCOPES, FOREIGN_CONTENTS, type CourseScope, type ForeignContent } from '../training-reports/constants';
 import type { MapKey } from './link-target';
 
 export const LOOKUP_TYPE_TRAINING = 'LOAI_HINH_DAO_TAO';
 export const CLASS_NAME_MAX = 300;
 export const SCHOOL_NAME_MAX = 300;
 export const COST_MAX = 1_000_000_000_000;
+export const NOTE_MAX = 1000;
+export const BULK_MAX_EMPLOYEES = 200;
 const YEAR_MIN = 1950;
 const YEAR_MAX = 2100;
 
@@ -34,6 +37,11 @@ const optionalDate = (label: string) =>
 const optionalCost = z.number({ error: 'Chi phí phải là số' }).int('Chi phí phải là số nguyên').min(0, 'Chi phí không được âm')
   .max(COST_MAX, `Chi phí tối đa ${COST_MAX}`).nullish();
 
+const optionalCostOther = z.number({ error: 'Kinh phí nguồn khác phải là số' }).int('Kinh phí nguồn khác phải là số nguyên')
+  .min(0, 'Kinh phí nguồn khác không được âm').max(COST_MAX, `Kinh phí nguồn khác tối đa ${COST_MAX}`).nullish();
+const optionalScope = z.enum(COURSE_SCOPES, { error: 'Phạm vi phải là DOMESTIC hoặc FOREIGN' }).nullish();
+const optionalForeignContent = z.enum(FOREIGN_CONTENTS, { error: 'Nội dung bồi dưỡng nước ngoài không hợp lệ' }).nullish();
+
 const className = z.string({ error: 'Tên lớp là bắt buộc' }).trim().min(1, 'Tên lớp là bắt buộc').max(CLASS_NAME_MAX, `Tên lớp tối đa ${CLASS_NAME_MAX} ký tự`);
 const linkData = z.record(z.string(), z.unknown(), { error: 'linkData phải là một đối tượng' });
 
@@ -45,10 +53,23 @@ const courseShape = {
   dossierDate: optionalDate('Ngày làm hồ sơ cử đi học'),
   completed: z.boolean({ error: 'completed phải là true/false' }).optional(),
   linkData: linkData.optional(),
+  scope: optionalScope,
+  foreignContent: optionalForeignContent,
+  costOther: optionalCostOther,
+  note: optionalText('Ghi chú', NOTE_MAX).optional(),
 };
 
 export const createCourseSchema = z.object({
   employeeId: positiveInt('employeeId'),
+  typeItemId: positiveInt('typeItemId'),
+  className,
+  ...courseShape,
+});
+
+/** Thêm một lớp cho nhiều người được cử (Q6): mọi trường như tạo lớp, `employeeIds` thay `employeeId`. */
+export const bulkCourseSchema = z.object({
+  employeeIds: z.array(positiveInt('Mã nhân sự'), { error: 'employeeIds phải là danh sách' })
+    .min(1, 'Chọn ít nhất 1 người').max(BULK_MAX_EMPLOYEES, `Tối đa ${BULK_MAX_EMPLOYEES} người mỗi lần`),
   typeItemId: positiveInt('typeItemId'),
   className,
   ...courseShape,
@@ -64,6 +85,7 @@ export const updateCourseSchema = z.object({
 
 export type CreateCourseInput = z.infer<typeof createCourseSchema>;
 export type UpdateCourseInput = z.infer<typeof updateCourseSchema>;
+export type BulkCourseInput = z.infer<typeof bulkCourseSchema>;
 
 /** Giá trị đầy đủ của một lớp (sau khi gộp PATCH vào dòng hiện có). */
 export interface CourseValues {
@@ -76,6 +98,10 @@ export interface CourseValues {
   dossierDate: string | null;
   completed: boolean;
   linkData: Record<string, unknown>;
+  scope: CourseScope | null;
+  foreignContent: ForeignContent | null;
+  costOther: number | null;
+  note: string | null;
 }
 
 const isBlank = (value: unknown): boolean => value === undefined || value === null || (typeof value === 'string' && value.trim() === '');
@@ -91,6 +117,13 @@ export function cleanLinkData(input: Record<string, unknown> | undefined): Recor
 export function assertDateOrder(values: Pick<CourseValues, 'startDate' | 'endDate'>): void {
   if (values.startDate && values.endDate && values.endDate < values.startDate) {
     throw badRequest('Dữ liệu không hợp lệ', { endDate: 'Ngày kết thúc phải sau hoặc bằng ngày bắt đầu' });
+  }
+}
+
+/** Nội dung bồi dưỡng nước ngoài chỉ nhập khi học ở nước ngoài. */
+export function assertForeignContent(values: Pick<CourseValues, 'scope' | 'foreignContent'>): void {
+  if (values.foreignContent !== null && values.scope !== 'FOREIGN') {
+    throw badRequest('Dữ liệu không hợp lệ', { foreignContent: 'Chỉ nhập khi học ở nước ngoài' });
   }
 }
 

@@ -12,6 +12,7 @@ const auditView = (row: DbRow): AuditData => ({
   className: row.class_name, typeItemId: row.type_item_id, startDate: row.start_date, endDate: row.end_date, schoolName: row.school_name,
   cost: row.cost, dossierDate: row.dossier_date, completed: row.completed === 1, linkData: JSON.parse(row.link_data || '{}'),
   linkStatus: row.link_status, linkedRecordId: row.linked_record_id,
+  scope: row.scope, foreignContent: row.foreign_content, costOther: row.cost_other, note: row.note,
 });
 
 async function linkedRecord(tx: Tx, row: DbRow): Promise<DbRow | undefined> {

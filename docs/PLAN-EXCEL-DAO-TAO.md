@@ -1,5 +1,6 @@
 # Kế hoạch — Đưa chức năng tệp Excel "Thống kê đào tạo 2026" vào phân hệ "Đào tạo, bồi dưỡng"
 
+> Phiên bản 1.2 — 2026-12-18 (bổ sung: theo `docs/MAU-BNV-0208b.md` mục 10 — Thuyen duyệt bố cục và 6 quyết định; mục 10 **ưu tiên hơn** nội dung cũ trong tệp này nếu mâu thuẫn)
 > Phiên bản 1.1 — 2026-12-18 — Người lập: planner. Trạng thái: **Thuyen đã chốt Q1–Q7 (2026-12-18); chờ duyệt kế hoạch**.
 > Đầu vào: `docs/PHAN-TICH-EXCEL-DAO-TAO-2026.md` (gọi tắt **PT**), `docs/PLAN-DAO-TAO.md` (gọi tắt **PDT**, đã làm xong), mã nguồn tại 2026-12-18.
 > Bổ sung cho PLAN.md / PDT, **không thay thế**. Quy ước chung giữ nguyên: Mã CBVC là định danh, 2 vai trò ADMIN/USER, SQLite, nhập `.xlsx` có sao lưu trước + hoàn tác, xóa 2 bước, cổng ghi, CSRF, audit. Task đánh số `EX-B..` (backend), `EX-U..` (thiết kế), `EX-F..` (frontend), `EX-T..` (kiểm thử).
@@ -198,53 +199,64 @@ Một truy vấn lấy mọi lớp có `start_date` thuộc năm Y (lớp, nhân
 
 ### 4.1 Giai đoạn 1 — [BACKEND] (1 PR)
 
-- [ ] **EX-B00 — Đặc tả mẫu từ tệp gốc**
+- [x] **EX-B00 — Đặc tả mẫu từ tệp gốc**
   Phụ thuộc: — | Agent: coder | Đầu vào: tệp gốc `/mnt/user-data/uploads/3961c1fb-DE_AN_CTCL_-_THONG_KE_DAO_TAO_2026.xlsx` (chỉ đọc, `python3 -I` + openpyxl, đọc từng vùng), PT | Đầu ra: `docs/MAU-BNV-0208b.md`; `backend/tests/fixtures/nhap-tt-mau.xlsx` (≤ 30 dòng, **tên giả**, giữ đúng tiêu đề/cột NHAP TT, có vài tên mang hậu tố "-19xx" và 1 cặp trùng tên sau khi bỏ hậu tố)
   Xong khi: tài liệu có (1) mọi dòng biểu BNV: số thứ tự, nhãn nguyên văn, điều kiện tính (ghi ô nguồn), (2) 12 cột và tiêu đề/mã biểu/đơn vị, (3) tiêu đề cột NHAP TT (nhập tay/công thức), (4) cột của BC BD, BC CM, THONG KE, (5) công thức đếm bác sĩ/điều dưỡng (BE/BF), (6) công thức tính tuổi của Excel (để biết chênh lệch so với quy tắc 31/12). Fixture không chứa tên người thật. Chỗ lệch với §3 ghi rõ để planner cập nhật.
 
-- [ ] **EX-B01 — Migration `011_training_reports`**
+- [x] **EX-B01 — Migration `011_training_reports`**
   Phụ thuộc: — | Agent: coder | File: `backend/src/db/migrations/011_training_reports.ts`, `migrations/index.ts`, `db/schema.ts`, `db/seed/*` (cài mới)
+  Ghi chú thực hiện (theo MAU-BNV-0208b mục 10): thêm **5** loại hình (`BOI_DUONG`, `ANQP_DT2`, `ANQP_DT3`, `ANQP_DT4`, `BD_CDNN`), không có ANQP đối tượng 1; cấu hình thêm `totalDoctors`, `totalNurses` (nhập tay, mặc định null); mã nhóm vị trí dùng `HC` (không `DC`) theo CSDL Excel; cài mới: `seedReportConfig()` (gọi trong `runSeed`) điền cấu hình mặc định sau khi seed danh mục, chỉ khi ADMIN chưa lưu (version = 1). Code: `training-reports/constants.ts`, `defaults.ts`; test `tests/training-reports-migration.test.ts`.
   Xong khi: test — DB cũ (`seed:demo` + lớp đào tạo) nâng cấp: 4 cột mới có (trống), 4 loại hình mới, cấu hình mặc định (Q3, Q7, GA6) đúng; chạy lần 2 không đổi; cài mới cũng có; dữ liệu cũ không đổi; CHECK từ chối `scope='X'`, `cost_other=-1`.
 
-- [ ] **EX-B02 — Trường mới + thêm nhiều người**
+- [x] **EX-B02 — Trường mới + thêm nhiều người**
   Phụ thuộc: EX-B01 | Agent: coder | File: `training/validation.ts`, `training/service.ts`, `training/routes.ts`, `training/entity.ts` (auditView), test `backend/tests/training*.test.ts`
   Xong khi: đủ tiêu chí EX-US1, EX-US3; liên kết hồ sơ (PDT DT-US4) không đổi (test cũ xanh); `search_text` có ghi chú.
+  Ghi chú thực hiện: thêm `POST /training-courses/bulk` (`createCoursesBulk`, 1 transaction); test `tests/training-fields.test.ts`; hằng số 8 nội dung/phạm vi ở `training-reports/constants.ts`.
 
-- [ ] **EX-B03 — API cấu hình báo cáo**
+- [x] **EX-B03 — API cấu hình báo cáo**
   Phụ thuộc: EX-B01 | Agent: coder | File: `backend/src/modules/training-reports/config.ts`, `routes.ts`, đăng ký trong `app.ts`
   Xong khi: đủ tiêu chí EX-US2 (200/400/403/409/503, audit).
+  Ghi chú thực hiện: GET trả phẳng `{typeGroups[{typeItemId,code,name,group}], titles[{titleId,name,rank,jobGroup,marker}], civilServantTypeIds, majorityEthnicityIds, totalDoctors, totalNurses, version, unconfigured{…}}`; PUT nhận đúng dạng đó (thay toàn bộ, `NONE`/null = bỏ xếp), `totalDoctors`/`totalNurses` là 2 tham số nhập tay (MAU-BNV-0208b 10.6). `config.ts` xuất `loadReportConfig()` cho EX-B04. Test `tests/training-reports-config.test.ts`.
 
-- [ ] **EX-B04 — Bộ tính lượt**
+- [x] **EX-B04 — Bộ tính lượt**
   Phụ thuộc: EX-B01, EX-B03 | Agent: coder | File: `training-reports/facts.ts`, test `backend/tests/training-reports-facts.test.ts`
+  Ghi chú thực hiện: `loadFacts(year, db?, now?)` trả `{year, facts, config}`; `reportYearSchema` (năm 2000–2100, mặc định năm hiện tại giờ VN); lý do/cảnh báo là hằng `REASON`/`WARNING`; thuộc tính thêm so với §3.2: tên khoa/chức vụ/CDNN/loại hình, ngày BĐ/KT, trường (cho danh sách). Lượt sắp theo ngày bắt đầu, id.
   Xong khi: test từng thuộc tính §3.2 với dữ liệu mẫu §2.4, gồm ranh giới tuổi (EX-US8), đổi chức vụ/CDNN trong hồ sơ → lượt dùng giá trị mới, nhóm thời gian nước ngoài (đúng 1 tháng, đúng 12 tháng), quy hoạch `term_end_year` = năm hiện tại − 1 (không tính) và = năm hiện tại (tính), người đã nghỉ (có), lớp xóa mềm (không), loại bằng không có bậc (lý do thiếu); 3.000 lượt ≤ 1 s.
 
-- [ ] **EX-B05 — Kiểm tra thiếu dữ liệu**
+- [x] **EX-B05 — Kiểm tra thiếu dữ liệu**
   Phụ thuộc: EX-B04 | Agent: coder | File: `training-reports/check.ts`, `check-export.ts`, `routes.ts`
   Xong khi: đủ tiêu chí EX-US7; mỗi lý do có ≥ 1 test; xuất có sheet "Điều kiện" (năm, người xuất, thời điểm, chú thích GA8); ô bắt đầu `= + - @` ghi dạng văn bản.
+  Ghi chú thực hiện: thêm `export-common.ts` (sheet "Điều kiện", chú thích GA8, gửi tệp) dùng chung cho các xuất sau; `byReason` đếm cả lý do chặn lẫn cảnh báo; ô bắt đầu `= + - @` ghi theo quy ước chung `safeCell` (thêm dấu `'`). Test `tests/training-reports-check.test.ts`, dùng chung `tests/training-reports-helpers.ts`.
 
-- [ ] **EX-B06 — Biểu BNV 0208b (xem + xuất)**
+- [x] **EX-B06 — Biểu BNV 0208b (xem + xuất)**
   Phụ thuộc: EX-B00, EX-B04, EX-B05 | Agent: coder | File: `training-reports/bnv-0208b.ts`, `bnv-service.ts`, `bnv-export.ts`, test `backend/tests/training-reports-bnv.test.ts`, `backend/tests/fixtures/bnv-expected.json`
   Xong khi: đủ tiêu chí EX-US8; tập tổng hợp ≥ 40 lượt phủ mọi dòng/cột → kết quả **bằng** `bnv-expected.json` (số kỳ vọng tính tay, ghi cách tính); `balance` khớp; 409 khi thiếu, `draft=1` có dòng đỏ; tệp xuất có chú thích GA8 và đúng nhãn dòng theo `MAU-BNV-0208b.md`.
+  Ghi chú thực hiện: 68 dòng, mã số 01–68, nhãn theo MAU mục 10; `balance` là danh sách phép kiểm `{rule, code, label, expected, actual, ok}` (hai đẳng thức theo dòng của Excel + 3 phép "dòng cha = Σ con"); `blockingCount` = số lượt có lý do chặn theo `facts.ts` (như `check`, gồm cả NLĐ thiếu phạm vi/nhóm loại hình); `draft=1` khi đủ dữ liệu chỉ đổi tên tệp (không có dòng đỏ). Khác biệt so với Excel: `MAU-BNV-0208b.md` mục 11. Test `tests/training-reports-bnv.test.ts` (40 lượt viên chức + 3 lượt NLĐ + 1 lớp năm khác; ngẫu nhiên 3.000 lượt).
 
-- [ ] **EX-B07 — Thống kê theo lớp**
+- [x] **EX-B07 — Thống kê theo lớp**
   Phụ thuộc: EX-B04 | Agent: coder | File: `training-reports/classes.ts`, `routes.ts`
   Xong khi: đủ tiêu chí EX-US5; gom lớp không phân biệt hoa/thường, khoảng trắng thừa.
+  Ghi chú thực hiện (theo MAU-BNV mục 10.5 + 8.1(12), thay cho ví dụ cũ của EX-US5): khóa lớp = tên lớp (không phân biệt hoa/thường, khoảng trắng thừa; vẫn giữ dấu) + ngày bắt đầu, **không** gồm loại hình (loại hình của dòng đầu); `vcql` = lượt có chức vụ có cấp bậc (kể cả NLĐ); `vcqh` = không quản lý + quy hoạch còn hiệu lực; `vc` = viên chức không quản lý, không quy hoạch; `nld` = mọi lượt không phải viên chức (có thể trùng vcql/vcqh); `total` = tổng 4 cột như Excel (mẫu NV001+NV002+NV003 cho vcql 1, vc 1, nld 1, total 3); thêm `turns` (số lượt thực) và dòng `totals`. `costVc` = NSNN của lượt viên chức. Test `tests/training-reports-classes.test.ts`.
 
-- [ ] **EX-B08 — Danh sách BD, đào tạo CM, số bác sĩ/điều dưỡng**
+- [x] **EX-B08 — Danh sách BD, đào tạo CM, số bác sĩ/điều dưỡng**
   Phụ thuộc: EX-B00, EX-B04 | Agent: coder | File: `training-reports/lists.ts`, `lists-export.ts`
   Xong khi: đủ tiêu chí EX-US6; cột/tiêu đề đúng `MAU-BNV-0208b.md`; NLĐ có trong danh sách nhưng không vào biểu BNV.
+  Ghi chú thực hiện: danh sách BD = mọi lượt của năm có nhóm khác "Đào tạo" (gồm NLĐ và loại hình chưa xếp nhóm, như BC BD); `doctorCount`/`nurseCount` đếm người duy nhất theo đánh dấu CDNN hiện tại; mẫu số = `totalDoctors`/`totalNurses` của cấu hình (quyết định 10.6), `null`/0 thì `doctorPercent`/`nursePercent` = null và tệp xuất không in tỷ lệ; cột "Chức danh/chức vụ" = chức vụ nếu có cấp bậc, ngược lại CDNN; tiêu đề xuất không ghi tên đơn vị (chưa có cấu hình tên đơn vị). Test `tests/training-reports-lists.test.ts`.
 
-- [ ] **EX-B09 — Mở rộng tra cứu + xuất danh sách lớp**
+- [x] **EX-B09 — Mở rộng tra cứu + xuất danh sách lớp**
   Phụ thuộc: EX-B01 | Agent: coder | File: `training/list-query.ts`, `training/export.ts`, test
   Xong khi: đủ tiêu chí EX-US4; 30.000 lớp vẫn p95 ≤ 300 ms (PDT DT-US9) với bộ lọc mới.
+  Ghi chú thực hiện: `year` nhận 2000–2100; `totalCost` vẫn là tổng kinh phí NSNN (nguồn khác xuất riêng ở dòng tổng của tệp Excel); 6 cột mới nối cuối tệp xuất (Phạm vi, Kinh phí nguồn khác, Ghi chú, Chức vụ, Chức danh nghề nghiệp, Loại nhân viên). Test `tests/training-list-filters.test.ts`; `perf:training-list` thêm 5 kiểu lọc mới + quy hoạch: p95 106 ms.
 
-- [ ] **EX-B10 — Nhập tệp NHAP TT**
+- [x] **EX-B10 — Nhập tệp NHAP TT**
   Phụ thuộc: EX-B00, EX-B02 | Agent: coder | File: `import/nhaptt-columns.ts` (tiêu đề + đồng nghĩa), `import/nhaptt-importer.ts` (hàm `stripYearSuffix` regex `\s*-\s*(19|20)\d{2}\s*$`), sửa `import/routes.ts`, `import/service.ts`, `import/jobs.ts`; test dùng `fixtures/nhap-tt-mau.xlsx`
   Xong khi: đủ tiêu chí EX-US9; có test: bỏ hậu tố (các dạng ở EX-US9, kể cả không bị bỏ nhầm), trùng tên sau khi bỏ hậu tố → lỗi liệt kê Mã CBVC, cột Mã CBVC ưu tiên + mã không tồn tại, dòng rỗng, loại hình lạ; tiêm lỗi giữa commit → DB y nguyên; lịch sử nhập hiện "NHAP TT".
+  Ghi chú thực hiện: thêm `import/nhaptt-reader.ts` (tìm dòng tiêu đề trong 10 dòng đầu, tiêu đề lặp lấy lần đầu, ô công thức lấy `result`, bỏ dòng mã kỹ thuật của tệp lỗi để tệp lỗi tải lên lại được); `service.ts` chọn bộ đọc/bộ xử lý theo `trainingType=NHAP_TT`, lịch sử hiện "NHAP TT"; `routes.ts`, `jobs.ts` không cần sửa. Phạm vi trống/"Chưa xác định" ghi chưa có phạm vi (không tự đặt Trong nước; cảnh báo số dòng); trình độ không khớp mục Loại bằng chỉ cảnh báo; câu "N lớp cần xác nhận hoàn thành" nằm ở cảnh báo của bước kiểm tra/chi tiết phiên (kết quả commit giữ nguyên dạng đếm). Test `tests/import-nhaptt.test.ts`.
 
-- [ ] **EX-B11 — Tài liệu quản trị**
+- [x] **EX-B11 — Tài liệu quản trị**
   Phụ thuộc: EX-B02..EX-B10 | Agent: coder | File: `docs/ADMIN-GUIDE.md` (mục "Báo cáo đào tạo": cấu hình, quy tắc tính, nhập NHAP TT)
   Xong khi: mỗi quy tắc §3.2 và Q1–Q7 có 1 câu giải thích cho người không chuyên, gồm "số liệu theo hồ sơ hiện tại — nên lưu tệp đã gửi Sở".
+  Ghi chú thực hiện: `ADMIN-GUIDE.md` mục 15 (15.1 quy tắc lượt, 15.2 cấu hình, 15.3 kiểm tra, 15.4 biểu BNV, 15.7 NHAP TT, 15.8 khác biệt với Excel, 15.9 quyết định mục 10, 15.10 Q1–Q7); mục 14.2 thêm câu trỏ sang 15.2. Mục 15 ghi rõ màn hình do giai đoạn frontend bổ sung.
 
 ### 4.2 Giai đoạn 2 — [UI-DESIGN] (ui-ux-designer → `docs/UI-SPEC.md` mục 25–26; song song giai đoạn 1)
 

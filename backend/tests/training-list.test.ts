@@ -87,6 +87,7 @@ describe('GET /api/training-courses (DT-B07, DT-US9)', () => {
       type: { id: w.type.CHUYEN_MON, code: 'CHUYEN_MON', name: 'Đào tạo chuyên môn' },
       className: 'Cao học Quản lý bệnh viện', startDate: '2022-09-01', endDate: '2024-06-30', schoolName: 'ĐH Y tế công cộng', cost: 45000000,
       dossierDate: '2022-07-15', completed: true, linkStatus: 'LINKED', levelName: 'Thạc sĩ',
+      scope: null, costOther: null, note: null, positionName: null, professionalTitleName: null, employeeTypeName: 'VC',
     });
   });
 
@@ -212,6 +213,7 @@ describe('GET /api/training-courses/export (DT-B07)', () => {
     expect(rowValues(sheet, 1)).toEqual([
       'STT', 'Mã CBVC', 'Họ tên', 'Đơn vị', 'Khoa/phòng', 'Loại hình', 'Tên lớp', 'Ngày bắt đầu', 'Ngày kết thúc',
       'Trường/nơi đào tạo', 'Mức', 'Kinh phí', 'Ngày hồ sơ', 'Hoàn thành', 'Liên kết hồ sơ',
+      'Phạm vi', 'Kinh phí nguồn khác', 'Ghi chú', 'Chức vụ', 'Chức danh nghề nghiệp', 'Loại nhân viên',
     ]);
     expect(sheet.rowCount).toBe(1 + 6 + 1);
     expect(rowValues(sheet, 2).slice(0, 2)).toEqual([1, 'T001']);
@@ -219,6 +221,7 @@ describe('GET /api/training-courses/export (DT-B07)', () => {
     expect(first).toEqual([
       expect.any(Number), 'T001', 'Người T001', 'Đơn vị', 'Khoa', 'Đào tạo chuyên môn', 'Cao học Quản lý bệnh viện', '01/09/2022', '30/06/2024',
       'ĐH Y tế công cộng', 'Thạc sĩ', 45000000, '15/07/2022', 'Có', 'Đã liên kết hồ sơ',
+      undefined, undefined, undefined, undefined, undefined, 'VC',
     ]);
     const last = rowValues(sheet, 8);
     expect(last[6]).toBe('Tổng kinh phí');

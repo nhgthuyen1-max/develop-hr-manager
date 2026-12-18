@@ -9,8 +9,8 @@ import { validateBody, validateParams, validateQuery } from '../../middleware/va
 import { buildTrainingExport, trainingExportName } from './export';
 import { CourseListQuery, courseListQuerySchema, listCourses } from './list-query';
 import { getLinkConfig, putLinkConfig, putLinkConfigSchema } from './link-config';
-import { createCourse, getCourse, listEmployeeCourses, updateCourse } from './service';
-import { createCourseSchema, updateCourseSchema } from './validation';
+import { createCourse, createCoursesBulk, getCourse, listEmployeeCourses, updateCourse } from './service';
+import { bulkCourseSchema, createCourseSchema, updateCourseSchema } from './validation';
 
 const idParams = z.object({
   id: z.coerce.number({ error: 'id không hợp lệ' }).int('id không hợp lệ').positive('id không hợp lệ'),
@@ -51,6 +51,10 @@ export function createTrainingCoursesRouter(): Router {
 
   router.post('/', validateBody(createCourseSchema), asyncHandler(async (req, res) => {
     res.status(201).json(await createCourse(currentUser(req).id, req.body));
+  }));
+
+  router.post('/bulk', validateBody(bulkCourseSchema), asyncHandler(async (req, res) => {
+    res.status(201).json(await createCoursesBulk(currentUser(req).id, req.body));
   }));
 
   router.get('/:id', validateParams(idParams), asyncHandler(async (req, res) => {

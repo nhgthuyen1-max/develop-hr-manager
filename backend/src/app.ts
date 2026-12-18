@@ -34,6 +34,7 @@ import { createRecordsRouter } from './modules/records/routes';
 import { createSystemRouter } from './modules/system/routes';
 import { createStatsRouter } from './modules/stats/routes';
 import { createEmployeeTrainingRouter, createTrainingCoursesRouter, createTrainingRouter } from './modules/training/routes';
+import { createTrainingReportsRouter } from './modules/training-reports/routes';
 import { createUnitsRouter } from './modules/units/routes';
 import { createUsersRouter } from './modules/users/routes';
 
@@ -93,6 +94,7 @@ export function createApp({ config, logger, importTestHooks }: AppDeps): Express
   api.use('/system', createSystemRouter(config));
   api.use('/training', createTrainingRouter());
   api.use('/training-courses', createTrainingCoursesRouter());
+  api.use('/training-reports', createTrainingReportsRouter());
   api.use('/planning', createPlanningRouter());
   api.use('/planning-entries', createPlanningEntriesRouter());
   api.use('/position-standards', createPositionStandardsRouter());

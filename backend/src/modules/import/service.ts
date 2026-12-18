@@ -10,6 +10,9 @@ import { buildErrorFile } from './error-file';
 import { createEmployeeHandler } from './employee-importer';
 import { createCatalogHandler, requireCatalogImportMode } from './catalog-importer';
 import { createFunctionHandler, requireFunctionImportMode } from './function-importer';
+import { createNhapTtHandler } from './nhaptt-importer';
+import { NHAP_TT_CODE, NHAP_TT_NAME } from './nhaptt-columns';
+import { readNhapTtUpload } from './nhaptt-reader';
 import { createTrainingHandler, requireTrainingImportMode } from './training-importer';
 import type { ImportColumn } from './columns';
 import {
@@ -73,6 +76,7 @@ export async function loadHandler(params: ImportParams): Promise<TargetHandler> 
   if (params.target === 'training') {
     requireTrainingImportMode(params.mode);
     if (params.trainingType === undefined) throw badRequest('Thiếu trainingType', { trainingType: 'trainingType là bắt buộc khi nhập lớp đào tạo' });
+    if (params.trainingType === NHAP_TT_CODE) return createNhapTtHandler(params.duplicatePolicy);
     return createTrainingHandler(params.trainingType, params.duplicatePolicy);
   }
   return createEmployeeHandler(params.mode);
@@ -167,9 +171,10 @@ export async function validateUpload(request: ValidateRequest, deps: ImportDeps)
   activeValidations += 1;
   try {
     await hooksOf(deps).duringValidate?.();
-    const sheet = await readXlsxUpload(file, {
-      maxRows: config.importMaxRows, maxBytes: config.importMaxMb * MB, identity: params.target === 'catalog' ? CATALOG_IDENTITY : STAFF_IDENTITY,
-    });
+    const limits = { maxRows: config.importMaxRows, maxBytes: config.importMaxMb * MB };
+    const sheet = params.target === 'training' && params.trainingType === NHAP_TT_CODE
+      ? await readNhapTtUpload(file, limits)
+      : await readXlsxUpload(file, { ...limits, identity: params.target === 'catalog' ? CATALOG_IDENTITY : STAFF_IDENTITY });
     checkMeta(sheet.meta, handler);
     const aligned = alignColumns(sheet, handler.columns);
     handler.checkStructure(aligned.columns);
@@ -394,7 +399,7 @@ export async function listImports(viewer: Viewer, filter: HistoryFilter, params:
     user: { id: row.user_id, fullName: row.user_name },
     functionName: row.function_name,
     catalogName: row.catalog_name,
-    trainingTypeName: row.training_type_name,
+    trainingTypeName: row.training_type === NHAP_TT_CODE ? NHAP_TT_NAME : row.training_type_name,
   }));
   return toPage(data, Number(total), params);
 }
