@@ -29,6 +29,7 @@ import { PlanningListPage } from './pages/planning/PlanningListPage';
 import { CriteriaSourcesPage } from './pages/admin/position-standards/CriteriaSourcesPage';
 import { TrainingLinksPage } from './pages/admin/training-links/TrainingLinksPage';
 import { TrainingListPage } from './pages/training/TrainingListPage';
+import { ClassStatsPage } from './pages/training-reports/ClassStatsPage';
 import { PositionStandardsPage } from './pages/admin/position-standards/PositionStandardsPage';
 
 /** Cây route theo UI-SPEC 4.1. */
@@ -53,6 +54,7 @@ const appRoutes: RouteObject[] = [
           { path: '/dashboard', element: <DashboardPage /> },
           { path: '/stats', element: <StatsPage /> },
           { path: '/training', element: <TrainingListPage /> },
+          { path: '/training/classes', element: <ClassStatsPage /> },
           { path: '/planning', element: <PlanningListPage /> },
           { path: '/planning/pending', element: <PendingWorkHistoryPage /> },
           { path: '/appointment/review', element: <ReviewPage /> },
