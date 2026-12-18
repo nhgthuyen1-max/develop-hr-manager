@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'jest-axe';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -27,7 +27,7 @@ describe('sidebar 4 phân hệ', () => {
     const menu = await nav();
     expect(within(menu).getAllByRole('heading').map((h) => h.textContent)).toEqual(HEADINGS.slice(0, 3));
     expect(linksOf(menu, HEADINGS[0])).toEqual(['Tổng quan', 'Danh sách nhân sự', 'Nhập nhân sự từ Excel', 'Rà soát thông tin còn thiếu', 'Thống kê']);
-    expect(linksOf(menu, HEADINGS[1])).toEqual(['Thông tin đào tạo, bồi dưỡng']);
+    expect(linksOf(menu, HEADINGS[1])).toEqual(['Thông tin đào tạo, bồi dưỡng', 'Thống kê theo lớp', 'Báo cáo năm']);
     expect(linksOf(menu, HEADINGS[2])).toEqual(['Thêm chức vụ quy hoạch', 'Rà soát tiêu chuẩn']);
     expect(within(menu).queryByRole('link', { name: 'Thư viện tệp' })).not.toBeInTheDocument();
     expect(within(menu).queryByRole('link', { name: /Tiêu chuẩn chức vụ/ })).not.toBeInTheDocument();
@@ -40,7 +40,7 @@ describe('sidebar 4 phân hệ', () => {
     expect(within(menu).getAllByRole('heading').map((h) => h.textContent)).toEqual(HEADINGS);
     await within(menu).findByRole('link', { name: /Chuẩn hóa chức vụ cũ/ });
     expect(linksOf(menu, HEADINGS[2])).toEqual(['Thêm chức vụ quy hoạch', 'Tiêu chuẩn chức vụ', 'Rà soát tiêu chuẩn', 'Chuẩn hóa chức vụ cũ12']);
-    expect(linksOf(menu, HEADINGS[3])).toEqual(['Chức năng', 'Danh mục', 'Nguồn dữ liệu tiêu chí', 'Liên kết đào tạo', 'Thư viện tệp', 'Tài khoản', 'Nhật ký', 'Thùng rác', 'Hệ thống']);
+    expect(linksOf(menu, HEADINGS[3])).toEqual(['Chức năng', 'Danh mục', 'Nguồn dữ liệu tiêu chí', 'Liên kết đào tạo', 'Cấu hình báo cáo đào tạo', 'Thư viện tệp', 'Tài khoản', 'Nhật ký', 'Thùng rác', 'Hệ thống']);
     expect(within(menu).getByRole('link', { name: 'Tiêu chuẩn chức vụ' })).toHaveAttribute('aria-current', 'page');
     expect(within(menu).getByRole('link', { name: 'Thêm chức vụ quy hoạch' })).not.toHaveAttribute('aria-current');
   });
@@ -118,6 +118,30 @@ describe('phân hệ Đào tạo, bồi dưỡng (DT-F02)', () => {
   });
 });
 
+describe('mục menu báo cáo đào tạo (EX-F09)', () => {
+  it.each([
+    ['/training', 'Thông tin đào tạo, bồi dưỡng'],
+    ['/training/classes', 'Thống kê theo lớp'],
+    ['/training/reports', 'Báo cáo năm'],
+    ['/admin/training-report-config', 'Cấu hình báo cáo đào tạo'],
+  ])('%s: đúng một mục sáng (%s)', async (path, label) => {
+    setup(adminUser, errorResponse(409, 'CONFLICT', 'x'));
+    renderApp(path);
+    const menu = await nav();
+    await waitFor(() => expect(within(menu).getByRole('link', { name: label })).toHaveAttribute('aria-current', 'page'));
+    expect(menu.querySelectorAll('[aria-current="page"]')).toHaveLength(1);
+  });
+
+  it('USER không thấy mục Cấu hình báo cáo đào tạo nhưng thấy 2 mục báo cáo', async () => {
+    setup(normalUser, errorResponse(409, 'CONFLICT', 'x'));
+    renderApp('/training/reports');
+    const menu = await nav();
+    expect(within(menu).getByRole('link', { name: 'Báo cáo năm' })).toBeInTheDocument();
+    expect(within(menu).getByRole('link', { name: 'Thống kê theo lớp' })).toBeInTheDocument();
+    expect(within(menu).queryByRole('link', { name: 'Cấu hình báo cáo đào tạo' })).not.toBeInTheDocument();
+  });
+});
+
 describe('route khung của Quy hoạch', () => {
   it.each([
     ['/planning', 'Thêm chức vụ quy hoạch'],
@@ -168,7 +192,7 @@ describe('phân hệ thu gọn/bung (NAV-F01)', () => {
     const menu = await nav();
     await within(menu).findByRole('link', { name: /Chuẩn hóa chức vụ cũ/ });
     for (const title of HEADINGS) expect(headerButton(menu, title)).toHaveAttribute('aria-expanded', 'true');
-    expect(within(menu).getAllByRole('link')).toHaveLength(5 + 1 + 4 + 9);
+    expect(within(menu).getAllByRole('link')).toHaveLength(5 + 3 + 4 + 10);
     expect(stored()).toBeNull();
   });
 
