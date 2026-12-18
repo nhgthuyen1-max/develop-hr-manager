@@ -218,8 +218,9 @@ Một truy vấn lấy mọi lớp có `start_date` thuộc năm Y (lớp, nhân
   Xong khi: đủ tiêu chí EX-US2 (200/400/403/409/503, audit).
   Ghi chú thực hiện: GET trả phẳng `{typeGroups[{typeItemId,code,name,group}], titles[{titleId,name,rank,jobGroup,marker}], civilServantTypeIds, majorityEthnicityIds, totalDoctors, totalNurses, version, unconfigured{…}}`; PUT nhận đúng dạng đó (thay toàn bộ, `NONE`/null = bỏ xếp), `totalDoctors`/`totalNurses` là 2 tham số nhập tay (MAU-BNV-0208b 10.6). `config.ts` xuất `loadReportConfig()` cho EX-B04. Test `tests/training-reports-config.test.ts`.
 
-- [ ] **EX-B04 — Bộ tính lượt**
+- [x] **EX-B04 — Bộ tính lượt**
   Phụ thuộc: EX-B01, EX-B03 | Agent: coder | File: `training-reports/facts.ts`, test `backend/tests/training-reports-facts.test.ts`
+  Ghi chú thực hiện: `loadFacts(year, db?, now?)` trả `{year, facts, config}`; `reportYearSchema` (năm 2000–2100, mặc định năm hiện tại giờ VN); lý do/cảnh báo là hằng `REASON`/`WARNING`; thuộc tính thêm so với §3.2: tên khoa/chức vụ/CDNN/loại hình, ngày BĐ/KT, trường (cho danh sách). Lượt sắp theo ngày bắt đầu, id.
   Xong khi: test từng thuộc tính §3.2 với dữ liệu mẫu §2.4, gồm ranh giới tuổi (EX-US8), đổi chức vụ/CDNN trong hồ sơ → lượt dùng giá trị mới, nhóm thời gian nước ngoài (đúng 1 tháng, đúng 12 tháng), quy hoạch `term_end_year` = năm hiện tại − 1 (không tính) và = năm hiện tại (tính), người đã nghỉ (có), lớp xóa mềm (không), loại bằng không có bậc (lý do thiếu); 3.000 lượt ≤ 1 s.
 
 - [ ] **EX-B05 — Kiểm tra thiếu dữ liệu**
