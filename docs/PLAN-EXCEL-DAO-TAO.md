@@ -228,9 +228,10 @@ Một truy vấn lấy mọi lớp có `start_date` thuộc năm Y (lớp, nhân
   Xong khi: đủ tiêu chí EX-US7; mỗi lý do có ≥ 1 test; xuất có sheet "Điều kiện" (năm, người xuất, thời điểm, chú thích GA8); ô bắt đầu `= + - @` ghi dạng văn bản.
   Ghi chú thực hiện: thêm `export-common.ts` (sheet "Điều kiện", chú thích GA8, gửi tệp) dùng chung cho các xuất sau; `byReason` đếm cả lý do chặn lẫn cảnh báo; ô bắt đầu `= + - @` ghi theo quy ước chung `safeCell` (thêm dấu `'`). Test `tests/training-reports-check.test.ts`, dùng chung `tests/training-reports-helpers.ts`.
 
-- [ ] **EX-B06 — Biểu BNV 0208b (xem + xuất)**
+- [x] **EX-B06 — Biểu BNV 0208b (xem + xuất)**
   Phụ thuộc: EX-B00, EX-B04, EX-B05 | Agent: coder | File: `training-reports/bnv-0208b.ts`, `bnv-service.ts`, `bnv-export.ts`, test `backend/tests/training-reports-bnv.test.ts`, `backend/tests/fixtures/bnv-expected.json`
   Xong khi: đủ tiêu chí EX-US8; tập tổng hợp ≥ 40 lượt phủ mọi dòng/cột → kết quả **bằng** `bnv-expected.json` (số kỳ vọng tính tay, ghi cách tính); `balance` khớp; 409 khi thiếu, `draft=1` có dòng đỏ; tệp xuất có chú thích GA8 và đúng nhãn dòng theo `MAU-BNV-0208b.md`.
+  Ghi chú thực hiện: 68 dòng, mã số 01–68, nhãn theo MAU mục 10; `balance` là danh sách phép kiểm `{rule, code, label, expected, actual, ok}` (hai đẳng thức theo dòng của Excel + 3 phép "dòng cha = Σ con"); `blockingCount` = số lượt có lý do chặn theo `facts.ts` (như `check`, gồm cả NLĐ thiếu phạm vi/nhóm loại hình); `draft=1` khi đủ dữ liệu chỉ đổi tên tệp (không có dòng đỏ). Khác biệt so với Excel: `MAU-BNV-0208b.md` mục 11. Test `tests/training-reports-bnv.test.ts` (40 lượt viên chức + 3 lượt NLĐ + 1 lớp năm khác; ngẫu nhiên 3.000 lượt).
 
 - [x] **EX-B07 — Thống kê theo lớp**
   Phụ thuộc: EX-B04 | Agent: coder | File: `training-reports/classes.ts`, `routes.ts`

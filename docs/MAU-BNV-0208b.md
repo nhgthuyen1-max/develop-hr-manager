@@ -376,3 +376,17 @@ Bảng seed nhân sự giả (tên gốc sau khi bỏ hậu tố → mã CBVC gi
 5. **THONG KE (VCQH):** theo tệp Excel: người đã tính ở cột Quản lý thì **không** tính lại ở cột Quy hoạch (quản lý ưu tiên hơn quy hoạch). Sửa EX-US5 theo đó; các chi tiết khác của THONG KE (cột VC, NLĐ, khóa lớp) theo mục 8.1(9) này, trừ khi coder phát hiện mâu thuẫn thì báo lại.
 6. **BC BD, mẫu số "x/154 Bác sĩ", "y/451 Điều dưỡng":** là số **nhập tay** — thêm tham số cấu hình ADMIN (tổng số bác sĩ, tổng số điều dưỡng của đơn vị), không tính tự động.
 Các điểm lệch còn lại ở mục 8.1 (ô trống cả nhóm, chặn theo hạng/tuổi, dòng tổng không kiểm chéo, nhóm thời gian tự tính Q5…): theo kế hoạch, ghi chú khác biệt vào ADMIN-GUIDE (EX-B11).
+
+## 11. Khác biệt giữa biểu của phần mềm (EX-B06) và biểu Excel
+
+Biểu phần mềm: `backend/src/modules/training-reports/bnv-0208b.ts` (68 dòng, 12 cột). Khác biệt có chủ ý:
+
+1. **Mã số và nhãn** (quyết định 10.1): cột "Mã số" điền 01–68 theo thứ tự dòng (mọi dòng, kể cả dòng tiêu đề nhóm); "6. Kinh phí" thành "5. Kinh phí"; bỏ khoảng trắng đôi ở nhãn ANQP đối tượng 3, 4 và "Nguồn ngân sách nhà nước". Nhãn "- Chức danh nghề nghiệp chuyên\nngành" giữ nguyên ký tự xuống dòng như mẫu.
+2. **Đào tạo nước ngoài** (10.2): dòng "- Tiến sĩ", "- Thạc sĩ" đổi nhãn thành "- Tiến sĩ, CKII", "- Thạc sĩ, CKI" và gộp CKII/CKI như trong nước (Excel không gộp).
+3. **ANQP đối tượng 1** (10.3): giữ dòng nhưng luôn bằng 0 (không có loại hình tương ứng); đối tượng 2, 3, 4 có số.
+4. **Ô trống khi thiếu dữ liệu**: Excel để trống từng ô (hoặc cả nhóm). Phần mềm luôn hiện số của các lượt đã đủ điều kiện vào ô, kèm số lượt thiếu (`blockingCount`) và danh sách ở "Kiểm tra dữ liệu"; xuất chính thức bị chặn (HTTP 409 `TRAINING_REPORT_INCOMPLETE`) khi còn lượt thiếu, xuất được "BẢN NHÁP" (`draft=1`, tên tệp có `-NHAP`, dòng đỏ đầu biểu khi còn lượt thiếu).
+5. **Lượt thiếu tính vào ô nào**: lượt thiếu hạng vẫn nằm ở "Tổng số" và nhóm tuổi nhưng không ở cột hạng; lượt thiếu phạm vi hoặc loại hình chưa xếp nhóm không vào dòng nào (như Excel). Số lượt chặn đếm theo `check.ts` (cả người lao động thiếu phạm vi/nhóm loại hình), nên có thể lớn hơn số lượt thực sự làm sai một ô của biểu.
+6. **Dòng cha**: "Lý luận chính trị", "Quốc phòng An ninh", "Theo yêu cầu vị trí việc làm" và dòng "Tổng số:" là tổng các dòng con (như Excel); "Bồi dưỡng trong nước" và "Bồi dưỡng ở nước ngoài" đếm độc lập (như dòng 38, 58 của Excel). Kiểm cân đối (`balance`): Tổng = lãnh đạo + Σ hạng; Tổng = Σ nhóm tuổi (như khối P25:S93 của Excel); thêm kiểm mới "Bồi dưỡng trong nước = Σ nhóm con", "Bồi dưỡng nước ngoài = Σ 8 nội dung", "= Σ 3 nhóm thời gian" (Excel không có). Khi còn lượt thiếu các phép kiểm có thể báo lệch.
+7. **Kinh phí**: lấy từ đồng, chia 1.000.000, làm tròn 3 chữ số thập phân; "Tổng số:" là NSNN + nguồn khác tính trên số đồng rồi mới làm tròn (có thể lệch 0,001 so với tổng hai ô đã làm tròn). Kinh phí trống tính 0 (cảnh báo ở "Kiểm tra dữ liệu"), không chặn ô như Excel.
+8. **Đầu và chân biểu**: tên đơn vị báo cáo / đơn vị nhận báo cáo, ngày nhận, tên người lập bảng và Giám đốc để trống (chưa có cấu hình); mỗi tệp thêm dòng chú thích hồ sơ nhân sự (GA8) dưới bảng và sheet "Điều kiện". Bản nháp thêm dòng đỏ ở dòng 1 (mọi dòng khác dịch xuống 1).
+9. **Dân tộc, tuổi, quản lý**: theo Q7/Q1 (khác "Kinh" là thiểu số; tuổi = năm báo cáo − năm sinh; quản lý = chức vụ có cấp bậc), không theo công thức của Excel.
