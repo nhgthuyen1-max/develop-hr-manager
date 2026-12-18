@@ -447,7 +447,7 @@ Nếu việc nhập gặp sự cố giữa chừng, hãy xem bảng trạng thá
 Vào **Rà soát thông tin còn thiếu** (phân hệ Quản lý thông tin nhân sự; ADMIN và USER dùng như nhau). Chọn một hoặc nhiều trường (tối đa 30; gồm trường thông tin chung, Ảnh, "chưa có bản ghi" của từng chức năng và "chưa có lớp" của từng loại hình đào tạo), có thể lọc theo đơn vị, khoa/phòng, loại nhân viên, tìm theo Mã CBVC/họ tên, "Gồm cả người đã nghỉ việc", rồi bấm **Rà soát**. Một người được liệt kê nếu thiếu **ít nhất một** trường đã chọn. Bấm Mã CBVC để mở hồ sơ đúng tab chứa trường thiếu đầu tiên; bổ sung xong quay lại trang, danh sách tự rà soát lại. **Xuất Excel** lưu đúng điều kiện đang xem (tối đa 5.000 người; nhiều hơn thì thu hẹp bộ lọc).
 
 ### 14.2 Danh mục "Loại hình đào tạo"
-Vào **Danh mục › Loại hình đào tạo**. Có **4 mục cố định**: Đào tạo chuyên môn, Lý luận chính trị, Chứng chỉ quản lý, Chứng chỉ khác. Mục cố định không xóa, không ẩn, không đổi mã. Muốn thêm loại mới (ví dụ "Tập huấn ngắn hạn") thì thêm biểu ghi vào danh mục này; **loại thêm mới không liên kết** với hồ sơ: lớp chỉ nằm trong Đào tạo, bồi dưỡng. Loại đang có lớp thì không xóa được (hộp "Nơi đang dùng" nêu số lớp).
+Vào **Danh mục › Loại hình đào tạo**. Có **4 mục cố định**: Đào tạo chuyên môn, Lý luận chính trị, Chứng chỉ quản lý, Chứng chỉ khác (từ bản 1.3 có thêm 5 loại hình phục vụ báo cáo năm, xem mục 15.2). Mục cố định không xóa, không ẩn, không đổi mã. Muốn thêm loại mới (ví dụ "Tập huấn ngắn hạn") thì thêm biểu ghi vào danh mục này; **loại thêm mới không liên kết** với hồ sơ: lớp chỉ nằm trong Đào tạo, bồi dưỡng. Loại đang có lớp thì không xóa được (hộp "Nơi đang dùng" nêu số lớp).
 
 ### 14.3 Liên kết lớp đào tạo với hồ sơ
 - Ba loại hình đầu **liên kết** với ba chức năng bằng cấp: Đào tạo chuyên môn → "Trình độ chuyên môn", Lý luận chính trị → "Lý luận chính trị", Chứng chỉ quản lý → "Chứng chỉ quản lý". **Chức năng nhận** được xác định theo **Nguồn dữ liệu tiêu chí** (mục 13.4): trình độ chuyên môn và lý luận chính trị theo nguồn đã chọn, chứng chỉ quản lý tìm theo **tên** chức năng "Chứng chỉ quản lý". Vì vậy **không đổi tên** chức năng "Chứng chỉ quản lý" khi đang có bản ghi lấy từ đào tạo (hệ thống chặn). Chưa có nơi nhận thì trang Liên kết đào tạo báo "Chưa có nơi nhận" và hệ thống không lưu được lớp thuộc loại đó (báo "Chưa cấu hình nơi nhận"); hãy cấu hình ở Nguồn dữ liệu tiêu chí.
@@ -465,3 +465,95 @@ Khi nâng cấp, hệ thống tự tạo **một lớp tương ứng cho mỗi b
 2. **Nâng cấp**: `git pull`, cài lại gói, build rồi chạy lại dịch vụ. Hệ thống tự sao lưu trước (tệp nhãn `premigrate` ở `data\backups\`); lỗi giữa chừng thì hoàn tác toàn bộ.
 3. **Đọc trạng thái**: **Hệ thống › Chuyển đổi dữ liệu › Chuyển dữ liệu bằng cấp sang Đào tạo, bồi dưỡng**: *Đã chuyển* (số lớp theo loại hình), *Không cần chuyển* (cài mới hoặc chưa có chức năng nhận), *Chưa chạy*, *Lỗi*. Loại hình bị bỏ qua hiện thành cảnh báo kèm lý do.
 4. **Khôi phục nếu cần** (cán bộ IT): dừng dịch vụ, chạy `restore.cmd` với bản `premigrate` mới nhất (mục 10) rồi chạy lại bản cũ cho đến khi xử lý xong nguyên nhân. Khôi phục đưa dữ liệu về đúng thời điểm sao lưu.
+
+---
+
+## 15. Báo cáo đào tạo (bản 1.3): biểu BNV 0208b, danh sách, kiểm tra thiếu dữ liệu
+
+Phần này giải thích cách phần mềm tính các báo cáo đào tạo, bồi dưỡng thay cho tệp Excel "Thống kê đào tạo" cũ (biểu 0208b.N.CBCCVC theo Thông tư 18/2025/TT-BNV, danh sách bồi dưỡng, danh sách đào tạo chuyên môn, thống kê theo lớp). Bạn nhập lớp một lần trong phần mềm (hoặc nhập lại tệp Excel cũ, mục 15.7); các báo cáo tự ra từ cùng một tập dữ liệu nên các con số luôn khớp nhau. Phần xử lý và API đã sẵn sàng; các màn hình **Báo cáo năm**, **Thống kê theo lớp**, **Cấu hình báo cáo đào tạo** được bổ sung ở giai đoạn giao diện.
+
+> **Quan trọng: số liệu theo hồ sơ hiện tại, nên lưu tệp đã gửi Sở.** Tuổi, giới tính, dân tộc, chức vụ, chức danh nghề nghiệp, loại nhân viên và quy hoạch được đọc từ hồ sơ nhân sự **lúc bạn xem hoặc xuất báo cáo**, không được chụp lại vào lớp. Vì vậy biểu của một năm cũ có thể đổi số nếu sau đó hồ sơ được sửa. Hãy **lưu tệp Excel đã gửi Sở** làm bản chính thức; đừng xuất lại biểu năm cũ để thay thế.
+
+### 15.1 Cách một lượt học được tính (quy tắc chung)
+Mọi báo cáo dùng chung một danh sách "lượt" (một người học một lớp) nên không báo cáo nào lệch với báo cáo khác. Mỗi quy tắc dưới đây một câu:
+- **Lượt**: một dòng "người × lớp"; biểu đếm số lượt chứ không đếm người duy nhất (một người học 3 lớp là 3 lượt); riêng số bác sĩ/điều dưỡng đã cử ở danh sách bồi dưỡng đếm người duy nhất.
+- **Năm báo cáo**: lớp thuộc năm của **ngày bắt đầu**; lớp chưa có ngày bắt đầu không thuộc năm nào nên không vào biểu, chỉ hiện cảnh báo "lớp tạo trong năm chưa có ngày bắt đầu"; mặc định là năm hiện tại, chọn được từ 2000 đến 2100.
+- **Phạm vi người**: gồm cả người đã nghỉ việc (họ vẫn học trong năm đó); không gồm lớp đã xóa và nhân sự đã xóa (đang ở Thùng rác).
+- **Viên chức**: chỉ lượt của người có loại nhân viên được tính là viên chức mới vào biểu BNV; người lao động hợp đồng vẫn có mặt trong danh sách bồi dưỡng và thống kê theo lớp nhưng không vào biểu BNV.
+- **Lãnh đạo, quản lý**: người có chức vụ hiện tại **có cấp bậc** (cấu hình ở danh mục Chức vụ, mục 13.2) được tính ở cột lãnh đạo, quản lý và không tính vào cột Hạng.
+- **Hạng chức danh nghề nghiệp**: người không quản lý được xếp Hạng I–V theo chức danh nghề nghiệp hiện tại của họ, theo bảng hạng ở Cấu hình báo cáo; chức danh chưa có hạng thì lượt đó bị báo thiếu.
+- **Tuổi**: bằng **năm báo cáo trừ năm sinh** (tức tuổi tại 31/12 của năm báo cáo), không phụ thuộc ngày bạn xuất biểu, nên xuất biểu 2026 vào năm 2027 vẫn ra đúng nhóm tuổi cũ; năm sinh không hợp lệ thì lượt bị báo thiếu.
+- **Nhóm tuổi**: từ 30 trở xuống, 31–40, 41–50, 51–60, trên 60.
+- **Nữ, dân tộc thiểu số**: lấy từ hồ sơ hiện tại; người chưa có dân tộc trong hồ sơ bị báo thiếu (khác với Excel cũ, xem 15.8).
+- **Phạm vi học**: mỗi lớp phải ghi "Trong nước" hoặc "Nước ngoài"; lớp mới mặc định "Trong nước", lớp cũ để trống thì chỉ bị báo thiếu khi thuộc năm đang báo cáo.
+- **Nhóm của loại hình**: mỗi loại hình đào tạo được xếp vào một dòng của biểu (Đào tạo, Lý luận chính trị, ANQP đối tượng 1–4, theo tiêu chuẩn chức danh nghề nghiệp, theo vị trí việc làm); loại hình chưa xếp nhóm bị báo thiếu và không vào dòng nào.
+- **Trình độ đào tạo** (lớp Đào tạo chuyên môn): lấy từ **Loại bằng** của lớp theo bậc ở Nguồn dữ liệu tiêu chí (mục 13.4): bậc 5 là "Tiến sĩ, CKII", bậc 4 là "Thạc sĩ, CKI", bậc 3 là "Đại học", thấp hơn là "Khác"; thiếu loại bằng hoặc loại bằng chưa có bậc thì báo thiếu.
+- **Cấp lý luận chính trị**: theo bậc của Trình độ lý luận chính trị ở Nguồn dữ liệu tiêu chí: bậc 3 là cao cấp, bậc 2 là trung cấp, bậc 1 là sơ cấp; thiếu hoặc chưa có bậc 1–3 thì báo thiếu.
+- **Nhóm vị trí việc làm** (lớp bồi dưỡng theo vị trí việc làm trong nước): theo chức danh nghề nghiệp của người học: chuyên ngành, dùng chung hoặc hỗ trợ phục vụ; chức danh chưa có nhóm thì báo thiếu.
+- **Bồi dưỡng ở nước ngoài**: phải có Nội dung (một trong 8 nội dung của biểu) và Ngày kết thúc, vì nhóm thời gian được phần mềm tự tính.
+- **Nhóm thời gian bồi dưỡng nước ngoài**: dưới 1 tháng nếu ngày kết thúc trước ngày bắt đầu cộng 1 tháng; trên 1 năm nếu sau ngày bắt đầu cộng 12 tháng; còn lại là từ 1 tháng đến 12 tháng.
+- **Kinh phí**: "Kinh phí" là nguồn ngân sách nhà nước, "Kinh phí nguồn khác" nhập riêng, đều tính bằng đồng; biểu BNV ra **triệu đồng**, làm tròn 3 chữ số thập phân; để trống cả hai thì tính 0 và chỉ cảnh báo, không chặn.
+- **Thuộc quy hoạch**: người có mục quy hoạch chưa xóa với năm kết thúc nhiệm kỳ từ **năm hiện tại** trở đi (giờ Việt Nam), dùng cho thống kê theo lớp.
+- **Bác sĩ, điều dưỡng**: chức danh nghề nghiệp được đánh dấu "bác sĩ" hoặc "điều dưỡng" ở Cấu hình báo cáo (mặc định theo tên bắt đầu bằng "Bác sĩ"/"Điều dưỡng") dùng để đếm số người đã cử bồi dưỡng.
+- **Người lao động**: lượt của người không phải viên chức chỉ bị kiểm tra phạm vi học và nhóm loại hình, không kiểm hạng, tuổi, dân tộc.
+
+### 15.2 Cấu hình báo cáo (chỉ ADMIN sửa)
+Cấu hình tạo sẵn khi nâng cấp hoặc cài mới (chưa lưu lần nào thì tự cập nhật theo danh mục hiện có); ADMIN chỉnh lại khi cần, mọi người xem được.
+- **Loại hình → nhóm của biểu.** Mặc định: Đào tạo chuyên môn → Đào tạo; Lý luận chính trị → Lý luận chính trị; ANQP đối tượng 2, 3, 4 → dòng ANQP tương ứng; Bồi dưỡng theo tiêu chuẩn CDNN → dòng theo tiêu chuẩn chức danh nghề nghiệp; **Bồi dưỡng, Chứng chỉ quản lý, Chứng chỉ khác → Theo vị trí việc làm** (Chứng chỉ quản lý gộp chung dòng với Bồi dưỡng). Nâng cấp thêm 5 loại hình: Bồi dưỡng, ANQP đối tượng 2, ANQP đối tượng 3, ANQP đối tượng 4, Bồi dưỡng theo tiêu chuẩn CDNN (loại mới không liên kết hồ sơ; đã có mục cùng tên thì dùng mục đó). Không có loại "ANQP đối tượng 1" (dòng này của biểu luôn bằng 0, mục 15.4).
+- **Chức danh nghề nghiệp → hạng (1–5), nhóm vị trí việc làm (chuyên ngành / dùng chung / hỗ trợ phục vụ), đánh dấu bác sĩ / điều dưỡng.** Điền sẵn theo tên ("… cao cấp" là hạng I, "… chính" là hạng II, "… hạng III" là hạng III, "Bác sĩ"/"Dược sĩ" là hạng III); chức danh không suy ra được thì để trống và bạn bổ sung. Trang sẽ liệt kê các chức danh chưa cấu hình.
+- **Loại nhân viên tính là viên chức**: mặc định là "Viên chức"; loại khác (hợp đồng lao động…) là người lao động.
+- **Dân tộc đa số**: mặc định "Kinh"; mọi dân tộc khác là dân tộc thiểu số.
+- **Tổng số bác sĩ, tổng số điều dưỡng của đơn vị**: bạn **nhập tay** (ví dụ 154 và 451) để in dòng "đã cử x/154 bác sĩ, đạt y%" ở danh sách bồi dưỡng; chưa nhập thì dòng này chỉ in số đã cử, không in tỷ lệ.
+- Lưu cấu hình bị từ chối nếu người khác đã lưu trước (tải lại rồi sửa); USER không sửa được; khi cổng ghi đang đóng (đang sao lưu/nhập) thì thử lại sau. Mỗi lần lưu có ghi Nhật ký.
+
+### 15.3 Kiểm tra thiếu dữ liệu
+**Kiểm tra thiếu dữ liệu** cho từng năm liệt kê mọi lượt còn thiếu thông tin, nhóm theo lý do và có Mã CBVC để mở đúng hồ sơ/lớp sửa. Lý do **chặn** xuất biểu chính thức: thiếu phạm vi học; loại hình chưa xếp nhóm; viên chức không quản lý mà chức danh chưa có hạng; thiếu dân tộc hoặc ngày sinh không hợp lệ; lớp Đào tạo thiếu loại bằng hoặc loại bằng chưa có bậc; lớp Lý luận chính trị thiếu trình độ hoặc chưa có bậc 1–3; bồi dưỡng theo vị trí việc làm mà chức danh chưa có nhóm; bồi dưỡng nước ngoài thiếu nội dung hoặc ngày kết thúc. **Cảnh báo** (không chặn): chưa nhập kinh phí; lớp chưa có ngày bắt đầu. Sửa hồ sơ (ví dụ thêm dân tộc) thì lần kiểm tra sau lý do đó biến mất vì phần mềm đọc hồ sơ hiện tại.
+
+### 15.4 Biểu BNV 0208b: xem trước, bản nháp, xuất chính thức
+- **Xem trước luôn có số** kèm số lượt còn thiếu; **xuất chính thức bị chặn** khi còn lượt thiếu (báo "Còn N lượt thiếu thông tin — xem Kiểm tra dữ liệu"); bạn được xuất **"BẢN NHÁP"** (dòng đỏ ở đầu biểu, tên tệp có `-NHAP`) để xem thử, không gửi đi.
+- Biểu có 12 cột (Tổng số, lãnh đạo quản lý, Hạng I–V, 5 nhóm tuổi) và 68 dòng; cột "Mã số" đánh 01 đến 68 theo thứ tự dòng. Mẫu khai báo dạng dữ liệu ở một tệp mã nguồn nên đổi mẫu của Bộ Nội vụ chỉ cần sửa một nơi.
+- Phần mềm tự kiểm cân đối: Tổng số bằng lãnh đạo cộng các hạng, bằng tổng các nhóm tuổi; "Bồi dưỡng trong nước" bằng tổng các nhóm con; "Bồi dưỡng nước ngoài" bằng tổng 8 nội dung và bằng tổng 3 nhóm thời gian. Đủ dữ liệu thì luôn khớp; còn lượt thiếu có thể báo lệch, sửa dữ liệu rồi xem lại.
+- Mỗi tệp xuất có dòng ghi chú "Thông tin nhân sự theo hồ sơ tại ngày xuất …; tuổi tính đến 31/12/năm" và sheet "Điều kiện" (năm, người xuất, ngày xuất). Tên đơn vị báo cáo, người lập bảng và Giám đốc để trống để bạn điền tay sau khi xuất.
+- **Danh sách bồi dưỡng**, **danh sách đào tạo chuyên môn**, **thống kê theo lớp** xuất cùng cách, cùng chú thích; danh sách bồi dưỡng gồm cả người lao động và loại hình chưa xếp nhóm (như tệp Excel cũ), nhưng biểu BNV thì không.
+
+### 15.5 Thêm lớp cho nhiều người và các trường mới của lớp
+Mỗi lớp có thêm **Phạm vi học**, **Nội dung bồi dưỡng nước ngoài** (chỉ nhập khi học ở nước ngoài), **Kinh phí nguồn khác** và **Ghi chú**. Có thể thêm **một lớp cho tối đa 200 người** trong một lần; nếu một người bị lỗi thì **không tạo lớp nào** (tránh tạo dở dang).
+
+### 15.6 Thống kê theo lớp
+Mỗi dòng là một lớp (cùng tên lớp, không phân biệt hoa/thường và khoảng trắng thừa, cùng ngày bắt đầu); các cột đếm lượt theo nhóm người (xem 15.4 và quyết định 5 ở 15.9). Người vừa là lãnh đạo, quản lý vừa thuộc quy hoạch chỉ tính ở cột Quản lý; người lao động có chức vụ vẫn tính cả ở cột Người lao động nên "Tổng" của dòng có thể lớn hơn số lượt thật (cột "Số lượt" cho số thật).
+
+### 15.7 Nhập lại tệp Excel cũ (sheet NHAP TT)
+Vào **Nhập Excel**, nhóm Đào tạo, bồi dưỡng, chọn "Đào tạo — tệp NHAP TT (Excel thống kê cũ)" rồi tải tệp lên (không cần biểu mẫu). Phần mềm:
+- Đọc sheet "NHAP TT" (không có thì sheet đầu), tìm dòng tiêu đề trong 10 dòng đầu và nhận cột **theo tiêu đề** (tiêu đề lặp thì lấy lần xuất hiện đầu); bỏ qua các cột công thức như khoa phòng, tuổi; thiếu cột "Họ tên" hoặc "Tên lớp" thì từ chối và nêu cột thiếu.
+- **Khớp người**: có cột "Mã CBVC" thì dùng mã (mã không tồn tại là lỗi); không có thì **bỏ hậu tố năm** cuối họ tên ("Họ Tên-1980", "Họ Tên - 1980") rồi so họ tên, bỏ phân biệt hoa/thường và khoảng trắng thừa, giữ dấu. Hậu tố **không** dùng làm năm sinh. Hai người trùng họ tên thì dòng đó **lỗi**, kèm danh sách Mã CBVC, và bạn thêm cột "Mã CBVC" để phân biệt; phần mềm không tự đoán.
+- Loại hình khớp theo tên (kể cả "ANQP ĐT 2/3/4" và "CDNN"); "ANQP ĐT 1" không có trong danh mục nên là lỗi. Phạm vi để trống hoặc "Chưa xác định" thì để chưa có phạm vi (báo thiếu ở Kiểm tra dữ liệu). Cột nhóm thời gian nước ngoài bị bỏ qua (phần mềm tự tính), lệch với ngày thì có cảnh báo. Trình độ lớp Đào tạo chuyên môn khớp tên mục Loại bằng; để trống thì **gợi ý từ tên lớp** (nhãn "suy từ tên lớp" ở xem trước).
+- Lớp thuộc 3 loại có liên kết hồ sơ (Đào tạo chuyên môn, Lý luận chính trị, Chứng chỉ quản lý) được nhập với **"Đã hoàn thành = Không"** vì tệp cũ thiếu Chuyên ngành/Loại bằng bắt buộc; kết quả kiểm tra nêu "N lớp cần xác nhận hoàn thành" và người dùng xác nhận sau ở form lớp.
+- Như mọi lần nhập: còn dòng lỗi thì không dòng nào được ghi; dòng trùng (cùng người, loại hình, tên lớp, ngày bắt đầu) bị bỏ qua; sao lưu trước khi ghi và **tự hoàn tác** nếu lỗi giữa chừng (mục 8.8); tối đa 10.000 dòng; lịch sử nhập hiện "NHAP TT"; tệp lỗi tải lên lại được.
+
+### 15.8 Khác biệt so với tệp Excel cũ
+- Excel để **trống từng ô** khi thiếu dữ liệu; phần mềm luôn hiện số, kèm danh sách lượt thiếu, và chặn **xuất chính thức** (cho xuất bản nháp).
+- Excel chỉ nhận dân tộc Hoa, Nùng là thiểu số, dân tộc khác báo "chưa xác định" và chặn biểu, ô dân tộc trống coi là Kinh; phần mềm coi **mọi dân tộc khác Kinh là thiểu số** và dân tộc trống là thiếu dữ liệu.
+- Excel nhận là lãnh đạo, quản lý mọi chức vụ có chữ (trừ "Phụ trách", "Xử lý"); phần mềm chỉ tính chức vụ **có cấp bậc**.
+- Excel tính nhóm thời gian bồi dưỡng nước ngoài **nhập tay**; phần mềm **tự tính** từ ngày bắt đầu/kết thúc.
+- Excel chỉ tính quy hoạch theo bảng quy hoạch ngoài, không xét nhiệm kỳ; phần mềm chỉ tính nhiệm kỳ còn hiệu lực.
+- Excel lấy năm báo cáo từ ngày mở tệp; phần mềm cho **chọn năm** và cho cùng kết quả dù xuất ngày nào.
+- Danh sách bồi dưỡng của Excel không lọc năm và tiêu đề năm gõ cứng; phần mềm lọc theo năm báo cáo. Danh sách đào tạo chuyên môn của Excel nhập tay hoàn toàn; phần mềm tự sinh từ lớp.
+- Excel không kiểm "dòng tổng bằng tổng dòng con"; phần mềm có thêm kiểm này (mục 15.4).
+- Chi tiết từng dòng/cột của biểu: `docs/MAU-BNV-0208b.md` mục 11.
+
+### 15.9 Quyết định đã chốt khi duyệt mẫu biểu (mỗi quyết định một câu)
+1. **Mã số và đánh số**: sửa lỗi của Excel, đánh số thứ tự mục liên tục ("5. Kinh phí" thay cho "6."), điền cột "Mã số" 01, 02, … theo thứ tự dòng và bỏ khoảng trắng đôi ở nhãn.
+2. **Đào tạo nước ngoài**: gộp "Tiến sĩ, CKII" và "Thạc sĩ, CKI" như đào tạo trong nước (Excel không gộp).
+3. **ANQP**: dòng "ANQP đối tượng 1" vẫn có trong biểu nhưng luôn bằng 0; thêm loại hình ANQP đối tượng 2, 3, 4 để các dòng này có số.
+4. **Dân tộc thiểu số**: mọi dân tộc khác "Kinh" là thiểu số; dân tộc trống là thiếu dữ liệu.
+5. **Thống kê theo lớp (cột Quy hoạch)**: người đã tính ở cột Quản lý thì không tính lại ở cột Quy hoạch (quản lý ưu tiên hơn quy hoạch).
+6. **Mẫu số "x/154 bác sĩ", "y/451 điều dưỡng"** ở danh sách bồi dưỡng là số **nhập tay** ở Cấu hình báo cáo, không tính tự động.
+
+### 15.10 Bảy câu hỏi đã chốt khi lập kế hoạch (mỗi câu một câu giải thích)
+- **Q1 – Thông tin người học lấy lúc nào?** Theo hồ sơ hiện tại tại lúc tạo báo cáo (tuổi tính đến 31/12 của năm báo cáo), không chụp lại vào lớp; vì thế nên lưu tệp đã gửi Sở.
+- **Q2 – Biểu BNV khi còn lượt thiếu?** Xem trước luôn có số kèm danh sách thiếu, xuất chính thức bị chặn, xuất được bản nháp có dòng đỏ; kinh phí trống chỉ cảnh báo và tính 0.
+- **Q3 – Xếp loại hình vào dòng biểu?** Có thêm các loại hình Bồi dưỡng, ANQP đối tượng 2/3/4 và Bồi dưỡng theo tiêu chuẩn CDNN; mỗi loại được xếp mặc định vào một dòng và ADMIN đổi được.
+- **Q4 – Nhập NHAP TT khớp người thế nào?** Dùng cột Mã CBVC nếu có, nếu không thì họ tên sau khi bỏ hậu tố năm; trùng tên là lỗi liệt kê Mã CBVC, không tự đoán (mục 15.7).
+- **Q5 – Nhóm thời gian bồi dưỡng nước ngoài?** Phần mềm tự tính từ ngày bắt đầu và kết thúc (dưới 1 tháng / từ 1 đến 12 tháng / trên 1 năm), thiếu ngày kết thúc thì báo thiếu.
+- **Q6 – Thêm một lớp cho nhiều người?** Chọn tới 200 người, tạo mỗi người một lớp trong một lần; một người lỗi thì không tạo ai.
+- **Q7 – Định nghĩa các nhóm người?** Viên chức, dân tộc đa số, bác sĩ/điều dưỡng cấu hình được ở Cấu hình báo cáo; "lãnh đạo, quản lý" là chức vụ có cấp bậc; dân tộc thiểu số là mọi dân tộc khác Kinh.

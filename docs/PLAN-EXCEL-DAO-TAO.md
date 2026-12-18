@@ -253,9 +253,10 @@ Một truy vấn lấy mọi lớp có `start_date` thuộc năm Y (lớp, nhân
   Xong khi: đủ tiêu chí EX-US9; có test: bỏ hậu tố (các dạng ở EX-US9, kể cả không bị bỏ nhầm), trùng tên sau khi bỏ hậu tố → lỗi liệt kê Mã CBVC, cột Mã CBVC ưu tiên + mã không tồn tại, dòng rỗng, loại hình lạ; tiêm lỗi giữa commit → DB y nguyên; lịch sử nhập hiện "NHAP TT".
   Ghi chú thực hiện: thêm `import/nhaptt-reader.ts` (tìm dòng tiêu đề trong 10 dòng đầu, tiêu đề lặp lấy lần đầu, ô công thức lấy `result`, bỏ dòng mã kỹ thuật của tệp lỗi để tệp lỗi tải lên lại được); `service.ts` chọn bộ đọc/bộ xử lý theo `trainingType=NHAP_TT`, lịch sử hiện "NHAP TT"; `routes.ts`, `jobs.ts` không cần sửa. Phạm vi trống/"Chưa xác định" ghi chưa có phạm vi (không tự đặt Trong nước; cảnh báo số dòng); trình độ không khớp mục Loại bằng chỉ cảnh báo; câu "N lớp cần xác nhận hoàn thành" nằm ở cảnh báo của bước kiểm tra/chi tiết phiên (kết quả commit giữ nguyên dạng đếm). Test `tests/import-nhaptt.test.ts`.
 
-- [ ] **EX-B11 — Tài liệu quản trị**
+- [x] **EX-B11 — Tài liệu quản trị**
   Phụ thuộc: EX-B02..EX-B10 | Agent: coder | File: `docs/ADMIN-GUIDE.md` (mục "Báo cáo đào tạo": cấu hình, quy tắc tính, nhập NHAP TT)
   Xong khi: mỗi quy tắc §3.2 và Q1–Q7 có 1 câu giải thích cho người không chuyên, gồm "số liệu theo hồ sơ hiện tại — nên lưu tệp đã gửi Sở".
+  Ghi chú thực hiện: `ADMIN-GUIDE.md` mục 15 (15.1 quy tắc lượt, 15.2 cấu hình, 15.3 kiểm tra, 15.4 biểu BNV, 15.7 NHAP TT, 15.8 khác biệt với Excel, 15.9 quyết định mục 10, 15.10 Q1–Q7); mục 14.2 thêm câu trỏ sang 15.2. Mục 15 ghi rõ màn hình do giai đoạn frontend bổ sung.
 
 ### 4.2 Giai đoạn 2 — [UI-DESIGN] (ui-ux-designer → `docs/UI-SPEC.md` mục 25–26; song song giai đoạn 1)
 
