@@ -260,9 +260,10 @@ Một truy vấn lấy mọi lớp có `start_date` thuộc năm Y (lớp, nhân
 
 ### 4.2 Giai đoạn 2 — [UI-DESIGN] (ui-ux-designer → `docs/UI-SPEC.md` mục 25–26; song song giai đoạn 1)
 
-- [ ] **EX-U01 — Form lớp và tra cứu**: UI-SPEC §25 — nhóm "Phạm vi & kinh phí" (Phạm vi, Nội dung BD nước ngoài chỉ hiện khi Nước ngoài, Kinh phí NSNN/nguồn khác, Ghi chú), chế độ chọn nhiều nhân sự, bộ lọc mới + chip.
+- [x] **EX-U01 — Form lớp và tra cứu**: UI-SPEC §25 — nhóm "Phạm vi & kinh phí" (Phạm vi, Nội dung BD nước ngoài chỉ hiện khi Nước ngoài, Kinh phí NSNN/nguồn khác, Ghi chú), chế độ chọn nhiều nhân sự, bộ lọc mới + chip.
   Đầu vào: §2.4 EX-US1/3/4, UI-SPEC §22 | Xong khi: có bố cục, trạng thái lỗi/rỗng/đang tải, microcopy, ánh xạ API.
-- [ ] **EX-U02 — Báo cáo, thống kê, cấu hình, nhập NHAP TT**: UI-SPEC §26 — trang "Báo cáo năm" (chọn năm; 4 tab: Biểu BNV (xem trước, nhãn trạng thái, xuất chính thức/nháp, chú thích GA8), Danh sách BD, Danh sách đào tạo CM, Kiểm tra dữ liệu (nhóm theo lý do, mở lớp/hồ sơ để sửa)); trang "Thống kê theo lớp"; trang ADMIN cấu hình (3 bảng: loại hình → nhóm; CDNN → hạng/nhóm/đánh dấu; loại NV/dân tộc); bước nhập NHAP TT trên `/import` (cột "Khớp với: Mã CBVC — họ tên — ngày sinh", nhãn "suy từ tên lớp").
+  Ghi chú thực hiện: đã viết UI-SPEC §25 (form lớp, nhiều người, bộ lọc) và §26 (Báo cáo năm, Thống kê theo lớp, Cấu hình, NHAP TT). Điểm mở: §25.9 E1–E7, §26.12 R1–R12; lệch với code thật X12–X18.
+- [x] **EX-U02 — Báo cáo, thống kê, cấu hình, nhập NHAP TT**: UI-SPEC §26 — trang "Báo cáo năm" (chọn năm; 4 tab: Biểu BNV (xem trước, nhãn trạng thái, xuất chính thức/nháp, chú thích GA8), Danh sách BD, Danh sách đào tạo CM, Kiểm tra dữ liệu (nhóm theo lý do, mở lớp/hồ sơ để sửa)); trang "Thống kê theo lớp"; trang ADMIN cấu hình (3 bảng: loại hình → nhóm; CDNN → hạng/nhóm/đánh dấu; loại NV/dân tộc); bước nhập NHAP TT trên `/import` (cột "Khớp với: Mã CBVC — họ tên — ngày sinh", nhãn "suy từ tên lớp").
   Đầu vào: §2.4 EX-US2/5/6/7/8/9, UI-SPEC §23 | Xong khi: như EX-U01; bảng BNV 12 cột đọc được ở 1280 px (cuộn ngang, cột tên dòng cố định).
 
 ### 4.3 Giai đoạn 3 — [FRONTEND] (1 PR, sau EX-U01/U02 và API tương ứng)
