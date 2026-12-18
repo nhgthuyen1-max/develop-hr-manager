@@ -223,9 +223,10 @@ Một truy vấn lấy mọi lớp có `start_date` thuộc năm Y (lớp, nhân
   Ghi chú thực hiện: `loadFacts(year, db?, now?)` trả `{year, facts, config}`; `reportYearSchema` (năm 2000–2100, mặc định năm hiện tại giờ VN); lý do/cảnh báo là hằng `REASON`/`WARNING`; thuộc tính thêm so với §3.2: tên khoa/chức vụ/CDNN/loại hình, ngày BĐ/KT, trường (cho danh sách). Lượt sắp theo ngày bắt đầu, id.
   Xong khi: test từng thuộc tính §3.2 với dữ liệu mẫu §2.4, gồm ranh giới tuổi (EX-US8), đổi chức vụ/CDNN trong hồ sơ → lượt dùng giá trị mới, nhóm thời gian nước ngoài (đúng 1 tháng, đúng 12 tháng), quy hoạch `term_end_year` = năm hiện tại − 1 (không tính) và = năm hiện tại (tính), người đã nghỉ (có), lớp xóa mềm (không), loại bằng không có bậc (lý do thiếu); 3.000 lượt ≤ 1 s.
 
-- [ ] **EX-B05 — Kiểm tra thiếu dữ liệu**
+- [x] **EX-B05 — Kiểm tra thiếu dữ liệu**
   Phụ thuộc: EX-B04 | Agent: coder | File: `training-reports/check.ts`, `check-export.ts`, `routes.ts`
   Xong khi: đủ tiêu chí EX-US7; mỗi lý do có ≥ 1 test; xuất có sheet "Điều kiện" (năm, người xuất, thời điểm, chú thích GA8); ô bắt đầu `= + - @` ghi dạng văn bản.
+  Ghi chú thực hiện: thêm `export-common.ts` (sheet "Điều kiện", chú thích GA8, gửi tệp) dùng chung cho các xuất sau; `byReason` đếm cả lý do chặn lẫn cảnh báo; ô bắt đầu `= + - @` ghi theo quy ước chung `safeCell` (thêm dấu `'`). Test `tests/training-reports-check.test.ts`, dùng chung `tests/training-reports-helpers.ts`.
 
 - [ ] **EX-B06 — Biểu BNV 0208b (xem + xuất)**
   Phụ thuộc: EX-B00, EX-B04, EX-B05 | Agent: coder | File: `training-reports/bnv-0208b.ts`, `bnv-service.ts`, `bnv-export.ts`, test `backend/tests/training-reports-bnv.test.ts`, `backend/tests/fixtures/bnv-expected.json`
