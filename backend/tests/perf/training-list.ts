@@ -15,7 +15,7 @@ import { parseConfig } from '../../src/config';
 import { closeDb, getDb, getSqlite, openDb } from '../../src/db/connection';
 import { migrateToLatest } from '../../src/db/migrations';
 import { seedBase } from '../../src/db/seed/base';
-import { seedLarge } from '../../src/db/seed/large';
+import { seedLarge, seedLargePlanning } from '../../src/db/seed/large';
 import { CSRF_HEADER, CSRF_VALUE } from '../../src/middleware/csrf';
 import { hashPassword } from '../../src/modules/auth/password';
 
@@ -48,6 +48,7 @@ async function main(): Promise<void> {
     await migrateToLatest(db);
     await seedBase();
     await seedLarge();
+    await seedLargePlanning();
     insertCourses();
     await db.insertInto('users')
       .values({ username: 'perf', full_name: 'Perf', password_hash: await hashPassword(PASSWORD, 4), role: 'ADMIN', must_change_password: 0 })
@@ -56,6 +57,8 @@ async function main(): Promise<void> {
     process.stdout.write(`Dữ liệu: ${count('SELECT COUNT(*) AS n FROM employees')} nhân sự, ${count('SELECT COUNT(*) AS n FROM training_courses')} lớp đào tạo\n`);
     const typeId = count("SELECT MIN(id) AS n FROM lookup_items WHERE type = 'LOAI_HINH_DAO_TAO'");
     const unitId = count('SELECT MIN(id) AS n FROM units');
+    const titleId = count('SELECT MIN(professional_title_id) AS n FROM employees');
+    const employeeTypeId = count('SELECT MIN(employee_type_id) AS n FROM employees');
 
     const server = createApp({ config, logger: pino({ level: 'silent' }) }).listen(0, '127.0.0.1');
     await new Promise((resolve) => server.once('listening', resolve));
@@ -76,6 +79,12 @@ async function main(): Promise<void> {
         'includeLeft=true&q=truong dao tao 7',
         'includeLeft=true&q=lop boi duong 15',
         'includeLeft=true&completed=1&linkStatus=NO_LINK',
+        // Bộ lọc của EX-US4 (EX-B09): năm, phạm vi, kinh phí tối thiểu, quy hoạch, chức danh, loại nhân viên.
+        'includeLeft=true&year=2019&sort=staffCode',
+        'includeLeft=true&year=2020&scope=DOMESTIC&costMin=2000000',
+        'includeLeft=true&planned=1',
+        'includeLeft=true&planned=0&costMin=3000000&sort=className',
+        `includeLeft=true&professionalTitleId=${titleId}&employeeTypeId=${employeeTypeId}`,
       ];
       const timings: number[] = [];
       let non200 = 0;

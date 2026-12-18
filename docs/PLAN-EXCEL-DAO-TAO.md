@@ -238,9 +238,10 @@ Một truy vấn lấy mọi lớp có `start_date` thuộc năm Y (lớp, nhân
   Phụ thuộc: EX-B00, EX-B04 | Agent: coder | File: `training-reports/lists.ts`, `lists-export.ts`
   Xong khi: đủ tiêu chí EX-US6; cột/tiêu đề đúng `MAU-BNV-0208b.md`; NLĐ có trong danh sách nhưng không vào biểu BNV.
 
-- [ ] **EX-B09 — Mở rộng tra cứu + xuất danh sách lớp**
+- [x] **EX-B09 — Mở rộng tra cứu + xuất danh sách lớp**
   Phụ thuộc: EX-B01 | Agent: coder | File: `training/list-query.ts`, `training/export.ts`, test
   Xong khi: đủ tiêu chí EX-US4; 30.000 lớp vẫn p95 ≤ 300 ms (PDT DT-US9) với bộ lọc mới.
+  Ghi chú thực hiện: `year` nhận 2000–2100; `totalCost` vẫn là tổng kinh phí NSNN (nguồn khác xuất riêng ở dòng tổng của tệp Excel); 6 cột mới nối cuối tệp xuất (Phạm vi, Kinh phí nguồn khác, Ghi chú, Chức vụ, Chức danh nghề nghiệp, Loại nhân viên). Test `tests/training-list-filters.test.ts`; `perf:training-list` thêm 5 kiểu lọc mới + quy hoạch: p95 106 ms.
 
 - [ ] **EX-B10 — Nhập tệp NHAP TT**
   Phụ thuộc: EX-B00, EX-B02 | Agent: coder | File: `import/nhaptt-columns.ts` (tiêu đề + đồng nghĩa), `import/nhaptt-importer.ts` (hàm `stripYearSuffix` regex `\s*-\s*(19|20)\d{2}\s*$`), sửa `import/routes.ts`, `import/service.ts`, `import/jobs.ts`; test dùng `fixtures/nhap-tt-mau.xlsx`
