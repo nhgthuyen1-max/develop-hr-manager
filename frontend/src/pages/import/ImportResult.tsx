@@ -17,6 +17,7 @@ import { cn } from '../../utils/cn';
 import { formatNumber } from '../../utils/format';
 import { ImportErrorsTable } from './ImportErrorsTable';
 import { ImportOutcomeView, type Outcome } from './ImportOutcome';
+import { needConfirmCount, NhapTtPreviewTable, WarningsBlock } from './NhapTtPreview';
 
 /** Phiên kiểm tra hết hạn sau 30 phút kể từ lúc nhận kết quả. */
 export const SESSION_TTL_S = 30 * 60;
@@ -214,12 +215,14 @@ interface ConfirmProps {
   result: ValidateResult;
   /** Nhập đào tạo: tên chức năng đích để nhắc ghi vào hồ sơ. */
   trainingTargetName?: string | null;
+  /** Nhập tệp NHAP TT: lớp có liên kết hồ sơ vào ở trạng thái chưa hoàn thành. */
+  nhapTt?: boolean;
   fileName: string;
   onCancel: () => void;
   onConfirm: () => void;
 }
 
-function ConfirmDialog({ result, trainingTargetName, fileName, onCancel, onConfirm }: ConfirmProps) {
+function ConfirmDialog({ result, trainingTargetName, nhapTt, fileName, onCancel, onConfirm }: ConfirmProps) {
   const skipped = result.duplicatePolicy === 'SKIP' ? result.duplicateRows : 0;
   return (
     <Modal
@@ -239,6 +242,7 @@ function ConfirmDialog({ result, trainingTargetName, fileName, onCancel, onConfi
           {result.target === 'employees' && <>, cập nhật {formatNumber(result.toUpdate)}</>}, bỏ qua {formatNumber(skipped)} (trùng). Tệp: {fileName}
         </p>
         {trainingTargetName && <p>Các lớp đã hoàn thành sẽ tự ghi vào &quot;{trainingTargetName}&quot; của từng người.</p>}
+        {nhapTt && <p>Lớp Đào tạo chuyên môn, Lý luận chính trị, Chứng chỉ quản lý sẽ ở trạng thái &quot;Chưa hoàn thành&quot; — chưa ghi vào hồ sơ nhân sự cho tới khi bạn xác nhận từng lớp.</p>}
         <Callout tone="info" icon={<Info className="h-5 w-5" />}>{BACKUP_NOTICE}</Callout>
         {result.totalRows > LARGE_FILE_ROWS && <Callout tone="warn">Tệp lớn: nên nhập ngoài giờ cao điểm.</Callout>}
       </div>
@@ -275,7 +279,7 @@ interface Props {
   /** Nhập danh mục: danh mục đích (cho liên kết ở kết quả). */
   catalog?: { code: string; name: string };
   /** Nhập đào tạo: loại hình và chức năng đích (null nếu loại hình không liên kết). */
-  training?: { targetName: string | null };
+  training?: { targetName: string | null; nhapTt?: boolean };
 }
 
 /** Bước ③: kết quả kiểm tra, xác nhận nhập, tiến trình và kết quả cuối. */
@@ -412,6 +416,7 @@ export function ImportResult({ result, file, onBack, onResult, catalog, training
         onRetryCommit={() => void runCommit()}
         onDownloadErrors={() => void downloadErrors()}
         onRecheck={onBack}
+        nhapTt={training?.nhapTt ? { needConfirm: needConfirmCount(result.warnings) } : undefined}
       />
     );
   }
@@ -427,9 +432,7 @@ export function ImportResult({ result, file, onBack, onResult, catalog, training
       </div>
       {notice && <Callout tone="warn" role="alert">{notice}</Callout>}
       <StatCards result={result} />
-      {result.warnings.map((warning) => (
-        <Callout key={warning} tone="warn">{warning}</Callout>
-      ))}
+      <WarningsBlock warnings={result.warnings} />
       {result.errors.length > 0 && (
         <section aria-label="Lỗi theo dòng" className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -442,7 +445,9 @@ export function ImportResult({ result, file, onBack, onResult, catalog, training
           <ImportErrorsTable errors={result.errors} />
         </section>
       )}
-      {result.target === 'training' ? (
+      {training?.nhapTt ? (
+        <NhapTtPreviewTable rows={result.preview.slice(0, 20)} errors={result.errors} totalRows={result.totalRows} />
+      ) : result.target === 'training' ? (
         <TrainingPreviewTable rows={result.preview.slice(0, 20)} totalRows={result.totalRows} />
       ) : result.target === 'catalog' ? (
         <>
@@ -473,7 +478,7 @@ export function ImportResult({ result, file, onBack, onResult, catalog, training
           )}
         </div>
       </div>
-      {confirming && <ConfirmDialog result={result} trainingTargetName={training?.targetName} fileName={file.name} onCancel={() => setConfirming(false)} onConfirm={() => void runCommit()} />}
+      {confirming && <ConfirmDialog result={result} trainingTargetName={training?.targetName} nhapTt={training?.nhapTt} fileName={file.name} onCancel={() => setConfirming(false)} onConfirm={() => void runCommit()} />}
     </div>
   );
 }

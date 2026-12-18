@@ -3,6 +3,9 @@ import { errorMessage } from '../../api/errors';
 
 export const XLSX_ONLY_MESSAGE = 'Chỉ nhận tệp Excel .xlsx. Hãy mở tệp bằng Excel và chọn Lưu thành → Excel Workbook (.xlsx)';
 export const FILE_TOO_LARGE_MESSAGE = 'Tệp vượt quá 10 MB';
+/** Mã và tên của kiểu nhập tệp Excel thống kê cũ (sheet "NHAP TT"); không phải mục của danh mục loại hình. */
+export const NHAP_TT_CODE = 'NHAP_TT';
+export const NHAP_TT_NAME = 'NHAP TT';
 export const STRUCTURE_HINT = 'Hãy tải lại biểu mẫu mới nhất và dán dữ liệu vào đúng cột.';
 
 export interface ImportErrorView {
@@ -44,6 +47,12 @@ function describeTrainingError(cause: { status: number; code: string }, typeName
   return null;
 }
 
+/** 400 `TEMPLATE_MISMATCH` của NHAP TT: backend ghi `thiếu cột "Họ tên", "Tên lớp"`; dựng câu hướng dẫn của UI-SPEC 26.6. */
+export function nhapTtMismatchMessage(serverMessage: string): string {
+  const missing = /thiếu cột (.+)$/.exec(serverMessage)?.[1];
+  return `Tệp chưa đúng dạng NHAP TT${missing ? `: thiếu cột ${missing}` : ''}. Cần có cột "Họ và tên" và "Tên lớp" ở một trong 10 dòng đầu.`;
+}
+
 /** Chuẩn hóa lỗi của bước kiểm tra tệp/tải biểu mẫu thành thông điệp tiếng Việt (UI-SPEC 8.10). `catalogName`: đang nhập vào danh mục; `trainingTypeName`: đang nhập lớp đào tạo. */
 export function describeImportError(cause: unknown, catalogName?: string, trainingTypeName?: string): ImportErrorView {
   const base: ImportErrorView = { message: errorMessage(cause), details: [], retryable: false, notSupported: false };
@@ -55,6 +64,9 @@ export function describeImportError(cause: unknown, catalogName?: string, traini
   }
   const forCatalog = catalogName === undefined ? null : describeCatalogError(cause, catalogName);
   if (forCatalog) return forCatalog;
+  if (trainingTypeName === NHAP_TT_NAME && cause.status === 400 && cause.code === 'TEMPLATE_MISMATCH') {
+    return { ...base, message: nhapTtMismatchMessage(cause.message) };
+  }
   const forTraining = trainingTypeName === undefined ? null : describeTrainingError(cause, trainingTypeName);
   if (forTraining) return forTraining;
   switch (cause.status) {
