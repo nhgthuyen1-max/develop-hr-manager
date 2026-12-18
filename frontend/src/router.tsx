@@ -28,6 +28,7 @@ import { PendingWorkHistoryPage } from './pages/planning/PendingWorkHistoryPage'
 import { PlanningListPage } from './pages/planning/PlanningListPage';
 import { CriteriaSourcesPage } from './pages/admin/position-standards/CriteriaSourcesPage';
 import { TrainingLinksPage } from './pages/admin/training-links/TrainingLinksPage';
+import { TrainingReportConfigPage } from './pages/admin/training-report-config/TrainingReportConfigPage';
 import { TrainingListPage } from './pages/training/TrainingListPage';
 import { ClassStatsPage } from './pages/training-reports/ClassStatsPage';
 import { YearReportPage } from './pages/training-reports/YearReportPage';
@@ -71,6 +72,7 @@ const appRoutes: RouteObject[] = [
               { path: '/admin/position-standards', element: <PositionStandardsPage /> },
               { path: '/admin/criteria-sources', element: <CriteriaSourcesPage /> },
               { path: '/admin/training-links', element: <TrainingLinksPage /> },
+              { path: '/admin/training-report-config', element: <TrainingReportConfigPage /> },
               { path: '/admin/users', element: <UsersPage /> },
               { path: '/admin/audit', element: <AuditPage /> },
               { path: '/admin/trash', element: <TrashPage /> },
