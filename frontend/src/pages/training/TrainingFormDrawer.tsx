@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from 'react-router-dom';
 import { GATE_SAVE_MESSAGE, isApiError, isGateError } from '../../api/client';
 import { errorMessage } from '../../api/errors';
 import { useLookupItems } from '../../api/lookups';
 import {
-  createCourse, getCourse, TRAINING_TYPE_LOOKUP, trainingKeys, updateCourse,
+  BULK_MAX_EMPLOYEES, createCourse, createCoursesBulk, getCourse, TRAINING_TYPE_LOOKUP, trainingKeys, updateCourse,
   type CreateCourseBody, type TrainingCourse,
 } from '../../api/training';
 import { useIsAdmin } from '../../auth/AuthProvider';
@@ -18,11 +19,12 @@ import { Drawer } from '../../components/ui/Drawer';
 import { ErrorState, Skeleton } from '../../components/ui/EmptyState';
 import { Input } from '../../components/ui/Input';
 import { Modal } from '../../components/ui/Modal';
+import { Switch } from '../../components/ui/Switch';
 import { useToast } from '../../components/ui/Toast';
 import { VersionConflictDialog } from '../../components/ui/VersionConflictDialog';
 import { toFormValues, toRecordData, type FieldValue, type RecordFormValues } from '../../features/dynamic/buildZod';
 import { useDependentOptions } from '../../features/dynamic/useDependentOptions';
-import { EmployeePicker, type PickedEmployee } from './EmployeePicker';
+import { EmployeeMultiPicker, EmployeePicker, employeeLabel, type PickedEmployee } from './EmployeePicker';
 import { LinkDataSection } from './LinkDataSection';
 import { BLANK_SCOPE_COST, scopeCostPayload, ScopeCostSection, validateScopeCost, type ScopeCostValues } from './ScopeCostSection';
 import { isAutoFilled, useLinkTarget, validateLinkValues } from './linkTarget';
@@ -39,6 +41,10 @@ const VERSION_CONFLICT = 'VERSION_CONFLICT';
 const FIXED_KEYS = ['employeeId', 'typeItemId', 'className', 'startDate', 'endDate', 'schoolName', 'cost', 'dossierDate', 'completed', 'scope', 'foreignContent', 'costOther', 'note'] as const;
 const DATE_KEYS = ['startDate', 'endDate', 'dossierDate'] as const;
 const NO_FIELDS: never[] = [];
+const BULK_CONFIRM_FROM = 10;
+const BULK_LISTED_ERRORS = 5;
+const EMPLOYEE_ROW_KEY = /^employeeIds\.(\d+)$/;
+const NO_PEOPLE = 'Hãy chọn ít nhất 1 người';
 
 interface FixedValues extends ScopeCostValues {
   typeItemId: number | null;
@@ -102,6 +108,7 @@ export interface TrainingFormDrawerProps {
 export function TrainingFormDrawer({ mode, courseId, employee, presetTypeCode, onClose, onSaved, onDeleted }: TrainingFormDrawerProps) {
   const editing = mode === 'edit';
   const toast = useToast();
+  const navigate = useNavigate();
   const isAdmin = useIsAdmin();
   const queryClient = useQueryClient();
   const typeItems = useLookupItems(TRAINING_TYPE_LOOKUP);
@@ -123,6 +130,12 @@ export function TrainingFormDrawer({ mode, courseId, employee, presetTypeCode, o
   const [confirmClose, setConfirmClose] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [presetDone, setPresetDone] = useState(false);
+  const [multi, setMulti] = useState(false);
+  const [people, setPeople] = useState<PickedEmployee[]>([]);
+  const [rowErrors, setRowErrors] = useState<Record<number, string>>({});
+  const [bulkNotice, setBulkNotice] = useState<string | null>(null);
+  const [confirmMulti, setConfirmMulti] = useState(false);
+  const [confirmBulk, setConfirmBulk] = useState(false);
   const invalidDates = useRef(new Set<string>());
   const formRef = useRef<HTMLFormElement>(null);
   const focusedRef = useRef(false);
@@ -156,7 +169,10 @@ export function TrainingFormDrawer({ mode, courseId, employee, presetTypeCode, o
   const course = { className: form.className, startDate: form.startDate, endDate: form.endDate, schoolName: form.schoolName };
   const blocked = linkState.kind === 'no-target' && form.completed;
   const ready = values !== null && !typeItems.isPending && (editing || !presetTypeCode || presetDone);
-  const errorCount = Object.keys(errors).length;
+  const errorCount = Object.keys(errors).length + Object.keys(rowErrors).length;
+  /** Chỉ thêm mới mở từ `/training` (nhân sự chưa khóa) mới thêm được cho nhiều người. */
+  const canMulti = !editing && employee === undefined;
+  const saveLabel = multi && people.length >= 2 ? `Lưu cho ${people.length} người` : 'Lưu';
 
   // Focus vào ô đầu tiên chưa khóa sau khi form sẵn sàng (Nhân sự → Loại hình → Tên lớp).
   useEffect(() => {
@@ -185,6 +201,25 @@ export function TrainingFormDrawer({ mode, courseId, employee, presetTypeCode, o
     patch({ [key]: next } as Partial<FixedValues>, key);
   };
 
+  const toggleMulti = (on: boolean) => {
+    if (on) {
+      setPeople(picked ? [picked] : []);
+      setMulti(true);
+      setErrors((current) => Object.fromEntries(Object.entries(current).filter(([key]) => key !== 'employeeId')));
+      window.setTimeout(() => document.getElementById('training-employee')?.focus(), 0);
+    } else if (people.length > 1) setConfirmMulti(true);
+    else leaveMulti(people.slice(0, 1));
+  };
+  const leaveMulti = (keep: PickedEmployee[]) => {
+    setMulti(false);
+    setConfirmMulti(false);
+    setPicked(keep[0] ?? null);
+    setPeople([]);
+    setRowErrors({});
+    setBulkNotice(null);
+    setErrors((current) => Object.fromEntries(Object.entries(current).filter(([key]) => key !== 'employeeId')));
+  };
+
   const requestClose = () => {
     if (saving) return;
     if (touched) setConfirmClose(true);
@@ -196,7 +231,10 @@ export function TrainingFormDrawer({ mode, courseId, employee, presetTypeCode, o
     if (saving || !values || blocked || linkState.kind === 'loading') return;
     setGeneralError(null);
     setLinkUnavailable(null);
-    const found = validateFixed(values, picked);
+    setRowErrors({});
+    setBulkNotice(null);
+    const found = validateFixed(values, multi ? (people[0] ?? null) : picked);
+    if (multi && found.employeeId) found.employeeId = NO_PEOPLE;
     for (const key of DATE_KEYS) if (invalidDates.current.has(key) && !found[key]) found[key] = BAD_DATE_MESSAGE;
     if (linkState.kind === 'ready') {
       const linkErrors = validateLinkValues(linkState.fields, linkState.mapped, course, values.completed, linkValues);
@@ -207,6 +245,11 @@ export function TrainingFormDrawer({ mode, courseId, employee, presetTypeCode, o
       window.setTimeout(() => formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(), 0);
       return;
     }
+    if (multi && people.length >= BULK_CONFIRM_FROM && !confirmBulk) {
+      setConfirmBulk(true);
+      return;
+    }
+    setConfirmBulk(false);
     await save(values);
   };
 
@@ -232,6 +275,11 @@ export function TrainingFormDrawer({ mode, courseId, employee, presetTypeCode, o
     };
     setSaving(true);
     try {
+      if (multi) {
+        await createCoursesBulk({ ...body, employeeIds: people.map((person) => person.id) });
+        afterBulkSave(body.className, people.length);
+        return;
+      }
       const saved = editing && loaded
         ? await updateCourse(loaded.id, { ...body, version: loaded.version })
         : await createCourse({ ...body, employeeId: (picked as PickedEmployee).id });
@@ -258,18 +306,60 @@ export function TrainingFormDrawer({ mode, courseId, employee, presetTypeCode, o
     onClose();
   };
 
+  const afterBulkSave = (className: string, count: number) => {
+    void queryClient.invalidateQueries({ queryKey: trainingKeys.all });
+    void queryClient.invalidateQueries({ queryKey: trainingKeys.linkConfig });
+    void queryClient.invalidateQueries({ queryKey: ['records'] });
+    toast.info(`Đã thêm lớp "${className}" cho ${count} người`, { label: 'Xem', onClick: () => navigate(`/training?q=${encodeURIComponent(className)}`) });
+    onClose();
+  };
+
+  /** 400 của thêm hàng loạt: lỗi theo người (`employeeIds.<i>`) vào dòng tương ứng; không lớp nào được tạo. */
+  const mapBulkErrors = (details: Record<string, string>) => {
+    const perRow: Record<number, string> = {};
+    const mapped: Record<string, string> = {};
+    const leftover: string[] = [];
+    let linkInvalid = false;
+    for (const [key, message] of Object.entries(details)) {
+      const row = EMPLOYEE_ROW_KEY.exec(key);
+      if (row) perRow[Number(row[1])] = message;
+      else if (key === 'employeeIds') mapped.employeeId = message;
+      else if ((FIXED_KEYS as readonly string[]).includes(key) || key.startsWith('linkData.')) {
+        mapped[key] = message;
+        linkInvalid ||= key.startsWith('linkData.');
+      } else leftover.push(message);
+    }
+    setRowErrors(perRow);
+    setErrors(mapped);
+    const listed = Object.entries(perRow).map(([index, message]) => ({ index: Number(index), message }));
+    const lines = listed.slice(0, BULK_LISTED_ERRORS).map(({ index, message }) => {
+      const person = people[index];
+      return `Người thứ ${index + 1}${person ? ` (${employeeLabel(person)})` : ''}: ${message}`;
+    });
+    const more = listed.length > BULK_LISTED_ERRORS ? ` và ${listed.length - BULK_LISTED_ERRORS} người khác` : '';
+    if (lines.length > 0) setBulkNotice(`Chưa tạo lớp nào. ${lines.join('. ')}${more}.`);
+    else if (linkInvalid) setBulkNotice('Chưa tạo lớp nào vì thông tin văn bằng chưa hợp lệ.');
+    setGeneralError(leftover.length > 0 ? leftover.join('. ') : null);
+    window.setTimeout(() => {
+      const first = listed[0] ? people[listed[0].index] : undefined;
+      (first ? document.getElementById(`training-employee-row-${first.id}`) : formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]'))?.focus();
+    }, 0);
+  };
+
   const handleError = (cause: unknown) => {
     if (isGateError(cause)) {
       toast.error(GATE_SAVE_MESSAGE, { label: 'Thử lại', onClick: () => void submit() });
       return;
     }
     if (!isApiError(cause)) {
-      setGeneralError(errorMessage(cause));
+      setGeneralError(multi ? 'Chưa tạo lớp nào. Không kết nối được máy chủ — hãy thử lại.' : errorMessage(cause));
       return;
     }
     if (cause.status === 409 && cause.code === VERSION_CONFLICT) setConflict(true);
     else if (cause.status === 409 && cause.code === LINK_UNAVAILABLE) setLinkUnavailable(cause.message);
+    else if (cause.status === 404 && multi) setGeneralError('Một số nhân sự không còn tồn tại. Hãy làm mới danh sách và chọn lại.');
     else if (cause.status === 404) setGone(true);
+    else if (cause.status === 400 && multi) mapBulkErrors(cause.details);
     else if (cause.status === 400) {
       const mapped: Record<string, string> = {};
       const leftover: string[] = [];
@@ -284,7 +374,7 @@ export function TrainingFormDrawer({ mode, courseId, employee, presetTypeCode, o
   };
 
   // Ctrl+S lưu (như nút Lưu), trừ khi đang mở hộp xác nhận (đóng/xóa).
-  const dialogOpen = confirmClose || deleting;
+  const dialogOpen = confirmClose || deleting || confirmMulti || confirmBulk;
   useEffect(() => {
     if (dialogOpen) return undefined;
     const onKey = (event: KeyboardEvent) => {
@@ -339,6 +429,7 @@ export function TrainingFormDrawer({ mode, courseId, employee, presetTypeCode, o
     }
     return (
       <form ref={formRef} id="training-form" noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-4">
+        {bulkNotice && <Callout tone="danger" role="alert">{bulkNotice}</Callout>}
         {generalError && <Callout tone="danger">{generalError}</Callout>}
         {linkUnavailable && (
           <Callout tone="warn" role="alert">
@@ -350,7 +441,24 @@ export function TrainingFormDrawer({ mode, courseId, employee, presetTypeCode, o
           <legend className="px-1 font-semibold">Thông tin lớp</legend>
           <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
             <div className="sm:col-span-2">
-              <EmployeePicker id="training-employee" value={picked} locked={editing || employee !== undefined} error={errors.employeeId} onChange={(next) => { setTouched(true); setPicked(next); clearError('employeeId'); }} />
+              {canMulti && (
+                <div className="mb-1 flex justify-end">
+                  <Switch label="Thêm cho nhiều người" checked={multi} disabled={saving} onChange={toggleMulti} />
+                </div>
+              )}
+              {multi ? (
+                <EmployeeMultiPicker
+                  id="training-employee"
+                  value={people}
+                  max={BULK_MAX_EMPLOYEES}
+                  error={errors.employeeId}
+                  rowErrors={rowErrors}
+                  onChange={(next) => { setTouched(true); setPeople(next); setRowErrors({}); clearError('employeeId'); }}
+                />
+              ) : (
+                <EmployeePicker id="training-employee" value={picked} locked={editing || employee !== undefined} error={errors.employeeId} onChange={(next) => { setTouched(true); setPicked(next); clearError('employeeId'); }} />
+              )}
+              {multi && <p className="mt-1 text-xs text-ink-600">Mọi người trong danh sách nhận cùng thông tin lớp và cùng thông tin văn bằng.</p>}
             </div>
             <div className="sm:col-span-2">
               <Combobox
@@ -425,8 +533,8 @@ export function TrainingFormDrawer({ mode, courseId, employee, presetTypeCode, o
             {errorCount > 0 && <p role="status" className="mr-auto self-center text-sm text-danger-700">Có {errorCount} lỗi cần sửa</p>}
             {blocked && <p className="mr-auto max-w-xs self-center text-xs text-ink-600">Bỏ chọn "Đã hoàn thành" để lưu lớp chưa ghi vào hồ sơ, hoặc nhờ quản trị viên cấu hình.</p>}
             <Button onClick={requestClose} disabled={saving}>Hủy</Button>
-            <Button variant="primary" type="submit" form="training-form" loading={saving} loadingText="Đang lưu…" disabled={!showForm || blocked || linkState.kind === 'loading'}>
-              Lưu
+            <Button variant="primary" type="submit" form="training-form" loading={saving} loadingText={multi && people.length >= 2 ? `Đang lưu ${people.length} lớp…` : 'Đang lưu…'} disabled={!showForm || blocked || linkState.kind === 'loading'}>
+              {saveLabel}
             </Button>
           </>
         }
@@ -448,6 +556,38 @@ export function TrainingFormDrawer({ mode, courseId, employee, presetTypeCode, o
           }
         >
           <p>Đóng lúc này sẽ bỏ các thay đổi chưa lưu của lớp.</p>
+        </Modal>
+      )}
+      {confirmMulti && (
+        <Modal
+          title="Tắt chế độ nhiều người"
+          size="sm"
+          role="alertdialog"
+          onClose={() => setConfirmMulti(false)}
+          footer={
+            <>
+              <Button onClick={() => setConfirmMulti(false)}>Giữ lại tất cả</Button>
+              <Button variant="primary" onClick={() => leaveMulti(people.slice(0, 1))}>Chỉ giữ người đầu</Button>
+            </>
+          }
+        >
+          <p>Chỉ giữ người đầu tiên ({people[0] ? people[0].staffCode : ''})? Những người còn lại sẽ bị bỏ khỏi danh sách.</p>
+        </Modal>
+      )}
+      {confirmBulk && (
+        <Modal
+          title={`Tạo ${people.length} lớp?`}
+          size="sm"
+          role="alertdialog"
+          onClose={() => setConfirmBulk(false)}
+          footer={
+            <>
+              <Button onClick={() => setConfirmBulk(false)}>Hủy</Button>
+              <Button variant="primary" onClick={() => formRef.current?.requestSubmit()}>Tạo {people.length} lớp</Button>
+            </>
+          }
+        >
+          <p>Hệ thống sẽ tạo {people.length} lớp "{form.className.trim()}", mỗi người một lớp. Nếu có lỗi ở bất kỳ người nào thì không lớp nào được tạo.</p>
         </Modal>
       )}
       {deleting && loaded && (
