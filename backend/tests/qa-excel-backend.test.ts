@@ -120,33 +120,49 @@ describe('Tiêm công thức Excel trong mọi tệp xuất', () => {
 });
 
 describe('Cấu hình: nhóm ANQP_1 (nhóm không có dòng con)', () => {
-  it('ghi nhận: loại hình xếp ANQP_1 → vào "Bồi dưỡng trong nước" nhưng không dòng con, không bị chặn', async () => {
-    const { w, id, person, course } = world;
+  const putWithAnqp1 = async (cfg: { typeGroups: { typeItemId: number; group: string }[]; titles: { titleId: number; rank: number | null; jobGroup: string | null; marker: string | null }[] }, typeItemId: number) =>
+    admin.agent.put('/api/training-reports/config').send({
+      ...cfg,
+      typeGroups: cfg.typeGroups.map((t) => ({ typeItemId: t.typeItemId, group: t.typeItemId === typeItemId ? 'ANQP_1' : t.group })),
+      titles: cfg.titles.map((t) => ({ titleId: t.titleId, rank: t.rank, jobGroup: t.jobGroup, marker: t.marker })),
+    });
+
+  it('PUT xếp loại hình vào ANQP_1 → 400 theo khóa, cấu hình không đổi', async () => {
+    const cfg = (await admin.agent.get('/api/training-reports/config')).body;
+    const anqp = cfg.typeGroups.find((t: { code: string }) => t.code === 'ANQP_DT2');
+    const put = await putWithAnqp1(cfg, anqp.typeItemId);
+    expect(put.status, put.text).toBe(400);
+    const index = cfg.typeGroups.findIndex((t: { typeItemId: number }) => t.typeItemId === anqp.typeItemId);
+    expect(JSON.stringify(put.body)).toContain(`typeGroups.${index}.group`);
+    const after = (await admin.agent.get('/api/training-reports/config')).body;
+    expect(after.version).toBe(cfg.version);
+    expect(after.typeGroups.find((t: { typeItemId: number }) => t.typeItemId === anqp.typeItemId).group).toBe('ANQP_2');
+  });
+
+  it('cấu hình cũ đã lưu ANQP_1: lượt không được đếm, bị chặn "loại hình chưa xếp nhóm", balance vẫn khớp', async () => {
+    const { id, person, course } = world;
+    const db = getDb();
     const cfg = (await admin.agent.get('/api/training-reports/config')).body;
     const anqp = cfg.typeGroups.find((t: { code: string }) => t.code === 'ANQP_DT2');
     const emp = await person('ANQP1X', { date_of_birth: '1985-03-03', professional_title_id: id.dd4 });
     await course(emp, { type_item_id: anqp.typeItemId, start_date: '2026-06-01' });
     const before = await bnv();
-    const parentItem = (r: { balance: { rule: string; label: string; ok: boolean; expected: number; actual: number }[] }) =>
-      r.balance.find((b) => b.rule === 'PARENT_CHILDREN' && b.label === 'I. Bồi dưỡng trong nước')!;
-    expect(parentItem(before).ok).toBe(true);
-    const put = await admin.agent.put('/api/training-reports/config').send({
-      ...cfg,
-      typeGroups: cfg.typeGroups.map((t: { typeItemId: number; group: string }) => (t.typeItemId === anqp.typeItemId ? { typeItemId: t.typeItemId, group: 'ANQP_1' } : { typeItemId: t.typeItemId, group: t.group })),
-      titles: cfg.titles.map((t: { titleId: number; rank: number | null; jobGroup: string | null; marker: string | null }) => ({ titleId: t.titleId, rank: t.rank, jobGroup: t.jobGroup, marker: t.marker })),
-    });
-    expect(put.status, put.text).toBe(200);
-    const after = await bnv();
-    expect(w).toBeTruthy();
-    // bd_tn (dòng "I. Bồi dưỡng trong nước") vẫn đếm lượt, nhưng không dòng con nào đếm → balance báo lệch
-    const bdTn = after.rows.find((r: { label: string }) => r.label === 'I. Bồi dưỡng trong nước');
-    expect(bdTn.cells[0]).toBe(before.rows.find((r: { label: string }) => r.label === 'I. Bồi dưỡng trong nước').cells[0]);
-    const check = (await user.agent.get('/api/training-reports/check?year=2026')).body;
-    const stillBlocked = check.blocking.some((b: { staffCode: string }) => b.staffCode === 'ANQP1X');
-    // ghi lại hiện trạng để đưa vào REVIEW: không bị chặn dù lệch cân đối
-    console.log('[QA] ANQP_1: balanced =', after.balanced, ', status =', after.status, ', lượt ANQP1X bị chặn =', stillBlocked);
-    expect(stillBlocked).toBe(false);
-    expect(parentItem(after)).toMatchObject({ ok: false, expected: parentItem(before).expected, actual: parentItem(before).actual - 1 });
+    const row = await db.selectFrom('training_report_config').select('data').where('id', '=', 1).executeTakeFirstOrThrow();
+    const original = JSON.parse(row.data);
+    const patch = async (data: unknown) => { await db.updateTable('training_report_config').set({ data: JSON.stringify(data) }).where('id', '=', 1).execute(); };
+    try {
+      await patch({ ...original, typeGroups: { ...original.typeGroups, [String(anqp.typeItemId)]: 'ANQP_1' } });
+      const after = await bnv();
+      const total = (r: { rows: { label: string; cells: number[] }[] }) => r.rows.find((x) => x.label === 'I. Bồi dưỡng trong nước')!.cells[0];
+      expect(total(after)).toBe(total(before) - 1);
+      expect(after.balance.find((b: { rule: string; label: string }) => b.rule === 'PARENT_CHILDREN' && b.label === 'I. Bồi dưỡng trong nước').ok).toBe(true);
+      expect(after.status).toBe('INCOMPLETE');
+      const check = (await user.agent.get('/api/training-reports/check?year=2026')).body;
+      const mine = check.blocking.find((b: { staffCode: string }) => b.staffCode === 'ANQP1X');
+      expect(mine.reasons.join(' ')).toContain('chưa xếp vào nhóm');
+    } finally {
+      await patch(original);
+    }
   });
 });
 
@@ -216,46 +232,65 @@ describe('Tính tay độc lập vài ô BNV (năm 2031 để tách khỏi dữ 
   });
 });
 
-describe('Cấu hình trống: biểu có thể ra "OK" sai lệch', () => {
-  it('civilServantTypeIds rỗng → mọi lượt thành NLĐ, biểu toàn 0 nhưng status OK; majorityEthnicityIds rỗng → mọi người là thiểu số', async () => {
+describe('Cấu hình trống: biểu BNV chưa đủ cấu hình', () => {
+  const MESSAGE = 'Chưa cấu hình loại nhân viên Viên chức / dân tộc đa số — vào Cấu hình báo cáo';
+  const withConfig = async (change: Record<string, unknown>, run: () => Promise<void>): Promise<void> => {
     const db = getDb();
     const row = await db.selectFrom('training_report_config').select('data').where('id', '=', 1).executeTakeFirstOrThrow();
     const original = JSON.parse(row.data);
     const patch = async (data: unknown) => { await db.updateTable('training_report_config').set({ data: JSON.stringify(data) }).where('id', '=', 1).execute(); };
     try {
-      const before = await bnv('year=2031');
-      expect(before.rows.find((r: { label: string }) => r.label === 'I. Bồi dưỡng trong nước').cells[0]).toBe(3);
-      await patch({ ...original, majorityEthnicityIds: [] });
-      const minority = await bnv('year=2031');
-      const minorityRow = minority.rows.find((r: { label: string }) => r.label === '- Người dân tộc thiểu số' );
-      console.log('[QA] majority rỗng: status =', minority.status, ', ô "dân tộc thiểu số" dòng đầu =', minorityRow.cells[0]);
-      await patch({ ...original, civilServantTypeIds: [] });
-      const none = await bnv('year=2031');
-      const total = none.rows.find((r: { label: string }) => r.label === 'I. Bồi dưỡng trong nước').cells[0];
-      console.log('[QA] civilServantTypeIds rỗng: status =', none.status, ', blockingCount =', none.blockingCount, ', I. Bồi dưỡng trong nước =', total);
-      expect(total).toBe(0);
-      expect(none.status).toBe('OK');
-      const exp = await user.agent.get('/api/training-reports/bnv/export?year=2031');
-      console.log('[QA] xuất chính thức khi chưa cấu hình viên chức:', exp.status);
-      expect(exp.status).toBe(200);
+      await patch({ ...original, ...change });
+      await run();
     } finally {
       await patch(original);
     }
+  };
+
+  it('đủ cấu hình: configIncomplete false', async () => {
+    const res = await bnv('year=2031');
+    expect(res).toMatchObject({ configIncomplete: false, configReasons: [] });
   });
 
-  it('(b) draft=1 khi đủ dữ liệu: tên tệp có -NHAP nhưng không có dòng đỏ; (a) NLĐ thiếu phạm vi làm INCOMPLETE', async () => {
+  it('civilServantTypeIds rỗng: INCOMPLETE, xem trước vẫn có số, check báo, xuất chính thức 409 và bản nháp có dòng đỏ', async () => {
+    await withConfig({ civilServantTypeIds: [] }, async () => {
+      const res = await bnv('year=2031');
+      expect(res.status).toBe('INCOMPLETE');
+      expect(res.configIncomplete).toBe(true);
+      expect(res.configReasons).toEqual(['Chưa cấu hình loại nhân viên Viên chức']);
+      expect(res.rows.find((r: { label: string }) => r.label === 'I. Bồi dưỡng trong nước').cells[0]).toBe(0);
+      const check = (await user.agent.get('/api/training-reports/check?year=2031')).body;
+      expect(check).toMatchObject({ configIncomplete: true, configReasons: ['Chưa cấu hình loại nhân viên Viên chức'] });
+      const exp = await user.agent.get('/api/training-reports/bnv/export?year=2031');
+      expect(exp.status).toBe(409);
+      expect(exp.body.error?.message ?? exp.body.message).toBe(MESSAGE);
+      const draft = await getWorkbook(user.agent, '/api/training-reports/bnv/export?year=2031&draft=1');
+      expect(draft.status).toBe(200);
+      expect(draft.disposition).toContain('-NHAP');
+      expect(String(draft.workbook.getWorksheet('MAU BC BNV')!.getCell('A1').value)).toContain('Chưa cấu hình loại nhân viên Viên chức');
+    });
+  });
+
+  it('majorityEthnicityIds rỗng: INCOMPLETE và xuất chính thức 409', async () => {
+    await withConfig({ majorityEthnicityIds: [] }, async () => {
+      const res = await bnv('year=2031');
+      expect(res.status).toBe('INCOMPLETE');
+      expect(res.configReasons).toEqual(['Chưa cấu hình dân tộc đa số']);
+      expect((await user.agent.get('/api/training-reports/bnv/export?year=2031')).status).toBe(409);
+    });
+  });
+
+  it('draft=1 khi đủ dữ liệu: bỏ qua draft (tên chính thức, Điều kiện ghi Chính thức); (a) NLĐ thiếu phạm vi làm INCOMPLETE', async () => {
     const { person, course, w } = world;
     const ok = await getWorkbook(user.agent, '/api/training-reports/bnv/export?year=2031&draft=1');
     expect(ok.status).toBe(200);
-    expect(ok.disposition).toContain('-NHAP');
+    expect(ok.disposition).not.toContain('NHAP');
     expect(String(ok.workbook.getWorksheet('MAU BC BNV')!.getCell('A1').value ?? '')).not.toContain('BẢN NHÁP');
     const nld = await person('QA-NLD2', { employee_type_id: world.id.nld });
     await course(nld, { start_date: '2031-03-03', scope: null, type_item_id: w.type.CHUNG_CHI_KHAC });
     const res = await bnv('year=2031');
-    console.log('[QA] (a) NLĐ thiếu phạm vi: status =', res.status, ', blockingCount =', res.blockingCount);
     expect(res.status).toBe('INCOMPLETE');
     expect((await user.agent.get('/api/training-reports/bnv/export?year=2031')).status).toBe(409);
-    // không ô nào đổi
     expect(res.rows.find((r: { label: string }) => r.label === 'I. Bồi dưỡng trong nước').cells[0]).toBe(3);
   });
 

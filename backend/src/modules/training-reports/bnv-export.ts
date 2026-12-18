@@ -7,7 +7,11 @@ import { addConditionSheet, profileNote } from './export-common';
 export const bnvExportName = (year: number, draft: boolean): string => `bieu-0208b-dao-tao-boi-duong-${year}${draft ? '-NHAP' : ''}.xlsx`;
 
 /** Nội dung dòng đỏ của bản nháp (Q2). */
-export const draftBanner = (blockingCount: number): string => `BẢN NHÁP — còn ${blockingCount} lượt thiếu thông tin`;
+export function draftBanner(result: Pick<BnvResult, 'blockingCount' | 'configReasons'>): string {
+  const parts = [...result.configReasons];
+  if (result.blockingCount > 0) parts.push(`còn ${result.blockingCount} lượt thiếu thông tin`);
+  return `BẢN NHÁP — ${parts.join('; ')}`;
+}
 
 const LAST_COLUMN = 14;
 const FIRST_DATA_COLUMN = 3;
@@ -83,12 +87,12 @@ function addBody(sheet: ExcelJS.Worksheet, result: BnvResult, top: number): numb
 export async function buildBnvExport(result: BnvResult, exportedBy: string, draft: boolean): Promise<Buffer> {
   const workbook = createWorkbook();
   const sheet = workbook.addWorksheet('MAU BC BNV');
-  const showBanner = draft && result.blockingCount > 0;
+  const showBanner = draft && result.status === 'INCOMPLETE';
   const top = showBanner ? 1 : 0;
   if (showBanner) {
     sheet.mergeCells(1, 1, 1, LAST_COLUMN);
     const banner = sheet.getCell(1, 1);
-    banner.value = draftBanner(result.blockingCount);
+    banner.value = draftBanner(result);
     banner.font = { bold: true, size: 14, color: { argb: 'FFFF0000' } };
     banner.alignment = { horizontal: 'center', vertical: 'middle' };
     sheet.getRow(1).height = 26;
@@ -107,7 +111,7 @@ export async function buildBnvExport(result: BnvResult, exportedBy: string, draf
   sheet.pageSetup = { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
   addConditionSheet(workbook, {
     year: result.year, exportedBy,
-    extra: [['Trạng thái', draft && result.blockingCount > 0 ? draftBanner(result.blockingCount) : 'Chính thức']],
+    extra: [['Trạng thái', showBanner ? draftBanner(result) : 'Chính thức']],
   });
   return workbookToBuffer(workbook);
 }

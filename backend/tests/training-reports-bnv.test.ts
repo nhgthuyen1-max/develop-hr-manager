@@ -255,11 +255,16 @@ describe('Q2 chặn xuất chính thức, bản nháp', () => {
     expect(String(draft.sheet!.getCell('A2').value)).toContain('Biểu số: 0208b.N.CBCCVC');
   });
 
-  it('draft=1 khi đủ dữ liệu: tên -NHAP, không có dòng đỏ', async () => {
+  it('draft=1 khi đủ dữ liệu: bỏ qua draft, tên chính thức, không có dòng đỏ, sheet Điều kiện ghi Chính thức', async () => {
     const draft = await sheetOf('year=2026&draft=1');
     expect(draft.status).toBe(200);
-    expect(draft.disposition).toContain('-2026-NHAP.xlsx');
+    expect(draft.disposition).toContain('-2026.xlsx');
+    expect(draft.disposition).not.toContain('NHAP');
     expect(texts(draft.sheet!).some((t) => t.includes('BẢN NHÁP'))).toBe(false);
+    const condition = draft.workbook.getWorksheet('Điều kiện')!;
+    const values: string[] = [];
+    condition.eachRow((row) => row.eachCell((c) => values.push(String(c.value))));
+    expect(values).toContain('Chính thức');
   });
 });
 

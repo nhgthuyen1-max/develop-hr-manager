@@ -5,7 +5,7 @@ import { badRequest, conflict } from '../../lib/errors';
 import type { Tx } from '../../lib/soft-delete';
 import { VERSION_CONFLICT } from '../employees/service';
 import {
-  HEADCOUNT_MAX, JOB_GROUPS, RANK_MAX, RANK_MIN, REPORT_GROUPS, TITLE_MARKERS,
+  HEADCOUNT_MAX, JOB_GROUPS, RANK_MAX, RANK_MIN, REPORT_GROUPS, TITLE_MARKERS, UNASSIGNABLE_GROUPS,
   type JobGroup, type ReportConfigData, type ReportGroup, type TitleMarker,
 } from './constants';
 
@@ -36,13 +36,15 @@ export async function loadReportConfig(db: Db = getDb()): Promise<LoadedReportCo
   const [types, titles, employeeTypes, ethnicities] = await Promise.all([
     liveItems(db, CATALOG_TRAINING_TYPE), liveItems(db, CATALOG_TITLE), liveItems(db, CATALOG_EMPLOYEE_TYPE), liveItems(db, CATALOG_ETHNICITY),
   ]);
+  const keepTypeGroups = (map: Record<string, ReportGroup> | undefined, live: Set<number>): Record<string, ReportGroup> =>
+    Object.fromEntries(Object.entries(map ?? {}).filter(([id, group]) => live.has(Number(id)) && !UNASSIGNABLE_GROUPS.includes(group)));
   const keepKeys = <T>(map: Record<string, T> | undefined, live: Set<number>): Record<string, T> =>
     Object.fromEntries(Object.entries(map ?? {}).filter(([id]) => live.has(Number(id))));
   const keepIds = (list: number[] | undefined, live: Set<number>): number[] => (list ?? []).filter((id) => live.has(id));
   return {
     version: row.version,
     data: {
-      typeGroups: keepKeys(raw.typeGroups, idsOf(types)),
+      typeGroups: keepTypeGroups(raw.typeGroups, idsOf(types)),
       titles: keepKeys(raw.titles, idsOf(titles)),
       civilServantTypeIds: keepIds(raw.civilServantTypeIds, idsOf(employeeTypes)),
       majorityEthnicityIds: keepIds(raw.majorityEthnicityIds, idsOf(ethnicities)),
@@ -140,6 +142,9 @@ async function validateInput(tx: Tx, input: PutReportConfigInput): Promise<void>
     liveItems(tx, CATALOG_TRAINING_TYPE), liveItems(tx, CATALOG_TITLE), liveItems(tx, CATALOG_EMPLOYEE_TYPE), liveItems(tx, CATALOG_ETHNICITY),
   ]);
   const errors: Record<string, string> = {};
+  input.typeGroups.forEach((g, index) => {
+    if (UNASSIGNABLE_GROUPS.includes(g.group)) errors[`typeGroups.${index}.group`] = 'Nhóm ANQP đối tượng 1 không có loại hình nào — không xếp loại hình vào nhóm này';
+  });
   checkIds(errors, 'typeGroups', input.typeGroups.map((g) => g.typeItemId), idsOf(types), 'Loại hình', 'typeItemId');
   checkIds(errors, 'titles', input.titles.map((t) => t.titleId), idsOf(titles), 'Chức danh nghề nghiệp', 'titleId');
   checkIds(errors, 'civilServantTypeIds', input.civilServantTypeIds, idsOf(employeeTypes), 'Loại nhân viên');

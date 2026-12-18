@@ -107,10 +107,10 @@ describe('EX-US5 GET /api/training-reports/classes/export', () => {
     expect(disposition).toContain('thong-ke-theo-lop-2026.xlsx');
     const sheet = workbook.getWorksheet('Thống kê theo lớp') as import('exceljs').Worksheet;
     const header = rowValues(sheet, 1);
-    expect(header.slice(5, 11)).toEqual(['VCQL', 'VCQH', 'VC', 'NLĐ', 'Tổng', 'Tổng kinh phí viên chức (đồng)']);
+    expect(header.slice(5, 12)).toEqual(['VCQL', 'VCQH', 'VC', 'NLĐ', 'Tổng', 'Số lượt', 'Kinh phí NSNN viên chức (đồng)']);
     const sample = Array.from({ length: sheet.rowCount }, (_, i) => rowValues(sheet, i + 1)).find((r) => r[1] === 'Lớp mẫu');
     // Người B đã vào quy hoạch ở test trước nên lớp mẫu: VCQL 1, VCQH 1, VC 0, NLĐ 1.
-    expect(sample?.slice(3, 11)).toEqual(['01/03/2026 - 20/03/2026', 'Chứng chỉ khác', 1, 1, 0, 1, 3, 55_000_000]);
+    expect(sample?.slice(3, 12)).toEqual(['01/03/2026 - 20/03/2026', 'Chứng chỉ khác', 1, 1, 0, 1, 3, 3, 55_000_000]);
     const totalRow = Array.from({ length: sheet.rowCount }, (_, i) => rowValues(sheet, i + 1)).find((r) => r[1] === 'Tổng cộng');
     expect(totalRow).toBeDefined();
     const cond = workbook.getWorksheet('Điều kiện') as import('exceljs').Worksheet;

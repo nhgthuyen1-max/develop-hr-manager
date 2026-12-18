@@ -1,8 +1,19 @@
 /** Hằng số dùng chung của phân hệ báo cáo đào tạo (cấu hình, bộ tính lượt, biểu BNV). */
 
-/** Nhóm xếp loại hình vào dòng biểu; `NONE` = chưa xếp (báo thiếu dữ liệu). ANQP_1 luôn 0 vì không có loại hình ANQP đối tượng 1 (quyết định 10.3). */
+/** Nhóm xếp loại hình vào dòng biểu; `NONE` = chưa xếp (báo thiếu dữ liệu). ANQP_1 luôn 0 vì không có loại hình ANQP đối tượng 1 (quyết định 10.3) nên không được xếp loại hình vào đó. */
 export const REPORT_GROUPS = ['DT', 'LLCT', 'ANQP_1', 'ANQP_2', 'ANQP_3', 'ANQP_4', 'CDNN', 'VTVL', 'NONE'] as const;
 export type ReportGroup = (typeof REPORT_GROUPS)[number];
+/** Nhóm không có dòng con trong biểu (ANQP đối tượng 1): không cho xếp loại hình vào đây. */
+export const UNASSIGNABLE_GROUPS: readonly ReportGroup[] = ['ANQP_1'];
+export const CONFIG_INCOMPLETE_MESSAGE = 'Chưa cấu hình loại nhân viên Viên chức / dân tộc đa số — vào Cấu hình báo cáo';
+
+/** Thiếu cấu hình ở cấp báo cáo: không có loại nhân viên Viên chức hoặc dân tộc đa số. */
+export function configGaps(config: Pick<ReportConfigData, 'civilServantTypeIds' | 'majorityEthnicityIds'>): string[] {
+  const gaps: string[] = [];
+  if (config.civilServantTypeIds.length === 0) gaps.push('Chưa cấu hình loại nhân viên Viên chức');
+  if (config.majorityEthnicityIds.length === 0) gaps.push('Chưa cấu hình dân tộc đa số');
+  return gaps;
+}
 
 /** Nhóm vị trí việc làm của chức danh nghề nghiệp: chuyên môn, dùng chung, hỗ trợ phục vụ (mã `HC` theo CSDL của Excel). */
 export const JOB_GROUPS = ['CM', 'HC', 'HTPV'] as const;

@@ -31,7 +31,7 @@ describe('EX-US7 GET /api/training-reports/check', () => {
   });
 
   it('năm không có lượt → 200, không thiếu gì', async () => {
-    expect(await check(2024)).toEqual({ year: 2024, blocking: [], warnings: [], byReason: {} });
+    expect(await check(2024)).toMatchObject({ year: 2024, blocking: [], warnings: [], byReason: {}, configIncomplete: false, configReasons: [] });
   });
 
   it('đủ dữ liệu → blocking rỗng; thiếu → lượt kèm lý do, đếm theo lý do', async () => {

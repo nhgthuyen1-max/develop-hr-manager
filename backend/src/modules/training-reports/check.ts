@@ -1,6 +1,7 @@
 import { sql } from 'kysely';
 import { getDb } from '../../db/connection';
 import type { DbRow, Tx } from '../../lib/soft-delete';
+import { configGaps } from './constants';
 import { loadFacts, WARNING, type Fact } from './facts';
 
 type Db = Tx | ReturnType<typeof getDb>;
@@ -23,6 +24,9 @@ export interface CheckResult {
   warnings: CheckRow[];
   /** Số lượt theo từng lý do (cả lý do chặn lẫn cảnh báo; phân biệt bằng nội dung lý do). */
   byReason: Record<string, number>;
+  /** Cấu hình báo cáo chưa đủ (loại nhân viên Viên chức / dân tộc đa số): chặn xuất BNV chính thức dù không có lượt thiếu. */
+  configIncomplete: boolean;
+  configReasons: string[];
 }
 
 const toRow = (f: Fact, reasons: string[]): CheckRow => ({
@@ -48,7 +52,7 @@ async function undatedCourses(db: Db, year: number): Promise<CheckRow[]> {
 
 /** `GET /api/training-reports/check`: lượt thiếu dữ liệu và cảnh báo của năm, đọc hồ sơ nhân sự hiện tại. */
 export async function checkYear(year: number, db: Db = getDb()): Promise<CheckResult> {
-  const { facts } = await loadFacts(year, db);
+  const { facts, config } = await loadFacts(year, db);
   const blocking = facts.filter((f) => f.reasons.length > 0).map((f) => toRow(f, f.reasons));
   const warnings = [
     ...facts.filter((f) => f.warnings.length > 0).map((f) => toRow(f, f.warnings)),
@@ -56,5 +60,6 @@ export async function checkYear(year: number, db: Db = getDb()): Promise<CheckRe
   ];
   const byReason: Record<string, number> = {};
   for (const row of [...blocking, ...warnings]) for (const reason of row.reasons) byReason[reason] = (byReason[reason] ?? 0) + 1;
-  return { year, blocking, warnings, byReason };
+  const configReasons = configGaps(config);
+  return { year, blocking, warnings, byReason, configIncomplete: configReasons.length > 0, configReasons };
 }

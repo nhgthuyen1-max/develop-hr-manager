@@ -4,7 +4,7 @@ import { currentUser, requireAuth } from '../../middleware/auth';
 import { requireAdmin } from '../../middleware/rbac';
 import { validateBody, validateQuery } from '../../middleware/validate';
 import { bnvExportName, buildBnvExport } from './bnv-export';
-import { assertExportable, bnvQuerySchema, bnvReport, type BnvQuery } from './bnv-service';
+import { assertExportable, bnvQuerySchema, effectiveDraft, bnvReport, type BnvQuery } from './bnv-service';
 import { checkYear } from './check';
 import { buildCheckExport, checkExportName } from './check-export';
 import { classStatistics, classesQuerySchema, type ClassesQuery } from './classes';
@@ -44,8 +44,8 @@ export function createTrainingReportsRouter(): Router {
   }));
 
   router.get('/bnv/export', validateQuery(bnvQuerySchema), asyncHandler(async (req, res) => {
-    const draft = (req.query as unknown as BnvQuery).draft === '1';
     const result = await bnvReport(yearOf(req));
+    const draft = effectiveDraft(result, (req.query as unknown as BnvQuery).draft === '1');
     assertExportable(result, draft);
     sendXlsx(res, bnvExportName(result.year, draft), await buildBnvExport(result, currentUser(req).fullName, draft));
   }));

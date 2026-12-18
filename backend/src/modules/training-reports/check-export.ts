@@ -16,7 +16,8 @@ export async function buildCheckExport(result: CheckResult, exportedBy: string):
   addTableSheet(workbook, 'Cảnh báo', HEADERS, toRows(result.warnings, 'Cảnh báo'));
   addConditionSheet(workbook, {
     year: result.year, exportedBy,
-    extra: [['Số lượt thiếu dữ liệu', String(result.blocking.length)], ['Số lượt cảnh báo', String(result.warnings.length)]],
+    extra: [['Số lượt thiếu dữ liệu', String(result.blocking.length)], ['Số lượt cảnh báo', String(result.warnings.length)],
+      ['Cấu hình báo cáo', result.configIncomplete ? result.configReasons.join('; ') : 'Đủ']],
   });
   return workbookToBuffer(workbook);
 }
