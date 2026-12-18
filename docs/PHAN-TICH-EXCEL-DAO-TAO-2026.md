@@ -25,11 +25,11 @@ Nguồn: tệp Thuyen tải lên 2026-12-18 (`/mnt/user-data/uploads/…THONG_KE
 7. Kinh phí: NSNN lấy từ cột Kinh phí, nguồn khác nhập riêng (AT); báo cáo ra triệu đồng.
 8. Cảnh báo thiếu dữ liệu (BC "Thông tin cần bổ sung"): phạm vi học, loại nhân viên, chức vụ, hạng CDNN (khi không quản lý), tuổi, giới tính, dân tộc, trình độ (khi Đào tạo), nội dung/thời gian BD nước ngoài, nguồn kinh phí, loại hình, ngày bắt đầu. Biểu BNV KHÔNG ra số (để trống) khi còn dòng thiếu thông tin → buộc sửa dữ liệu trước.
 9. Trùng lặp: khóa Tên lớp + Ngày bắt đầu gom nhiều người thành 1 lớp (sheet THONG KE).
-10. Nội dung BD nước ngoài (7 mục): Quản lý điều hành KT-XH; Quản lý hành chính công; QLNN chuyên ngành, lĩnh vực; Xây dựng và phát triển nguồn nhân lực; Quản lý NSNN; Phương pháp giảng dạy; Ngoại ngữ; Nội dung khác.
+10. Nội dung BD nước ngoài (8 mục): Quản lý điều hành KT-XH; Quản lý hành chính công; QLNN chuyên ngành, lĩnh vực; Xây dựng và phát triển nguồn nhân lực; Quản lý NSNN; Phương pháp giảng dạy; Ngoại ngữ; Nội dung khác.
 
 ## 3. Điểm yếu của Excel mà phần mềm nên khắc phục
-- Tra bằng HỌ TÊN (dễ nhầm đồng tên; tên có hậu tố "-1980" là cách tránh trùng) → phần mềm dùng mã CBVC.
+- Tra bằng HỌ TÊN (dễ nhầm đồng tên; tên có hậu tố "-1980" là cách tránh trùng) → phần mềm dùng mã CBVC. Khi nhập lại tệp NHAP TT: bỏ hậu tố năm rồi khớp họ tên (không dùng hậu tố làm năm sinh) — quyết định Q4, xem `PLAN-EXCEL-DAO-TAO.md` §0.
 - Dữ liệu nhân sự lấy từ tệp ngoài `FILE TONG CONG` (liên kết gãy #REF!) → phần mềm đã có hồ sơ nhân sự.
 - Phải gõ lại từng người cho cùng một lớp (390 dòng bồi dưỡng, nhiều người cùng lớp) → nhập theo lớp + chọn nhiều người.
 - Công thức nặng (COUNTIFS 2000 dòng), dễ vỡ, mẫu biểu BNV gắn cứng 2026.
-- Lưu "chức vụ quy hoạch", tuổi, hạng tại thời điểm hiện tại thay vì tại thời điểm học.
+- Thông tin người (chức vụ quy hoạch, tuổi, hạng…) lấy theo hồ sơ hiện tại, không theo thời điểm học. **Thuyen chốt giữ cách này (Q1 = P2, 2026-12-18)**: phần mềm đọc hồ sơ hiện tại, không chụp vào lớp; tuổi tính đến 31/12 năm báo cáo.
