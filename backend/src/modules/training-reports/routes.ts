@@ -5,6 +5,8 @@ import { requireAdmin } from '../../middleware/rbac';
 import { validateBody, validateQuery } from '../../middleware/validate';
 import { checkYear } from './check';
 import { buildCheckExport, checkExportName } from './check-export';
+import { classStatistics, classesQuerySchema, type ClassesQuery } from './classes';
+import { buildClassesExport, classesExportName } from './classes-export';
 import { getReportConfig, putReportConfig, putReportConfigSchema } from './config';
 import { sendXlsx } from './export-common';
 import { reportYearSchema } from './facts';
@@ -31,6 +33,15 @@ export function createTrainingReportsRouter(): Router {
   router.get('/check/export', validateQuery(reportYearSchema), asyncHandler(async (req, res) => {
     const result = await checkYear(yearOf(req));
     sendXlsx(res, checkExportName(result.year), await buildCheckExport(result, currentUser(req).fullName));
+  }));
+
+  router.get('/classes', validateQuery(classesQuerySchema), asyncHandler(async (req, res) => {
+    res.json(await classStatistics(req.query as unknown as ClassesQuery));
+  }));
+
+  router.get('/classes/export', validateQuery(classesQuerySchema), asyncHandler(async (req, res) => {
+    const result = await classStatistics(req.query as unknown as ClassesQuery);
+    sendXlsx(res, classesExportName(result.year), await buildClassesExport(result, currentUser(req).fullName));
   }));
 
   return router;

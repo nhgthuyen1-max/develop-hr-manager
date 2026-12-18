@@ -232,9 +232,10 @@ Một truy vấn lấy mọi lớp có `start_date` thuộc năm Y (lớp, nhân
   Phụ thuộc: EX-B00, EX-B04, EX-B05 | Agent: coder | File: `training-reports/bnv-0208b.ts`, `bnv-service.ts`, `bnv-export.ts`, test `backend/tests/training-reports-bnv.test.ts`, `backend/tests/fixtures/bnv-expected.json`
   Xong khi: đủ tiêu chí EX-US8; tập tổng hợp ≥ 40 lượt phủ mọi dòng/cột → kết quả **bằng** `bnv-expected.json` (số kỳ vọng tính tay, ghi cách tính); `balance` khớp; 409 khi thiếu, `draft=1` có dòng đỏ; tệp xuất có chú thích GA8 và đúng nhãn dòng theo `MAU-BNV-0208b.md`.
 
-- [ ] **EX-B07 — Thống kê theo lớp**
+- [x] **EX-B07 — Thống kê theo lớp**
   Phụ thuộc: EX-B04 | Agent: coder | File: `training-reports/classes.ts`, `routes.ts`
   Xong khi: đủ tiêu chí EX-US5; gom lớp không phân biệt hoa/thường, khoảng trắng thừa.
+  Ghi chú thực hiện (theo MAU-BNV mục 10.5 + 8.1(12), thay cho ví dụ cũ của EX-US5): khóa lớp = tên lớp (không phân biệt hoa/thường, khoảng trắng thừa; vẫn giữ dấu) + ngày bắt đầu, **không** gồm loại hình (loại hình của dòng đầu); `vcql` = lượt có chức vụ có cấp bậc (kể cả NLĐ); `vcqh` = không quản lý + quy hoạch còn hiệu lực; `vc` = viên chức không quản lý, không quy hoạch; `nld` = mọi lượt không phải viên chức (có thể trùng vcql/vcqh); `total` = tổng 4 cột như Excel (mẫu NV001+NV002+NV003 cho vcql 1, vc 1, nld 1, total 3); thêm `turns` (số lượt thực) và dòng `totals`. `costVc` = NSNN của lượt viên chức. Test `tests/training-reports-classes.test.ts`.
 
 - [ ] **EX-B08 — Danh sách BD, đào tạo CM, số bác sĩ/điều dưỡng**
   Phụ thuộc: EX-B00, EX-B04 | Agent: coder | File: `training-reports/lists.ts`, `lists-export.ts`
