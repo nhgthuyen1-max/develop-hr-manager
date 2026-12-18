@@ -21,6 +21,8 @@ export type ForeignContent = keyof typeof FOREIGN_CONTENT_LABELS;
 export const FOREIGN_CONTENTS = Object.keys(FOREIGN_CONTENT_LABELS) as ForeignContent[];
 export const SCOPE_LABEL: Record<CourseScope, string> = { DOMESTIC: 'Trong nước', FOREIGN: 'Nước ngoài' };
 export const NOTE_MAX = 1000;
+/** Kinh phí tối thiểu (`costMin`) tối đa 10^12. */
+export const COST_FILTER_MAX = 1_000_000_000_000;
 /** Số người tối đa khi thêm một lớp cho nhiều người (`POST /training-courses/bulk`). */
 export const BULK_MAX_EMPLOYEES = 200;
 

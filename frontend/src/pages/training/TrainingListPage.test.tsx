@@ -308,6 +308,123 @@ describe('trang Thông tin đào tạo, bồi dưỡng', () => {
     expect(screen.queryByRole('button', { name: /^Xóa lớp/ })).not.toBeInTheDocument();
   });
 
+  describe('bộ lọc mới và hiển thị phạm vi, nguồn khác, ghi chú (EX-F04)', () => {
+    it('URL dựng đúng 6 điều kiện mới, gửi đủ tham số, hiện chip và tự mở panel (năm không tính vào số panel)', async () => {
+      const { calls } = setup();
+      renderApp('/training?year=2026&scope=FOREIGN&costMin=10000000&professionalTitleId=1&employeeTypeId=1&planned=1');
+      await waitFor(() => expect(lastList(calls)).toMatchObject({ year: '2026', scope: 'FOREIGN', costMin: '10000000', professionalTitleId: '1', employeeTypeId: '1', planned: '1' }));
+      expect(await screen.findByRole('button', { name: /Bộ lọc nâng cao \(5\)/ })).toHaveAttribute('aria-expanded', 'true');
+      const chips = await screen.findByRole('list', { name: 'Điều kiện lọc đang bật' });
+      for (const text of ['Năm: 2026', 'Phạm vi: Nước ngoài', 'Kinh phí từ 10.000.000 VND', 'Quy hoạch: Có']) expect(within(chips).getByText(text)).toBeInTheDocument();
+      await waitFor(() => expect(within(chips).getByText('Chức danh: Điều dưỡng hạng III')).toBeInTheDocument());
+      expect(within(chips).getByText('Loại nhân viên: Viên chức')).toBeInTheDocument();
+      expect(screen.getByRole('combobox', { name: 'Năm bắt đầu' })).toHaveValue('2026');
+      expect(screen.getByRole('combobox', { name: 'Phạm vi' })).toHaveValue('FOREIGN');
+      expect(screen.getByRole('combobox', { name: 'Thuộc quy hoạch' })).toHaveValue('1');
+      expect(screen.getByRole('textbox', { name: 'Kinh phí tối thiểu (VND)' })).toHaveValue('10000000');
+    });
+
+    it('đổi bộ lọc lên URL, về trang 1; bỏ chip bỏ tham số và báo role=status', async () => {
+      const { calls } = setup();
+      const user = userEvent.setup();
+      const { router } = renderApp('/training?page=4');
+      await screen.findByText('Cao học Quản lý bệnh viện');
+      await user.selectOptions(screen.getByRole('combobox', { name: 'Năm bắt đầu' }), '2025');
+      await waitFor(() => expect(lastList(calls)).toMatchObject({ year: '2025', page: '1' }));
+      expect(router.state.location.search).toBe('?year=2025');
+      await user.click(screen.getByRole('button', { name: /Bộ lọc nâng cao/ }));
+      await user.selectOptions(screen.getByRole('combobox', { name: 'Phạm vi' }), 'DOMESTIC');
+      await user.selectOptions(screen.getByRole('combobox', { name: 'Thuộc quy hoạch' }), '0');
+      await waitFor(() => expect(lastList(calls)).toMatchObject({ scope: 'DOMESTIC', planned: '0', year: '2025' }));
+      await user.click(screen.getByRole('button', { name: 'Bỏ điều kiện Phạm vi: Trong nước' }));
+      await waitFor(() => expect(lastList(calls).scope).toBeUndefined());
+      expect(screen.getByText('Đã bỏ lọc Phạm vi: Trong nước')).toBeInTheDocument();
+      expect(router.state.location.search).not.toContain('scope');
+      expect(router.state.location.search).toContain('planned=0');
+    });
+
+    it('kinh phí tối thiểu sai: lỗi nội tuyến, không gọi API; đúng thì lọc khi rời ô', async () => {
+      const { calls } = setup();
+      const user = userEvent.setup();
+      renderApp('/training?scope=DOMESTIC');
+      await screen.findByText('Cao học Quản lý bệnh viện');
+      const box = screen.getByRole('textbox', { name: 'Kinh phí tối thiểu (VND)' });
+      const before = listCalls(calls).length;
+      await user.type(box, '-5');
+      await user.tab();
+      expect(await screen.findByText('Kinh phí tối thiểu phải là số nguyên không âm')).toBeInTheDocument();
+      expect(listCalls(calls)).toHaveLength(before);
+      await user.clear(box);
+      await user.type(box, '2500000');
+      await user.tab();
+      await waitFor(() => expect(lastList(calls)).toMatchObject({ costMin: '2500000' }));
+    });
+
+    it('giá trị lạ (năm ngoài 2000–2100, phạm vi, quy hoạch, costMin âm) bị bỏ qua', async () => {
+      const { calls } = setup();
+      renderApp('/training?year=1999&scope=ABC&planned=x&costMin=-1&professionalTitleId=zz');
+      await screen.findByText('Cao học Quản lý bệnh viện');
+      const query = lastList(calls);
+      for (const key of ['year', 'scope', 'planned', 'costMin', 'professionalTitleId']) expect(query[key]).toBeUndefined();
+    });
+
+    it('lỗi nạp danh mục chức danh: báo dưới ô kèm Thử lại, các bộ lọc khác vẫn dùng được', async () => {
+      setup({ 'GET /lookups/PROFESSIONAL_TITLE': errorResponse(500, 'INTERNAL', 'Lỗi máy chủ') });
+      renderApp('/training?scope=DOMESTIC');
+      await screen.findByText('Cao học Quản lý bệnh viện');
+      expect(await screen.findByText(/Không tải được danh sách\./)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Thử lại' })).toBeInTheDocument();
+      expect(screen.getByRole('combobox', { name: 'Phạm vi' })).toBeEnabled();
+    });
+
+    it('xuất Excel dùng đúng bộ lọc mới (không page/pageSize)', async () => {
+      const { calls } = setup({ 'GET /training-courses/export': new Response('x', { status: 200, headers: { 'Content-Disposition': 'attachment; filename="a.xlsx"' } }) });
+      URL.createObjectURL = vi.fn(() => 'blob:x');
+      URL.revokeObjectURL = vi.fn();
+      const user = userEvent.setup();
+      renderApp('/training?year=2026&scope=FOREIGN&costMin=1000&planned=0&professionalTitleId=1&employeeTypeId=1');
+      await screen.findByText('Cao học Quản lý bệnh viện');
+      await user.click(screen.getByRole('button', { name: 'Xuất Excel' }));
+      await waitFor(() => expect(calls.some((c) => c.path === '/training-courses/export')).toBe(true));
+      const exported = calls.find((c) => c.path === '/training-courses/export')?.query ?? {};
+      expect(exported).toMatchObject({ year: '2026', scope: 'FOREIGN', costMin: '1000', planned: '0', professionalTitleId: '1', employeeTypeId: '1' });
+      expect(exported.page).toBeUndefined();
+      expect(exported.pageSize).toBeUndefined();
+    });
+
+    it('bảng: huy hiệu "Nước ngoài" chỉ khi FOREIGN, "+ nguồn khác", icon ghi chú; tổng đổi nhãn NSNN; 0 lớp → "Không có lớp nào"', async () => {
+      setup({
+        [LIST]: jsonResponse(200, coursePage([
+          courseRow({ scope: 'FOREIGN', costOther: 12000000, note: 'Học bổng một phần' }),
+          courseRow({ id: 6, employeeId: 8, staffCode: 'NV002', fullName: 'Trần Văn B', className: 'Lớp trong nước', scope: 'DOMESTIC' }),
+        ], { totalCost: 90000000 })),
+      });
+      renderApp('/training');
+      const table = await screen.findByRole('table', { name: 'Danh sách lớp đào tạo, bồi dưỡng' });
+      await within(table).findByText('Cao học Quản lý bệnh viện');
+      expect(within(table).getAllByText('Nước ngoài')).toHaveLength(1);
+      expect(within(table).queryByText('Trong nước')).not.toBeInTheDocument();
+      expect(within(table).getByText('+ nguồn khác 12.000.000')).toBeInTheDocument();
+      expect(within(table).getByRole('img', { name: 'Có ghi chú' })).toBeInTheDocument();
+      expect(screen.getByText(/Tổng kinh phí NSNN/)).toBeInTheDocument();
+    });
+
+    it('0 lớp: dòng tóm tắt "Không có lớp nào", không hiện tổng', async () => {
+      setup({ [LIST]: jsonResponse(200, coursePage([])) });
+      renderApp('/training?year=2026');
+      expect(await screen.findByText('Không có lớp nào')).toBeInTheDocument();
+      expect(screen.queryByText(/Tổng kinh phí/)).not.toBeInTheDocument();
+      expect(screen.getByText('Không tìm thấy lớp phù hợp')).toBeInTheDocument();
+    });
+
+    it('axe: panel lọc mở với điều kiện mới', async () => {
+      setup();
+      const view = renderApp('/training?scope=FOREIGN&year=2026');
+      await screen.findByText('Cao học Quản lý bệnh viện');
+      expect(await axe(view.container, { rules: { 'color-contrast': { enabled: false } } })).toHaveNoViolations();
+    });
+  });
+
   it('axe: có dữ liệu và rỗng', async () => {
     const options = { rules: { 'color-contrast': { enabled: false } } };
     setup();
