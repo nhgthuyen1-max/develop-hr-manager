@@ -993,3 +993,65 @@ Lần kiểm 1/3 cho các mục dưới đây. Không có bug nào bị kiểm q
 CLAUDE.md đã cập nhật đúng quy tắc mới, không còn nhắc zip theo kiểu bắt buộc.
 
 ## Kết luận (lần kiểm 1/3): **PASS** (không Critical/High). 1 Medium (node-windows thiếu khi cài từ git) cần coder hoặc Thuyen quyết; 4 Low là tài liệu.
+
+
+---
+# Excel đào tạo — backend (EX-B00..EX-B11) — 2026-12-18
+
+Lần kiểm 1/3 cho mọi mục dưới đây. Chưa có bug nào bị kiểm quá 1 lần, không có `docs/BLOCKED-*.md`. Chỉ thêm test, không sửa mã tính năng.
+Phạm vi: `backend/src/modules/training-reports/`, `training/`, `import/nhaptt-*`, migration 011, `docs/MAU-BNV-0208b.md` (mục 10 ưu tiên), `docs/ADMIN-GUIDE.md` mục 15. Frontend (EX-F*) ngoài phạm vi.
+
+## Kết quả chạy thật (Node 22.23.5)
+| Lệnh | Kết quả |
+|---|---|
+| `npm run typecheck -w backend` | sạch |
+| `npx eslint .` (gốc, gồm backend và test mới) | sạch |
+| `npx vitest run` (backend) | 83 tệp / 1163 test xanh (trước khi thêm test QA: 82 tệp / 1149) |
+| `npm run perf:training-list` (3.000 nhân sự, 30.000 lớp, 13 kiểu lọc gồm 6 bộ lọc mới) | p50 51 ms, p95 96 ms (giới hạn 300 ms); xuất 2.015 ms (≤ 5.000) |
+| `tests/perf/qa-reports.ts` (mới; 30.000 lớp, 3.000 lượt năm 2026, đã cấu hình để mọi lượt vào biểu) | bnv 42-51 ms; check 31; classes 35; lists 25/18; xuất bnv 84, check 147, classes 211, lists 216/85 ms (giới hạn 2.000 / 3.000 ms): ĐẠT |
+
+Test thêm: `backend/tests/qa-excel-backend.test.ts` (14 test), `backend/tests/perf/qa-reports.ts`.
+
+## Đối chiếu tiêu chí
+| Mục | Kết luận | Bằng chứng |
+|---|---|---|
+| EX-US1 trường mới | Đạt | `training-fields.test.ts` (400 theo khóa, 200 không tăng version); bulk 201 + audit riêng từng lớp (test QA) |
+| EX-US2 cấu hình | Đạt | `training-reports-config.test.ts` (200/400/403/409/503 + audit); USER PUT 403, chưa đăng nhập 401 (test QA) |
+| EX-US3 bulk | Đạt | 0 hoặc 201 người, trùng id → 400; lỗi liên kết hồ sơ (`linkData.loai_bang`, `linkData.chuyen_nganh`) → 400 và không tạo lớp nào (test QA) |
+| EX-US4 tra cứu | Đạt | `training-list-filters.test.ts`; p95 96 ms; tham số sai (`sort`, `typeItemId`, `costMin`, `scope`, `planned`) → 400 |
+| EX-US5 THONG KE | Đạt theo mục 10.5 | QL+QH+VC+NLĐ cùng lớp: vcql 1, vcqh 1 (người QL không tính lại), vc 1, nld 1, total 4, turns 4, costVc 6.000.000 (test QA, tự tính) |
+| EX-US6 danh sách | Đạt | `training-reports-lists.test.ts`; doctorCount đếm người duy nhất |
+| EX-US7 kiểm tra | Đạt | `training-reports-check.test.ts` (mỗi lý do ≥ 1 test); sửa hồ sơ thì lý do biến mất |
+| EX-US8 BNV | Đạt | 12 cột, 68 dòng, mã 01-68; 409 `TRAINING_REPORT_INCOMPLETE`; năm ngoài 2000-2100 → 400; ≤ 51 ms |
+| EX-US9 NHAP TT | Đạt | `import-nhaptt.test.ts`: bỏ hậu tố, trùng tên liệt kê mã, mã ưu tiên, lỗi giữa chừng → `ROLLED_BACK` và hash DB không đổi, sao lưu (`backupId`), lịch sử "NHAP TT", 2.000 dòng ≤ 5 s |
+| EX-US10 quyền | Đạt | 401 mọi endpoint; USER đọc/xuất/bulk được, PUT config 403 |
+| "Xong khi" EX-B00..B11 | Đạt | Fixture, `bnv-expected.json`, migration, ADMIN-GUIDE 15 đều có; điểm lệch ở bảng dưới |
+
+## Kiểm thủ công bằng test/script
+- **BNV độc lập**: tự cộng tay từ `howToCompute` của `bnv-expected.json` 6 ô, đều khớp: "TS, CKII trong nước" `[2,1,0,0,1,0,0,0,1,1,0,0]`; "ThS, CKI trong nước" `[4,1,1,0,1,1,0,1,1,0,1,1]`; "dân tộc thiểu số trong nước" `[3,1,0,0,2,0,0,1,1,1,0,0]`; kinh phí đào tạo trong nước tổng 308,735 (NSNN 290 + khác 18,734567); đào tạo nước ngoài 240 = 215 + 25; bồi dưỡng trong nước kinh phí 108,5 = 107 + 1,5. Thêm kịch bản mới (3 viên chức + 1 NLĐ, năm 2031): "Bồi dưỡng trong nước" ra `[3,1,0,0,0,2,0,1,0,0,2,0]` đúng tay (tuổi 51, 60, 30; Q quản lý không vào hạng); dòng "Chức danh nghề nghiệp chuyên ngành" = 3; kinh phí tổng 7,5 triệu.
+- **Quản lý ưu tiên hơn Quy hoạch (10.5)**: đúng, người vừa QL vừa QH chỉ vào vcql; NLĐ có chức vụ vẫn vào nld nên total > turns (đúng ý Excel).
+- **CSRF**: thiếu `X-Requested-With` → POST bulk, POST tạo lớp, PUT config đều 403; GET vẫn 200.
+- **Audit**: PUT config có audit `UPDATE trainingReportConfig` (before/after); bulk 2 người có 2 audit `CREATE trainingCourse`.
+- **Tiêm công thức**: tên lớp, trường, ghi chú, họ tên bắt đầu bằng `=`, `+`, `-`, `@` ở 5 tệp xuất (danh sách lớp, thống kê lớp, kiểm tra, BD, CM) không còn ô công thức/đối tượng; "Người xuất" = `=1+1` được ghi `'=1+1`. Không có lỗi.
+- **SQL injection**: `q`, `sort`, `typeItemId`, `costMin`, `scope`, `planned`, `draft`, `year` với `' OR 1=1 --`, `'; DROP TABLE ...`, `%`, `_`, `\`: `q` an toàn (200, tham số hóa + `ESCAPE`), các tham số còn lại bị zod chặn 400, không 500, bảng còn nguyên.
+- **NHAP TT, 5 loại hình mới, migrate DB cũ**: `training-reports-migration.test.ts` dựng DB ở 010 có lớp cũ, migrate lên 011: 4 cột trống, 5 loại hình, cấu hình mặc định, chạy lần 2 không đổi, `foreign_key_check` rỗng, CHECK từ chối `scope='X'`, `cost_other=-1`; cài mới và seed lại không đổi.
+
+## Lỗi và điểm lệch
+Không có Critical/High.
+
+| Mức | Vị trí | Vấn đề | Cách tái hiện | Gợi ý sửa |
+|---|---|---|---|---|
+| Medium | `training-reports/facts.ts:202` (`isCivilServant: rs.civilServants.has(...)`), `facts.ts:207` (`minority`), `bnv-service.ts:106` | Cấu hình chưa đủ không bị chặn mà ra biểu sai nhưng `status = OK`, xuất chính thức 200. (1) `civilServantTypeIds` rỗng (ADMIN bỏ chọn hết, hoặc DB không có loại nhân viên tên "Viên chức" nên mặc định rỗng) thì mọi lượt thành NLĐ: biểu toàn 0, không lý do thiếu. (2) `majorityEthnicityIds` rỗng thì mọi người có dân tộc đều là thiểu số, ô "dân tộc thiểu số" phình to, không cảnh báo. Chỉ `GET /config` có cờ `unconfigured`, biểu không dùng. | Test QA "Cấu hình trống": đặt `civilServantTypeIds: []` rồi `GET /bnv?year=2031` được `status OK`, `blockingCount 0`, "I. Bồi dưỡng trong nước" = 0, `GET /bnv/export` 200 (không `draft`). Với `seed:large` (không có loại "Viên chức") `perf` ban đầu cũng ra biểu toàn 0, `OK`. | Khi `civilServantTypeIds` hoặc `majorityEthnicityIds` rỗng: đặt `status = INCOMPLETE`, thêm lý do/cảnh báo cấp báo cáo "Chưa cấu hình loại nhân viên viên chức / dân tộc đa số" (dùng sẵn `unconfigured`), chặn xuất chính thức; thêm test. |
+| Medium | `constants.ts:4` (`REPORT_GROUPS` có `ANQP_1`), `config.ts:110`, `bnv-0208b.ts` (`bd_anqp_1` luôn `false`) | ADMIN lưu được loại hình vào nhóm `ANQP_1`. Lượt đó được đếm ở "Bồi dưỡng trong nước" (`isCourse`) nhưng không vào dòng con nào và không có lý do chặn; `balance` lệch, trong khi ADMIN-GUIDE 15.4 viết "Đủ dữ liệu thì luôn khớp" và 15.1 nhắc "ANQP đối tượng 1–4". Quyết định 10.3 nói dòng ĐT1 luôn 0, nên chọn nhóm này là cấu hình sai chứ không phải dữ liệu thiếu. | Test QA "ANQP_1": xếp "ANQP đối tượng 2" vào `ANQP_1` qua `PUT /config` (200). Phép `PARENT_CHILDREN` của "I. Bồi dưỡng trong nước" từ `ok` thành lệch 1; lượt không bị chặn. | Bỏ `ANQP_1` khỏi giá trị PUT cho phép (400), hoặc coi là lý do thiếu "nhóm không có dòng biểu"; sửa câu "luôn khớp" ở ADMIN-GUIDE. |
+| Low | `bnv-service.ts:106`, `check.ts` (điểm lệch a) | `blockingCount` tính cả NLĐ thiếu phạm vi/nhóm loại hình. NLĐ không vào ô nào của biểu, nhưng biểu thành `INCOMPLETE` và xuất chính thức bị chặn (409). Có chủ ý (MAU 11.5, EX-US7) nên không phải lỗi. | Test QA: thêm lượt NLĐ `scope = null` năm 2031: `status INCOMPLETE`, `blockingCount 1`, ô biểu không đổi, `bnv/export` 409. | Ý kiến: chấp nhận được vì buộc dữ liệu đồng nhất, nhưng gây khó chịu vì phải sửa dữ liệu không ảnh hưởng biểu. Nên tách hai số: `blockingCount` (ảnh hưởng ô, chỉ viên chức) và `otherMissingCount` (NLĐ); chặn xuất chính thức theo số đầu, số sau chỉ cảnh báo. Nếu giữ, thêm chú thích ở màn hình "không ảnh hưởng ô nào". |
+| Low | `bnv-export.ts:86` | (b) `draft=1` khi đủ dữ liệu: tên tệp `-NHAP` nhưng không có dòng đỏ, sheet "Điều kiện" ghi "Chính thức". Mâu thuẫn nhẹ. | Test QA: `GET /bnv/export?year=2031&draft=1` (đủ dữ liệu) trả `...-2031-NHAP.xlsx`, A1 không có "BẢN NHÁP". | Ý kiến: hành vi hợp lý (không in "còn 0 lượt thiếu"), nhưng nên khi `status = OK` bỏ qua `draft` và đặt tên chính thức, hoặc vẫn ghi dòng "BẢN NHÁP" để khớp tên tệp. Chọn một. |
+| Low | `classes.ts:63` (`total`), `classes-export.ts:7` | (c) `total` có thể lớn hơn số lượt thực (NLĐ có chức vụ tính cả vcql lẫn nld). Đúng như Excel và có ghi chú dưới bảng, nhưng tệp xuất không có cột `turns` nên người đọc không biết số thực. Cột "Tổng kinh phí viên chức (đồng)" chỉ gồm NSNN, không gồm nguồn khác. | Test QA: NLĐ có chức vụ trong lớp 2032: `vcql 1, nld 1, total 2, turns 1`. | Ý kiến: giữ theo Excel là hợp lý với quyết định 10.5; thêm cột "Số lượt" vào tệp xuất và giao diện (đã có sẵn `turns`), đổi tiêu đề kinh phí thành "Kinh phí NSNN viên chức (đồng)". |
+| Low | `import/nhaptt-importer.ts:237` (`type.code !== 'CHUYEN_MON'`) | NHAP TT chỉ điền/gợi ý trình độ cho lớp Chuyên môn. Lớp Lý luận chính trị nhập với `completed=false` và không có cấp, nên mọi lớp LLCT bị báo thiếu ("Thiếu trình độ lý luận chính trị") cho đến khi sửa tay từng lớp. Đúng EX-US9 nhưng tốn công. | Fixture `nhap-tt-mau.xlsx`, lớp "Cao cấp lý luận chính trị" (GIA002): `completed = 0`, `link_data` rỗng. | Gợi ý cấp từ tên lớp ("cao cấp/trung cấp/sơ cấp") giống đã làm với bằng, đánh dấu "suy từ tên lớp". |
+| Low | `facts.ts:117-120` (`foreignDurationOf`) | Nhóm thời gian dùng tháng lịch: 31/01 → 28/02 (28 ngày) vẫn là "1-12 tháng". Có chủ ý và có test ranh giới. | `foreignDurationOf('2026-01-31','2026-02-28')` = `FROM_1_TO_12_MONTHS`. | Chấp nhận; chỉ ghi vào ADMIN-GUIDE 15.1 nếu muốn. |
+
+## Ý kiến về 3 điểm lệch Thuyen nêu
+- (a) Đồng ý là điểm lệch nhưng không phải lỗi; xem dòng Low "blockingCount". Khuyến nghị tách số lượt ảnh hưởng ô và số lượt chỉ cần đồng nhất dữ liệu.
+- (b) Nên làm nhất quán giữa tên tệp và nội dung; xem dòng Low "draft=1".
+- (c) Giữ `total` theo Excel nhưng hiển thị thêm số lượt thực; xem dòng Low "total".
+
+## Kết luận (lần kiểm 1/3): **PASS** — không còn Critical/High. 2 Medium (cấu hình trống/`ANQP_1` ra biểu "OK" sai) và 5 Low đề nghị coder xử lý trước khi nghiệm thu số liệu EX-T01 với dữ liệu thật; EX-T01 (so với biểu Excel thật bằng LibreOffice) chưa làm được vì không có tệp Excel gốc và LibreOffice trong môi trường, nên số liệu mới được đối chiếu với `bnv-expected.json` và tính tay độc lập ở trên.
