@@ -10,6 +10,8 @@ import { buildClassesExport, classesExportName } from './classes-export';
 import { getReportConfig, putReportConfig, putReportConfigSchema } from './config';
 import { sendXlsx } from './export-common';
 import { reportYearSchema } from './facts';
+import { boiDuongList, chuyenMonList } from './lists';
+import { boiDuongExportName, buildBoiDuongExport, buildChuyenMonExport, chuyenMonExportName } from './lists-export';
 
 const yearOf = (req: { query: unknown }): number => (req.query as { year: number }).year;
 
@@ -42,6 +44,24 @@ export function createTrainingReportsRouter(): Router {
   router.get('/classes/export', validateQuery(classesQuerySchema), asyncHandler(async (req, res) => {
     const result = await classStatistics(req.query as unknown as ClassesQuery);
     sendXlsx(res, classesExportName(result.year), await buildClassesExport(result, currentUser(req).fullName));
+  }));
+
+  router.get('/lists/boi-duong', validateQuery(reportYearSchema), asyncHandler(async (req, res) => {
+    res.json(await boiDuongList(yearOf(req)));
+  }));
+
+  router.get('/lists/boi-duong/export', validateQuery(reportYearSchema), asyncHandler(async (req, res) => {
+    const list = await boiDuongList(yearOf(req));
+    sendXlsx(res, boiDuongExportName(list.year), await buildBoiDuongExport(list, currentUser(req).fullName));
+  }));
+
+  router.get('/lists/chuyen-mon', validateQuery(reportYearSchema), asyncHandler(async (req, res) => {
+    res.json(await chuyenMonList(yearOf(req)));
+  }));
+
+  router.get('/lists/chuyen-mon/export', validateQuery(reportYearSchema), asyncHandler(async (req, res) => {
+    const list = await chuyenMonList(yearOf(req));
+    sendXlsx(res, chuyenMonExportName(list.year), await buildChuyenMonExport(list, currentUser(req).fullName));
   }));
 
   return router;

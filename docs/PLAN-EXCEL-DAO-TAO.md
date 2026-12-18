@@ -237,9 +237,10 @@ Một truy vấn lấy mọi lớp có `start_date` thuộc năm Y (lớp, nhân
   Xong khi: đủ tiêu chí EX-US5; gom lớp không phân biệt hoa/thường, khoảng trắng thừa.
   Ghi chú thực hiện (theo MAU-BNV mục 10.5 + 8.1(12), thay cho ví dụ cũ của EX-US5): khóa lớp = tên lớp (không phân biệt hoa/thường, khoảng trắng thừa; vẫn giữ dấu) + ngày bắt đầu, **không** gồm loại hình (loại hình của dòng đầu); `vcql` = lượt có chức vụ có cấp bậc (kể cả NLĐ); `vcqh` = không quản lý + quy hoạch còn hiệu lực; `vc` = viên chức không quản lý, không quy hoạch; `nld` = mọi lượt không phải viên chức (có thể trùng vcql/vcqh); `total` = tổng 4 cột như Excel (mẫu NV001+NV002+NV003 cho vcql 1, vc 1, nld 1, total 3); thêm `turns` (số lượt thực) và dòng `totals`. `costVc` = NSNN của lượt viên chức. Test `tests/training-reports-classes.test.ts`.
 
-- [ ] **EX-B08 — Danh sách BD, đào tạo CM, số bác sĩ/điều dưỡng**
+- [x] **EX-B08 — Danh sách BD, đào tạo CM, số bác sĩ/điều dưỡng**
   Phụ thuộc: EX-B00, EX-B04 | Agent: coder | File: `training-reports/lists.ts`, `lists-export.ts`
   Xong khi: đủ tiêu chí EX-US6; cột/tiêu đề đúng `MAU-BNV-0208b.md`; NLĐ có trong danh sách nhưng không vào biểu BNV.
+  Ghi chú thực hiện: danh sách BD = mọi lượt của năm có nhóm khác "Đào tạo" (gồm NLĐ và loại hình chưa xếp nhóm, như BC BD); `doctorCount`/`nurseCount` đếm người duy nhất theo đánh dấu CDNN hiện tại; mẫu số = `totalDoctors`/`totalNurses` của cấu hình (quyết định 10.6), `null`/0 thì `doctorPercent`/`nursePercent` = null và tệp xuất không in tỷ lệ; cột "Chức danh/chức vụ" = chức vụ nếu có cấp bậc, ngược lại CDNN; tiêu đề xuất không ghi tên đơn vị (chưa có cấu hình tên đơn vị). Test `tests/training-reports-lists.test.ts`.
 
 - [x] **EX-B09 — Mở rộng tra cứu + xuất danh sách lớp**
   Phụ thuộc: EX-B01 | Agent: coder | File: `training/list-query.ts`, `training/export.ts`, test
