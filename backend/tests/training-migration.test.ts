@@ -53,7 +53,7 @@ afterEach(async () => {
 });
 
 const trainingItems = () => rows<{ code: string; name: string; sort_order: number; is_active: number; deleted_at: string | null }>(
-  "SELECT code, name, sort_order, is_active, deleted_at FROM lookup_items WHERE type = 'LOAI_HINH_DAO_TAO' ORDER BY sort_order");
+  "SELECT code, name, sort_order, is_active, deleted_at FROM lookup_items WHERE type = 'LOAI_HINH_DAO_TAO' AND code IN ('CHUYEN_MON','LY_LUAN_CHINH_TRI','CHUNG_CHI_QUAN_LY','CHUNG_CHI_KHAC') ORDER BY sort_order");
 
 describe('DT-B03 migration 010_training: danh mục và 4 mục hệ thống', () => {
   it('DB trống: danh mục hệ thống thứ 16 + đúng 4 mục; chạy lại không thêm', async () => {
@@ -84,7 +84,7 @@ describe('DT-B03 migration 010_training: danh mục và 4 mục hệ thống', (
     const jobsBefore = rows('SELECT id, uuid, user_id, target, function_id, catalog_id, status, original_name FROM import_jobs ORDER BY id');
     const unitsBefore = rows('SELECT * FROM units');
 
-    expect(await migrateToLatest(getDb())).toEqual(['010_training']);
+    expect(await migrateToLatest(getDb())).toEqual(['010_training', '011_training_reports']);
     expect(await migrateToLatest(getDb())).toEqual([]);
 
     expect(rows('SELECT id, uuid, user_id, target, function_id, catalog_id, status, original_name FROM import_jobs ORDER BY id')).toEqual(jobsBefore);
@@ -121,7 +121,7 @@ describe('DT-B03 migration 010_training: danh mục và 4 mục hệ thống', (
     expect(count('lookup_items', "type = 'LOAI_HINH_DAO_TAO'")).toBe(0);
 
     run("UPDATE lookup_catalogs SET code = 'DM_ADMIN' WHERE code = 'LOAI_HINH_DAO_TAO'");
-    expect(await migrateToLatest(getDb())).toEqual(['010_training']);
+    expect(await migrateToLatest(getDb())).toEqual(['010_training', '011_training_reports']);
     expect(trainingItems()).toHaveLength(4);
   });
 
@@ -236,12 +236,12 @@ describe('DT-B03 qua API danh mục', () => {
     const types = (await user.agent.get('/api/lookups/types')).body.data as { type: string; label: string }[];
     expect(types).toHaveLength(LOOKUP_TYPES.length + 1);
     expect(types[types.length - 1]).toEqual({ type: 'LOAI_HINH_DAO_TAO', label: 'Loại hình đào tạo' });
-    expect(items.map((i) => [i.code, i.name, i.isSystem])).toEqual([
+    expect(items.slice(0, 4).map((i) => [i.code, i.name, i.isSystem])).toEqual([
       ['CHUYEN_MON', 'Đào tạo chuyên môn', true], ['LY_LUAN_CHINH_TRI', 'Lý luận chính trị', true],
       ['CHUNG_CHI_QUAN_LY', 'Chứng chỉ quản lý', true], ['CHUNG_CHI_KHAC', 'Chứng chỉ khác', true],
     ]);
     const catalogs = (await user.agent.get('/api/lookup-catalogs')).body.data as { code: string; isSystem: boolean; origin: string; itemCount: number }[];
-    expect(catalogs.find((c) => c.code === 'LOAI_HINH_DAO_TAO')).toMatchObject({ isSystem: true, origin: 'SYSTEM', itemCount: 4 });
+    expect(catalogs.find((c) => c.code === 'LOAI_HINH_DAO_TAO')).toMatchObject({ isSystem: true, origin: 'SYSTEM', itemCount: 9 });
   });
 
   it('4 mục: xóa bước 1 → 409; ẩn → 409; đổi tên → 200; gửi code → 400; USER ghi → 403', async () => {

@@ -72,7 +72,7 @@ describe('QH-B01 migration 005_planning', () => {
     await insertLegacyData();
     const legacyFields = "function_id = (SELECT id FROM functions WHERE code = 'qua_trinh_cong_tac')";
     const before = { fields: count('function_fields', legacyFields), rfv: count('record_filter_values') };
-    expect(await migrateToLatest(getDb())).toEqual(['005_planning', '006_cert_groups_purge', '007_cert_from_function', '008_standard_groups', '009_dynamic_catalogs', '010_training']);
+    expect(await migrateToLatest(getDb())).toEqual(['005_planning', '006_cert_groups_purge', '007_cert_from_function', '008_standard_groups', '009_dynamic_catalogs', '010_training', '011_training_reports']);
     expect(await migrateToLatest(getDb())).toEqual([]);
 
     expect({ fields: count('function_fields', legacyFields), rfv: count('record_filter_values') }).toEqual(before);
@@ -374,7 +374,7 @@ describe('Đợt 2b migration 007_cert_from_function', () => {
   it('nguồn cũ trỏ chức năng seed: đổi tên thành "Chứng chỉ quản lý", xóa nguồn và bậc, giữ tiêu chuẩn; chạy lại không đổi', async () => {
     const legacy = await legacyCertSource();
     const standards = getSqlite().prepare('SELECT * FROM position_standard_certs ORDER BY position_id, cert_group, catalog_item_id').all() as { position_id: number; cert_group: string; catalog_item_id: number }[];
-    expect(await migrateToLatest(getDb())).toEqual(['007_cert_from_function', '008_standard_groups', '009_dynamic_catalogs', '010_training']);
+    expect(await migrateToLatest(getDb())).toEqual(['007_cert_from_function', '008_standard_groups', '009_dynamic_catalogs', '010_training', '011_training_reports']);
     expect(functionName('chung_chi_boi_duong')).toBe('Chứng chỉ quản lý');
     expect(sourceCount()).toBe(0);
     expect(count('criteria_item_ranks', "criterion = 'MGMT_CERT'")).toBe(0);
@@ -438,7 +438,7 @@ describe('Đợt 3 migration 008_standard_groups', () => {
     const legacy = await legacyStandards();
     const { positions: [p1, p2, p3, p4], certItems: [x0, y0, z0, w0], p5 } = legacy;
     const oldUpdatedAt = rows<{ position_id: number; updated_at: string }>('SELECT position_id, updated_at FROM position_standards ORDER BY position_id');
-    expect(await migrateToLatest(getDb())).toEqual(['008_standard_groups', '009_dynamic_catalogs', '010_training']);
+    expect(await migrateToLatest(getDb())).toEqual(['008_standard_groups', '009_dynamic_catalogs', '010_training', '011_training_reports']);
     expect(await migrateToLatest(getDb())).toEqual([]);
     const [x, y, z, w] = [x0, y0, z0, w0].map(mappedItemId);
 

@@ -99,7 +99,7 @@ describe('GET /api/missing-info/fields (DT-B01)', () => {
     expect(res.body.training.map((i: { label: string }) => i.label)).toEqual(
       expect.arrayContaining(['Đào tạo chuyên môn', 'Lý luận chính trị', 'Chứng chỉ quản lý', 'Chứng chỉ khác']),
     );
-    expect(res.body.training).toHaveLength(4);
+    expect(res.body.training).toHaveLength(9);
     expect(res.body.training[0]).toEqual({ key: expect.stringMatching(/^tr\.\d+$/), label: expect.any(String), group: 'training' });
   });
 
@@ -308,10 +308,10 @@ describe('tr.<id> theo loại hình đào tạo (DT-B07, DT-US1)', () => {
     expect((workbook.getWorksheet('Danh sách')?.getRow(1).values as unknown[]).slice(1)).toContain('Đào tạo › Đào tạo chuyên môn');
 
     const custom = (await post(admin, '/api/lookups/LOAI_HINH_DAO_TAO', { code: 'NGOAI_NGU', name: 'Ngoại ngữ' })).id as number;
-    expect((await user.get('/api/missing-info/fields')).body.training).toHaveLength(5);
+    expect((await user.get('/api/missing-info/fields')).body.training).toHaveLength(10);
     await getDb().updateTable('lookup_items').set({ is_active: 0 }).where('id', '=', custom).execute();
     expect((await user.get(`/api/missing-info?fields=tr.${custom}`)).status).toBe(400);
-    expect((await user.get('/api/missing-info/fields')).body.training).toHaveLength(4);
+    expect((await user.get('/api/missing-info/fields')).body.training).toHaveLength(9);
   });
 
   it('khóa tr.<id> lạ hoặc không phải loại hình → 400 theo khóa fields', async () => {

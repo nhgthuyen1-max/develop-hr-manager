@@ -203,8 +203,9 @@ Một truy vấn lấy mọi lớp có `start_date` thuộc năm Y (lớp, nhân
   Phụ thuộc: — | Agent: coder | Đầu vào: tệp gốc `/mnt/user-data/uploads/3961c1fb-DE_AN_CTCL_-_THONG_KE_DAO_TAO_2026.xlsx` (chỉ đọc, `python3 -I` + openpyxl, đọc từng vùng), PT | Đầu ra: `docs/MAU-BNV-0208b.md`; `backend/tests/fixtures/nhap-tt-mau.xlsx` (≤ 30 dòng, **tên giả**, giữ đúng tiêu đề/cột NHAP TT, có vài tên mang hậu tố "-19xx" và 1 cặp trùng tên sau khi bỏ hậu tố)
   Xong khi: tài liệu có (1) mọi dòng biểu BNV: số thứ tự, nhãn nguyên văn, điều kiện tính (ghi ô nguồn), (2) 12 cột và tiêu đề/mã biểu/đơn vị, (3) tiêu đề cột NHAP TT (nhập tay/công thức), (4) cột của BC BD, BC CM, THONG KE, (5) công thức đếm bác sĩ/điều dưỡng (BE/BF), (6) công thức tính tuổi của Excel (để biết chênh lệch so với quy tắc 31/12). Fixture không chứa tên người thật. Chỗ lệch với §3 ghi rõ để planner cập nhật.
 
-- [ ] **EX-B01 — Migration `011_training_reports`**
+- [x] **EX-B01 — Migration `011_training_reports`**
   Phụ thuộc: — | Agent: coder | File: `backend/src/db/migrations/011_training_reports.ts`, `migrations/index.ts`, `db/schema.ts`, `db/seed/*` (cài mới)
+  Ghi chú thực hiện (theo MAU-BNV-0208b mục 10): thêm **5** loại hình (`BOI_DUONG`, `ANQP_DT2`, `ANQP_DT3`, `ANQP_DT4`, `BD_CDNN`), không có ANQP đối tượng 1; cấu hình thêm `totalDoctors`, `totalNurses` (nhập tay, mặc định null); mã nhóm vị trí dùng `HC` (không `DC`) theo CSDL Excel; cài mới: `seedReportConfig()` (gọi trong `runSeed`) điền cấu hình mặc định sau khi seed danh mục, chỉ khi ADMIN chưa lưu (version = 1). Code: `training-reports/constants.ts`, `defaults.ts`; test `tests/training-reports-migration.test.ts`.
   Xong khi: test — DB cũ (`seed:demo` + lớp đào tạo) nâng cấp: 4 cột mới có (trống), 4 loại hình mới, cấu hình mặc định (Q3, Q7, GA6) đúng; chạy lần 2 không đổi; cài mới cũng có; dữ liệu cũ không đổi; CHECK từ chối `scope='X'`, `cost_other=-1`.
 
 - [ ] **EX-B02 — Trường mới + thêm nhiều người**

@@ -198,7 +198,7 @@ describe('DM-B02 chuyển đổi CATALOG_UNIFY_V1 trên DB cũ', () => {
     const oldEmployees = dump('employees');
     const oldDepartments = dump('position_standard_group_departments');
 
-    expect(await migrateToLatest(getDb())).toEqual(['009_dynamic_catalogs', '010_training']);
+    expect(await migrateToLatest(getDb())).toEqual(['009_dynamic_catalogs', '010_training', '011_training_reports']);
     expect(await migrateToLatest(getDb())).toEqual([]);
 
     // Danh mục: 15 hệ thống + 4 danh mục FUNCTION (kể cả của chức năng đã xóa), mã slug + hậu tố, tên trùng đổi theo P5.
@@ -320,7 +320,7 @@ describe('DM-B02 chuyển đổi CATALOG_UNIFY_V1 trên DB cũ', () => {
     expect(rows('PRAGMA foreign_key_check')).toEqual([]);
 
     getSqlite().exec('DROP TRIGGER boom');
-    expect(await migrateToLatest(getDb())).toEqual(['009_dynamic_catalogs', '010_training']);
+    expect(await migrateToLatest(getDb())).toEqual(['009_dynamic_catalogs', '010_training', '011_training_reports']);
     expect(unifyRow().status).toBe('DONE');
   });
 
@@ -460,7 +460,7 @@ describe('DM-B02 so sánh trước/sau nâng cấp trên dữ liệu seed:demo',
     const oldNames = new Map(rows<{ id: number; name: string }>('SELECT id, name FROM function_catalog_items').map((i) => [i.id, i.name]));
     const before = await runtimeSnapshot((id) => oldNames.get(id) ?? `?${id}`);
 
-    expect(await migrateToLatest(getDb())).toEqual(['009_dynamic_catalogs', '010_training']);
+    expect(await migrateToLatest(getDb())).toEqual(['009_dynamic_catalogs', '010_training', '011_training_reports']);
     expect(unifyRow().status).toBe('DONE');
     expect(rows('PRAGMA foreign_key_check')).toEqual([]);
     const newNames = new Map(rows<{ id: number; name: string }>('SELECT id, name FROM lookup_items').map((i) => [i.id, i.name]));
@@ -495,7 +495,7 @@ describe('DM-B02 hiệu năng trên dữ liệu seed:large', () => {
     expect(count('function_records')).toBeGreaterThan(20_000);
 
     const started = Date.now();
-    expect(await migrateToLatest(getDb())).toEqual(['009_dynamic_catalogs', '010_training']);
+    expect(await migrateToLatest(getDb())).toEqual(['009_dynamic_catalogs', '010_training', '011_training_reports']);
     const elapsed = Date.now() - started;
     expect(unifyRow().status).toBe('DONE');
     expect(rows('PRAGMA foreign_key_check')).toEqual([]);

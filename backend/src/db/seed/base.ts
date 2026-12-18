@@ -4,6 +4,7 @@ import { LOOKUP_TYPES } from '../../modules/lookups/types';
 import { hashPassword } from '../../modules/auth/password';
 import { DEFAULT_FUNCTIONS, FunctionSpec } from './functions';
 import { insertFunctionSpec } from './function-insert';
+import { applyDefaultReportConfig } from '../../modules/training-reports/defaults';
 import { applyPlanningDefaults } from './planning-defaults';
 import { codeOf, LOOKUP_SEED } from './lookups-data';
 
@@ -85,6 +86,11 @@ export interface BaseSeedResult {
   adminPassword: string | null;
   lookupsAdded: number;
   functionsAdded: number;
+}
+
+/** Cấu hình báo cáo đào tạo mặc định (Q3, Q7, GA6) theo danh mục vừa seed; ADMIN đã lưu cấu hình thì giữ nguyên. Cần DB đã migrate đến 011. */
+export async function seedReportConfig(): Promise<void> {
+  await getDb().transaction().execute((tx) => applyDefaultReportConfig(tx));
 }
 
 /** `seed`: admin, danh mục chung, 9 chức năng mặc định + mặc định Quy hoạch (2 chức năng, cấp bậc, nguồn tiêu chí) — chạy lại không trùng, không ghi đè chỉnh sửa. */

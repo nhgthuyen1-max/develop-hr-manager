@@ -1,6 +1,6 @@
 import type { AppConfig } from '../../config';
 import { migrateWithBackup } from '../migrate-safely';
-import { ADMIN_USERNAME, seedBase } from './base';
+import { ADMIN_USERNAME, seedBase, seedReportConfig } from './base';
 import { seedDemo, seedDemoPlanning, seedDemoSalary, seedDemoTraining } from './demo';
 import { seedLarge, seedLargePlanning, seedLargeTraining } from './large';
 
@@ -16,6 +16,7 @@ export async function runSeed(config: AppConfig, mode: SeedMode): Promise<string
   const lines: string[] = [];
   await migrateWithBackup(config);
   const base = await seedBase();
+  await seedReportConfig();
   if (base.adminPassword) {
     lines.push(`Đã tạo tài khoản ${ADMIN_USERNAME}, mật khẩu: ${base.adminPassword}`);
     lines.push('Hãy ghi lại mật khẩu này (chỉ hiện một lần); hệ thống bắt đổi mật khẩu ở lần đăng nhập đầu.');

@@ -340,6 +340,13 @@ export interface TrainingCoursesTable extends AuditColumns {
   link_data: ColumnType<string, string | undefined, string>;
   linked_record_id: number | null;
   link_status: ColumnType<TrainingLinkStatus, TrainingLinkStatus | undefined, TrainingLinkStatus>;
+  /** Phạm vi học (011); null = chưa nhập. */
+  scope: 'DOMESTIC' | 'FOREIGN' | null;
+  /** Nội dung bồi dưỡng ở nước ngoài (011, 8 mã). */
+  foreign_content: string | null;
+  /** Kinh phí nguồn khác, đồng (011). */
+  cost_other: number | null;
+  note: string | null;
   search_text: ColumnType<string, string | undefined, string>;
   version: ColumnType<number, number | undefined, number>;
 }
@@ -348,6 +355,15 @@ export interface TrainingLinkConfigTable {
   type_code: 'CHUYEN_MON' | 'LY_LUAN_CHINH_TRI' | 'CHUNG_CHI_QUAN_LY';
   /** JSON text { SCHOOL?, END_DATE?, END_YEAR?, START_DATE?, CLASS_NAME? } (giá trị = key trường đích). */
   field_map: ColumnType<string, string | undefined, string>;
+  updated_by: number | null;
+  updated_at: Timestamp;
+}
+
+export interface TrainingReportConfigTable {
+  id: number;
+  /** JSON text `ReportConfigData` (training-reports/constants.ts). */
+  data: string;
+  version: ColumnType<number, number | undefined, number>;
   updated_by: number | null;
   updated_at: Timestamp;
 }
@@ -473,6 +489,7 @@ export interface Database {
   import_jobs: ImportJobsTable;
   training_courses: TrainingCoursesTable;
   training_link_config: TrainingLinkConfigTable;
+  training_report_config: TrainingReportConfigTable;
   data_conversions: DataConversionsTable;
   library_files: LibraryFilesTable;
   criteria_sources: CriteriaSourcesTable;

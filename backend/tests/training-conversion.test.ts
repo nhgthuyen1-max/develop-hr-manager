@@ -155,7 +155,7 @@ describe('DT-B09 chuyển bản ghi cũ thành lớp (DT-US8)', () => {
     const filtersBefore = rows('SELECT * FROM record_filter_values ORDER BY id');
     const targetRecords = count('function_records');
 
-    expect(await migrateToLatest(getDb())).toEqual(['010_training']);
+    expect(await migrateToLatest(getDb())).toEqual(['010_training', '011_training_reports']);
     const { status, details } = conversion();
     expect(status).toBe('DONE');
     expect(count('training_courses')).toBe(targetRecords);
@@ -219,7 +219,7 @@ describe('DT-B09 chuyển bản ghi cũ thành lớp (DT-US8)', () => {
     await migrateTo009();
     await seedLegacyBase(false);
     seedLegacyRecords();
-    expect(await migrateToLatest(getDb())).toEqual(['010_training']);
+    expect(await migrateToLatest(getDb())).toEqual(['010_training', '011_training_reports']);
     const first = conversion();
     expect(first.status).toBe('DONE');
     expect(first.details.skipped).toHaveLength(1);
@@ -265,7 +265,7 @@ describe('DT-B09 chuyển bản ghi cũ thành lớp (DT-US8)', () => {
     expect(rows('SELECT * FROM function_records ORDER BY id')).toEqual(recordsBefore);
 
     gate.failConversionAudit = false;
-    expect(await migrateToLatest(getDb())).toEqual(['010_training']);
+    expect(await migrateToLatest(getDb())).toEqual(['010_training', '011_training_reports']);
     expect(conversion().status).toBe('DONE');
   });
 });
@@ -291,7 +291,7 @@ describe('DT-B09 dry-run', () => {
     expect(text).toContain('Đào tạo chuyên môn (dữ liệu cũ)');
     expect(text).toContain('END_DATE -> ngay_cap');
 
-    expect(await migrateToLatest(getDb())).toEqual(['010_training']);
+    expect(await migrateToLatest(getDb())).toEqual(['010_training', '011_training_reports']);
     expect((await dryRunTrainingConversion()).status).toBe('ALREADY');
     expect(formatTrainingReport({ status: 'ALREADY', reason: 'x' })).toEqual(['Trạng thái: ALREADY — x']);
   });
@@ -337,7 +337,7 @@ describe('DT-B09 so sánh trước/sau nâng cấp trên dữ liệu seed:demo',
     const filtersBefore = rows('SELECT * FROM record_filter_values ORDER BY id');
     const before = await runtimeSnapshot();
 
-    expect(await migrateToLatest(getDb())).toEqual(['010_training']);
+    expect(await migrateToLatest(getDb())).toEqual(['010_training', '011_training_reports']);
     expect(conversion().status).toBe('DONE');
     expect(count('training_courses')).toBe(targetRecords);
     const after = await runtimeSnapshot();
@@ -372,7 +372,7 @@ describe('DT-B09 hiệu năng trên dữ liệu seed:large', () => {
     const targetRecords = count('function_records', `function_id IN (${['trinh_do_chuyen_mon', 'ly_luan_chinh_tri', 'chung_chi_boi_duong'].map(fnId).join(',')})`);
 
     const started = Date.now();
-    expect(await migrateToLatest(getDb())).toEqual(['010_training']);
+    expect(await migrateToLatest(getDb())).toEqual(['010_training', '011_training_reports']);
     const elapsed = Date.now() - started;
     expect(conversion().status).toBe('DONE');
     expect(count('training_courses')).toBe(targetRecords);
