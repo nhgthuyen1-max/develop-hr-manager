@@ -213,9 +213,10 @@ Một truy vấn lấy mọi lớp có `start_date` thuộc năm Y (lớp, nhân
   Xong khi: đủ tiêu chí EX-US1, EX-US3; liên kết hồ sơ (PDT DT-US4) không đổi (test cũ xanh); `search_text` có ghi chú.
   Ghi chú thực hiện: thêm `POST /training-courses/bulk` (`createCoursesBulk`, 1 transaction); test `tests/training-fields.test.ts`; hằng số 8 nội dung/phạm vi ở `training-reports/constants.ts`.
 
-- [ ] **EX-B03 — API cấu hình báo cáo**
+- [x] **EX-B03 — API cấu hình báo cáo**
   Phụ thuộc: EX-B01 | Agent: coder | File: `backend/src/modules/training-reports/config.ts`, `routes.ts`, đăng ký trong `app.ts`
   Xong khi: đủ tiêu chí EX-US2 (200/400/403/409/503, audit).
+  Ghi chú thực hiện: GET trả phẳng `{typeGroups[{typeItemId,code,name,group}], titles[{titleId,name,rank,jobGroup,marker}], civilServantTypeIds, majorityEthnicityIds, totalDoctors, totalNurses, version, unconfigured{…}}`; PUT nhận đúng dạng đó (thay toàn bộ, `NONE`/null = bỏ xếp), `totalDoctors`/`totalNurses` là 2 tham số nhập tay (MAU-BNV-0208b 10.6). `config.ts` xuất `loadReportConfig()` cho EX-B04. Test `tests/training-reports-config.test.ts`.
 
 - [ ] **EX-B04 — Bộ tính lượt**
   Phụ thuộc: EX-B01, EX-B03 | Agent: coder | File: `training-reports/facts.ts`, test `backend/tests/training-reports-facts.test.ts`
