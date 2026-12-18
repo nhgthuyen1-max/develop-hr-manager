@@ -1055,3 +1055,63 @@ Không có Critical/High.
 - (c) Giữ `total` theo Excel nhưng hiển thị thêm số lượt thực; xem dòng Low "total".
 
 ## Kết luận (lần kiểm 1/3): **PASS** — không còn Critical/High. 2 Medium (cấu hình trống/`ANQP_1` ra biểu "OK" sai) và 5 Low đề nghị coder xử lý trước khi nghiệm thu số liệu EX-T01 với dữ liệu thật; EX-T01 (so với biểu Excel thật bằng LibreOffice) chưa làm được vì không có tệp Excel gốc và LibreOffice trong môi trường, nên số liệu mới được đối chiếu với `bnv-expected.json` và tính tay độc lập ở trên.
+
+---
+
+# EX-F — Frontend Excel đào tạo (EX-F01..EX-F09, 9 commit ee3fc69..89cc4ab) — 2026-12-18
+
+Lần kiểm 1/3 cho mọi mục dưới đây. Không có bug nào bị kiểm quá 1 lần, không có `docs/BLOCKED-*.md`. Chỉ thêm test, không sửa mã tính năng.
+Phạm vi: `frontend/src/api/training*.ts`, `pages/training/*`, `pages/training-reports/*`, `pages/admin/training-report-config/*`, `pages/import/*` (NHAP TT), `router.tsx`, `navConfig.ts`; đối chiếu UI-SPEC §25–§26, `PLAN-EXCEL-DAO-TAO.md` (EX-F), API backend thật (`backend/src/modules/training-reports`, `training`, `import/nhaptt-*`).
+
+## Kết quả chạy thật
+| Lệnh (thư mục `frontend`) | Kết quả |
+|---|---|
+| `tsc --noEmit -p tsconfig.json` | sạch |
+| `eslint` (cả gốc và tệp test mới) | sạch |
+| `vitest run` | 60 tệp / 798 test xanh (trước khi thêm test QA); thêm `qaEdge.test.tsx` 16 test xanh |
+| `vite build` | thành công (chỉ cảnh báo chunk > 500 kB, có từ trước) |
+
+Test thêm: `frontend/src/pages/training-reports/qaEdge.test.tsx` (năm URL ở biên 1999/2000/2100/2101/chữ/chèn SQL; `parseHeadcount` biên 0 / 1.000.000 / 1.000.001 / âm / thập phân; `splitDegree`, `nhapTtMismatchMessage`, `fixOf` với chuỗi XSS, `groupByReason` rỗng, `lockReason` USER/ADMIN).
+
+## Đối chiếu tiêu chí "Xong khi"
+| Task | Kết luận | Bằng chứng |
+|---|---|---|
+| F01 API client/kiểu | Đạt | Kiểu `trainingReports.ts` khớp interface backend (`ClassRow`, `ListRow`, `BoiDuongList`, `CheckResult`, `BnvReport` kèm `configIncomplete/configReasons`); `ReportGroup` đúng không có `ANQP_1` (backend đã chặn PUT) |
+| F02 form lớp | Đạt | test `TrainingFormDrawer.test.tsx` (ẩn/hiện nội dung nước ngoài, 400 vào đúng ô, mặc định Trong nước) |
+| F03 nhiều người | Đạt | Khóa lỗi `employeeIds.<i>` khớp backend `service.ts:224-240`; thông báo "Chưa tạo lớp nào. Người thứ i (…)"; N ≥ 10 hỏi xác nhận (E1) |
+| F04 bộ lọc | Đạt | lên URL, chip xóa được, xuất theo bộ lọc (test `TrainingListPage.test.tsx`) |
+| F05 thống kê theo lớp | Đạt | dòng tổng lấy `totals` máy chủ; có cột "Số lượt" (xl) và chú thích Tổng ≠ Số lượt; rỗng/lỗi/xuất có test |
+| F06 báo cáo năm | Đạt | INCOMPLETE khóa "Xuất chính thức" kèm lý do (`aria-disabled` + `aria-describedby`, không gọi API), "Xuất bản nháp" dùng được; đủ dữ liệu ẩn nháp (R1, khớp backend bỏ qua `draft`); 409 `TRAINING_REPORT_INCOMPLETE` hiện Callout và làm mới; lý do ở lớp → "Mở lớp" (Drawer tại chỗ), lý do ở hồ sơ → "Mở hồ sơ" |
+| F07 cấu hình ADMIN | Đạt | USER → `/403` (`RequireAdmin`), không có mục menu (test `Sidebar.test.tsx`); 409 `VERSION_CONFLICT` → hộp tải lại; 400 ánh xạ `titles.<i>.…`; cổng ghi đóng thì Lưu `aria-disabled` |
+| F08 NHAP TT | Đạt (có Low) | radio mới, không có "Tải biểu mẫu", cột "Khớp với", nhãn "suy từ tên lớp", trùng tên liệt kê Mã CBVC (chuỗi backend nguyên văn), commit đi qua luồng cũ |
+| F09 menu/router | Đạt | 3 mục phân hệ Đào tạo (`end` cho mục cha, đã sửa X12), 1 mục Quản trị chỉ ADMIN; `/training/classes`, `/training/reports` mở được cho USER |
+
+## Quyền và bảo mật
+- Route `/admin/training-report-config` nằm trong nhóm `RequireAdmin`; USER → `/403`; menu không render với USER. Máy chủ vẫn là chốt chặn thật: `PUT /config` có `requireAdmin` (đã có test backend 403). Trang báo cáo và nhập NHAP TT mở cho mọi vai trò, đúng §26.1.
+- Không có `dangerouslySetInnerHTML`. Mọi chuỗi từ máy chủ (tên lớp, lý do, Mã CBVC, `matched`) hiển thị qua JSX nên React tự thoát; Mã CBVC đưa vào URL đều qua `encodeURIComponent` (`CheckTab.tsx:189`, `ListsTab.tsx:46`, `NhapTtPreview.tsx:60`, `ClassStatsPage.tsx:177`). Liên kết `target="_blank"` đều có `rel="noopener"`.
+- Lý do kiểm tra lạ (kể cả chuỗi HTML) rơi vào `UNKNOWN_REASON_FIX` (hiện cả hai nút) và được hiển thị như văn bản (test QA).
+- Cổng ghi (`writeGate`) và CSRF: tiêu đề `X-Requested-With` do `apiFetch` chung đã gắn; trang cấu hình xử lý `isGateError`.
+
+## Ý kiến về các điểm lệch coder báo
+| Điểm lệch | Kết luận |
+|---|---|
+| X12–X18 (đặc tả §26.11 chủ động chấp nhận: `end` ở menu, trạng thái `OK/INCOMPLETE`, lý do dạng chuỗi, lookup cho loại nhân viên/dân tộc, hiển thị 0, không có nút hoàn tác, "Tổng kinh phí NSNN") | Chấp nhận được, không phải bug. `check` trả lý do dạng chuỗi nên UI so khớp nguyên văn; rủi ro "dễ vỡ khi backend đổi chữ" đã được giảm bằng `reasonFixes.test.ts` (đối chiếu `REASON`/`WARNING` của `facts.ts`, 14 lý do không trùng id, đã kiểm). Lý do lạ có phương án dự phòng |
+| NHAP TT thiếu `fullName` | Là điểm lệch thật so với §26.6 nhưng mức Low; xem EXF-L1 (gốc ở backend) |
+| Không có hoàn tác (R7) | Chấp nhận: §26.6/R7/X17 mặc định "không"; UI có ghi chú `restore.cmd` và mã sao lưu, và hộp Callout khi tự hoàn tác. Chỉ là "thiếu tính năng" so với mô tả nhiệm vụ gốc; nếu Thuyen muốn thì cần task backend riêng |
+| Chưa làm E3 (dán danh sách Mã CBVC) | Chấp nhận: §25.9 ghi "Chưa làm (P2)" |
+| Chưa làm E5 (giữ danh sách chọn khi hết phiên 401, `sessionStorage` 10 phút) | Chấp nhận: spec ghi "khuyến nghị; bỏ được". Low, xem EXF-L2 |
+
+## Lỗi và điểm lệch
+Không có Critical/High. Không có Medium.
+
+| Mức | Vị trí | Vấn đề | Cách tái hiện | Gợi ý sửa |
+|---|---|---|---|---|
+| Low (EXF-L1) | `pages/import/NhapTtPreview.tsx:80` (`fileNameOf`); gốc ở `backend/src/modules/import/nhaptt-importer.ts` (`shown`, dòng 275-280: không gán `shown.fullName` cho dòng hợp lệ) | Cột "Họ và tên trong tệp" hiện "—" ở mọi dòng hợp lệ (chỉ có giá trị khi dòng lỗi ở ô họ tên). Người dùng không đối chiếu được tên có hậu tố "-1980" với "Khớp với". Cột "Khớp với" vẫn có tên theo hồ sơ nên không mất thông tin quyết định | Nhập tệp NHAP TT có dòng khớp theo họ tên, xem trước: cột 2 là "—" | Backend: gán `shown.fullName = text` ở `matchPerson` trước khi return. Frontend đã sẵn sàng nhận `values.fullName`, không cần sửa |
+| Low (EXF-L2) | `pages/training/TrainingFormDrawer.tsx` / `EmployeePicker.tsx` | Danh sách nhiều người đã chọn không được giữ khi phiên hết hạn (E5 khuyến nghị) nên 401 giữa chừng làm mất danh sách đã chọn (tối đa 200 người) | Chọn 30 người, để phiên hết hạn, bấm Lưu | Lưu `employeeIds` vào `sessionStorage` 10 phút như spec, hoặc ghi nhận bỏ E5 vào PLAN |
+| Low (EXF-L3) | `components/ui/VersionConflictDialog.tsx`, `TrainingReportConfigPage.tsx` | Nút "Giữ nội dung đang nhập" khác nhãn spec "Ở lại để xem lại" (coder đã ghi chú). Không ảnh hưởng chức năng | Gây 409 khi lưu cấu hình | Giữ như hiện tại, sửa UI-SPEC cho khớp |
+| Low (EXF-L4) | `pages/training-reports/YearReportPage.tsx`; `TrainingReportConfigPage` (ghi chú coder) | Chưa kiểm được thực tế 3 mục UI phụ thuộc bố cục: bảng BNV 12 cột ở 1280 px không tràn, dòng lệch cân đối, bảng cấu hình ở < 1024 px không tách Select. jsdom không đo layout, QA cũng không có trình duyệt trong môi trường này | Mở `/training/reports` ở 1280 px và `/admin/training-report-config` ở 900 px | Chạy thử bằng Playwright (`npm run test:e2e`) hoặc duyệt mắt trước khi nghiệm thu; chưa chặn |
+| Low (EXF-L5) | `pages/training-reports/YearReportPage.tsx:50` | Số lượt thiếu hiện dạng "Kiểm tra dữ liệu (n)" trong nhãn tab thay vì `Badge` (Tabs chưa hỗ trợ). Đọc màn hình ổn; chỉ lệch thẩm mỹ so với spec | Năm có lượt thiếu | Chấp nhận, hoặc thêm `badge` vào `Tabs` sau |
+
+axe (`jest-axe`) đã chạy trong test của F05–F08 cho các tab chính, không có vi phạm; `color-contrast` bị tắt trong jsdom (như toàn dự án), chưa kiểm tương phản thật.
+
+## Kết luận (lần kiểm 1/3): **PASS** — không còn Critical/High/Medium; 5 Low (EXF-L1..L5), không bug nào cần kiểm lần 2. Đề nghị coder xử lý EXF-L1 (sửa nhỏ ở backend) khi tiện; EXF-L4 nên được người dùng duyệt mắt ở 1280 px trước nghiệm thu.
