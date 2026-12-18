@@ -3872,3 +3872,606 @@ Hook gợi ý `components/layout/useNavGroups.ts`: `useNavGroups(groupIds, pathn
 | N6 | Phân hệ chỉ có 1 mục (ĐÀO TẠO, BỒI DƯỠNG) có cần thu được? | **Có** (nhất quán, 1 hành vi duy nhất cho mọi phân hệ) |
 | N7 | Đếm số mục cạnh tiêu đề khi thu ("(5)") | **Không** (làm lệch `textContent` của `h2`, thêm nhiễu); chỉ giữ huy hiệu cảnh báo chuỗi chờ chuẩn hóa |
 | N8 | Nhớ trạng thái giữa các tab/cửa sổ (sự kiện `storage`) | **Không** (áp lúc tải lại) |
+
+---
+
+## 25. Form lớp và tra cứu cho báo cáo Excel đào tạo (EX-U01, 2026-12-18)
+
+> Nguồn: `docs/PLAN-EXCEL-DAO-TAO.md` §0 (Q6), §2.4 EX-US1, EX-US3, EX-US4; API thật: `backend/src/modules/training/validation.ts` (`createCourseSchema`, `bulkCourseSchema`), `list-query.ts` (`courseListQuerySchema`). Bổ sung cho mục 22 (không thay thế): mọi điều không nhắc ở đây giữ như 22. Giao diện theo v2 (mục 19); không thêm thư viện, không thêm token màu. Icon mới (đều có trong `lucide-react`; kiểm tra tên export ở phiên bản đã cài): `Globe`, `Users`, `StickyNote`. Dùng cho **EX-F02, EX-F03, EX-F04**.
+
+### 25.1 Luồng
+
+| # | Luồng | Các bước |
+|---|-------|----------|
+| E1 | Thêm lớp có phạm vi và kinh phí | `/training` → [+ Thêm lớp] → Drawer: Nhân sự → Loại hình → Thông tin lớp → **Phạm vi & kinh phí** (mặc định "Trong nước") → [Lưu] |
+| E2 | Lớp bồi dưỡng nước ngoài | Như E1 → chọn "Nước ngoài" → hiện "Nội dung bồi dưỡng ở nước ngoài" → chọn 1 trong 8 mục → nhập Ngày kết thúc (cần để tính nhóm thời gian) → [Lưu] |
+| E3 | Thêm 1 lớp cho nhiều người (Q6) | [+ Thêm lớp] → bật "Thêm cho nhiều người" → chọn ≤ 200 người → điền lớp 1 lần → [Lưu cho N người] → máy chủ tạo N lớp trong 1 giao dịch (lỗi 1 người → không tạo ai) → toast + bảng làm mới |
+| E4 | Tra cứu nhiều điều kiện (EX-US4) | `/training` → bộ lọc nhanh (thêm **Năm**) + Bộ lọc nâng cao (thêm 5 điều kiện) → chip lọc → bảng + tổng → [Xuất Excel] theo đúng bộ lọc |
+
+Quyền: USER và ADMIN như mục 22 (cả hai thêm/sửa/xem/xuất; xóa chỉ ADMIN). Không có màn hình mới; chỉ đổi `TrainingFormDrawer`, `EmployeePicker`, `TrainingFilters`, bảng ở `TrainingListPage`.
+
+### 25.2 Form lớp — nhóm mới "Phạm vi & kinh phí"
+
+Drawer 720px (mục 22.4) có **3 khối theo thứ tự**: ① Thông tin lớp, ② **Phạm vi & kinh phí** (mới), ③ Thông tin văn bằng/chứng chỉ (theo loại hình). Khối ② là `Card` nhỏ cùng kiểu khối ①, tiêu đề `h3` "Phạm vi & kinh phí", đặt **ngay sau khối ①** (trước khối văn bằng). Ô "Kinh phí (VND)" cũ **chuyển từ khối ① sang khối ②** và đổi nhãn; "Ngày làm HS cử đi học" ở lại khối ① (cùng hàng với "Tên trường" ≥ 1024px).
+
+```
+ ┌ Thông tin lớp ──────────────────────────────────────────────────────────────────────┐
+ │ Nhân sự * … Loại hình * … Tên lớp * … Ngày bắt đầu … Ngày kết thúc …                  │
+ │ Tên trường [                          ]        Ngày làm HS cử đi học [dd/mm/yyyy]     │
+ │ ☑ Đã hoàn thành                                                                        │
+ └───────────────────────────────────────────────────────────────────────────────────────┘
+ ┌ Phạm vi & kinh phí ─────────────────────────────────────────────────────────────────┐
+ │ Phạm vi học                 (•) Trong nước     ( ) Nước ngoài                          │
+ │ [chỉ khi Nước ngoài]                                                                  │
+ │ Nội dung bồi dưỡng ở nước ngoài   [Quản lý nhà nước, chuyên ngành, lĩnh vực      ▾]    │
+ │   ⓘ Cần cho biểu BNV nếu đây là lớp bồi dưỡng. Nhóm thời gian tự tính từ ngày bắt đầu/kết thúc. │
+ │ Kinh phí NSNN (VND) [               ]      Kinh phí nguồn khác (VND) [              ] │
+ │ Tổng kinh phí: 57.000.000 VND                                                          │
+ │ Ghi chú [                                                                           ] │
+ │                                                                       123/1.000 ký tự │
+ └───────────────────────────────────────────────────────────────────────────────────────┘
+ ┌ Thông tin văn bằng/chứng chỉ ─ (theo loại hình, mục 22.4.2) ─────────────────────────┐
+```
+
+| Trường (nhãn thấy được) | Kiểu / ràng buộc | Khóa API | Ghi chú |
+|-------------------------|------------------|----------|---------|
+| Phạm vi học | `RadioGroup` ngang (2 radio, `fieldset/legend`): "Trong nước" `DOMESTIC`, "Nước ngoài" `FOREIGN` | `scope` | **Thêm mới: chọn sẵn "Trong nước"** (GA5). **Sửa lớp cũ có `scope = null`:** không radio nào được chọn; cạnh nhãn hiện `Badge warn` "Chưa xác định" + hint "Lớp cũ chưa ghi phạm vi. Hãy chọn để báo cáo năm đủ dữ liệu." (không tự đặt giá trị; không bắt buộc để lưu). Không có nút "bỏ chọn" |
+| Nội dung bồi dưỡng ở nước ngoài | `Select` 8 mục (bảng 25.2.1), có dòng đầu "Chưa chọn" (gửi `null`) | `foreignContent` | **Chỉ hiện khi Phạm vi = Nước ngoài** (không render, không chỉ ẩn bằng CSS). **Không bắt buộc ở form** (máy chủ không bắt buộc; việc thiếu được báo ở "Kiểm tra dữ liệu" — mục 26.6, vì chỉ lớp bồi dưỡng mới cần) |
+| Kinh phí NSNN (VND) | `NumberInput` nguyên ≥ 0 ≤ 10^12, phân cách nghìn khi rời ô, hậu tố "VND" | `cost` | Là ô "Kinh phí (VND)" cũ, đổi nhãn; hint "Nguồn ngân sách nhà nước." |
+| Kinh phí nguồn khác (VND) | như trên | `costOther` | Hint "Học phí do bệnh viện, tài trợ, cá nhân… ngoài ngân sách nhà nước." Lỗi: "Kinh phí nguồn khác phải là số nguyên không âm, tối đa 1.000.000.000.000" |
+| Tổng kinh phí | Dòng chữ chỉ đọc `aria-live="polite"` "Tổng kinh phí: X VND" (= NSNN + nguồn khác, tính ở client) | — | Chỉ hiện khi ít nhất một ô có số. Không gửi lên máy chủ |
+| Ghi chú | `Textarea` 3 dòng, ≤ 1.000 ký tự, bộ đếm "n/1.000 ký tự" (`aria-live` chỉ khi ≥ 950) | `note` | Lỗi: "Ghi chú tối đa 1.000 ký tự". Ghi chú được tìm bằng ô "Tìm kiếm" của danh sách (`search_text`) |
+
+**Hành vi phụ thuộc:**
+1. **Đổi sang "Trong nước"** khi đã chọn nội dung: ẩn ô nội dung, **gửi `foreignContent: null`** (nếu gửi giá trị với `scope ≠ FOREIGN` máy chủ trả 400 "Chỉ nhập khi học ở nước ngoài"); giữ giá trị trong state của form — **đổi lại "Nước ngoài" thì khôi phục** giá trị vừa chọn. Thông báo `role="status"`: "Đã chuyển sang Trong nước: nội dung bồi dưỡng ở nước ngoài không áp dụng." / "Chọn nội dung bồi dưỡng ở nước ngoài."
+2. **Nước ngoài + Ngày kết thúc trống** (chỉ khi loại hình có nhóm "Bồi dưỡng" không kiểm được ở client — UI không biết nhóm báo cáo): không chặn, nhưng hint dưới ô Ngày kết thúc: "Lớp nước ngoài cần ngày kết thúc để tính nhóm thời gian (dưới 1 tháng / 1–12 tháng / trên 1 năm)." — hiện khi Phạm vi = Nước ngoài và Ngày kết thúc trống, `ink-600`, không phải lỗi.
+3. **Sửa lớp không đổi gì** → 200 không đổi `version` → toast "Không có thay đổi" (mục 22.4.3).
+4. Khối ② **luôn hiện** (kể cả loại hình không liên kết hồ sơ).
+
+**25.2.1 Nhãn 8 nội dung bồi dưỡng nước ngoài** (nguyên văn nhãn biểu — `MAU-BNV-0208b.md` mục 8.1 #15; client giữ bảng hằng số `FOREIGN_CONTENT_LABELS`, thứ tự dưới đây):
+
+| Mã gửi API | Nhãn |
+|------------|------|
+| `QL_KTXH` | Quản lý, điều hành chương trình KT - XH |
+| `QL_HCC` | Quản lý hành chính công |
+| `QLNN_CHUYEN_NGANH` | Quản lý nhà nước, chuyên ngành, lĩnh vực |
+| `PT_NGUON_NHAN_LUC` | Xây dựng và phát triển nguồn nhân lực |
+| `QL_NSNN` | Quản lý ngân sách nhà nước |
+| `PHUONG_PHAP_GIANG_DAY` | Phương pháp giảng dạy |
+| `NGOAI_NGU` | Ngoại ngữ |
+| `KHAC` | Nội dung khác |
+
+**25.2.2 Lỗi 400 theo khóa** (thêm vào bảng 22.4.3; lỗi vào đúng ô, `role="alert"`, viền `danger-700`): `scope` → dưới nhóm radio ("Phạm vi chỉ nhận Trong nước hoặc Nước ngoài"); `foreignContent` → dưới ô ("Chỉ nhập khi học ở nước ngoài" / "Nội dung không hợp lệ"); `costOther`, `cost`, `note` → dưới ô tương ứng. Focus nhảy tới ô lỗi đầu tiên như mục 22.4.3.
+
+### 25.3 Thêm lớp cho nhiều nhân sự (Q6, EX-US3)
+
+**Điều kiện bật:** chỉ ở chế độ **thêm mới mở từ `/training`** (nhân sự chưa khóa). **Không có** khi sửa lớp (PATCH một người), khi mở từ tab hồ sơ hoặc 3 tab chỉ xem (nhân sự khóa).
+
+```
+ Thêm lớp đào tạo, bồi dưỡng                                                          ✕
+ ┌ Thông tin lớp ──────────────────────────────────────────────────────────────────┐
+ │ Nhân sự *                                      [ ] Thêm cho nhiều người           │   ← Switch, tắt (mặc định)
+ │ [🔍 Gõ Mã CBVC hoặc họ tên…                                                  ▾]    │
+
+ (bật Switch)
+ │ Nhân sự *                                      [✔] Thêm cho nhiều người           │
+ │ [🔍 Gõ Mã CBVC hoặc họ tên để thêm vào danh sách…                            ▾]    │
+ │ Đã chọn 3/200 người                                              [Xóa tất cả]     │
+ │ ┌──────────────────────────────────────────────────────────────────────────────┐ │
+ │ │ NV001 — Lê Thị C         Khoa Nội                                       [✕]   │ │
+ │ │ NV002 — Trần Văn B       Phòng TCCB                                     [✕]   │ │
+ │ │ NV010 — Nguyễn Văn A     Khoa Mắt        ⚠ Lỗi: <thông điệp máy chủ>    [✕]   │ │  ← sau lỗi 400 employeeIds.2
+ │ └──────────────────────────────────────────────────────────────────────────────┘ │
+ │ ⓘ Mọi người trong danh sách nhận cùng thông tin lớp và cùng thông tin văn bằng.   │
+ …                                                    [Hủy]  [Lưu cho 3 người]*
+```
+
+- **Switch** "Thêm cho nhiều người" (`role="switch"`, nhãn nhìn thấy cùng hàng với nhãn "Nhân sự", tên truy cập "Thêm cho nhiều người"). Bật khi đã chọn 1 người ở chế độ đơn → người đó thành phần tử đầu danh sách; tắt khi danh sách > 1 người → hộp nhỏ "Chỉ giữ người đầu tiên (NV001)? Những người còn lại sẽ bị bỏ khỏi danh sách." [Giữ lại tất cả] / [Chỉ giữ người đầu]; danh sách ≤ 1 người thì tắt ngay.
+- **`EmployeePicker` chế độ nhiều** (prop mới `multiple`, `value: PickedEmployee[]`, `max = 200`): cùng ô `Combobox` không đồng bộ như 22.5 (≥ 2 ký tự, debounce 300 ms, `GET /employees?q=…&pageSize=20`); **chọn một kết quả thì thêm vào danh sách, ô nhập giữ mở và xóa chữ**, focus ở lại ô (chọn liên tiếp bằng bàn phím: ↓ + Enter). Người đã có trong danh sách: option hiện "✓ Đã chọn" (`aria-disabled`); chọn lại → `role="status"` "NV001 đã có trong danh sách" (không thêm, **không gửi trùng** — máy chủ coi trùng id là 400).
+- **Danh sách đã chọn:** `ul aria-label="Nhân sự được chọn"` (khung `surface-muted`, `max-height` 224px, cuộn; mỗi dòng 40px): "Mã — Họ tên" (mã `font-mono`, đứng trước, liền kề — quy ước 19.7.2), khoa/phòng 12px `ink-600`, nút `IconButton ghost` `X` `aria-label="Bỏ NV001 — Lê Thị C khỏi danh sách"`. Bỏ một người → focus sang dòng kế (hoặc ô nhập nếu hết), `role="status"` "Đã bỏ NV001. Còn 2 người."
+- **Bộ đếm** "Đã chọn N/200 người" (`aria-live="polite"`); nút [Xóa tất cả] (ghost, hộp xác nhận nhẹ khi N ≥ 5). **Đạt 200:** ô nhập `aria-disabled` + hint `warn` "Tối đa 200 người mỗi lần. Hãy lưu rồi thêm tiếp nhóm khác."
+- **Nút lưu** đổi nhãn: "Lưu" (N ≤ 1) / **"Lưu cho N người"** (N ≥ 2); tắt khi N = 0 (lỗi nội tuyến khi bấm: "Hãy chọn ít nhất 1 người").
+- **Xác nhận trước khi tạo hàng loạt (khuyến nghị, mặc định):** N ≥ 10 → `Modal sm` (`alertdialog`) "Tạo N lớp?": "Hệ thống sẽ tạo N lớp "<Tên lớp>", mỗi người một lớp. Nếu có lỗi ở bất kỳ người nào thì không lớp nào được tạo." [Hủy] / **[Tạo N lớp]** (primary của hộp). N < 10 lưu ngay.
+- **Liên kết hồ sơ:** khối ③ (văn bằng) áp cho **mọi người** như tạo từng lớp (máy chủ ghi `linkData` giống nhau; lớp "Đã hoàn thành" ghi vào hồ sơ từng người). Callout info cuối danh sách hiện đúng câu trên.
+- **Khóa thứ tự:** Nhân sự (danh sách) → Loại hình → … như 22.4; focus lúc mở vào ô Switch (không vào ô nhập) khi chế độ đơn; khi bật Switch focus chuyển vào ô nhập.
+
+**Kết quả `POST /training-courses/bulk` → 201 `{created:[id…]}`:** đóng Drawer; toast "Đã thêm lớp "<Tên lớp>" cho N người" + liên kết trong toast "Xem" → `/training?q=<Tên lớp>` (giữ lọc, đã tới trang 1); làm mới bảng và đếm tab hồ sơ nếu đang mở. Trạng thái nút khi lưu: "Đang lưu N lớp…", Drawer không đóng được bằng Esc/✕ trong lúc `busy` (tránh người dùng tưởng đã hủy).
+
+| Lỗi | Hiển thị |
+|-----|----------|
+| 400 `employeeIds.<i>` | **Không lớp nào được tạo.** `Callout danger` đầu form: "Chưa tạo lớp nào. Người thứ <i+1> (NV010 — Nguyễn Văn A): <message máy chủ>." + dòng thứ i trong danh sách có viền `danger-700`, biểu tượng `AlertTriangle`, thông điệp ngay dưới tên (`role="alert"`, `aria-describedby`); focus nhảy tới dòng đó. Nhiều lỗi → liệt kê tối đa 5 người trong Callout + "và N người khác" |
+| 400 `employeeIds` (0 người / > 200 / trùng id) | Lỗi dưới danh sách: "Hãy chọn ít nhất 1 người" / "Tối đa 200 người mỗi lần" / "Có người bị chọn hai lần" (UI đã chặn, chỉ phòng thủ) |
+| 400 `linkData.<key>` | Vào đúng ô khối ③ như 22.4.3 + Callout đầu: "Chưa tạo lớp nào vì thông tin văn bằng chưa hợp lệ." (lỗi do dữ liệu dùng chung, không do một người) |
+| 400 khóa khác (`className`, `startDate`, `scope`…) | Vào ô như 25.2.2 / 22.4.3 |
+| 404 / nhân sự đã bị xóa giữa chừng | Nếu máy chủ trả theo `employeeIds.<i>`: như dòng trên; nếu 404 chung: `Callout danger` "Một số nhân sự không còn tồn tại. Hãy làm mới danh sách và chọn lại." + [Đóng] |
+| 409 `TRAINING_LINK_UNAVAILABLE` | Như 22.4.3 (giữ form + dữ liệu) |
+| 403 CSRF / 503 cổng ghi | Banner/toast chung (5.3–5.5); [Lưu] bật lại; danh sách chọn **không mất** |
+| Mất mạng/5xx | `Callout danger` "Chưa tạo lớp nào. Không kết nối được máy chủ — hãy thử lại." (giao dịch đơn: không có trạng thái "đã tạo một phần") + [Thử lại] (gửi lại cùng danh sách; kết quả xác định vì máy chủ tạo tất cả hoặc không tạo gì) |
+
+### 25.4 Bộ lọc tra cứu mới + chip (EX-US4)
+
+Thêm vào `TrainingFilters` (mục 22.3); **tham số URL trùng tên API** (22.5): `professionalTitleId`, `employeeTypeId`, `costMin`, `planned` (`1`/`0`), `scope` (`DOMESTIC`/`FOREIGN`), `year`. Tất cả **AND** với lọc cũ; đổi lọc xóa `page`; F5/dán liên kết dựng lại đúng.
+
+```
+ ┌ Thẻ bảng ───────────────────────────────────────────────────────────────────────────────┐
+ │ [🔍 Tìm kiếm…         ] [Loại hình ▾] [Đơn vị ▾] [Khoa/phòng ▾] [Năm bắt đầu ▾]           │
+ │ [☰ Bộ lọc nâng cao (3)]                                      Sắp xếp: [Ngày bắt đầu mới nhất ▾]│
+ │ ┌ Bộ lọc nâng cao (đang mở) ────────────────────────────────────────────────────────────┐ │
+ │ │ Lớp                                                                                    │ │
+ │ │  Hoàn thành [Tất cả ▾]  Liên kết hồ sơ [Tất cả ▾]  Phạm vi [Tất cả ▾]                  │ │
+ │ │  Bắt đầu từ [dd/mm/yyyy] đến [dd/mm/yyyy]   Kinh phí tối thiểu (VND) [          ]       │ │
+ │ │ Nhân sự — theo hồ sơ hiện tại                                                          │ │
+ │ │  Chức danh nghề nghiệp [Tất cả ▾]  Loại nhân viên [Tất cả ▾]  Thuộc quy hoạch [Tất cả ▾]│ │
+ │ │  ☐ Gồm cả người đã nghỉ việc                                      [Xóa các điều kiện này]│ │
+ │ └────────────────────────────────────────────────────────────────────────────────────────┘ │
+ │ Đang lọc: (Năm: 2026 ✕) (Chức danh: Bác sĩ chính ✕) (Phạm vi: Nước ngoài ✕) (Quy hoạch: Có ✕)  Xóa bộ lọc │
+ ├─────────────────────────────────────────────────────────────────────────────────────────┤
+ │ 48 lớp · Tổng kinh phí NSNN 1.245.000.000 VND                                            │
+```
+
+| Điều kiện | Vị trí | Điều khiển | Tham số | Ghi chú/ràng buộc |
+|-----------|--------|------------|---------|-------------------|
+| Năm bắt đầu | **Hàng nhanh** (sau Khoa/phòng) | `Select` "Năm bắt đầu": "Tất cả các năm" + năm từ (năm hiện tại + 1) giảm dần tới 2000 | `year` | Lọc theo **năm của ngày bắt đầu**; lớp chưa có ngày bắt đầu không thuộc năm nào. Cùng áp dụng với "Bắt đầu từ/đến" (AND): hint dưới panel khi cả hai đều có: "Năm và khoảng ngày cùng áp dụng." |
+| Phạm vi | Panel, khối "Lớp" | `Select`: Tất cả / Trong nước / Nước ngoài | `scope` | Lớp cũ chưa ghi phạm vi không hiện khi đã chọn một giá trị (chỉ hiện ở "Tất cả"); hint nhỏ: "Lớp cũ chưa ghi phạm vi chỉ hiện khi chọn Tất cả." |
+| Kinh phí tối thiểu (VND) | Panel, khối "Lớp" | `NumberInput` nguyên ≥ 0 ≤ 10^12 | `costMin` | So với **NSNN + nguồn khác** của lớp (hint: "Tính cả nguồn khác."). Lỗi nội tuyến "Kinh phí tối thiểu phải là số nguyên không âm"; không gọi API khi sai |
+| Chức danh nghề nghiệp | Panel, khối "Nhân sự" | `Combobox`/`Select` nguồn `GET /lookups/PROFESSIONAL_TITLE` (mục đang hoạt động), có ô tìm | `professionalTitleId` | Nhãn khối: "Nhân sự — theo hồ sơ hiện tại"; hint: "Lọc theo chức danh đang ghi ở hồ sơ, không phải lúc học." |
+| Loại nhân viên | như trên | `Select` nguồn `GET /lookups/EMPLOYEE_TYPE` | `employeeTypeId` | như trên |
+| Thuộc quy hoạch | như trên | `Select`: Tất cả / Có / Không | `planned=1\|0` | "Có" = còn mục quy hoạch chưa xóa với nhiệm kỳ kết thúc từ năm hiện tại trở đi (hint `title`/hint nhỏ) |
+
+- **Mở tự động** panel khi URL có điều kiện trong panel; số trong "Bộ lọc nâng cao (n)" = số điều kiện đang áp dụng **trong panel** (gồm các điều kiện mới; "Năm" ở hàng nhanh không tính).
+- **Chip** (một chip mỗi điều kiện, `Badge info` có nút ✕ `aria-label="Bỏ lọc <tên>"`): "Năm: 2026", "Chức danh: Bác sĩ chính", "Loại nhân viên: Viên chức", "Quy hoạch: Có" / "Quy hoạch: Không", "Phạm vi: Trong nước" / "Phạm vi: Nước ngoài", "Kinh phí từ 10.000.000 VND". Tên của `professionalTitleId`/`employeeTypeId` tra từ lookup đã nạp; chưa có → "Chức danh #12" tạm thời rồi thay. Bỏ chip → bỏ tham số + `role="status"` "Đã bỏ lọc …"; [Xóa bộ lọc] xóa mọi điều kiện (giữ `sort`, `pageSize`).
+- **Dòng tóm tắt:** "48 lớp · Tổng kinh phí NSNN 1.245.000.000 VND" — **đổi nhãn** từ "Tổng kinh phí" sang "Tổng kinh phí NSNN" vì `totalCost` chỉ cộng nguồn NSNN; kinh phí nguồn khác nằm ở cột bảng và tệp xuất. 0 lớp: "Không có lớp nào" (không hiện tổng).
+- **Bảng — thêm thông tin, không thêm cột mới** (giữ 9 cột như 22.3, vừa 1280px):
+  - Cột "Loại hình": thêm dòng 2 `Badge neutral size="sm"` có icon `Globe` "Nước ngoài" khi `scope = FOREIGN`; "Trong nước" **không hiện** (mặc định, tránh nhiễu); `scope = null` → không hiện gì (chỉ thấy khi lọc/Drawer).
+  - Cột "Kinh phí (VND)": số NSNN; khi `costOther > 0` thêm dòng 2 12px `ink-600` "+ nguồn khác 12.000.000"; cả hai trống → "—".
+  - Cột "Tên lớp / Trường": khi có `note` thêm icon `StickyNote` 14px `ink-500` sau tên lớp, `title` = ghi chú (cắt 200 ký tự) và `aria-label="Có ghi chú"` (nội dung đầy đủ xem trong Drawer sửa).
+  - Dữ liệu hồ sơ hiện tại (chức vụ, chức danh nghề nghiệp, loại nhân viên) chỉ có trong **tệp xuất** (6 cột nối cuối: Phạm vi, Kinh phí nguồn khác, Ghi chú, Chức vụ, Chức danh nghề nghiệp, Loại nhân viên), không thêm vào bảng.
+- **Xuất Excel** dùng đúng bộ lọc (kể cả 6 tham số mới); giới hạn 20.000 dòng như 22.9.
+- **Trạng thái:** như 22.9; thêm — nạp danh mục chức danh/loại NV: `Select` hiện "Đang tải…" (tắt), lỗi nạp: dòng nhỏ dưới ô `danger-700` "Không tải được danh sách." + [Thử lại] (các bộ lọc khác vẫn dùng được); 400 theo khóa tham số (`costMin`, `year`, `scope`, `planned`…): lỗi nội tuyến dưới ô, **không** dùng `ErrorState`; có lọc mà rỗng → "Không tìm thấy lớp phù hợp" + [Xóa bộ lọc].
+
+### 25.5 Trạng thái bắt buộc (bổ sung cho 22.9)
+
+| Vùng | Đang tải | Rỗng | Lỗi | Thành công | Không quyền |
+|------|----------|------|-----|-----------|-------------|
+| Khối "Phạm vi & kinh phí" | Hiện cùng Drawer (không phụ thuộc tải thêm); khi sửa lớp: skeleton chung của Drawer | n/a (mặc định Trong nước; lớp cũ: Badge "Chưa xác định") | 25.2.2 | toast 22.4.3 | USER/ADMIN như nhau |
+| Chế độ nhiều người | Picker: "Đang tìm…"; lưu: "Đang lưu N lớp…" | Danh sách trống: dòng gợi ý "Chưa chọn ai. Gõ Mã CBVC hoặc họ tên để thêm." | 25.3 | toast "Đã thêm lớp … cho N người" | USER/ADMIN như nhau |
+| Bộ lọc mới | 25.4 | 25.4 | 25.4 | bảng + tóm tắt | không áp dụng |
+
+401 (hết phiên) ở mọi thao tác → về `/login` như quy ước chung (5.3), **form nhiều người giữ danh sách trong `sessionStorage` 10 phút** để đăng nhập lại không phải chọn lại (khuyến nghị; điểm mở E5).
+
+### 25.6 Responsive và accessibility
+
+- **≥ 1280:** như bố cục trên; hai ô kinh phí cùng hàng. **1024–1279:** panel lọc 2 cột; bảng như 22.10. **640–1023:** Drawer toàn màn hình; hai ô kinh phí xếp 1 cột; panel lọc 1 cột 2 ô/hàng. **< 640:** bộ lọc trong khối gập "Bộ lọc (n)" (22.10) gồm cả điều kiện mới; danh sách nhiều người cao tối đa 40vh, nút bỏ ✕ vùng bấm ≥ 40px; chân Drawer dính, nút "Lưu cho N người" rộng 100%, chip lọc cuộn ngang.
+- Nhóm radio phạm vi là `fieldset/legend` "Phạm vi học"; ô nội dung nước ngoài xuất hiện/biến mất thông báo bằng `role="status"` (không cướp focus); ô có lỗi có `aria-invalid` + `aria-describedby`.
+- Danh sách đã chọn có thể điều khiển hoàn toàn bằng bàn phím (Tab vào từng nút ✕; Delete/Backspace trên nút ✕ cũng bỏ); `Switch` bằng Space.
+- Tên truy cập cho test: `radio` "Trong nước", "Nước ngoài"; `combobox` "Nội dung bồi dưỡng ở nước ngoài"; `spinbutton`/`textbox` "Kinh phí NSNN (VND)", "Kinh phí nguồn khác (VND)"; `textbox` "Ghi chú"; `switch` "Thêm cho nhiều người"; `list` "Nhân sự được chọn"; `button` "Lưu cho 3 người"; `combobox` "Chức danh nghề nghiệp", "Loại nhân viên", "Thuộc quy hoạch", "Phạm vi", "Năm bắt đầu"; `textbox` "Kinh phí tối thiểu (VND)". `jest-axe`: Drawer (Trong nước / Nước ngoài / nhiều người có lỗi) và panel lọc mở.
+
+### 25.7 Microcopy
+
+| Ngữ cảnh | Văn bản |
+|----------|---------|
+| Tiêu đề khối | "Phạm vi & kinh phí" |
+| Nhãn | "Phạm vi học" · "Trong nước" · "Nước ngoài" · "Nội dung bồi dưỡng ở nước ngoài" · "Kinh phí NSNN (VND)" · "Kinh phí nguồn khác (VND)" · "Tổng kinh phí" · "Ghi chú" |
+| Hint | "Nguồn ngân sách nhà nước." · "Học phí do bệnh viện, tài trợ, cá nhân… ngoài ngân sách nhà nước." · "Cần cho biểu BNV nếu đây là lớp bồi dưỡng. Nhóm thời gian tự tính từ ngày bắt đầu/kết thúc." · "Lớp nước ngoài cần ngày kết thúc để tính nhóm thời gian (dưới 1 tháng / 1–12 tháng / trên 1 năm)." · "Lớp cũ chưa ghi phạm vi. Hãy chọn để báo cáo năm đủ dữ liệu." |
+| Badge | "Chưa xác định" (phạm vi) |
+| Đổi phạm vi | "Đã chuyển sang Trong nước: nội dung bồi dưỡng ở nước ngoài không áp dụng." |
+| Nhiều người | "Thêm cho nhiều người" · "Đã chọn N/200 người" · "Chưa chọn ai. Gõ Mã CBVC hoặc họ tên để thêm." · "Mọi người trong danh sách nhận cùng thông tin lớp và cùng thông tin văn bằng." · "Tối đa 200 người mỗi lần. Hãy lưu rồi thêm tiếp nhóm khác." · "NV001 đã có trong danh sách" · "Xóa tất cả" · "Lưu cho N người" · "Đang lưu N lớp…" |
+| Hộp xác nhận | "Tạo N lớp?" · "Hệ thống sẽ tạo N lớp "<Tên lớp>", mỗi người một lớp. Nếu có lỗi ở bất kỳ người nào thì không lớp nào được tạo." · "Tạo N lớp" |
+| Lỗi hàng loạt | "Chưa tạo lớp nào. Người thứ 3 (NV010 — Nguyễn Văn A): <thông điệp>." · "Chưa tạo lớp nào vì thông tin văn bằng chưa hợp lệ." · "Hãy chọn ít nhất 1 người" · "Tối đa 200 người mỗi lần" · "Có người bị chọn hai lần" |
+| Toast | "Đã thêm lớp "<Tên lớp>" cho N người" |
+| Lọc | "Bộ lọc nâng cao (n)" · "Năm bắt đầu" · "Phạm vi" · "Kinh phí tối thiểu (VND)" · "Nhân sự — theo hồ sơ hiện tại" · "Lọc theo chức danh đang ghi ở hồ sơ, không phải lúc học." · "Tính cả nguồn khác." · "Năm và khoảng ngày cùng áp dụng." · "Tổng kinh phí NSNN" · "Xóa các điều kiện này" |
+| Chip | "Năm: 2026" · "Chức danh: …" · "Loại nhân viên: …" · "Quy hoạch: Có/Không" · "Phạm vi: Trong nước/Nước ngoài" · "Kinh phí từ 10.000.000 VND" |
+
+### 25.8 Ánh xạ màn hình → API → task
+
+| Màn hình / hành động | API | Task frontend |
+|----------------------|-----|---------------|
+| Form lớp — khối Phạm vi & kinh phí (thêm/sửa) | `POST /api/training-courses` · `PATCH /api/training-courses/:id` với `scope`, `foreignContent`, `costOther`, `note` (+ `cost` có sẵn) | EX-F02 (nền: EX-F01) |
+| Thêm lớp cho nhiều người | `POST /api/training-courses/bulk {employeeIds[≤200], typeItemId, className, …}` → 201 `{created:[id]}`; tìm người `GET /api/employees?q=` | EX-F03 |
+| Bộ lọc mới, chip, tóm tắt, xuất | `GET /api/training-courses?…&professionalTitleId&employeeTypeId&costMin&planned&scope&year` (`total`, `totalCost`) · `GET /api/training-courses/export?…` · `GET /api/lookups/PROFESSIONAL_TITLE`, `EMPLOYEE_TYPE` | EX-F04 |
+| Liên kết sâu từ báo cáo | `/training?q=<tên lớp>&year=<năm>` (từ "Thống kê theo lớp", mục 26.5) · `?course=<id>` | EX-F04, EX-F05 |
+
+### 25.9 Điểm mở của mục 25 (mặc định đang dùng — không chặn EX-F02..F04)
+
+| # | Câu hỏi | Mặc định |
+|---|---------|----------|
+| E1 | Xác nhận trước khi tạo hàng loạt? | **Có khi N ≥ 10** (hộp "Tạo N lớp?"); N < 10 lưu ngay. Thuyen muốn bỏ hẳn thì xóa hộp, không ảnh hưởng API |
+| E2 | Bộ chọn "Năm bắt đầu" | `Select` (năm hiện tại + 1 → 2000). Dải 2000–2100 của API hiếm dùng; nếu cần năm khác, dùng "Bắt đầu từ/đến" |
+| E3 | Dán danh sách Mã CBVC để chọn nhanh nhiều người | **Chưa làm** (P2); chọn bằng ô tìm |
+| E4 | Ghi chú hiện ở bảng | **Chỉ icon + `title`**; nội dung đầy đủ xem ở Drawer |
+| E5 | Giữ danh sách chọn khi hết phiên (401) | **Có**, `sessionStorage` 10 phút (khuyến nghị; bỏ được) |
+| E6 | Nội dung bồi dưỡng nước ngoài có bắt buộc ở form khi Phạm vi = Nước ngoài? | **Không** (máy chủ không bắt buộc; lớp Đào tạo nước ngoài không cần). Thiếu nội dung của lớp bồi dưỡng được báo ở "Kiểm tra dữ liệu" |
+| E7 | Hiện cột "Phạm vi"/"Chức danh" riêng ở bảng | **Không** (đủ chỗ ở Badge dòng 2; dữ liệu hồ sơ ở tệp xuất) |
+
+---
+
+## 26. Báo cáo năm, Thống kê theo lớp, Cấu hình báo cáo, nhập tệp NHAP TT (EX-U02, 2026-12-18)
+
+> Nguồn: `docs/PLAN-EXCEL-DAO-TAO.md` §0, §2.4 EX-US2, US5..US10, §3.4–3.5; `docs/MAU-BNV-0208b.md` (mục 1.2, 2, 4, 10, 11); `docs/ADMIN-GUIDE.md` mục 15; API thật `backend/src/modules/training-reports/{routes,config,check,classes,lists,bnv-service}.ts` và `import/nhaptt-importer.ts`. Giao diện theo v2 (mục 19), mẫu danh sách 19.6.1, `Table`/`Badge`/`Callout`/`KpiCard`/`Stepper`/`FileDropZone`/`Pagination`/`EmptyState`/`ErrorState`/`Select`/`Checkbox`/`NumberInput`/`VersionConflictDialog`/toast có sẵn; mẫu nhập mục 23.1; mẫu trang ADMIN 23.2. Không thêm thư viện/token màu. Icon mới (kiểm tra tên export ở phiên bản đã cài): `FileChartColumn` (hoặc `FileBarChart` ở bản cũ), `Layers`, `SlidersHorizontal`, `CircleCheck`, `TriangleAlert`, `ExternalLink`. Dùng cho **EX-F05..F09**.
+
+### 26.1 Điều hướng, route, phân quyền
+
+| Mục | Quy định |
+|-----|----------|
+| Sidebar — phân hệ `ĐÀO TẠO, BỒI DƯỠNG` (`nav-training`) | Thứ tự 3 mục: **"Thông tin đào tạo, bồi dưỡng"** (`/training`, `GraduationCap`, **thêm `end`**) → **"Thống kê theo lớp"** (`/training/classes`, `Layers`) → **"Báo cáo năm"** (`/training/reports`, `FileChartColumn`). Mọi vai trò |
+| Sidebar — `QUẢN TRỊ PHẦN MỀM` | Mục **"Cấu hình báo cáo đào tạo"** (`/admin/training-report-config`, `SlidersHorizontal`) ngay **sau "Liên kết đào tạo"** (23.2). Chỉ ADMIN (không render với USER) |
+| `end` của mục cha | Mục 22.2 ghi `/training` "không `end`"; nay có route anh em `/training/classes`, `/training/reports` nên **bắt buộc `end`** cho mục "Thông tin đào tạo, bồi dưỡng", nếu không 2 mục cùng sáng. `groupOfPath('/training/*') → training` giữ nguyên (mục 24.3, chỉ để tự bung) |
+| Breadcrumb | `Đào tạo, bồi dưỡng › Thống kê theo lớp` · `Đào tạo, bồi dưỡng › Báo cáo năm` · `Quản trị › Cấu hình báo cáo đào tạo` |
+| Tiêu đề (`h1` + `usePageTitle`) | "Thống kê theo lớp" · "Báo cáo năm" · "Cấu hình báo cáo đào tạo" |
+| Phân quyền | **USER và ADMIN:** xem + xuất mọi báo cáo, Kiểm tra dữ liệu, nhập NHAP TT, thêm nhiều người. **Chỉ ADMIN:** sửa cấu hình. USER vào `/admin/training-report-config` → `/403` (guard như `/admin/users`); 401 → `/login`. `GET …/config` mọi vai trò đọc được nhưng USER **không có trang xem** cấu hình (mặc định, điểm mở R3) — chỗ nào cần chỉ tới cấu hình thì USER thấy chữ "Báo quản trị viên" thay vì liên kết |
+| Tham số URL | `year` (2000–2100), `tab` (`bnv` \| `boi-duong` \| `chuyen-mon` \| `kiem-tra`) cho `/training/reports`; `year`, `typeItemId`, `q`, `page`, `pageSize`, `sort` cho `/training/classes`. Sai/thiếu `year` → năm hiện tại (giờ VN) + `role="status"` "Năm không hợp lệ, đã chuyển về năm 2026." |
+
+### 26.2 Thành phần dùng chung của các trang báo cáo
+
+| Thành phần | Mô tả |
+|------------|-------|
+| `YearSelect` | `Select` nhãn "Năm báo cáo": từ (năm hiện tại + 1) giảm dần tới 2000; mặc định năm hiện tại; đổi năm → URL `year`, hủy request đang chạy, giữ dữ liệu cũ mờ 60% tới khi có dữ liệu mới (`aria-busy`) |
+| `ReportNote` | `Callout info` gọn (1–2 dòng, không đóng được) — **chú thích GA8**: "Thông tin nhân sự lấy theo hồ sơ hiện tại tại ngày dd/mm/yyyy (hôm nay); tuổi tính đến 31/12/<năm>. Số liệu năm cũ có thể thay đổi khi hồ sơ nhân sự đổi — nên lưu lại tệp đã gửi Sở." |
+| `ExportButton` | Tải blob qua `fetch` có cookie (như 21.4/22): đang xuất "Đang xuất…" + spinner + `aria-busy`; tên tệp lấy từ `Content-Disposition`; thành công toast "Đã tải tệp <tên>"; lỗi toast "Không xuất được tệp. Hãy thử lại." (409 xem 26.3.2) |
+| `ReasonLink` | Nút/liên kết "Mở lớp" (mở `TrainingFormDrawer` **tại chỗ**) và "Mở hồ sơ" (liên kết mở **tab mới**, `rel="noopener"`, `aria-label` có "(mở tab mới)") |
+| Làm mới dữ liệu | Truy vấn `bnv`, `check`, `lists/*`, `classes` đặt `refetchOnWindowFocus` bật (quay lại tab sau khi sửa hồ sơ ở tab khác thì tự cập nhật) + nút [Kiểm tra lại]/[Làm mới] ở thanh công cụ. Lưu lớp trong Drawer tại chỗ → `invalidate` cả bốn nhóm truy vấn |
+
+### 26.3 Trang `/training/reports` — "Báo cáo năm"
+
+Dùng cho **EX-F06**. Mô tả dưới `h1`: "Biểu số 0208b.N.CBCCVC và các danh sách báo cáo đào tạo, bồi dưỡng theo năm." `PageHeader` **không có hành động**; hành động nằm trong từng tab (mỗi tab ≤ 1 nút primary).
+
+```
+ Đào tạo, bồi dưỡng › Báo cáo năm
+ Báo cáo năm
+ Biểu số 0208b.N.CBCCVC và các danh sách báo cáo đào tạo, bồi dưỡng theo năm.
+ Năm báo cáo [2026 ▾]
+ ⓘ Thông tin nhân sự lấy theo hồ sơ hiện tại tại ngày 18/12/2026; tuổi tính đến 31/12/2026. …
+ ┌ Thẻ ──────────────────────────────────────────────────────────────────────────────────┐
+ │ [Biểu BNV 0208b]  [Danh sách bồi dưỡng]  [Danh sách đào tạo chuyên môn]  [Kiểm tra dữ liệu ⓷]│
+ ├───────────────────────────────────────────────────────────────────────────────────────┤
+ │ (nội dung tab)                                                                          │
+ └───────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+- `Tabs` (role `tablist`/`tab`/`tabpanel`, mũi tên ←/→, Home/End; tab đang chọn lưu `?tab=`; mặc định `bnv`). Nhãn tab: "Biểu BNV 0208b", "Danh sách bồi dưỡng", "Danh sách đào tạo chuyên môn", "Kiểm tra dữ liệu". Tab "Kiểm tra dữ liệu" có `Badge` số lượt thiếu (`danger` khi > 0, kèm chữ sr-only "lượt thiếu thông tin"; `0` thì **không hiện** badge). Số lấy từ `check.blocking.length`; **tải ngay khi vào trang** (không đợi mở tab) để badge và nhãn trạng thái ở tab 1 nhất quán.
+- Tab nạp **lười** (chỉ tải khi mở lần đầu); `bnv` và `check` nạp song song ngay từ đầu.
+
+#### 26.3.1 Tab "Biểu BNV 0208b" (EX-US8)
+
+```
+ ┌ Trạng thái ────────────────────────────────────────────────────────────────────────────┐
+ │ ● Chưa đầy đủ — còn 7 lượt thiếu thông tin             [Xem Kiểm tra dữ liệu]            │
+ │   Biểu bên dưới đã có số của các lượt đủ dữ liệu; lượt thiếu có thể làm số chưa đúng.       │
+ │                                         [Xuất bản nháp]   [Xuất chính thức]* (khóa)      │
+ │   Chưa xuất chính thức được: còn 7 lượt thiếu thông tin. Sửa ở tab "Kiểm tra dữ liệu", hoặc xuất bản nháp.│
+ └─────────────────────────────────────────────────────────────────────────────────────────┘
+ Biểu số: 0208b.N.CBCCVC — Ban hành theo Thông tư số 18/2025/TT-BNV ngày 08/10/2025 của Bộ trưởng Bộ Nội vụ
+ SỐ LƯỢT VIÊN CHỨC ĐƯỢC ĐÀO TẠO, BỒI DƯỠNG NĂM 2026        Đơn vị tính: Số lượt; Kinh phí: Triệu đồng.
+ ┌ Vùng cuộn ngang (aria-label="Biểu 0208b") ───────────────────────────────────────────────────────────┐
+ │ Nội dung (dính)         │Mã số│ Tổng │ Lãnh đạo,│ Không giữ vị trí lãnh đạo, quản lý │ Chia theo nhóm tuổi        │
+ │                         │     │ số   │ quản lý  │ Hạng I│ II │ III│ IV │ V           │ ≤30│31–40│41–50│51–60│>60 │
+ │                         │  B  │  C   │    1     │  4    │ 6  │ 8  │ 9  │ 10          │ 11 │ 12  │ 13  │ 14  │ 15 │
+ │ A. Đào tạo viên chức    │ 01  │      │          │ (dòng tiêu đề nhóm: không số)                                      │
+ │ I. Đào tạo trong nước   │ 02  │  12  │   3      │  1    │ 4  │ 2  │ 2  │ 0           │ 1  │ 5   │ 4   │ 2   │ 0  │
+ │   Tổng số:              │ 03  │ …                                                                                 │
+ │   …                                                                                                               │
+ └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ ▸ Đối chiếu cân đối: Khớp (62 phép kiểm)
+ Ghi chú dưới bảng (12px): Thông tin nhân sự theo hồ sơ hiện tại tại ngày 18/12/2026; tuổi tính đến 31/12/2026. Chỉ tính lượt của viên chức; người lao động không vào biểu này. ANQP đối tượng 1 luôn bằng 0 (chưa có loại hình tương ứng).
+```
+
+**a) Khối trạng thái** (`section aria-label="Trạng thái biểu"`, `role="status"` cho dòng nhãn):
+
+| Điều kiện (API `bnv`) | Nhãn (có icon + chữ) | `Badge` | Hành động |
+|-----------------------|----------------------|---------|-----------|
+| `status = "OK"` (**COMPLETE** trong kế hoạch) | "Đầy đủ — có thể xuất chính thức" | `success` + `CircleCheck` | [Xuất chính thức] **bật** (primary duy nhất của tab). **Không hiện** "Xuất bản nháp" (máy chủ bỏ qua `draft=1` khi đủ dữ liệu, chỉ gây hiểu nhầm) |
+| `status = "INCOMPLETE"`, `blockingCount > 0` | "Chưa đầy đủ — còn N lượt thiếu thông tin" | `warn` + `TriangleAlert` | [Xem Kiểm tra dữ liệu] (ghost, chuyển tab) · [Xuất bản nháp] (secondary) · [Xuất chính thức] **`aria-disabled`** (primary, vẫn là primary duy nhất; nhìn mờ 50% nhưng **vẫn focus được**) + lý do ngay dưới nút, nối bằng `aria-describedby`: "Chưa xuất chính thức được: còn N lượt thiếu thông tin. Sửa ở tab "Kiểm tra dữ liệu", hoặc xuất bản nháp." Bấm vào nút khóa → không gọi API, đưa focus tới dòng lý do (`role="status"` đọc lại lý do) |
+| `status = "INCOMPLETE"`, `blockingCount = 0`, `configIncomplete = true` | "Chưa đầy đủ — cấu hình báo cáo chưa đủ" | `warn` | Như trên nhưng lý do: "Chưa xuất chính thức được: <`configReasons` nối bằng "; ">." + (ADMIN) liên kết "Mở Cấu hình báo cáo đào tạo" · (USER) "Hãy báo quản trị viên bổ sung cấu hình." |
+| Vừa `blockingCount > 0` vừa `configIncomplete` | nhãn theo dòng 2; thêm `Callout warn` ngay dưới liệt kê `configReasons` (mỗi lý do một dòng) | | |
+
+*Lệch tên:* kế hoạch gọi hai trạng thái là COMPLETE/INCOMPLETE; **API thật trả `status: "OK" | "INCOMPLETE"`**. UI map `OK` → nhãn "Đầy đủ"; mã hiển thị cho người dùng là chữ tiếng Việt, không in "OK"/"COMPLETE".
+
+**b) Xuất** (`GET /training-reports/bnv/export[?draft=1]`): nút "Xuất chính thức" → tên tệp `bieu-0208b-dao-tao-boi-duong-2026.xlsx`; "Xuất bản nháp" (`draft=1`) → `…-2026-NHAP.xlsx`, trong tệp có dòng đỏ "BẢN NHÁP — còn N lượt thiếu thông tin" — toast sau tải bản nháp có thêm "Đây là bản nháp, chưa gửi Sở." Tệp luôn có chú thích hồ sơ nhân sự (GA8) và sheet "Điều kiện". **409 `TRAINING_REPORT_INCOMPLETE`** (trạng thái cũ ở client, dữ liệu vừa đổi): `Callout warn` đầu tab với `message` của máy chủ ("Còn N lượt thiếu thông tin — xem Kiểm tra dữ liệu" hoặc câu về cấu hình) + tự làm mới `bnv`/`check`; không toast lỗi chung. Xuất chạy ≤ 3 s (nút "Đang xuất…").
+
+**c) Bảng `BnvTable`** (`pages/training-reports/BnvTable.tsx`; props `{ columns, rows, balanceByCode }`):
+- Là `<table>` thật, `caption` sr-only "Biểu 0208b số lượt viên chức được đào tạo, bồi dưỡng năm 2026", trong vùng cuộn `role="region" tabIndex=0 aria-label="Biểu 0208b"` (cuộn ngang bằng bàn phím).
+- **Cột (14):** "Nội dung" (nhãn dòng, **dính trái**, rộng 300px, nền `surface` + bóng phải 1px `line` khi cuộn) · "Mã số" (56px, căn giữa) · 12 cột số: `columns[0..11]` (C…N; nhãn lấy từ API). Mỗi cột số rộng **72px** (cột "Viên chức giữ vị trí lãnh đạo, quản lý" 104px, nhãn xuống dòng) → tổng ≈ 300 + 56 + 104 + 11×72 ≈ **1.252px**. Ở **1280px** (sidebar 256 + lề 24×2 ⇒ vùng bảng ≈ 976px) bảng **cuộn ngang trong vùng**; cột "Nội dung" luôn thấy cùng "Mã số" và ~7–8 cột số; không cuộn cả trang. Sidebar thu gọn 72px cho ≈ 1.160px — gần đủ không cuộn.
+- **Đầu bảng 3 tầng** (đúng mẫu): tầng 1 "Nội dung" (rowspan 3), "Mã số" (rowspan 3), "Tổng số" (rowspan 3), "Trong đó" (colspan 11); tầng 2 "Viên chức giữ vị trí việc làm lãnh đạo, quản lý" (rowspan 2), "Viên chức không giữ vị trí việc làm lãnh đạo, quản lý" (colspan 5), "Chia theo nhóm tuổi" (colspan 5); tầng 3 Hạng I…Hạng V, Từ 30 trở xuống, Từ 31 đến 40, Từ 41 đến 50, Từ 51 đến 60, Trên 60 tuổi. Thêm hàng nhỏ "mã cột" (A, B, C, 1, 4, 6, 8, 9, 10, 11, 12, 13, 14, 15; 12px `ink-600`). Dùng `th scope="col"`/`colgroup`, ô dữ liệu có `headers`. Đầu bảng **dính trên** trong vùng cuộn dọc (vùng cao tối đa `70vh`).
+- **Dòng** (`rows[]` 68 dòng): thụt lề `indent × 16px`; dòng **tiêu đề nhóm** (mọi `cells` = `null`, vd "A. Đào tạo viên chức", "B. Bồi dưỡng viên chức", "1. Trong đó:", "2. Đào tạo sau đại học", "3. Kinh phí (Triệu đồng)"): nền `surface-muted`, chữ 600, ô số để **trống** (không "0"); dòng **cha/tổng** (có chữ "Tổng số:", "I. …", "II. …", cha của nhóm con): chữ 600; dòng con: 400. Nhãn **chép nguyên văn từ API** (đã chỉnh số thứ tự và khoảng trắng theo quyết định 10.1); giữ ký tự xuống dòng ở nhãn "- Chức danh nghề nghiệp chuyên\nngành" (`white-space: pre-line`).
+- **Số:** dòng đếm lượt → số nguyên `tabular-nums` căn phải (`0` hiển thị **"0"** màu `ink-600`, số > 0 màu `ink-900`; **không** dùng "–" như Excel để dễ đọc/đọc màn hình); dòng kinh phí (`isCost`) → dạng `45,000` (dấu phẩy thập phân, 3 chữ số, phân cách nghìn bằng dấu chấm: `1.245,500`), đơn vị triệu đồng nêu ở dòng "Đơn vị tính" phía trên. Ô `null` → rỗng.
+- **Dòng lệch cân đối:** nếu có `balance[].ok = false` cho `code` của dòng → icon `TriangleAlert` 14px `warn-800` cạnh Mã số, `aria-label="Dòng này lệch phép kiểm cân đối"`, `title` = phép kiểm lệch.
+- Không bấm vào ô để xem danh sách lượt (API không có) — điểm mở R5.
+- Hiệu năng: 68 × 14 ô, render thường (không cần ảo hóa).
+
+**d) Khối "Đối chiếu cân đối"** (`<details>`/gập, mặc định **đóng**, tiêu đề là nút `aria-expanded`): tóm tắt bên phải: `balanced` → `Badge success` "Khớp (N phép kiểm)"; ngược lại `Badge warn` "Lệch M/N phép kiểm". Mở ra: bảng `Table compact` "Dòng — nhãn · Phép kiểm · Phải bằng · Thực tế · Kết quả" (`LEADERSHIP_RANKS` → "Tổng số = Lãnh đạo, quản lý + Σ Hạng I–V"; `AGE_GROUPS` → "Tổng số = Σ nhóm tuổi"; `PARENT_CHILDREN` → "Dòng cha = Σ dòng con"); **mặc định chỉ liệt kê phép lệch**, có công tắc "Hiện cả phép khớp". Chú thích: "Khi còn lượt thiếu dữ liệu, một số phép kiểm có thể báo lệch — hãy sửa dữ liệu thiếu trước." Lượt thiếu hạng nằm ở "Tổng số" và nhóm tuổi nhưng không ở cột hạng (MAU 11.5): nên dòng lệch `LEADERSHIP_RANKS` thường do thiếu hạng.
+
+**e) Trạng thái tab**
+
+| Trạng thái | Hiển thị |
+|-----------|----------|
+| Đang tải | Khối trạng thái là skeleton 1 dòng + nút tắt; bảng skeleton 12 hàng với đầu bảng thật; `aria-busy`, chữ ẩn "Đang tải biểu…"; đổi năm → bảng cũ mờ 60% |
+| Rỗng (không lượt nào trong năm: mọi ô số = 0, `status=OK`) | Vẫn hiện bảng toàn 0 (biểu hợp lệ), kèm `Callout info` đầu bảng: "Năm 2026 chưa có lớp nào có ngày bắt đầu trong năm — biểu toàn số 0." + liên kết "Thêm lớp" (→ `/training?course=new`) và "Nhập từ Excel" (→ `/import`). [Xuất chính thức] vẫn dùng được |
+| Lỗi tải | `ErrorState` trong tab "Không tải được biểu 0208b." + lý do + "Mã lỗi" + [Thử lại]; 400 `year` (không xảy ra khi UI đúng) → quay về năm hiện tại |
+| Thành công | Khối trạng thái + bảng (+ toast sau xuất) |
+| 401 | `/login` (như quy ước chung) |
+| 403 | Không áp dụng (mọi vai trò xem/xuất được); mất CSRF không áp dụng cho GET |
+| 409 | `TRAINING_REPORT_INCOMPLETE` khi xuất (mục b) |
+| 503 | Máy chủ bảo trì/cổng ghi đóng: **xem và xuất (GET) không bị cổng ghi chặn**; nếu vẫn gặp 503 → banner chung (5.3–5.5) + `ErrorState` kèm [Thử lại] |
+
+#### 26.3.2 Tab "Danh sách bồi dưỡng" (EX-US6, BC BD)
+
+- Thanh công cụ: ô "Tìm trong danh sách" (lọc tại client theo họ tên, Mã CBVC, tên lớp; không dấu), [↓ Xuất Excel] (secondary; `GET …/lists/boi-duong/export`), [Làm mới]. Dòng giải thích: "Gồm mọi lượt bồi dưỡng có ngày bắt đầu trong năm 2026, cả người lao động và lượt chưa xếp nhóm loại hình (như sheet BC BD)."
+- **Hai `KpiCard`** (từ `doctorCount`, `nurseCount`, `totalDoctors`, `totalNurses`, `doctorPercent`, `nursePercent`): "Bác sĩ đã cử đi học" → "**12**/154 Bác sĩ, đạt **7,79%**"; "Điều dưỡng đã cử đi học" → "**30**/451 Điều dưỡng, đạt **6,65%**". Phần trăm dùng dấu phẩy thập phân. Khi `totalX = null` hoặc 0 (`percent = null`): chỉ "**12** Bác sĩ" + dòng phụ `ink-600` "Chưa nhập tổng số bác sĩ để tính tỷ lệ." (ADMIN: kèm liên kết "Nhập ở Cấu hình báo cáo đào tạo" → `#tong-so`; USER: "Báo quản trị viên nhập."). Chú thích: "Đếm người, không đếm lượt; theo chức danh nghề nghiệp đang ghi ở hồ sơ."
+- **Bảng** (`Table` Gọn, `caption` sr-only "Danh sách viên chức, người lao động được cử tham gia bồi dưỡng năm 2026", vùng cuộn có nhãn, cột "Họ và tên" dính trái): STT (`stt`) · Họ và tên (+ dòng 2 Mã CBVC `font-mono` là liên kết hồ sơ) · Khoa/phòng · Chức danh/chức vụ (`titleOrPosition`) · Tên lớp (nút liên kết "Mở lớp") · Ngày bắt đầu · Ngày kết thúc · Tên trường · Kinh phí (VND) (`cost`, "—" khi null) · Loại hình (`typeName`) · Chức danh nghề nghiệp (`professionalTitleName`) · Phạm vi (`Badge neutral` "Trong nước"/"Nước ngoài"; `null` → `Badge warn` "Chưa xác định"). Phân trang phía client 50/100/200 (`Pagination`); STT giữ số của máy chủ.
+- Trạng thái: tải = skeleton 8 hàng; **rỗng** `EmptyState` `GraduationCap` "Năm 2026 chưa có lượt bồi dưỡng nào" + [Thêm lớp] (ghost) — [Xuất Excel] tắt; lọc không có kết quả "Không tìm thấy lượt phù hợp" + [Xóa tìm kiếm]; lỗi `ErrorState` "Không tải được danh sách bồi dưỡng."; 401/403/409/503 như 26.3.1. Xuất lỗi: toast.
+
+#### 26.3.3 Tab "Danh sách đào tạo chuyên môn" (BC CM)
+
+- Giống 26.3.2 về thanh công cụ (`GET …/lists/chuyen-mon`, `…/export`) và giải thích: "Gồm các lượt thuộc nhóm "A. Đào tạo" có ngày bắt đầu trong năm 2026. Trình độ theo Loại bằng của lớp (Đại học / Sau đại học / Khác)."
+- **Đầu bảng 2 tầng** đúng mẫu: STT · Họ và tên · Khoa/phòng · Chức danh · **Tên lớp** (con: *Đại học* · *Sau đại học* · *Khác*) · Ngày bắt đầu · Ngày kết thúc · **Tên trường** (con: *Trong nước* · *Ngoài nước*). Mỗi dòng: tên lớp nằm **đúng một** trong ba cột theo `degreeColumn` (`DAI_HOC`/`SAU_DAI_HOC`/`KHAC`), hai ô còn lại trống; tên trường nằm cột "Trong nước" khi `scope = DOMESTIC`, "Ngoài nước" khi `FOREIGN`; `scope = null` → tên trường ở cột "Trong nước" kèm `Badge warn` "Chưa xác định phạm vi". Thêm cột cuối "Mở lớp" (nút). Ngày kết thúc hiển thị đầy đủ (khác Excel chỉ ghi năm).
+- Trạng thái như 26.3.2 (rỗng: "Năm 2026 chưa có lượt đào tạo chuyên môn nào").
+
+#### 26.3.4 Tab "Kiểm tra dữ liệu" (EX-US7)
+
+```
+ [↻ Kiểm tra lại]                                                      [↓ Xuất Excel]
+ ┌ KpiCard ─────────────────┐ ┌ KpiCard ──────────────┐ ┌ KpiCard ─────────────────┐
+ │ Lượt thiếu thông tin  7  │ │ Cảnh báo           3  │ │ Lý do thiếu            4 │
+ │ chặn xuất chính thức     │ │ không chặn xuất       │ │                          │
+ └──────────────────────────┘ └───────────────────────┘ └──────────────────────────┘
+ ⚠ Cấu hình báo cáo chưa đủ: Chưa cấu hình dân tộc đa số.   [Mở Cấu hình báo cáo đào tạo] (ADMIN)
+ Cần sửa trước khi xuất chính thức
+ ▾ Thiếu dân tộc trong hồ sơ nhân sự                                           [4 lượt]
+   Mã CBVC  │ Họ tên      │ Khoa/phòng │ Tên lớp               │ Bắt đầu    │ Cách sửa
+   NV004    │ Hoàng Văn D │ Khoa Nội   │ Bồi dưỡng QLNN CV     │ 05/03/2026 │ [Mở hồ sơ ↗]
+ ▸ Thiếu phạm vi học (trong nước/nước ngoài)                                   [2 lượt]
+ Cảnh báo (không chặn xuất)
+ ▸ Chưa nhập kinh phí (cả nguồn NSNN và nguồn khác) — tính bằng 0              [3 lượt]
+```
+
+- **Dữ liệu:** `GET /training-reports/check?year=` → `blocking[]`, `warnings[]`, `byReason`, `configIncomplete`, `configReasons`. **Nhóm theo lý do** ở client: mỗi lý do (chuỗi trong `reasons[]`) là một nhóm; một lượt có nhiều lý do xuất hiện ở **nhiều nhóm** (ghi chú nhỏ: "Một lượt có thể thuộc nhiều lý do."). Số trên nhóm = `byReason[lý do]`. Hai phần: **"Cần sửa trước khi xuất chính thức"** (các lý do của `blocking`) và **"Cảnh báo (không chặn xuất)"** (lý do của `warnings`); trong phần, nhóm sắp theo số lượt giảm dần rồi theo tên.
+- **Nhóm** = `section` gập/bung (`h3` chứa nút `aria-expanded`/`aria-controls`; mặc định **bung nhóm đầu tiên**, các nhóm khác gập); đầu nhóm: icon (`TriangleAlert` `danger-700` cho chặn, `Info` `warn-800` cho cảnh báo) + lý do (nguyên văn máy chủ) + `Badge` "N lượt". Trong nhóm: `Table compact` — Mã CBVC (liên kết hồ sơ, tab mới) · Họ tên · Khoa/phòng (`departmentName`) · Tên lớp · Ngày bắt đầu (`startDate` hoặc "—") · **Cách sửa**. Hiện 20 dòng đầu mỗi nhóm + nút "Xem thêm 20 dòng" (`aria-label="Xem thêm dòng của nhóm …"`), dòng "Hiện 20/134 lượt".
+- **Cột "Cách sửa"** — dựa **nguyên văn chuỗi lý do** (backend chưa trả mã lý do — điểm mở R6); bảng ánh xạ (so khớp chính xác, không khớp → hiện cả hai nút "Mở lớp" và "Mở hồ sơ"):
+
+| Lý do (nguyên văn máy chủ) | Sửa ở đâu | Nút hiện ra |
+|----------------------------|-----------|-------------|
+| Thiếu phạm vi học (trong nước/nước ngoài) | Lớp | **[Mở lớp]** (Drawer tại chỗ, focus vào "Phạm vi học") |
+| Thiếu loại bằng của lớp đào tạo chuyên môn | Lớp (khối văn bằng) | [Mở lớp] |
+| Thiếu trình độ lý luận chính trị của lớp | Lớp | [Mở lớp] |
+| Thiếu nội dung bồi dưỡng ở nước ngoài · Thiếu ngày kết thúc (cần để tính nhóm thời gian bồi dưỡng nước ngoài) | Lớp | [Mở lớp] |
+| Chưa nhập kinh phí (cả nguồn NSNN và nguồn khác) — tính bằng 0 · Lớp tạo trong năm nhưng chưa có ngày bắt đầu — không thuộc năm nào | Lớp | [Mở lớp] |
+| Thiếu dân tộc trong hồ sơ nhân sự · Ngày sinh không hợp lệ trong hồ sơ nhân sự | Hồ sơ nhân sự | **[Mở hồ sơ ↗]** (`/employees/code/<Mã>`, tab mới) |
+| Chức danh nghề nghiệp chưa có hạng (hồ sơ nhân sự hoặc Cấu hình báo cáo) | Hồ sơ **hoặc** cấu hình | [Mở hồ sơ ↗] + (ADMIN) [Mở Cấu hình ↗] (`#chuc-danh`); USER chỉ [Mở hồ sơ ↗] |
+| Chức danh nghề nghiệp chưa có nhóm vị trí việc làm (Cấu hình báo cáo) | Cấu hình | (ADMIN) [Mở Cấu hình ↗] (`#chuc-danh`); USER: chữ "Báo quản trị viên" |
+| Loại hình chưa xếp vào nhóm của biểu (Cấu hình báo cáo) | Cấu hình **hoặc** lớp | (ADMIN) [Mở Cấu hình ↗] (`#loai-hinh`) + [Mở lớp] (đổi loại hình); USER: [Mở lớp] + "Báo quản trị viên" |
+| Loại bằng chưa có bậc ở Nguồn tiêu chí trình độ chuyên môn · Trình độ lý luận chính trị chưa có bậc 1–3 ở Nguồn tiêu chí | Quản trị | (ADMIN) [Mở Nguồn dữ liệu tiêu chí ↗] (`/admin/criteria-sources`) + [Mở lớp]; USER: [Mở lớp] + "Báo quản trị viên" |
+
+  Lượt ở dạng "chỉ hồ sơ nhân sự" **không** có nút Mở lớp (sửa lớp không xóa được lý do). Tooltip/`aria-label` mỗi nút nêu đích, ví dụ "Mở lớp "Bồi dưỡng QLNN CV" của NV004 để sửa", "Mở hồ sơ NV004 trong tab mới".
+- **Sau khi sửa:** lưu lớp trong Drawer → làm mới `check`, `bnv`, danh sách; toast "Đã lưu lớp. Đã kiểm tra lại."; dòng hết lý do tự biến mất, focus về tiêu đề nhóm (hoặc `h3` "Cần sửa…" nếu nhóm trống); `role="status"` "Còn N lượt thiếu thông tin." Sửa hồ sơ ở tab khác → quay lại tab trình duyệt: `refetchOnWindowFocus` tự kiểm tra lại; [Kiểm tra lại] làm tay.
+- **Xuất:** [↓ Xuất Excel] (secondary) → `GET /training-reports/check/export?year=` → `kiem-tra-du-lieu-dao-tao-2026.xlsx` (mỗi dòng có Mã CBVC).
+- **Trạng thái:** tải = 3 `KpiCard` skeleton + 2 nhóm skeleton; **rỗng (đủ dữ liệu)** — `blocking = []` **và** `warnings = []`: `EmptyState compact` icon `CircleCheck` `success-700` "Không có lượt nào thiếu thông tin" + "Biểu BNV năm 2026 có thể xuất chính thức." + [Về tab Biểu BNV] (nếu `configIncomplete` vẫn hiện Callout cấu hình và đổi câu thành "Không có lượt thiếu, nhưng cấu hình báo cáo chưa đủ."); chỉ có cảnh báo: phần "Cần sửa…" hiện dòng `success` "Không có lượt nào chặn xuất chính thức." rồi tới phần cảnh báo; lỗi `ErrorState` "Không tải được kết quả kiểm tra." + [Thử lại]; 401/503 như trên; không 403/409.
+- a11y: `KpiCard` là `dl`; nhóm dùng pattern disclosure; tên nút "Mở lớp"/"Mở hồ sơ" kèm tên người trong `aria-label`; tổng số lượt thiếu có `aria-live="polite"` khi đổi.
+
+### 26.4 Trang `/training/classes` — "Thống kê theo lớp" (EX-US5)
+
+Dùng cho **EX-F05**. Mô tả: "Số lượt học theo từng lớp trong năm, chia theo nhóm người học." `PageHeader`: [↓ Xuất Excel] (secondary; không có primary — trang chỉ xem/xuất).
+
+```
+ Đào tạo, bồi dưỡng › Thống kê theo lớp
+ Thống kê theo lớp                                                        [↓ Xuất Excel]
+ Số lượt học theo từng lớp trong năm, chia theo nhóm người học.
+ ┌ Thẻ ──────────────────────────────────────────────────────────────────────────────────┐
+ │ Năm [2026 ▾]  Loại hình [Tất cả ▾]  [🔍 Tên lớp…              ]   Sắp xếp [Ngày bắt đầu ▾]│
+ │ 38 lớp · 412 lượt · Tổng kinh phí viên chức (NSNN) 1.245.000.000 VND                        │
+ │ ┌ vùng cuộn ngang ─────────────────────────────────────────────────────────────────────┐ │
+ │ │TT│ Lớp đào tạo, bồi dưỡng │ Loại hình │ Thời gian │VCQL│VCQH│ VC │NLĐ│Tổng│Số lượt│ Kinh phí VC (VND) │ ⋯ │
+ │ │ 1│ Cao cấp LLCT           │ (LLCT)    │ 02/03–…   │ 3  │ 1  │ 5  │ 0 │ 9  │ 9    │ 45.000.000        │Xem│
+ │ │ …                                                                                      │ │
+ │ │  │ Tổng cộng (toàn bộ 38 lớp)         │           │ 40 │ 22 │ 310│ 55│427 │ 412  │ 1.245.000.000     │   │
+ │ └──────────────────────────────────────────────────────────────────────────────────────┘ │
+ │ Chú thích (12px): VCQL … VCQH … VC … NLĐ … Tổng …                                       │
+ │ Hiển thị 1–50 / 38     ‹ Trước 1 Sau ›                                  Mỗi trang [50 ▾]│
+ └───────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+- **Điều khiển:** `YearSelect` (`year`), `Select` "Loại hình" (nguồn `GET /lookups/LOAI_HINH_DAO_TAO`, "Tất cả loại hình"; `typeItemId`), ô tìm "Tên lớp" (`q`, debounce 300 ms; máy chủ lọc không dấu), `Select` "Sắp xếp" (client: "Thứ tự của máy chủ" (mặc định), "Tên lớp A→Z", "Tổng giảm dần"). Đổi điều khiển → gọi lại `GET /training-reports/classes?year&typeItemId&q`.
+- **Bảng** (`Table` Gọn, `caption` sr-only "Thống kê số lượt học theo lớp năm 2026", cột "Lớp" dính trái; mỗi tiêu đề cột viết tắt có `abbr title`): TT (thứ tự trong kết quả) · Lớp đào tạo, bồi dưỡng (`className`; dòng 2 12px `ink-600` tên trường `schoolName`) · Loại hình (`Badge neutral`, **của dòng đầu của lớp**) · Thời gian (`startDate` – `endDate`, thiếu đầu → "…") · **VCQL** · **VCQH** · **VC** · **NLĐ** · **Tổng** · **Số lượt** (`turns`) · Kinh phí viên chức (VND) (`costVc`, `tabular-nums`) · "Xem người học" (liên kết `→ /training?q=<tên lớp>&year=<năm>`, `aria-label="Xem người học của lớp <tên>"`). Số cột số căn phải.
+- **Dòng tổng** (`totals`) là `tfoot` **dính đáy vùng cuộn**, nhãn "Tổng cộng (toàn bộ N lớp)" — tổng của **mọi lớp khớp bộ lọc**, không chỉ trang đang xem (ghi rõ trong nhãn; 1 lớp → "Tổng cộng"). Phân trang phía client 20/50/100 (mặc định 50).
+- **Chú thích dưới bảng** (bắt buộc, vì công thức khác trực giác): "VCQL: lượt có chức vụ lãnh đạo, quản lý (kể cả người lao động có chức vụ). VCQH: lượt không giữ chức vụ nhưng thuộc quy hoạch còn hiệu lực — người đã tính ở VCQL không tính lại. VC: viên chức không giữ chức vụ, không thuộc quy hoạch. NLĐ: lượt không phải viên chức; có thể trùng với VCQL, VCQH. Tổng = VCQL + VCQH + VC + NLĐ như Excel nên có thể lớn hơn Số lượt (số lượt học thực của lớp). Kinh phí chỉ cộng lượt của viên chức, nguồn NSNN." Kèm `ReportNote` GA8.
+- **Dòng tóm tắt** (`aria-live="polite"`): "38 lớp · 412 lượt · Tổng kinh phí viên chức (NSNN) 1.245.000.000 VND" (tổng lượt = `totals.turns`).
+- **Xuất Excel:** `GET /training-reports/classes/export?year&typeItemId&q` (cùng bộ lọc) → `thong-ke-theo-lop-2026.xlsx`; tắt khi 0 lớp.
+- **Trạng thái:**
+
+| Trạng thái | Hiển thị |
+|-----------|----------|
+| Đang tải | Skeleton 8 hàng + dòng tổng; đổi bộ lọc giữ dữ liệu cũ mờ 60% (`aria-busy`) |
+| Rỗng — năm không có lớp | `EmptyState` `Layers` "Năm 2026 chưa có lớp nào" + mô tả "Lớp hiện ở đây khi có ngày bắt đầu trong năm." + [Thêm lớp] (→ `/training?course=new`, ghost) + [Nhập từ Excel]; [Xuất Excel] tắt |
+| Rỗng — có lọc | "Không tìm thấy lớp phù hợp" + [Xóa bộ lọc] |
+| Lỗi | `ErrorState` "Không tải được thống kê theo lớp." + lý do + mã lỗi + [Thử lại]; 400 `typeItemId`/`year` → lỗi nội tuyến dưới ô |
+| Thành công | Bảng + tóm tắt |
+| 401 / 403 / 409 / 503 | 401 → `/login`; không có 403/409 (mọi vai trò); 503 → banner chung + [Thử lại] |
+
+- **Responsive:** ≥ 1280 đủ cột (≈ 1.100px, vừa); 1024–1279 ẩn cột "Số lượt" (còn ở dòng tóm tắt và tệp xuất) và gộp "Xem người học" thành icon `Users`; 640–1023 bảng cuộn ngang, cột Lớp dính; < 640 bộ lọc trong khối gập "Bộ lọc (n)", nút xuất rộng 100%, phân trang rút gọn, chú thích trong `<details>` "Cách tính các cột".
+- **A11y:** `h1` nhận focus; vùng cuộn `tabIndex=0` + `aria-label="Bảng thống kê theo lớp"`; `tfoot` là `th scope="row"` "Tổng cộng"; số tóm tắt trong `aria-live`.
+
+### 26.5 Trang ADMIN `/admin/training-report-config` — "Cấu hình báo cáo đào tạo" (EX-US2)
+
+Dùng cho **EX-F07**. Mô tả: "Khai báo cách xếp dữ liệu đào tạo, bồi dưỡng vào biểu 0208b và các danh sách báo cáo. Giá trị mặc định đã được điền sẵn; hãy rà lại cho đúng đơn vị." Route guard ADMIN (USER → `/403`; 401 → `/login`; mục menu không render với USER). **Một lần lưu cho cả trang** (một `PUT` thay toàn bộ cấu hình, một `version`) nên chỉ có **một primary** là [Lưu cấu hình] trong thanh hành động dính đáy.
+
+```
+ Quản trị › Cấu hình báo cáo đào tạo
+ Cấu hình báo cáo đào tạo
+ Khai báo cách xếp dữ liệu … Giá trị mặc định đã được điền sẵn; hãy rà lại cho đúng đơn vị.
+ ┌ Callout warn ───────────────────────────────────────────────────────────────────────┐
+ │ ⚠ Cấu hình còn thiếu — biểu BNV chưa xuất chính thức được:                           │
+ │   • 2 loại hình chưa xếp nhóm [Đi tới]   • 14 chức danh chưa có hạng [Đi tới]          │
+ │   • 9 chức danh chưa có nhóm vị trí việc làm [Đi tới]   • Chưa chọn loại nhân viên "Viên chức" [Đi tới] │
+ └──────────────────────────────────────────────────────────────────────────────────────┘
+ ┌ 1. Loại hình → nhóm trong biểu  (#loai-hinh) ───────────────────────────────────────┐
+ │ Loại hình                       │ Nhóm trong biểu                                     │
+ │ Đào tạo chuyên môn  DAO_TAO_CM  │ [A. Đào tạo                                      ▾] │
+ │ Bồi dưỡng           BOI_DUONG   │ [B. Theo vị trí việc làm                         ▾] │
+ │ Chứng chỉ khác      CHUNG_CHI_KHAC │ [Chưa xếp ▾]  ⚠ Chưa xếp — lượt loại này bị chặn biểu │
+ └──────────────────────────────────────────────────────────────────────────────────────┘
+ ┌ 2. Chức danh nghề nghiệp  (#chuc-danh) ─────────────────────────────────────────────┐
+ │ [🔍 Tìm chức danh…]  ☐ Chỉ chưa có hạng  ☐ Chỉ chưa có nhóm vị trí        Hiện 25/80 │
+ │ Chức danh nghề nghiệp │ Hạng        │ Nhóm vị trí việc làm            │ Đánh dấu      │
+ │ Bác sĩ chính          │ [Hạng II ▾] │ [Chuyên ngành                ▾] │ [Bác sĩ    ▾] │
+ │ Điều dưỡng hạng IV    │ [Hạng IV ▾] │ [Chuyên ngành                ▾] │ [Điều dưỡng▾] │
+ │ Kỹ thuật viên …       │ [— ▾]  ⚠    │ [— ▾]  ⚠                        │ [Không     ▾] │
+ └──────────────────────────────────────────────────────────────────────────────────────┘
+ ┌ 3. Nhân sự  (#nhan-su) ─────────────────────────────────────────────────────────────┐
+ │ Loại nhân viên tính là "Viên chức" *   ☑ Viên chức  ☐ Nhân viên hợp đồng  ☐ …          │
+ │ Dân tộc đa số (không tính là thiểu số) *  [🔍 …]  ☑ Kinh  ☐ Tày  ☐ Hoa  …              │
+ └──────────────────────────────────────────────────────────────────────────────────────┘
+ ┌ 4. Tổng số bác sĩ, điều dưỡng  (#tong-so) ──────────────────────────────────────────┐
+ │ Tổng số bác sĩ của đơn vị [154]      Tổng số điều dưỡng của đơn vị [451]              │
+ └──────────────────────────────────────────────────────────────────────────────────────┘
+ ───────────────────────────── thanh dính đáy (khi có thay đổi) ─────────────────────────
+ Có thay đổi chưa lưu                                   [Hoàn tác thay đổi]  [Lưu cấu hình]*
+```
+
+- **Callout tóm tắt "còn thiếu"** từ `unconfigured` của `GET …/config`: `typeGroups[]` ("N loại hình chưa xếp nhóm"), `titlesWithoutRank[]` ("N chức danh chưa có hạng" — chỉ **cần** cho viên chức không giữ chức vụ nên là cảnh báo mềm), `titlesWithoutJobGroup[]`, `civilServantTypes` (true = chưa chọn), `majorityEthnicities` (true = chưa chọn); mỗi dòng có liên kết nội trang "Đi tới" (neo `#…`). Hết thiếu → `Callout success` "Cấu hình đã đủ." Cập nhật **theo trạng thái đang sửa** (tính lại ở client), không chờ lưu. Hai mục `civilServantTypes`/`majorityEthnicities` là **bắt buộc để xuất chính thức** (`configIncomplete`), hiện `danger`; các mục còn lại `warn`.
+- **Bảng 1 — Loại hình → nhóm** (`GET` `typeGroups[]`; `Table compact`, caption sr-only "Xếp loại hình vào nhóm của biểu"): cột "Loại hình" (`name` + mã `code` `font-mono` 12px) · "Nhóm trong biểu" `Select` (nhãn truy cập "Nhóm biểu của loại hình <tên>") với 8 lựa chọn: "Chưa xếp" (`NONE`), "A. Đào tạo" (`DT`), "B. Lý luận chính trị" (`LLCT`), "B. ANQP đối tượng 2" (`ANQP_2`), "B. ANQP đối tượng 3" (`ANQP_3`), "B. ANQP đối tượng 4" (`ANQP_4`), "B. Theo tiêu chuẩn chức danh nghề nghiệp" (`CDNN`), "B. Theo vị trí việc làm" (`VTVL`). **Không có** lựa chọn ANQP đối tượng 1 (máy chủ từ chối `typeGroups.<i>.group`); ghi chú dưới bảng: "ANQP đối tượng 1 không có loại hình nào nên luôn bằng 0. Cấp lý luận chính trị (cao/trung/sơ cấp) lấy theo trình độ của lớp, không cấu hình ở đây." Dòng `NONE` có `Badge warn` "Chưa xếp" + chữ "lượt thuộc loại này bị chặn biểu"; có lọc "Chỉ hiện chưa xếp" khi > 10 loại.
+- **Bảng 2 — Chức danh nghề nghiệp** (`titles[]`): thanh công cụ ô tìm "Tìm chức danh" (không dấu), checkbox "Chỉ chưa có hạng", "Chỉ chưa có nhóm vị trí"; dòng "Hiện X/Y chức danh". Cột: "Chức danh nghề nghiệp" (`name`) · "Hạng" `Select`: "— Chưa có" (gửi `null`) / "Hạng I" … "Hạng V" (1–5) · "Nhóm vị trí việc làm" `Select`: "— Chưa có" / "Chức danh nghề nghiệp chuyên ngành" (`CM`) / "Chức danh nghề nghiệp chuyên môn dùng chung" (`HC`) / "Hỗ trợ, phục vụ" (`HTPV`) · "Đánh dấu" `Select`: "Không" / "Bác sĩ" (`DOCTOR`) / "Điều dưỡng" (`NURSE`) (dùng đếm số bác sĩ, điều dưỡng ở Danh sách bồi dưỡng). Ô thiếu có `Badge warn` "Chưa có" + `TriangleAlert`. Vùng cuộn dọc `max-height` 520px, đầu bảng dính; > 100 dòng → phân trang client 50 (giữ bộ lọc/tìm). Chức danh đã bị xóa khỏi danh mục không hiện (máy chủ bỏ qua).
+- **Bảng/khối 3 — Nhân sự:** hai nhóm checkbox: (a) "Loại nhân viên tính là "Viên chức"" (nguồn `GET /lookups/EMPLOYEE_TYPE`; `civilServantTypeIds`; **chọn ≥ 1**; mô tả: "Chỉ lượt của người thuộc các loại này vào biểu 0208b. Loại khác coi là người lao động."); (b) "Dân tộc đa số — không tính là dân tộc thiểu số" (nguồn `GET /lookups/ETHNICITY`; `majorityEthnicityIds`; **chọn ≥ 1**, thường "Kinh"; ô tìm khi > 12 mục; mô tả: "Dân tộc không được chọn ở đây được tính là dân tộc thiểu số. Hồ sơ chưa ghi dân tộc bị báo thiếu."). Mục đã chọn nhưng nay bị ẩn khỏi danh mục: vẫn hiện, nhãn "(đã ẩn)". Chưa chọn → lỗi `danger` "Hãy chọn ít nhất một loại nhân viên" / "Hãy chọn ít nhất một dân tộc" (chỉ chặn bằng cảnh báo mềm: **vẫn cho lưu** vì máy chủ cho phép lưu rỗng, nhưng Callout đầu trang nêu rõ biểu sẽ bị chặn).
+- **Khối 4 — Tổng số nhập tay** (`totalDoctors`, `totalNurses`): hai `NumberInput` nguyên 0–1.000.000, **để trống = chưa nhập** (gửi `null`); nhãn "Tổng số bác sĩ của đơn vị" / "Tổng số điều dưỡng của đơn vị"; mô tả: "Làm mẫu số của "x/154 Bác sĩ, đạt y%" ở Danh sách bồi dưỡng. Để trống thì không hiện tỷ lệ. Số này nhập tay, hệ thống không tự đếm." Lỗi theo khóa: "Tổng số bác sĩ phải là số nguyên không âm, tối đa 1.000.000".
+- **Lưu:** [Lưu cấu hình] bật khi có thay đổi (so với bản đã tải). Gửi **toàn bộ** `{typeGroups[{typeItemId,group}], titles[{titleId,rank,jobGroup,marker}], civilServantTypeIds, majorityEthnicityIds, totalDoctors, totalNurses, version}` — `titles` gồm **mọi** chức danh đang hiện (kể cả không có giá trị: `null`/`null`/`null`), `typeGroups` gồm mọi loại hình (`NONE` = bỏ xếp). **Thứ tự mảng khi gửi = thứ tự hàng trong dữ liệu đã tải** (không theo thứ tự đang lọc/sắp) để ánh xạ đúng lỗi `titles.<i>.rank`.
+
+| Kết quả | Hiển thị |
+|---------|----------|
+| 200 có thay đổi | Toast "Đã lưu cấu hình báo cáo."; nạp lại từ phản hồi (version mới, `unconfigured` mới); thanh dính biến mất; focus giữ ở nút Lưu |
+| 200 không thay đổi (không tăng `version`) | Toast "Không có thay đổi." |
+| 400 theo khóa `typeGroups.<i>.group` · `titles.<i>.rank/jobGroup/marker/titleId` · `civilServantTypeIds.<i>` · `majorityEthnicityIds.<i>` · `totalDoctors` · `totalNurses` | Lỗi **ngay dưới ô** tương ứng (`role="alert"`, viền `danger-700`; ưu tiên `message` API: "Nhóm ANQP đối tượng 1 không có loại hình nào…", "Hạng từ 1 đến 5", "Loại nhân viên không thuộc danh mục hoặc đã bị xóa", "Loại nhân viên bị trùng"…); `Callout danger` đầu trang "Có N lỗi cần sửa" + [Tới lỗi đầu tiên]; focus nhảy tới ô lỗi (nếu hàng đang bị lọc ẩn → xóa lọc/tìm rồi cuộn tới). Lỗi `…<i>` thuộc mục đã xóa khỏi danh mục giữa chừng: hiện ở Callout "Danh mục vừa thay đổi. Hãy tải lại cấu hình." |
+| 409 `VERSION_CONFLICT` | `VersionConflictDialog` hiện có, giữ chữ máy chủ "Cấu hình báo cáo đã được người khác cập nhật, vui lòng tải lại"; nút [Tải lại cấu hình] (bỏ thay đổi của bạn, nạp bản mới) / [Ở lại để xem lại] (giữ form, không lưu được tới khi tải lại). Không gộp tự động |
+| 403 (USER gọi tay / hết quyền) | Về `/403` |
+| 401 | `/login` |
+| 503 cổng ghi đóng | Banner/toast chung (5.3–5.5); [Lưu cấu hình] `aria-disabled` + hint khi `writeGate ≠ OPEN`; dữ liệu đang sửa không mất |
+
+- **Cảnh báo chưa lưu:** rời trang/đổi route khi có thay đổi → hộp cảnh báo chưa lưu như 5.3; `beforeunload` khi đóng tab.
+- **Trạng thái trang:** tải = skeleton Callout + 4 thẻ (bảng skeleton 6 hàng); **rỗng:** không có "rỗng" toàn trang (luôn có loại hình/danh mục mặc định); bảng 1 hoặc 2 không có mục → dòng "Danh mục chưa có mục nào. Thêm ở Quản trị › Danh mục." + liên kết `/admin/lookups`; lỗi tải `ErrorState` "Không tải được cấu hình báo cáo." + [Thử lại]; thành công = toast; không quyền = `/403`.
+- **Responsive:** ≥ 1024 bảng đủ cột; < 1024 bảng 2: mỗi chức danh một thẻ dọc (tên trên, 3 `Select` rộng 100% dưới); < 640 thanh dính nút chia đôi, `Select` rộng 100%, nhóm checkbox 1 cột. Thanh dính đáy không che nội dung (padding đáy trang bằng chiều cao thanh).
+- **A11y:** mỗi thẻ `section aria-labelledby` (`h2`); `Select` trong bảng có nhãn `sr-only` riêng nêu tên hàng ("Hạng của <chức danh>"); `Badge` luôn có chữ; nhóm checkbox là `fieldset/legend`; neo `#loai-hinh`… đặt `id` trên `h2`, `scroll-margin-top` bằng chiều cao thanh trên; thanh lưu dính có `role="region" aria-label="Lưu cấu hình"`; thay đổi chưa lưu thông báo bằng `role="status"` một lần.
+
+### 26.6 Nhập tệp NHAP TT trên `/import` (EX-US9)
+
+Dùng cho **EX-F08**; mở rộng mục 23.1 (cùng `fieldset` "Đào tạo, bồi dưỡng", cùng `Stepper`, `KpiCard`, hộp xác nhận, Callout kết quả). Chỉ nêu phần **khác**.
+
+**Bước 1 — chọn đối tượng:** thêm **một radio** ở cuối nhóm "Đào tạo, bồi dưỡng": tên truy cập **"Đào tạo, bồi dưỡng — Tệp NHAP TT (Excel thống kê cũ)"** (`?target=training&trainingType=NHAP_TT`). Chọn → khối thay thế:
+- **Không có [Tải biểu mẫu]** (người dùng dùng tệp Excel cũ của mình). Thay bằng `Callout info`: "Dùng đúng tệp Excel thống kê đào tạo cũ (sheet "NHAP TT"; không có thì lấy sheet đầu). Hệ thống nhận cột theo **tiêu đề**, bỏ qua các cột công thức (khoa/phòng, tuổi…)." + quy tắc ngắn: "• Chỉ nhận .xlsx, tối đa 10.000 dòng, 10 MB • Cột bắt buộc: Họ và tên, Tên lớp • Có cột "Mã CBVC" thì dùng cột đó; không có thì khớp theo **họ tên** (bỏ hậu tố năm như "-1980" ở cuối tên) • Trùng tên thì báo lỗi, không tự đoán — thêm cột Mã CBVC để phân biệt • Nhóm thời gian bồi dưỡng nước ngoài tự tính từ ngày bắt đầu/kết thúc • Lớp Đào tạo chuyên môn, Lý luận chính trị, Chứng chỉ quản lý được nhập ở trạng thái "Chưa hoàn thành" để bạn xác nhận sau • Còn dòng lỗi thì không dòng nào được nhập • Hệ thống tự sao lưu trước khi ghi • Chỉ thêm mới, không sửa hay xóa lớp đã có".
+- Dòng chính sách trùng giữ như 23.1 ("Bỏ qua dòng trùng" mặc định / "Vẫn nhập").
+
+**Bước 2 — tải tệp & kiểm tra:** `FileDropZone` (`data-testid="import-file-input"`, `accept=".xlsx"`), [Kiểm tra tệp] (primary của bước; `POST /imports/validate {target:"training", trainingType:"NHAP_TT"}`; hiện "Đang kiểm tra…" tới 5 s với 2.000 dòng, `aria-busy`, skeleton `KpiCard`).
+
+**Bước 3 — xem trước:** 4 `KpiCard` như 23.1 + khối **Cảnh báo** (`Callout warn`, `validation.warnings[]`, mỗi cảnh báo một dòng, gập khi > 5: "Hiện 5/12 cảnh báo"; có nút "Xem thêm"). **Bảng xem trước** (`Table compact`, caption "Xem trước nhập tệp NHAP TT"; `preview[]` có `row`, `status` `OK|DUPLICATE|ERROR`, `values`, `errors[]`) — cột:
+
+| Cột | Nội dung (từ `values`) |
+|-----|------------------------|
+| Dòng | `row` (số dòng trong tệp) |
+| Họ và tên trong tệp | `values.fullName` (giữ nguyên hậu tố, ví dụ "Nguyễn Văn A-1980") |
+| **Khớp với** | `values.matched` = "**Mã CBVC — họ tên — ngày sinh**" (vd "NV010 — Nguyễn Văn A — 05/03/1980"; Mã `font-mono` là liên kết hồ sơ mở tab mới). Dòng lỗi không khớp: "Chưa khớp được" `danger-700` + lý do ở cột cuối (vd "Không tìm thấy 'Nguyễn Văn A'", "Trùng tên 'Nguyễn Văn A': 2 người (NV010, NV045) — thêm cột Mã CBVC để phân biệt", "Mã CBVC 'NV999' không tồn tại"). Có chú nhỏ cạnh `Badge neutral size="sm"`: "theo Mã CBVC" / "theo họ tên" (UI suy: tệp có cột Mã CBVC hay không) — chỉ hiện khi API có `values.staffCode`; không thì bỏ nhãn |
+| Tên lớp | `values.className` |
+| Loại hình | `values.typeName` |
+| Ngày bắt đầu · Ngày kết thúc | `values.startDate`, `values.endDate` |
+| Phạm vi | `values.scope` ("Trong nước"/"Nước ngoài"/"—"; trống `Badge warn` "Chưa có phạm vi") |
+| Trình độ | `values.degree`. **Giá trị kết thúc bằng " (suy từ tên lớp)"** → tách chuỗi: hiện "Thạc sĩ" + `Badge info size="sm"` "suy từ tên lớp" (`title`: "Hệ thống đoán từ tên lớp, có thể sai. Kiểm tra lại ở form lớp sau khi nhập."); không suy được → "—" |
+| Kết quả | `Badge success` "Sẽ thêm" / `warn` "Bỏ qua — trùng" / `danger` "Lỗi" |
+| Lý do / ghi chú | `errors[]` (mỗi lỗi một dòng, ưu tiên nguyên văn máy chủ) |
+
+  Bảng có bộ lọc nhỏ `ToggleGroup` "Tất cả / Lỗi / Bỏ qua / Sẽ thêm" (chỉ lọc trên các dòng đang hiển thị; kèm "Chỉ hiện N dòng đầu"). `region aria-label="Lỗi theo dòng"` (`ImportErrorsTable`) + [Tải tệp lỗi] như 23.1 (tệp lỗi tải lên lại được).
+- **Cảnh báo riêng NHAP TT** (từ `warnings[]`, nguyên văn máy chủ, nhóm lại nếu giống nhau): "nhóm thời gian trong tệp "…" khác nhóm tự tính từ ngày … — dùng nhóm tự tính"; "trình độ "…" không có trong danh mục Loại bằng — bỏ qua, bổ sung ở form lớp"; "N dòng chưa có phạm vi học"; và câu **"N lớp cần xác nhận hoàn thành"** (Đào tạo chuyên môn / Lý luận chính trị / Chứng chỉ quản lý nhập với "Chưa hoàn thành").
+- **Xác nhận:** primary **"Xác nhận nhập N dòng"**, khóa khi còn lỗi hoặc N = 0 (như 23.1). Hộp `alertdialog` giữ chuỗi "sao lưu toàn bộ dữ liệu", nút "Nhập dữ liệu", thêm dòng: "Lớp Đào tạo chuyên môn, Lý luận chính trị, Chứng chỉ quản lý sẽ ở trạng thái "Chưa hoàn thành" — chưa ghi vào hồ sơ nhân sự cho tới khi bạn xác nhận từng lớp."
+- **Kết quả:** `Callout success` "Đã nhập xong: thêm mới N lớp, bỏ qua M dòng trùng." + "Bản sao lưu trước khi nhập: <backupId>" + (khi có) **"N lớp cần xác nhận hoàn thành."** kèm liên kết "Xem các lớp chưa hoàn thành" → `/training?completed=false` + [Xem danh sách đào tạo] + [Xem lịch sử nhập] (lịch sử hiện loại "NHAP TT") + [Nhập tệp khác].
+- **Sao lưu và hoàn tác — đúng như hệ thống thật:** UI **không có nút "hoàn tác lần nhập"**. Trước khi ghi hệ thống tự sao lưu; nếu lỗi giữa chừng thì **tự hoàn tác** về nguyên trạng và báo `Callout danger` "Không lớp nào được thêm vì có lỗi khi ghi. Dữ liệu đã được hoàn tác nguyên trạng." + mã sao lưu + [Thử lại] (409/500 `IMPORT_ROLLED_BACK`). Muốn quay lại **sau** khi nhập thành công phải khôi phục bản sao lưu bằng `restore.cmd` trên máy chủ (ghi chú nhỏ ở Callout kết quả: "Cần quay lại trạng thái trước khi nhập? Nhờ quản trị viên khôi phục bản sao lưu <backupId> bằng restore.cmd."). Xem điểm mở R7.
+- **Lỗi và thông điệp** (thêm vào bảng 23.1): `400 TEMPLATE_MISMATCH` thiếu cột "Họ và tên"/"Tên lớp": `Callout danger` "Tệp chưa đúng dạng NHAP TT: thiếu cột <tên cột>. Cần có cột "Họ và tên" và "Tên lớp" ở một trong 10 dòng đầu." · 400 > 10.000 dòng: "Tệp có quá 10.000 dòng. Hãy chia nhỏ." · 400 0 dòng: "Tệp không có dòng dữ liệu nào." · 415 không phải `.xlsx`: `alert` như 19.12 mục 7 ("Lưu thành…") · `TRAINING_TYPE_INACTIVE`/`IMPORT_DEFINITION_CHANGED`/`IMPORT_IN_PROGRESS`/503 như 23.1.
+- **Trạng thái:** đang tải (kiểm tra/ghi), rỗng (chưa chọn tệp: chỉ quy tắc), lỗi (bảng trên), thành công (Callout), không quyền (mọi vai trò — USER chỉ thấy lịch sử của mình).
+- **Responsive/a11y:** như 23.1; bảng xem trước cuộn ngang với cột "Dòng" và "Họ và tên trong tệp" dính trái; cột "Khớp với" rộng tối thiểu 260px; `Badge` luôn có chữ; nhãn "suy từ tên lớp" là chữ thật (không chỉ màu/tooltip); `jest-axe` cho bước 1 (có radio NHAP TT) và bước xem trước (có lỗi trùng tên, có "suy từ tên lớp").
+
+### 26.7 Responsive chung của mục 26
+
+| Dải | Hành vi |
+|-----|---------|
+| ≥ 1280 | Bố cục như các sơ đồ trên; BNV cuộn ngang trong vùng (Nội dung + Mã số dính trái/hiện), 7–8 cột số thấy ngay |
+| 1024–1279 | Tab và thanh công cụ xuống hàng khi chật; BNV cuộn ngang (cột "Nội dung" thu còn 260px); bảng danh sách ẩn cột "Loại hình"/"Chức danh nghề nghiệp" (vẫn có trong tệp xuất) |
+| 640–1023 | Mọi bảng cuộn ngang, cột nhận diện dính trái; `KpiCard` 2 cột; thanh trạng thái BNV xếp dọc, nút xuất rộng 100% |
+| < 640 | Tab cuộn ngang; `KpiCard` 1 cột; BNV: giữ bảng cuộn ngang (không biến thành thẻ — mẫu 12 cột cố định), chữ ≥ 13px, thanh trạng thái rút gọn (nhãn + [Xem Kiểm tra dữ liệu]) và nút xuất xếp dọc rộng 100%; danh sách/nhóm kiểm tra: nút "Cách sửa" rộng 100% dưới mỗi dòng; hộp xác nhận dạng bottom sheet |
+
+### 26.8 Accessibility chung
+
+- `h1` nhận focus khi vào trang; các vùng `section` có `aria-labelledby`; mọi bảng có `caption` sr-only và `th scope`; vùng cuộn `tabIndex=0` + `aria-label`.
+- Trạng thái **luôn có chữ** (không chỉ màu/icon): "Đầy đủ"/"Chưa đầy đủ", "Chưa xác định", "suy từ tên lớp", "Chưa xếp", "Lệch". Tương phản theo 19.4.1 (chữ phụ trên `surface-muted` dùng `ink-600`).
+- Nút xuất khóa dùng `aria-disabled` (vẫn focus được) và có `aria-describedby` tới lý do; không dùng `disabled` cho trường hợp cần giải thích.
+- Thay đổi dữ liệu nền (đổi năm, sửa xong lượt thiếu, lưu cấu hình) thông báo bằng `role="status"`/`aria-live="polite"`; lỗi bằng `role="alert"`; không cướp focus trừ lỗi 400 (focus ô lỗi) và sau lưu Drawer (trả focus nút đã mở).
+- Bàn phím: Tabs mũi tên; nhóm gập Enter/Space; Drawer bẫy focus + Esc (cảnh báo chưa lưu); `Ctrl+S` lưu ở Drawer và ở trang cấu hình.
+- Tên truy cập cho test: `heading` "Báo cáo năm", "Thống kê theo lớp", "Cấu hình báo cáo đào tạo"; `link` "Thống kê theo lớp", "Báo cáo năm" (sidebar, `aria-current` đúng một mục trong phân hệ), "Cấu hình báo cáo đào tạo"; `tab` "Biểu BNV 0208b", "Danh sách bồi dưỡng", "Danh sách đào tạo chuyên môn", "Kiểm tra dữ liệu"; `combobox` "Năm báo cáo"; `button` "Xuất chính thức" (`aria-disabled`), "Xuất bản nháp", "Xuất Excel", "Kiểm tra lại", "Mở lớp …", "Lưu cấu hình", "Hoàn tác thay đổi"; `table` "Biểu 0208b …"; `region` "Biểu 0208b"; `radio` "Đào tạo, bồi dưỡng — Tệp NHAP TT (Excel thống kê cũ)". `jest-axe`: mỗi tab (có dữ liệu, rỗng), trang thống kê, trang cấu hình (có lỗi 400, có thiếu), bước xem trước NHAP TT.
+
+### 26.9 Microcopy (tổng hợp)
+
+| Ngữ cảnh | Văn bản |
+|----------|---------|
+| Menu/tiêu đề | "Thống kê theo lớp" · "Báo cáo năm" · "Cấu hình báo cáo đào tạo" |
+| Tab | "Biểu BNV 0208b" · "Danh sách bồi dưỡng" · "Danh sách đào tạo chuyên môn" · "Kiểm tra dữ liệu" |
+| Trạng thái biểu | "Đầy đủ — có thể xuất chính thức" · "Chưa đầy đủ — còn N lượt thiếu thông tin" · "Chưa đầy đủ — cấu hình báo cáo chưa đủ" |
+| Nút | "Xuất chính thức" · "Xuất bản nháp" · "Xem Kiểm tra dữ liệu" · "Xuất Excel" · "Đang xuất…" · "Kiểm tra lại" · "Làm mới" · "Mở lớp" · "Mở hồ sơ" · "Mở Cấu hình" · "Xem người học" · "Xem thêm 20 dòng" · "Lưu cấu hình" · "Hoàn tác thay đổi" · "Đi tới" · "Tải lại cấu hình" · "Ở lại để xem lại" |
+| Lý do khóa xuất | "Chưa xuất chính thức được: còn N lượt thiếu thông tin. Sửa ở tab "Kiểm tra dữ liệu", hoặc xuất bản nháp." · "Chưa xuất chính thức được: <lý do cấu hình>. Hãy báo quản trị viên bổ sung cấu hình." |
+| Chú thích GA8 | "Thông tin nhân sự lấy theo hồ sơ hiện tại tại ngày dd/mm/yyyy; tuổi tính đến 31/12/<năm>. Số liệu năm cũ có thể thay đổi khi hồ sơ nhân sự đổi — nên lưu lại tệp đã gửi Sở." |
+| Chú thích biểu | "Chỉ tính lượt của viên chức; người lao động không vào biểu này." · "ANQP đối tượng 1 luôn bằng 0 (chưa có loại hình tương ứng)." · "Đơn vị tính: Số lượt; Kinh phí: Triệu đồng." |
+| Cân đối | "Khớp (N phép kiểm)" · "Lệch M/N phép kiểm" · "Khi còn lượt thiếu dữ liệu, một số phép kiểm có thể báo lệch — hãy sửa dữ liệu thiếu trước." · "Hiện cả phép khớp" |
+| Bác sĩ/điều dưỡng | "12/154 Bác sĩ, đạt 7,79%" · "Chưa nhập tổng số bác sĩ để tính tỷ lệ." · "Đếm người, không đếm lượt; theo chức danh nghề nghiệp đang ghi ở hồ sơ." |
+| Kiểm tra | "Cần sửa trước khi xuất chính thức" · "Cảnh báo (không chặn xuất)" · "Một lượt có thể thuộc nhiều lý do." · "Không có lượt nào thiếu thông tin" · "Biểu BNV năm 2026 có thể xuất chính thức." · "Không có lượt nào chặn xuất chính thức." · "Báo quản trị viên" |
+| Rỗng | "Năm 2026 chưa có lớp nào có ngày bắt đầu trong năm — biểu toàn số 0." · "Năm 2026 chưa có lượt bồi dưỡng nào" · "Năm 2026 chưa có lượt đào tạo chuyên môn nào" · "Năm 2026 chưa có lớp nào" · "Không tìm thấy lượt phù hợp" · "Không tìm thấy lớp phù hợp" |
+| Lỗi tải | "Không tải được biểu 0208b." · "Không tải được danh sách bồi dưỡng." · "Không tải được kết quả kiểm tra." · "Không tải được thống kê theo lớp." · "Không tải được cấu hình báo cáo." |
+| Cấu hình | "Khai báo cách xếp dữ liệu đào tạo, bồi dưỡng vào biểu 0208b và các danh sách báo cáo. Giá trị mặc định đã được điền sẵn; hãy rà lại cho đúng đơn vị." · "Chưa xếp" · "ANQP đối tượng 1 không có loại hình nào nên luôn bằng 0." · "Hãy chọn ít nhất một loại nhân viên" · "Hãy chọn ít nhất một dân tộc" · "Cấu hình đã đủ." · "Có thay đổi chưa lưu" |
+| Toast | "Đã tải tệp <tên>" · "Đây là bản nháp, chưa gửi Sở." · "Đã lưu cấu hình báo cáo." · "Không có thay đổi." · "Đã lưu lớp. Đã kiểm tra lại." · "Không xuất được tệp. Hãy thử lại." |
+| 409 / 400 / 503 / 401 | 409 xuất: `message` máy chủ ("Còn N lượt thiếu thông tin — xem Kiểm tra dữ liệu") · 409 cấu hình: "Cấu hình báo cáo đã được người khác cập nhật, vui lòng tải lại" · 400 `year`: "Năm từ 2000 đến 2100" · 401 → đăng nhập lại · 503 → banner chung |
+| NHAP TT | "Đào tạo, bồi dưỡng — Tệp NHAP TT (Excel thống kê cũ)" · "Khớp với" · "suy từ tên lớp" · "Chưa khớp được" · "N lớp cần xác nhận hoàn thành." · "Xem các lớp chưa hoàn thành" · "Tệp chưa đúng dạng NHAP TT: thiếu cột <tên cột>." |
+
+### 26.10 Ánh xạ màn hình → API → task
+
+| Màn hình / thành phần | API (tiền tố `/api`) | Task frontend |
+|-----------------------|----------------------|---------------|
+| Menu, router, guard ADMIN | — (`navConfig.ts`, `router.tsx`; `/training` thêm `end`) | EX-F09 |
+| Báo cáo năm — nhãn trạng thái, bảng BNV, cân đối | `GET /training-reports/bnv?year=` → `{status, blockingCount, configIncomplete, configReasons, columns[12], rows[{code,label,indent,isCost,cells[12]}], balance[], balanced}` | EX-F06 (`YearReportPage`, `BnvTable`) |
+| Xuất chính thức / bản nháp | `GET /training-reports/bnv/export?year=` · `…&draft=1`; 409 `TRAINING_REPORT_INCOMPLETE` | EX-F06 |
+| Tab Danh sách bồi dưỡng + xuất | `GET /training-reports/lists/boi-duong?year=` (`rows[]`, `doctorCount`, `nurseCount`, `totalDoctors`, `totalNurses`, `doctorPercent`, `nursePercent`) · `…/lists/boi-duong/export?year=` | EX-F06 (`ListsTab`) |
+| Tab Danh sách đào tạo chuyên môn + xuất | `GET /training-reports/lists/chuyen-mon?year=` (`rows[].degreeColumn`) · `…/lists/chuyen-mon/export?year=` | EX-F06 (`ListsTab`) |
+| Tab Kiểm tra dữ liệu + xuất | `GET /training-reports/check?year=` (`blocking[]`, `warnings[]`, `byReason`, `configIncomplete`, `configReasons`) · `…/check/export?year=` | EX-F06 (`CheckTab`) |
+| "Mở lớp" tại chỗ | `GET /training-courses/:id` · `PATCH /training-courses/:id` (Drawer mục 22/25) | EX-F06 (dùng `TrainingFormDrawer`, EX-F02) |
+| Thống kê theo lớp + xuất | `GET /training-reports/classes?year&typeItemId&q` (`rows[]`, `totals`) · `…/classes/export?…` · `GET /lookups/LOAI_HINH_DAO_TAO` | EX-F05 (`ClassStatsPage`) |
+| Cấu hình báo cáo (ADMIN) | `GET /training-reports/config` · `PUT /training-reports/config` (`version`; 400/403/409/503) · `GET /lookups/EMPLOYEE_TYPE`, `/lookups/ETHNICITY` | EX-F07 |
+| Nhập tệp NHAP TT | `POST /imports/validate {target:"training", trainingType:"NHAP_TT"}` → `POST /imports/:id/commit` → `{created, skipped, backupId}` · `GET /imports/history?target=training` | EX-F08 (`ImportPage.tsx`) |
+| Liên kết sâu | `/training?q=&year=`, `/training?course=<id>`, `/training?completed=false`, `/employees/code/<Mã>`, `/admin/criteria-sources`, `/admin/training-report-config#…` | EX-F05, F06, F08 |
+
+### 26.11 Chỗ lệch với PLAN/UI-SPEC cũ và điều coder cần biết
+
+| # | Nội dung | Xử lý |
+|---|----------|-------|
+| X12 | Mục 22.2 để `/training` "không `end`"; nay có `/training/classes`, `/training/reports` | Thêm `end` cho mục "Thông tin đào tạo, bồi dưỡng"; cập nhật `Sidebar.test.tsx` (đếm `aria-current`) cùng EX-F09 |
+| X13 | Kế hoạch gọi trạng thái COMPLETE/INCOMPLETE; API trả `OK`/`INCOMPLETE` và thêm `configIncomplete` + `configReasons` (không có trong PLAN §2.4) | UI dùng nhãn tiếng Việt; thêm khối cấu hình-chưa-đủ ở 26.3.1 |
+| X14 | `check` trả lý do là **chuỗi tiếng Việt**, không có mã; `CheckRow` không có `employeeId` | Bảng ánh xạ chuỗi → cách sửa ở 26.3.4 (dễ vỡ nếu backend đổi chữ — đưa bảng vào một tệp hằng số có test đối chiếu với `REASON`/`WARNING` ở `facts.ts`); mở hồ sơ bằng Mã CBVC qua `/employees/code/<Mã>`. Đề xuất backend (không chặn): trả thêm `reasonCodes[]` và `employeeId` |
+| X15 | `GET …/config` chỉ trả id + tên loại hình/chức danh; tên loại nhân viên/dân tộc phải tra từ lookup | EX-F07 gọi thêm `GET /lookups/EMPLOYEE_TYPE`, `/lookups/ETHNICITY` |
+| X16 | Excel gọi 0 là "-"; biểu phần mềm hiển thị "0"; ô tiêu đề nhóm để trống | Đúng quyết định "không đoán" của MAU 11.4 (số 0 = không phát sinh) |
+| X17 | Mô tả nhiệm vụ nhắc "hoàn tác" ở NHAP TT; hệ thống chỉ có **tự hoàn tác khi lỗi** và khôi phục sao lưu bằng `restore.cmd` | Không vẽ nút "Hoàn tác lần nhập" (26.6, điểm mở R7) |
+| X18 | `totalCost` của danh sách chỉ là NSNN | Nhãn "Tổng kinh phí NSNN" (25.4) |
+
+### 26.12 Điểm mở của mục 26 (mặc định đang dùng — không chặn EX-F05..F09)
+
+| # | Câu hỏi | Mặc định / khuyến nghị |
+|---|---------|------------------------|
+| R1 | Nút "Xuất bản nháp" khi biểu đã đủ dữ liệu | **Ẩn** (máy chủ bỏ qua `draft=1` khi đủ; hiện sẽ gây hiểu nhầm) |
+| R2 | Hiển thị số 0 trong biểu | **Chữ "0"** (không "-") để đọc/đọc màn hình rõ; dịu màu `ink-600` |
+| R3 | USER có trang xem cấu hình (chỉ đọc) không? | **Không** (đúng EX-F07: USER không thấy menu, bị chặn route); chỗ cần chỉ tới thì ghi "Báo quản trị viên". Nếu Thuyen muốn USER xem được: mở route chỉ-đọc, ẩn thanh lưu |
+| R4 | Phân trang danh sách BD/CM | **Client 50/100/200** vì API trả toàn bộ năm (≤ ~3.000 lượt); nếu chậm, thêm phân trang phía máy chủ sau |
+| R5 | Bấm ô biểu BNV để xem các lượt tạo nên số | **Chưa làm** (API chưa có); đề xuất EX-B mới nếu cần đối chiếu nhanh |
+| R6 | Mã lý do trong `check` thay vì so khớp chữ | **So khớp chữ nguyên văn** + test đối chiếu hằng số; đề xuất backend trả `reasonCodes[]`, `employeeId` |
+| R7 | Nút "Hoàn tác lần nhập" cho NHAP TT sau khi đã nhập xong | **Không** (không có API; chỉ tự hoàn tác khi lỗi + `restore.cmd`). Nếu cần: task backend mới (xóa các lớp của một phiên nhập), không nằm trong kế hoạch này |
+| R8 | Bảng chức danh (nhiều dòng): phân trang hay cuộn | **Cuộn trong vùng 520px**, phân trang client 50 khi > 100 dòng |
+| R9 | Cho lưu cấu hình khi chưa chọn loại nhân viên/dân tộc | **Cho lưu** (máy chủ cho phép) nhưng Callout đầu trang nêu rõ biểu sẽ bị chặn xuất chính thức |
+| R10 | Mở lớp từ báo cáo: tại chỗ hay sang `/training?course=` | **Tại chỗ** (Drawer dùng chung) để giữ ngữ cảnh báo cáo; hồ sơ nhân sự mở tab mới |
+| R11 | Chú thích GA8 hiện ở màn hình hay chỉ ở tệp xuất | **Cả hai** (Callout gọn trên mọi trang báo cáo + dòng dưới bảng BNV) |
+| R12 | Mở rộng sang các biểu BNV khác, gửi trực tuyến, chữ ký số | Ngoài phạm vi (PLAN 2.3) |
+
+### 26.13 Ánh xạ sang task frontend
+
+| Task | Phần thiết kế dùng | Ghi chú tiếp nhận |
+|------|-------------------|------------------|
+| **EX-F05** Thống kê theo lớp | 26.1, 26.2, 26.4, 26.7–26.9 | Tab/route `/training/classes`; test: chọn năm/loại hình, dòng tổng toàn bộ (không theo trang), rỗng, xuất tắt khi 0 |
+| **EX-F06** Báo cáo năm | 26.1–26.3, 26.7–26.9, 26.11 (X13, X14) | `BnvTable` (đầu 3 tầng, cột Nội dung dính, cuộn ngang 1280px), nút xuất khóa `aria-disabled` kèm lý do, bảng ánh xạ lý do → cách sửa có test; test: `INCOMPLETE` khóa "Xuất chính thức" + "Xuất bản nháp" dùng được, 409 khi xuất, nhóm theo lý do khớp `byReason`, mở lớp tại chỗ rồi tự làm mới |
+| **EX-F07** Cấu hình báo cáo | 26.1, 26.5, 26.7–26.9, 26.11 (X15) | Một PUT cho cả trang; test: 400 theo khóa `typeGroups.<i>.group`/`titles.<i>.rank`, 409 `VersionConflictDialog`, USER → `/403`, mặc định cấu hình đủ → Callout success |
+| **EX-F08** Nhập NHAP TT | 26.6 (+ 23.1) | Cột "Khớp với", nhãn "suy từ tên lớp" (tách hậu tố ` (suy từ tên lớp)`), lỗi trùng tên liệt kê Mã CBVC, không có nút hoàn tác (X17) |
+| **EX-F09** Menu + router | 26.1, 26.11 (X12) | 2 mục phân hệ Đào tạo, 1 mục Quản trị (ADMIN); `/training` thêm `end` |
