@@ -208,9 +208,10 @@ Một truy vấn lấy mọi lớp có `start_date` thuộc năm Y (lớp, nhân
   Ghi chú thực hiện (theo MAU-BNV-0208b mục 10): thêm **5** loại hình (`BOI_DUONG`, `ANQP_DT2`, `ANQP_DT3`, `ANQP_DT4`, `BD_CDNN`), không có ANQP đối tượng 1; cấu hình thêm `totalDoctors`, `totalNurses` (nhập tay, mặc định null); mã nhóm vị trí dùng `HC` (không `DC`) theo CSDL Excel; cài mới: `seedReportConfig()` (gọi trong `runSeed`) điền cấu hình mặc định sau khi seed danh mục, chỉ khi ADMIN chưa lưu (version = 1). Code: `training-reports/constants.ts`, `defaults.ts`; test `tests/training-reports-migration.test.ts`.
   Xong khi: test — DB cũ (`seed:demo` + lớp đào tạo) nâng cấp: 4 cột mới có (trống), 4 loại hình mới, cấu hình mặc định (Q3, Q7, GA6) đúng; chạy lần 2 không đổi; cài mới cũng có; dữ liệu cũ không đổi; CHECK từ chối `scope='X'`, `cost_other=-1`.
 
-- [ ] **EX-B02 — Trường mới + thêm nhiều người**
+- [x] **EX-B02 — Trường mới + thêm nhiều người**
   Phụ thuộc: EX-B01 | Agent: coder | File: `training/validation.ts`, `training/service.ts`, `training/routes.ts`, `training/entity.ts` (auditView), test `backend/tests/training*.test.ts`
   Xong khi: đủ tiêu chí EX-US1, EX-US3; liên kết hồ sơ (PDT DT-US4) không đổi (test cũ xanh); `search_text` có ghi chú.
+  Ghi chú thực hiện: thêm `POST /training-courses/bulk` (`createCoursesBulk`, 1 transaction); test `tests/training-fields.test.ts`; hằng số 8 nội dung/phạm vi ở `training-reports/constants.ts`.
 
 - [ ] **EX-B03 — API cấu hình báo cáo**
   Phụ thuộc: EX-B01 | Agent: coder | File: `backend/src/modules/training-reports/config.ts`, `routes.ts`, đăng ký trong `app.ts`
