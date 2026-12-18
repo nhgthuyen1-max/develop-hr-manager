@@ -18,47 +18,40 @@ import { Drawer } from '../../components/ui/Drawer';
 import { ErrorState, Skeleton } from '../../components/ui/EmptyState';
 import { Input } from '../../components/ui/Input';
 import { Modal } from '../../components/ui/Modal';
-import { NumberInput, parseNumber } from '../../components/ui/NumberInput';
 import { useToast } from '../../components/ui/Toast';
 import { VersionConflictDialog } from '../../components/ui/VersionConflictDialog';
 import { toFormValues, toRecordData, type FieldValue, type RecordFormValues } from '../../features/dynamic/buildZod';
 import { useDependentOptions } from '../../features/dynamic/useDependentOptions';
 import { EmployeePicker, type PickedEmployee } from './EmployeePicker';
 import { LinkDataSection } from './LinkDataSection';
+import { BLANK_SCOPE_COST, scopeCostPayload, ScopeCostSection, validateScopeCost, type ScopeCostValues } from './ScopeCostSection';
 import { isAutoFilled, useLinkTarget, validateLinkValues } from './linkTarget';
 
 export const CLASS_NAME_MAX = 300;
-export const COST_MAX = 1_000_000_000_000;
 const MIN_DATE = '1950-01-01';
 const MAX_DATE = '2100-12-31';
 const BAD_DATE_MESSAGE = 'Ngày không hợp lệ (từ 01/01/1950 đến 31/12/2100)';
-/** Ô Kinh phí hiện dấu chấm nghìn khi rời ô (vi-VN); khi gửi/kiểm tra bỏ dấu chấm. */
-const parseCost = (text: string): number | null => parseNumber(text.replace(/\./g, ''));
-const groupThousands = (text: string): string => {
-  const digits = text.replace(/\./g, '');
-  return /^\d+$/.test(digits) ? Number(digits).toLocaleString('vi-VN') : text;
-};
-const COST_MESSAGE = 'Kinh phí phải là số nguyên không âm, tối đa 1.000.000.000.000';
+const FOREIGN_END_HINT = 'Lớp nước ngoài cần ngày kết thúc để tính nhóm thời gian (dưới 1 tháng / 1–12 tháng / trên 1 năm).';
 const GONE_MESSAGE = 'Lớp hoặc nhân sự này không còn tồn tại.';
 const TYPE_CHANGED_NOTICE = 'Đã đổi loại hình: các trường văn bằng được cập nhật theo loại mới.';
 const LINK_UNAVAILABLE = 'TRAINING_LINK_UNAVAILABLE';
 const VERSION_CONFLICT = 'VERSION_CONFLICT';
-const FIXED_KEYS = ['employeeId', 'typeItemId', 'className', 'startDate', 'endDate', 'schoolName', 'cost', 'dossierDate', 'completed'] as const;
+const FIXED_KEYS = ['employeeId', 'typeItemId', 'className', 'startDate', 'endDate', 'schoolName', 'cost', 'dossierDate', 'completed', 'scope', 'foreignContent', 'costOther', 'note'] as const;
 const DATE_KEYS = ['startDate', 'endDate', 'dossierDate'] as const;
 const NO_FIELDS: never[] = [];
 
-interface FixedValues {
+interface FixedValues extends ScopeCostValues {
   typeItemId: number | null;
   className: string;
   startDate: string;
   endDate: string;
   schoolName: string;
-  cost: string;
   dossierDate: string;
   completed: boolean;
 }
 
-const BLANK: FixedValues = { typeItemId: null, className: '', startDate: '', endDate: '', schoolName: '', cost: '', dossierDate: '', completed: true };
+/** Thêm mới: phạm vi mặc định "Trong nước" (GA5). */
+const BLANK: FixedValues = { typeItemId: null, className: '', startDate: '', endDate: '', schoolName: '', dossierDate: '', completed: true, ...BLANK_SCOPE_COST };
 
 const fixedFromCourse = (course: TrainingCourse): FixedValues => ({
   typeItemId: course.type.id,
@@ -69,6 +62,10 @@ const fixedFromCourse = (course: TrainingCourse): FixedValues => ({
   cost: course.cost === null ? '' : String(course.cost),
   dossierDate: course.dossierDate ?? '',
   completed: course.completed,
+  scope: course.scope,
+  foreignContent: course.foreignContent,
+  costOther: course.costOther === null ? '' : String(course.costOther),
+  note: course.note ?? '',
 });
 
 /** Lỗi các ô cố định (khóa API). `linkData.<khóa>` do khối văn bằng kiểm tra riêng. */
@@ -80,11 +77,7 @@ export function validateFixed(values: FixedValues, employee: PickedEmployee | nu
   if (!name) errors.className = 'Hãy nhập tên lớp';
   else if (name.length > CLASS_NAME_MAX) errors.className = `Tên lớp tối đa ${CLASS_NAME_MAX} ký tự`;
   if (values.startDate && values.endDate && values.endDate < values.startDate) errors.endDate = 'Ngày kết thúc phải sau hoặc bằng ngày bắt đầu';
-  if (values.cost.trim() !== '') {
-    const cost = parseCost(values.cost);
-    if (cost === null || !Number.isInteger(cost) || cost < 0 || cost > COST_MAX) errors.cost = COST_MESSAGE;
-  }
-  return errors;
+  return { ...errors, ...validateScopeCost(values) };
 }
 
 export interface TrainingFormDrawerProps {
@@ -181,8 +174,11 @@ export function TrainingFormDrawer({ mode, courseId, employee, presetTypeCode, o
     setValues((current) => ({ ...(current ?? BLANK), ...change }));
     if (errorKey) clearError(errorKey);
   };
-  /** Đổi cách hiển thị ô Kinh phí mà không coi là người dùng đã sửa (không bật "chưa lưu"). */
-  const reformatCost = (format: (text: string) => string) => setValues((current) => (current ? { ...current, cost: format(current.cost) } : current));
+  /** Đổi giá trị khối "Phạm vi & kinh phí"; `silent` (định dạng lại số khi vào/ra ô) không bật "chưa lưu". */
+  const patchScopeCost = (change: Partial<ScopeCostValues>, errorKey?: string, silent = false) => {
+    if (silent) setValues((current) => (current ? { ...current, ...change } : current));
+    else patch(change, errorKey);
+  };
   const dateChange = (key: (typeof DATE_KEYS)[number]) => (next: string, valid: boolean) => {
     if (valid) invalidDates.current.delete(key);
     else invalidDates.current.add(key);
@@ -229,7 +225,7 @@ export function TrainingFormDrawer({ mode, courseId, employee, presetTypeCode, o
       startDate: current.startDate || null,
       endDate: current.endDate || null,
       schoolName: current.schoolName.trim() || null,
-      cost: current.cost.trim() === '' ? null : parseCost(current.cost),
+      ...scopeCostPayload(current),
       dossierDate: current.dossierDate || null,
       completed: current.completed,
       ...(linkData === undefined ? {} : { linkData }),
@@ -381,20 +377,10 @@ export function TrainingFormDrawer({ mode, courseId, employee, presetTypeCode, o
               <Input id="training-class-name" label="Tên lớp" required maxLength={CLASS_NAME_MAX} value={values.className} error={errors.className} onChange={(event) => patch({ className: event.target.value }, 'className')} />
             </div>
             <DateInput id="training-start" label="Ngày bắt đầu" min={MIN_DATE} max={MAX_DATE} value={values.startDate} error={errors.startDate} onChange={dateChange('startDate')} />
-            <DateInput id="training-end" label="Ngày kết thúc" min={MIN_DATE} max={MAX_DATE} value={values.endDate} error={errors.endDate} onChange={dateChange('endDate')} />
+            <DateInput id="training-end" label="Ngày kết thúc" min={MIN_DATE} max={MAX_DATE} value={values.endDate} error={errors.endDate} hint={values.scope === 'FOREIGN' && !values.endDate ? FOREIGN_END_HINT : undefined} onChange={dateChange('endDate')} />
             <div className="sm:col-span-2">
               <Input id="training-school" label="Tên trường" maxLength={CLASS_NAME_MAX} value={values.schoolName} error={errors.schoolName} onChange={(event) => patch({ schoolName: event.target.value }, 'schoolName')} />
             </div>
-            <NumberInput
-              id="training-cost"
-              label="Kinh phí (VND)"
-              integer
-              value={values.cost}
-              error={errors.cost}
-              onChange={(next) => patch({ cost: next }, 'cost')}
-              onFocus={() => reformatCost((text) => text.replace(/\./g, ''))}
-              onBlur={() => reformatCost(groupThousands)}
-            />
             <DateInput id="training-dossier" label="Ngày làm HS cử đi học" min={MIN_DATE} max={MAX_DATE} value={values.dossierDate} error={errors.dossierDate} onChange={dateChange('dossierDate')} />
             <div className="sm:col-span-2">
               <Checkbox id="training-completed" label="Đã hoàn thành" checked={values.completed} onChange={(checked) => patch({ completed: checked })} />
@@ -402,6 +388,7 @@ export function TrainingFormDrawer({ mode, courseId, employee, presetTypeCode, o
             </div>
           </div>
         </fieldset>
+        <ScopeCostSection values={values} errors={errors} legacyScopeMissing={editing} onChange={patchScopeCost} />
         <LinkDataSection
           state={linkState}
           typeName={typeName}

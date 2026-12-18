@@ -145,11 +145,11 @@ describe('form lớp: thêm mới', () => {
     await user.type(screen.getByRole('textbox', { name: 'Tên trường' }), 'ĐH YTCC');
     await user.type(screen.getByRole('textbox', { name: 'Ngày bắt đầu' }), '01092022');
     await user.type(screen.getByRole('textbox', { name: 'Ngày kết thúc' }), '30062024');
-    await user.type(screen.getByRole('textbox', { name: 'Kinh phí (VND)' }), '45000000');
+    await user.type(screen.getByRole('textbox', { name: 'Kinh phí NSNN (VND)' }), '45000000');
     const section = await screen.findByRole('region', { name: 'Thông tin văn bằng/chứng chỉ' });
     await user.type(within(section).getByRole('textbox', { name: /Chuyên ngành/ }), 'QL bệnh viện');
     // Rời ô Kinh phí: hiện dấu chấm nghìn; gửi lên vẫn là số.
-    expect(screen.getByRole('textbox', { name: 'Kinh phí (VND)' })).toHaveValue('45.000.000');
+    expect(screen.getByRole('textbox', { name: 'Kinh phí NSNN (VND)' })).toHaveValue('45.000.000');
     await user.click(within(section).getByRole('combobox', { name: /Loại bằng/ }));
     await user.click(screen.getByRole('option', { name: /Thạc sĩ/ }));
     const listBefore = calls.filter((c) => c.path === '/training-courses' && c.method === 'GET').length;
@@ -157,6 +157,7 @@ describe('form lớp: thêm mới', () => {
 
     await waitFor(() => expect(bodyOf(calls, 'POST', '/training-courses')).toEqual({
       employeeId: 7, typeItemId: 101, className: 'Cao học QL', startDate: '2022-09-01', endDate: '2024-06-30', schoolName: 'ĐH YTCC',
+      scope: 'DOMESTIC', foreignContent: null, costOther: null, note: null,
       cost: 45000000, dossierDate: null, completed: true, linkData: { chuyen_nganh: 'QL bệnh viện', loai_bang: 601 },
     }));
     expect(await screen.findByText('Đã thêm lớp "Cao học Quản lý bệnh viện". Đã ghi vào Trình độ chuyên môn.')).toBeInTheDocument();
@@ -171,7 +172,7 @@ describe('form lớp: thêm mới', () => {
     await openCreate(user);
     await user.type(screen.getByRole('textbox', { name: 'Ngày bắt đầu' }), '01092024');
     await user.type(screen.getByRole('textbox', { name: 'Ngày kết thúc' }), '01092023');
-    await user.type(screen.getByRole('textbox', { name: 'Kinh phí (VND)' }), '-5');
+    await user.type(screen.getByRole('textbox', { name: 'Kinh phí NSNN (VND)' }), '-5');
     await user.click(screen.getByRole('button', { name: 'Lưu' }));
     expect(await screen.findByText('Hãy chọn nhân sự')).toBeInTheDocument();
     expect(screen.getByText('Hãy chọn loại hình')).toBeInTheDocument();
@@ -360,7 +361,7 @@ describe('form lớp: sửa', () => {
     expect(screen.getByRole('dialog', { name: 'Sửa lớp đào tạo, bồi dưỡng' })).toBeInTheDocument();
     expect(await screen.findByDisplayValue('NV001 — Lê Thị C')).toHaveAttribute('readonly');
     expect(screen.getByRole('textbox', { name: 'Tên lớp' })).toHaveValue('Cao học Quản lý bệnh viện');
-    expect(screen.getByRole('textbox', { name: 'Kinh phí (VND)' })).toHaveValue('45000000');
+    expect(screen.getByRole('textbox', { name: 'Kinh phí NSNN (VND)' })).toHaveValue('45000000');
     expect(screen.getByRole('textbox', { name: 'Ngày bắt đầu' })).toHaveValue('01/09/2022');
     const section = await screen.findByRole('region', { name: 'Thông tin văn bằng/chứng chỉ' });
     expect(within(section).getByRole('textbox', { name: /Chuyên ngành/ })).toHaveValue('QL bệnh viện');
@@ -441,5 +442,126 @@ describe('form lớp: sửa', () => {
     await dialogOf();
     await screen.findByDisplayValue('Cao học Quản lý bệnh viện');
     expect(screen.queryByRole('button', { name: 'Xóa lớp' })).not.toBeInTheDocument();
+  });
+});
+
+describe('form lớp: Phạm vi & kinh phí (EX-F02)', () => {
+  const edit = (over = {}) => ({ 'GET /training-courses/5': jsonResponse(200, course({ linkData: { chuyen_nganh: 'QL bệnh viện', loai_bang: 601 }, ...over })) });
+  const fill = async (user: ReturnType<typeof userEvent.setup>) => {
+    await pickEmployee(user);
+    await pickType(user, 'Chứng chỉ khác');
+    await user.type(screen.getByRole('textbox', { name: 'Tên lớp' }), 'Quản lý hành chính');
+  };
+
+  it('thêm mới: chọn sẵn "Trong nước", chưa có ô nội dung nước ngoài; có khối "Phạm vi & kinh phí" với 2 ô kinh phí và ghi chú', async () => {
+    setup();
+    await openCreate(userEvent.setup());
+    expect(screen.getByRole('radio', { name: 'Trong nước' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Nước ngoài' })).not.toBeChecked();
+    expect(screen.queryByRole('combobox', { name: 'Nội dung bồi dưỡng ở nước ngoài' })).not.toBeInTheDocument();
+    expect(screen.getByText('Phạm vi & kinh phí')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Kinh phí nguồn khác (VND)' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Ghi chú' })).toBeInTheDocument();
+  });
+
+  it('Nước ngoài hiện ô nội dung (8 mục + "Chưa chọn"); đổi lại Trong nước ẩn ô, gửi foreignContent null; đổi lại Nước ngoài khôi phục giá trị', async () => {
+    const { calls } = setup({ 'POST /training-courses': jsonResponse(201, course({ id: 9, linkStatus: 'NO_LINK', linkedRecord: null })) });
+    const user = userEvent.setup();
+    await openCreate(user);
+    await fill(user);
+    await user.click(screen.getByRole('radio', { name: 'Nước ngoài' }));
+    const content = screen.getByRole('combobox', { name: 'Nội dung bồi dưỡng ở nước ngoài' });
+    expect(within(content).getAllByRole('option')).toHaveLength(9);
+    expect(screen.getByText(/Lớp nước ngoài cần ngày kết thúc/)).toBeInTheDocument();
+    await user.selectOptions(content, 'NGOAI_NGU');
+    await user.click(screen.getByRole('radio', { name: 'Trong nước' }));
+    expect(screen.queryByRole('combobox', { name: 'Nội dung bồi dưỡng ở nước ngoài' })).not.toBeInTheDocument();
+    expect(screen.getByText('Đã chuyển sang Trong nước: nội dung bồi dưỡng ở nước ngoài không áp dụng.')).toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: 'Nước ngoài' }));
+    expect(screen.getByRole('combobox', { name: 'Nội dung bồi dưỡng ở nước ngoài' })).toHaveValue('NGOAI_NGU');
+    await user.click(screen.getByRole('radio', { name: 'Trong nước' }));
+    await user.click(screen.getByRole('button', { name: 'Lưu' }));
+    await waitFor(() => expect(bodyOf(calls, 'POST', '/training-courses')).toMatchObject({ scope: 'DOMESTIC', foreignContent: null }));
+  });
+
+  it('gửi Nước ngoài + nội dung + kinh phí nguồn khác + ghi chú; hiện tổng kinh phí', async () => {
+    const { calls } = setup({ 'POST /training-courses': jsonResponse(201, course({ id: 9, linkStatus: 'NO_LINK', linkedRecord: null })) });
+    const user = userEvent.setup();
+    await openCreate(user);
+    await fill(user);
+    await user.click(screen.getByRole('radio', { name: 'Nước ngoài' }));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Nội dung bồi dưỡng ở nước ngoài' }), 'QL_HCC');
+    await user.type(screen.getByRole('textbox', { name: 'Kinh phí NSNN (VND)' }), '45000000');
+    await user.type(screen.getByRole('textbox', { name: 'Kinh phí nguồn khác (VND)' }), '12000000');
+    await user.type(screen.getByRole('textbox', { name: 'Ghi chú' }), 'Học bổng một phần');
+    expect(screen.getByText('Tổng kinh phí: 57.000.000 VND')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Lưu' }));
+    await waitFor(() => expect(bodyOf(calls, 'POST', '/training-courses')).toMatchObject({
+      scope: 'FOREIGN', foreignContent: 'QL_HCC', cost: 45000000, costOther: 12000000, note: 'Học bổng một phần',
+    }));
+  });
+
+  it('kinh phí nguồn khác sai: lỗi ngay dưới ô, không gọi API', async () => {
+    const { calls } = setup();
+    const user = userEvent.setup();
+    await openCreate(user);
+    await fill(user);
+    await user.type(screen.getByRole('textbox', { name: 'Kinh phí nguồn khác (VND)' }), '-1');
+    await user.click(screen.getByRole('button', { name: 'Lưu' }));
+    expect(await screen.findByText('Kinh phí nguồn khác phải là số nguyên không âm, tối đa 1.000.000.000.000')).toBeInTheDocument();
+    expect(calls.some((c) => c.method === 'POST')).toBe(false);
+  });
+
+  it('lỗi 400 theo khóa scope, foreignContent, costOther, note hiện đúng ô', async () => {
+    setup({
+      'POST /training-courses': errorResponse(400, 'VALIDATION', 'Dữ liệu không hợp lệ', {
+        scope: 'Phạm vi chỉ nhận Trong nước hoặc Nước ngoài', foreignContent: 'Nội dung không hợp lệ', costOther: 'Kinh phí nguồn khác không được âm', note: 'Ghi chú tối đa 1000 ký tự',
+      }),
+    });
+    const user = userEvent.setup();
+    await openCreate(user);
+    await fill(user);
+    await user.click(screen.getByRole('radio', { name: 'Nước ngoài' }));
+    await user.click(screen.getByRole('button', { name: 'Lưu' }));
+    expect(await screen.findByText('Phạm vi chỉ nhận Trong nước hoặc Nước ngoài')).toBeInTheDocument();
+    expect(screen.getByText('Nội dung không hợp lệ')).toBeInTheDocument();
+    expect(screen.getByText('Kinh phí nguồn khác không được âm')).toBeInTheDocument();
+    expect(screen.getByText('Ghi chú tối đa 1000 ký tự')).toBeInTheDocument();
+    expect(screen.getByText('Có 4 lỗi cần sửa')).toBeInTheDocument();
+  });
+
+  it('sửa lớp cũ chưa có phạm vi: không radio nào chọn, hiện "Chưa xác định"; chọn xong gửi scope', async () => {
+    const { calls } = setup({ ...edit({ scope: null }), 'PATCH /training-courses/5': jsonResponse(200, course({ version: 2 })) });
+    const user = userEvent.setup();
+    renderApp('/training?course=5');
+    await dialogOf();
+    await screen.findByDisplayValue('NV001 — Lê Thị C');
+    expect(screen.getByRole('radio', { name: 'Trong nước' })).not.toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Nước ngoài' })).not.toBeChecked();
+    expect(screen.getByText('Chưa xác định')).toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: 'Trong nước' }));
+    expect(screen.queryByText('Chưa xác định')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Lưu' }));
+    await waitFor(() => expect(bodyOf(calls, 'PATCH', '/training-courses/5')).toMatchObject({ scope: 'DOMESTIC', foreignContent: null, version: 1 }));
+  });
+
+  it('sửa lớp nước ngoài: điền sẵn nội dung, kinh phí nguồn khác và ghi chú', async () => {
+    setup(edit({ scope: 'FOREIGN', foreignContent: 'KHAC', costOther: 7000000, note: 'Ghi chú cũ' }));
+    renderApp('/training?course=5');
+    await dialogOf();
+    await screen.findByDisplayValue('NV001 — Lê Thị C');
+    expect(screen.getByRole('radio', { name: 'Nước ngoài' })).toBeChecked();
+    expect(screen.getByRole('combobox', { name: 'Nội dung bồi dưỡng ở nước ngoài' })).toHaveValue('KHAC');
+    expect(screen.getByRole('textbox', { name: 'Kinh phí nguồn khác (VND)' })).toHaveValue('7000000');
+    expect(screen.getByRole('textbox', { name: 'Ghi chú' })).toHaveValue('Ghi chú cũ');
+  });
+
+  it('axe: khối Trong nước và Nước ngoài', async () => {
+    setup();
+    const user = userEvent.setup();
+    await openCreate(user);
+    expect(await axe(screen.getByRole('dialog'), { rules: { 'color-contrast': { enabled: false } } })).toHaveNoViolations();
+    await user.click(screen.getByRole('radio', { name: 'Nước ngoài' }));
+    expect(await axe(screen.getByRole('dialog'), { rules: { 'color-contrast': { enabled: false } } })).toHaveNoViolations();
   });
 });
