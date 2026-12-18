@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Download, GraduationCap, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Download, Globe, GraduationCap, Pencil, Plus, StickyNote, Trash2 } from 'lucide-react';
 import { isApiError } from '../../api/client';
 import { saveBlob } from '../../api/download';
 import { errorMessage } from '../../api/errors';
@@ -44,6 +44,10 @@ export function formatPeriod(startDate: string | null, endDate: string | null): 
 function formatCost(cost: number | null): string {
   return cost === null ? '—' : formatNumber(cost);
 }
+
+/** Ghi chú dài cắt 200 ký tự để làm `title` của biểu tượng (đủ nội dung xem ở Drawer sửa). */
+const NOTE_TITLE_MAX = 200;
+const noteTitle = (note: string): string => (note.length > NOTE_TITLE_MAX ? `${note.slice(0, NOTE_TITLE_MAX)}…` : note);
 
 /** Trang `/training`: danh sách, lọc, sắp xếp, phân trang, xuất Excel và xóa lớp (ADMIN). Bộ lọc nằm trong URL. */
 export function TrainingListPage() {
@@ -171,15 +175,34 @@ export function TrainingListPage() {
       className: 'min-w-60',
       cell: (row) => (
         <span className="flex flex-col leading-tight">
-          <span className="line-clamp-2 font-medium" title={row.className}>{row.className}</span>
+          <span className="flex items-start gap-1">
+            <span className="line-clamp-2 font-medium" title={row.className}>{row.className}</span>
+            {row.note && <StickyNote className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink-600" aria-label="Có ghi chú" role="img"><title>{noteTitle(row.note)}</title></StickyNote>}
+          </span>
           {row.schoolName && <span className="text-xs text-ink-600">{row.schoolName}</span>}
         </span>
       ),
     },
-    { key: 'type', header: 'Loại hình', width: '150px', cell: (row) => <Badge size="sm">{row.type.name}</Badge> },
+    {
+      key: 'type',
+      header: 'Loại hình',
+      width: '150px',
+      cell: (row) => (
+        <span className="flex flex-col items-start gap-1">
+          <Badge size="sm">{row.type.name}</Badge>
+          {row.scope === 'FOREIGN' && <Badge size="sm" icon={<Globe className="h-3 w-3" aria-hidden="true" />}>Nước ngoài</Badge>}
+        </span>
+      ),
+    },
     { key: 'period', header: 'Thời gian', width: '170px', nowrap: true, cell: (row) => formatPeriod(row.startDate, row.endDate) },
     { key: 'level', header: 'Mức', width: '120px', className: 'hidden xl:table-cell', cell: (row) => row.levelName ?? '—' },
-    { key: 'cost', header: 'Kinh phí (VND)', width: '130px', align: 'right', nowrap: true, cell: (row) => formatCost(row.cost) },
+    { key: 'cost', header: 'Kinh phí (VND)', width: '130px', align: 'right', nowrap: true, cell: (row) => (
+        <span className="flex flex-col items-end leading-tight">
+          {row.cost === null && !row.costOther ? '—' : formatCost(row.cost)}
+          {row.costOther ? <span className="text-xs text-ink-600">+ nguồn khác {formatNumber(row.costOther)}</span> : null}
+        </span>
+      ),
+    },
     {
       key: 'completed',
       header: 'Hoàn thành',
@@ -280,9 +303,11 @@ export function TrainingListPage() {
           <>
             <div className="border-t border-line px-4 py-2">
               <p aria-live="polite" className="font-medium">
-                {list.data ? (
+                {list.data && total === 0 ? (
+                  'Không có lớp nào'
+                ) : list.data ? (
                   <>
-                    <strong>{formatNumber(total)}</strong> lớp · Tổng kinh phí <strong>{formatNumber(totalCost)} VND</strong>
+                    <strong>{formatNumber(total)}</strong> lớp · Tổng kinh phí NSNN <strong>{formatNumber(totalCost)} VND</strong>
                   </>
                 ) : (
                   ' '

@@ -24,6 +24,7 @@ import { Checkbox } from '../../components/ui/Checkbox';
 import { ErrorState } from '../../components/ui/EmptyState';
 import { Stepper } from '../../components/ui/Stepper';
 import { cn } from '../../utils/cn';
+import { NHAP_TT_CODE, NHAP_TT_NAME } from './importErrors';
 import { linkButtonClass } from '../employees/List';
 import { FileDropZone } from './FileDropZone';
 import { ErrorBlock } from './ImportErrorBlock';
@@ -55,6 +56,20 @@ const TRAINING_RULES = [
   'Trùng = cùng Mã CBVC, loại hình, Tên lớp và Ngày bắt đầu với lớp đã có hoặc dòng trước trong tệp',
   'Còn dòng lỗi thì không dòng nào được nhập',
   'Hệ thống tự sao lưu trước khi ghi',
+];
+const NHAP_TT_LABEL = 'Đào tạo, bồi dưỡng — Tệp NHAP TT (Excel thống kê cũ)';
+const NHAP_TT_INTRO =
+  'Dùng đúng tệp Excel thống kê đào tạo cũ (sheet "NHAP TT"; không có thì lấy sheet đầu). Hệ thống nhận cột theo tiêu đề, bỏ qua các cột công thức (khoa/phòng, tuổi…).';
+const NHAP_TT_RULES = [
+  'Chỉ nhận .xlsx, tối đa 10.000 dòng, 10 MB',
+  'Cột bắt buộc: Họ và tên, Tên lớp',
+  'Có cột "Mã CBVC" thì dùng cột đó; không có thì khớp theo họ tên (bỏ hậu tố năm như "-1980" ở cuối tên)',
+  'Trùng tên thì báo lỗi, không tự đoán — thêm cột Mã CBVC để phân biệt',
+  'Nhóm thời gian bồi dưỡng nước ngoài tự tính từ ngày bắt đầu/kết thúc',
+  'Lớp Đào tạo chuyên môn, Lý luận chính trị, Chứng chỉ quản lý được nhập ở trạng thái "Chưa hoàn thành" để bạn xác nhận sau',
+  'Còn dòng lỗi thì không dòng nào được nhập',
+  'Hệ thống tự sao lưu trước khi ghi',
+  'Chỉ thêm mới, không sửa hay xóa lớp đã có',
 ];
 const TRAINING_ADD_ONLY = 'Chỉ thêm mới: nhập không sửa hoặc xóa lớp đã có.';
 
@@ -97,6 +112,7 @@ export function ImportPage() {
   const trainingTypes = useLookupItems(TRAINING_TYPE_LOOKUP);
   const linkConfig = useLinkConfig();
   const activeTypes = useMemo(() => (trainingTypes.data ?? []).filter((item) => item.isActive && !item.deleted), [trainingTypes.data]);
+  const isNhapTt = target === 'training' && trainingType === NHAP_TT_CODE;
   const chosenType = target === 'training' ? activeTypes.find((item) => item.code === trainingType) : undefined;
   const chosenLink = linkConfig.data?.find((item) => item.typeCode === chosenType?.code);
   const noTarget = (code: string) => linkConfig.data?.find((item) => item.typeCode === code)?.status === 'NO_TARGET';
@@ -107,6 +123,7 @@ export function ImportPage() {
   const canPickTarget =
     target === 'employees' ||
     (target === 'function' && chosenFunction !== undefined && !isUnsupported(chosenFunction)) ||
+    isNhapTt ||
     (target === 'training' && chosenType !== undefined && !noTarget(chosenType.code));
 
   const chooseTarget = (nextTarget: ImportTarget, nextFunctionId: number | null, nextTrainingType: string | null = null) => {
@@ -137,10 +154,10 @@ export function ImportPage() {
     setValidating(true);
     setValidateError(null);
     try {
-      const result = await validateImport(file, { target, functionId: functionId ?? undefined, trainingType: chosenType?.code, mode: target === 'employees' ? mode : 'CREATE', duplicatePolicy });
+      const result = await validateImport(file, { target, functionId: functionId ?? undefined, trainingType: isNhapTt ? NHAP_TT_CODE : chosenType?.code, mode: target === 'employees' ? mode : 'CREATE', duplicatePolicy });
       setValidated({ result, file });
     } catch (cause) {
-      setValidateError(describeImportError(cause, undefined, chosenType?.name));
+      setValidateError(describeImportError(cause, undefined, isNhapTt ? NHAP_TT_NAME : chosenType?.name));
     } finally {
       setValidating(false);
     }
@@ -165,7 +182,7 @@ export function ImportPage() {
           file={validated.file}
           onBack={() => setValidated(null)}
           onResult={(result) => setValidated({ result, file: validated.file })}
-          training={target === 'training' ? { targetName: chosenLink?.target?.functionName ?? null } : undefined}
+          training={target === 'training' ? { targetName: chosenLink?.target?.functionName ?? null, nhapTt: isNhapTt } : undefined}
         />
       </div>
     );
@@ -178,7 +195,7 @@ export function ImportPage() {
       <section aria-label="Quy tắc nhập">
         <Callout tone="info" title="Quy tắc">
           <ul id="import-rules" className="ml-5 list-disc text-sm">
-            {(target === 'training' ? TRAINING_RULES : RULES).map((rule) => <li key={rule}>{rule}</li>)}
+            {(isNhapTt ? NHAP_TT_RULES : target === 'training' ? TRAINING_RULES : RULES).map((rule) => <li key={rule}>{rule}</li>)}
           </ul>
         </Callout>
       </section>
@@ -236,7 +253,18 @@ export function ImportPage() {
               {noTarget(item.code) && <Badge tone="warn" size="sm">Chưa có nơi nhận</Badge>}
             </label>
           ))}
+          <label className="flex min-h-9 flex-wrap items-center gap-2">
+            <input
+              type="radio"
+              className="ctl-radio"
+              name="import-target"
+              checked={isNhapTt}
+              onChange={() => chooseTarget('training', null, NHAP_TT_CODE)}
+            />
+            {NHAP_TT_LABEL}
+          </label>
         </fieldset>
+        {isNhapTt && <Callout tone="info">{NHAP_TT_INTRO}</Callout>}
         {chosenType && chosenLink?.target && <p className="text-sm text-ink-600">Đối tượng: {chosenType.name} → ghi vào &quot;{chosenLink.target.functionName}&quot;</p>}
         {chosenType && noTarget(chosenType.code) && (
           <Callout tone="warn">
@@ -244,6 +272,7 @@ export function ImportPage() {
             {isAdmin && <> <Link to="/admin/criteria-sources" className="underline">Mở Nguồn dữ liệu tiêu chí</Link></>}
           </Callout>
         )}
+        {!isNhapTt && (
         <div>
           <Button icon={<FileSpreadsheet className="h-4 w-4" aria-hidden="true" />} disabled={!canPickTarget} loading={templateBusy} loadingText="Đang tạo biểu mẫu…" onClick={() => void getTemplate()}>
             Tải biểu mẫu
@@ -256,6 +285,7 @@ export function ImportPage() {
           )}
           {templateError && <div className="mt-2"><ErrorBlock error={templateError} /></div>}
         </div>
+        )}
         </CardBody>
       </Card>
       </section>

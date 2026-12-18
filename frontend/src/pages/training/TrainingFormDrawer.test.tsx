@@ -145,11 +145,11 @@ describe('form lớp: thêm mới', () => {
     await user.type(screen.getByRole('textbox', { name: 'Tên trường' }), 'ĐH YTCC');
     await user.type(screen.getByRole('textbox', { name: 'Ngày bắt đầu' }), '01092022');
     await user.type(screen.getByRole('textbox', { name: 'Ngày kết thúc' }), '30062024');
-    await user.type(screen.getByRole('textbox', { name: 'Kinh phí (VND)' }), '45000000');
+    await user.type(screen.getByRole('textbox', { name: 'Kinh phí NSNN (VND)' }), '45000000');
     const section = await screen.findByRole('region', { name: 'Thông tin văn bằng/chứng chỉ' });
     await user.type(within(section).getByRole('textbox', { name: /Chuyên ngành/ }), 'QL bệnh viện');
     // Rời ô Kinh phí: hiện dấu chấm nghìn; gửi lên vẫn là số.
-    expect(screen.getByRole('textbox', { name: 'Kinh phí (VND)' })).toHaveValue('45.000.000');
+    expect(screen.getByRole('textbox', { name: 'Kinh phí NSNN (VND)' })).toHaveValue('45.000.000');
     await user.click(within(section).getByRole('combobox', { name: /Loại bằng/ }));
     await user.click(screen.getByRole('option', { name: /Thạc sĩ/ }));
     const listBefore = calls.filter((c) => c.path === '/training-courses' && c.method === 'GET').length;
@@ -157,6 +157,7 @@ describe('form lớp: thêm mới', () => {
 
     await waitFor(() => expect(bodyOf(calls, 'POST', '/training-courses')).toEqual({
       employeeId: 7, typeItemId: 101, className: 'Cao học QL', startDate: '2022-09-01', endDate: '2024-06-30', schoolName: 'ĐH YTCC',
+      scope: 'DOMESTIC', foreignContent: null, costOther: null, note: null,
       cost: 45000000, dossierDate: null, completed: true, linkData: { chuyen_nganh: 'QL bệnh viện', loai_bang: 601 },
     }));
     expect(await screen.findByText('Đã thêm lớp "Cao học Quản lý bệnh viện". Đã ghi vào Trình độ chuyên môn.')).toBeInTheDocument();
@@ -171,7 +172,7 @@ describe('form lớp: thêm mới', () => {
     await openCreate(user);
     await user.type(screen.getByRole('textbox', { name: 'Ngày bắt đầu' }), '01092024');
     await user.type(screen.getByRole('textbox', { name: 'Ngày kết thúc' }), '01092023');
-    await user.type(screen.getByRole('textbox', { name: 'Kinh phí (VND)' }), '-5');
+    await user.type(screen.getByRole('textbox', { name: 'Kinh phí NSNN (VND)' }), '-5');
     await user.click(screen.getByRole('button', { name: 'Lưu' }));
     expect(await screen.findByText('Hãy chọn nhân sự')).toBeInTheDocument();
     expect(screen.getByText('Hãy chọn loại hình')).toBeInTheDocument();
@@ -360,7 +361,7 @@ describe('form lớp: sửa', () => {
     expect(screen.getByRole('dialog', { name: 'Sửa lớp đào tạo, bồi dưỡng' })).toBeInTheDocument();
     expect(await screen.findByDisplayValue('NV001 — Lê Thị C')).toHaveAttribute('readonly');
     expect(screen.getByRole('textbox', { name: 'Tên lớp' })).toHaveValue('Cao học Quản lý bệnh viện');
-    expect(screen.getByRole('textbox', { name: 'Kinh phí (VND)' })).toHaveValue('45000000');
+    expect(screen.getByRole('textbox', { name: 'Kinh phí NSNN (VND)' })).toHaveValue('45000000');
     expect(screen.getByRole('textbox', { name: 'Ngày bắt đầu' })).toHaveValue('01/09/2022');
     const section = await screen.findByRole('region', { name: 'Thông tin văn bằng/chứng chỉ' });
     expect(within(section).getByRole('textbox', { name: /Chuyên ngành/ })).toHaveValue('QL bệnh viện');
@@ -441,5 +442,285 @@ describe('form lớp: sửa', () => {
     await dialogOf();
     await screen.findByDisplayValue('Cao học Quản lý bệnh viện');
     expect(screen.queryByRole('button', { name: 'Xóa lớp' })).not.toBeInTheDocument();
+  });
+});
+
+describe('form lớp: Phạm vi & kinh phí (EX-F02)', () => {
+  const edit = (over = {}) => ({ 'GET /training-courses/5': jsonResponse(200, course({ linkData: { chuyen_nganh: 'QL bệnh viện', loai_bang: 601 }, ...over })) });
+  const fill = async (user: ReturnType<typeof userEvent.setup>) => {
+    await pickEmployee(user);
+    await pickType(user, 'Chứng chỉ khác');
+    await user.type(screen.getByRole('textbox', { name: 'Tên lớp' }), 'Quản lý hành chính');
+  };
+
+  it('thêm mới: chọn sẵn "Trong nước", chưa có ô nội dung nước ngoài; có khối "Phạm vi & kinh phí" với 2 ô kinh phí và ghi chú', async () => {
+    setup();
+    await openCreate(userEvent.setup());
+    expect(screen.getByRole('radio', { name: 'Trong nước' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Nước ngoài' })).not.toBeChecked();
+    expect(screen.queryByRole('combobox', { name: 'Nội dung bồi dưỡng ở nước ngoài' })).not.toBeInTheDocument();
+    expect(screen.getByText('Phạm vi & kinh phí')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Kinh phí nguồn khác (VND)' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Ghi chú' })).toBeInTheDocument();
+  });
+
+  it('Nước ngoài hiện ô nội dung (8 mục + "Chưa chọn"); đổi lại Trong nước ẩn ô, gửi foreignContent null; đổi lại Nước ngoài khôi phục giá trị', async () => {
+    const { calls } = setup({ 'POST /training-courses': jsonResponse(201, course({ id: 9, linkStatus: 'NO_LINK', linkedRecord: null })) });
+    const user = userEvent.setup();
+    await openCreate(user);
+    await fill(user);
+    await user.click(screen.getByRole('radio', { name: 'Nước ngoài' }));
+    const content = screen.getByRole('combobox', { name: 'Nội dung bồi dưỡng ở nước ngoài' });
+    expect(within(content).getAllByRole('option')).toHaveLength(9);
+    expect(screen.getByText(/Lớp nước ngoài cần ngày kết thúc/)).toBeInTheDocument();
+    await user.selectOptions(content, 'NGOAI_NGU');
+    await user.click(screen.getByRole('radio', { name: 'Trong nước' }));
+    expect(screen.queryByRole('combobox', { name: 'Nội dung bồi dưỡng ở nước ngoài' })).not.toBeInTheDocument();
+    expect(screen.getByText('Đã chuyển sang Trong nước: nội dung bồi dưỡng ở nước ngoài không áp dụng.')).toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: 'Nước ngoài' }));
+    expect(screen.getByRole('combobox', { name: 'Nội dung bồi dưỡng ở nước ngoài' })).toHaveValue('NGOAI_NGU');
+    await user.click(screen.getByRole('radio', { name: 'Trong nước' }));
+    await user.click(screen.getByRole('button', { name: 'Lưu' }));
+    await waitFor(() => expect(bodyOf(calls, 'POST', '/training-courses')).toMatchObject({ scope: 'DOMESTIC', foreignContent: null }));
+  });
+
+  it('gửi Nước ngoài + nội dung + kinh phí nguồn khác + ghi chú; hiện tổng kinh phí', async () => {
+    const { calls } = setup({ 'POST /training-courses': jsonResponse(201, course({ id: 9, linkStatus: 'NO_LINK', linkedRecord: null })) });
+    const user = userEvent.setup();
+    await openCreate(user);
+    await fill(user);
+    await user.click(screen.getByRole('radio', { name: 'Nước ngoài' }));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Nội dung bồi dưỡng ở nước ngoài' }), 'QL_HCC');
+    await user.type(screen.getByRole('textbox', { name: 'Kinh phí NSNN (VND)' }), '45000000');
+    await user.type(screen.getByRole('textbox', { name: 'Kinh phí nguồn khác (VND)' }), '12000000');
+    await user.type(screen.getByRole('textbox', { name: 'Ghi chú' }), 'Học bổng một phần');
+    expect(screen.getByText('Tổng kinh phí: 57.000.000 VND')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Lưu' }));
+    await waitFor(() => expect(bodyOf(calls, 'POST', '/training-courses')).toMatchObject({
+      scope: 'FOREIGN', foreignContent: 'QL_HCC', cost: 45000000, costOther: 12000000, note: 'Học bổng một phần',
+    }));
+  });
+
+  it('kinh phí nguồn khác sai: lỗi ngay dưới ô, không gọi API', async () => {
+    const { calls } = setup();
+    const user = userEvent.setup();
+    await openCreate(user);
+    await fill(user);
+    await user.type(screen.getByRole('textbox', { name: 'Kinh phí nguồn khác (VND)' }), '-1');
+    await user.click(screen.getByRole('button', { name: 'Lưu' }));
+    expect(await screen.findByText('Kinh phí nguồn khác phải là số nguyên không âm, tối đa 1.000.000.000.000')).toBeInTheDocument();
+    expect(calls.some((c) => c.method === 'POST')).toBe(false);
+  });
+
+  it('lỗi 400 theo khóa scope, foreignContent, costOther, note hiện đúng ô', async () => {
+    setup({
+      'POST /training-courses': errorResponse(400, 'VALIDATION', 'Dữ liệu không hợp lệ', {
+        scope: 'Phạm vi chỉ nhận Trong nước hoặc Nước ngoài', foreignContent: 'Nội dung không hợp lệ', costOther: 'Kinh phí nguồn khác không được âm', note: 'Ghi chú tối đa 1000 ký tự',
+      }),
+    });
+    const user = userEvent.setup();
+    await openCreate(user);
+    await fill(user);
+    await user.click(screen.getByRole('radio', { name: 'Nước ngoài' }));
+    await user.click(screen.getByRole('button', { name: 'Lưu' }));
+    expect(await screen.findByText('Phạm vi chỉ nhận Trong nước hoặc Nước ngoài')).toBeInTheDocument();
+    expect(screen.getByText('Nội dung không hợp lệ')).toBeInTheDocument();
+    expect(screen.getByText('Kinh phí nguồn khác không được âm')).toBeInTheDocument();
+    expect(screen.getByText('Ghi chú tối đa 1000 ký tự')).toBeInTheDocument();
+    expect(screen.getByText('Có 4 lỗi cần sửa')).toBeInTheDocument();
+  });
+
+  it('sửa lớp cũ chưa có phạm vi: không radio nào chọn, hiện "Chưa xác định"; chọn xong gửi scope', async () => {
+    const { calls } = setup({ ...edit({ scope: null }), 'PATCH /training-courses/5': jsonResponse(200, course({ version: 2 })) });
+    const user = userEvent.setup();
+    renderApp('/training?course=5');
+    await dialogOf();
+    await screen.findByDisplayValue('NV001 — Lê Thị C');
+    expect(screen.getByRole('radio', { name: 'Trong nước' })).not.toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Nước ngoài' })).not.toBeChecked();
+    expect(screen.getByText('Chưa xác định')).toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: 'Trong nước' }));
+    expect(screen.queryByText('Chưa xác định')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Lưu' }));
+    await waitFor(() => expect(bodyOf(calls, 'PATCH', '/training-courses/5')).toMatchObject({ scope: 'DOMESTIC', foreignContent: null, version: 1 }));
+  });
+
+  it('sửa lớp nước ngoài: điền sẵn nội dung, kinh phí nguồn khác và ghi chú', async () => {
+    setup(edit({ scope: 'FOREIGN', foreignContent: 'KHAC', costOther: 7000000, note: 'Ghi chú cũ' }));
+    renderApp('/training?course=5');
+    await dialogOf();
+    await screen.findByDisplayValue('NV001 — Lê Thị C');
+    expect(screen.getByRole('radio', { name: 'Nước ngoài' })).toBeChecked();
+    expect(screen.getByRole('combobox', { name: 'Nội dung bồi dưỡng ở nước ngoài' })).toHaveValue('KHAC');
+    expect(screen.getByRole('textbox', { name: 'Kinh phí nguồn khác (VND)' })).toHaveValue('7000000');
+    expect(screen.getByRole('textbox', { name: 'Ghi chú' })).toHaveValue('Ghi chú cũ');
+  });
+
+  it('axe: khối Trong nước và Nước ngoài', async () => {
+    setup();
+    const user = userEvent.setup();
+    await openCreate(user);
+    expect(await axe(screen.getByRole('dialog'), { rules: { 'color-contrast': { enabled: false } } })).toHaveNoViolations();
+    await user.click(screen.getByRole('radio', { name: 'Nước ngoài' }));
+    expect(await axe(screen.getByRole('dialog'), { rules: { 'color-contrast': { enabled: false } } })).toHaveNoViolations();
+  });
+});
+
+describe('form lớp: thêm cho nhiều người (EX-F03)', () => {
+  const people = [
+    summary({ id: 7, staffCode: 'NV001', fullName: 'Lê Thị C' }),
+    summary({ id: 8, staffCode: 'NV002', fullName: 'Trần Văn B' }),
+    summary({ id: 9, staffCode: 'NV010', fullName: 'Nguyễn Văn A' }),
+  ];
+  const multiSetup = (extra: Handlers = {}) =>
+    setup({ 'GET /employees': jsonResponse(200, { data: people, total: 3, page: 1, pageSize: 20 }), ...extra });
+
+  /** Gõ tìm rồi chọn lần lượt từng người (ô giữ mở, xóa chữ sau mỗi lần chọn). */
+  async function addPeople(user: ReturnType<typeof userEvent.setup>, codes: string[]) {
+    for (const code of codes) {
+      await user.type(screen.getByRole('combobox', { name: 'Nhân sự' }), 'NV0');
+      await user.click(await screen.findByRole('option', { name: new RegExp(code) }));
+    }
+  }
+  const fillClass = async (user: ReturnType<typeof userEvent.setup>) => {
+    await pickType(user, 'Chứng chỉ khác');
+    await user.type(screen.getByRole('textbox', { name: 'Tên lớp' }), 'Quản lý hành chính');
+  };
+  const turnOn = async (user: ReturnType<typeof userEvent.setup>) => user.click(screen.getByRole('switch', { name: 'Thêm cho nhiều người' }));
+
+  it('chọn 3 người → một POST /training-courses/bulk với 3 employeeIds; nút "Lưu cho 3 người"; toast + liên kết Xem', async () => {
+    const { calls } = multiSetup({ 'POST /training-courses/bulk': jsonResponse(201, { created: [11, 12, 13] }) });
+    const user = userEvent.setup();
+    const { router } = await openCreate(user);
+    await turnOn(user);
+    expect(screen.getByText('Chưa chọn ai. Gõ Mã CBVC hoặc họ tên để thêm.')).toBeInTheDocument();
+    await addPeople(user, ['NV001', 'NV002', 'NV010']);
+    const list = screen.getByRole('list', { name: 'Nhân sự được chọn' });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(3);
+    expect(screen.getByText('Đã chọn 3/200 người')).toBeInTheDocument();
+    await fillClass(user);
+    await user.click(screen.getByRole('button', { name: 'Lưu cho 3 người' }));
+    await waitFor(() => expect(bodyOf(calls, 'POST', '/training-courses/bulk')).toMatchObject({ employeeIds: [7, 8, 9], typeItemId: 104, className: 'Quản lý hành chính', scope: 'DOMESTIC' }));
+    expect(calls.some((c) => c.method === 'POST' && c.path === '/training-courses')).toBe(false);
+    expect(await screen.findByText('Đã thêm lớp "Quản lý hành chính" cho 3 người')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Xem' }));
+    expect(router.state.location.pathname).toBe('/training');
+    expect(router.state.location.search).toBe('?q=Qu%E1%BA%A3n%20l%C3%BD%20h%C3%A0nh%20ch%C3%ADnh');
+  });
+
+  it('người đã chọn: hiện "✓ Đã chọn", chọn lại báo đã có và không thêm trùng; bỏ một người báo còn lại', async () => {
+    multiSetup();
+    const user = userEvent.setup();
+    await openCreate(user);
+    await turnOn(user);
+    await addPeople(user, ['NV001']);
+    await user.type(screen.getByRole('combobox', { name: 'Nhân sự' }), 'NV0');
+    await user.click(await screen.findByRole('option', { name: /NV001.*Đã chọn/ }));
+    expect(screen.getByText('NV001 đã có trong danh sách')).toBeInTheDocument();
+    expect(within(screen.getByRole('list', { name: 'Nhân sự được chọn' })).getAllByRole('listitem')).toHaveLength(1);
+    await user.click(screen.getByRole('button', { name: 'Bỏ NV001 — Lê Thị C khỏi danh sách' }));
+    expect(screen.getByText('Đã bỏ NV001. Còn 0 người.')).toBeInTheDocument();
+    expect(screen.getByText('Chưa chọn ai. Gõ Mã CBVC hoặc họ tên để thêm.')).toBeInTheDocument();
+  });
+
+  it('chưa chọn ai: báo "Hãy chọn ít nhất 1 người", không gọi API', async () => {
+    const { calls } = multiSetup();
+    const user = userEvent.setup();
+    await openCreate(user);
+    await turnOn(user);
+    await fillClass(user);
+    await user.click(screen.getByRole('button', { name: 'Lưu' }));
+    expect(await screen.findByText('Hãy chọn ít nhất 1 người')).toBeInTheDocument();
+    expect(calls.some((c) => c.path === '/training-courses/bulk')).toBe(false);
+  });
+
+  it('lỗi 400 employeeIds.1: báo tên người thứ 2, dòng có lỗi, không tạo ai, giữ danh sách', async () => {
+    multiSetup({ 'POST /training-courses/bulk': errorResponse(400, 'VALIDATION', 'Dữ liệu không hợp lệ', { 'employeeIds.1': 'Không tìm thấy hồ sơ hoặc hồ sơ đã bị xóa' }) });
+    const user = userEvent.setup();
+    await openCreate(user);
+    await turnOn(user);
+    await addPeople(user, ['NV001', 'NV002', 'NV010']);
+    await fillClass(user);
+    await user.click(screen.getByRole('button', { name: 'Lưu cho 3 người' }));
+    expect(await screen.findByText('Chưa tạo lớp nào. Người thứ 2 (NV002 — Trần Văn B): Không tìm thấy hồ sơ hoặc hồ sơ đã bị xóa.')).toBeInTheDocument();
+    const list = screen.getByRole('list', { name: 'Nhân sự được chọn' });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(3);
+    expect(within(list).getByRole('alert')).toHaveTextContent('Không tìm thấy hồ sơ hoặc hồ sơ đã bị xóa');
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('lỗi linkData khi thêm hàng loạt: Callout "vì thông tin văn bằng chưa hợp lệ" và lỗi vào ô văn bằng', async () => {
+    multiSetup({ 'POST /training-courses/bulk': errorResponse(400, 'VALIDATION', 'Dữ liệu không hợp lệ', { 'linkData.chuyen_nganh': 'Chuyên ngành quá dài' }) });
+    const user = userEvent.setup();
+    await openCreate(user);
+    await turnOn(user);
+    await addPeople(user, ['NV001', 'NV002']);
+    await pickType(user, 'Đào tạo chuyên môn');
+    await user.type(screen.getByRole('textbox', { name: 'Tên lớp' }), 'Cao học');
+    const section = await screen.findByRole('region', { name: 'Thông tin văn bằng/chứng chỉ' });
+    await user.type(within(section).getByRole('textbox', { name: /Chuyên ngành/ }), 'X');
+    await user.click(within(section).getByRole('combobox', { name: /Loại bằng/ }));
+    await user.click(screen.getByRole('option', { name: /Đại học/ }));
+    await user.click(screen.getByRole('button', { name: 'Lưu cho 2 người' }));
+    expect(await screen.findByText('Chưa tạo lớp nào vì thông tin văn bằng chưa hợp lệ.')).toBeInTheDocument();
+    expect(within(section).getByText('Chuyên ngành quá dài')).toBeInTheDocument();
+  });
+
+  it('tắt công tắc khi có nhiều người: hỏi giữ lại; "Chỉ giữ người đầu" về chế độ một người', async () => {
+    multiSetup();
+    const user = userEvent.setup();
+    await openCreate(user);
+    await turnOn(user);
+    await addPeople(user, ['NV001', 'NV002']);
+    await turnOn(user);
+    const box = await screen.findByRole('alertdialog', { name: 'Tắt chế độ nhiều người' });
+    expect(within(box).getByText(/Chỉ giữ người đầu tiên \(NV001\)\?/)).toBeInTheDocument();
+    await user.click(within(box).getByRole('button', { name: 'Giữ lại tất cả' }));
+    expect(screen.getByRole('list', { name: 'Nhân sự được chọn' })).toBeInTheDocument();
+    await turnOn(user);
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Chỉ giữ người đầu' }));
+    expect(await screen.findByDisplayValue('NV001 — Lê Thị C')).toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'Nhân sự được chọn' })).not.toBeInTheDocument();
+  });
+
+  it('từ 10 người trở lên: hỏi xác nhận "Tạo N lớp?" trước khi gửi', async () => {
+    const many = Array.from({ length: 10 }, (_, i) => summary({ id: 100 + i, staffCode: `NV1${String(i).padStart(2, '0')}`, fullName: `Người ${i}` }));
+    const { calls } = multiSetup({
+      'GET /employees': jsonResponse(200, { data: many, total: 10, page: 1, pageSize: 20 }),
+      'POST /training-courses/bulk': jsonResponse(201, { created: many.map((_, i) => i) }),
+    });
+    const user = userEvent.setup();
+    await openCreate(user);
+    await turnOn(user);
+    for (const person of many) {
+      await user.type(screen.getByRole('combobox', { name: 'Nhân sự' }), 'NV1');
+      await user.click(await screen.findByRole('option', { name: new RegExp(person.staffCode) }));
+    }
+    await fillClass(user);
+    await user.click(screen.getByRole('button', { name: 'Lưu cho 10 người' }));
+    const box = await screen.findByRole('alertdialog', { name: 'Tạo 10 lớp?' });
+    expect(calls.some((c) => c.path === '/training-courses/bulk')).toBe(false);
+    await user.click(within(box).getByRole('button', { name: 'Tạo 10 lớp' }));
+    await waitFor(() => expect((bodyOf(calls, 'POST', '/training-courses/bulk') as { employeeIds: number[] }).employeeIds).toHaveLength(10));
+  });
+
+  it('không có công tắc khi sửa lớp hoặc nhân sự đã khóa (mở từ hồ sơ)', async () => {
+    setup({ 'GET /training-courses/5': jsonResponse(200, course()) });
+    renderApp('/training?course=5');
+    await dialogOf();
+    await screen.findByDisplayValue('NV001 — Lê Thị C');
+    expect(screen.queryByRole('switch', { name: 'Thêm cho nhiều người' })).not.toBeInTheDocument();
+  });
+
+  it('axe: chế độ nhiều người có lỗi theo dòng', async () => {
+    multiSetup({ 'POST /training-courses/bulk': errorResponse(400, 'VALIDATION', 'Dữ liệu không hợp lệ', { 'employeeIds.0': 'Lỗi A' }) });
+    const user = userEvent.setup();
+    await openCreate(user);
+    await turnOn(user);
+    await addPeople(user, ['NV001']);
+    await fillClass(user);
+    await user.click(screen.getByRole('button', { name: 'Lưu' }));
+    await screen.findByText(/Chưa tạo lớp nào/);
+    expect(await axe(screen.getByRole('dialog'), { rules: { 'color-contrast': { enabled: false } } })).toHaveNoViolations();
   });
 });

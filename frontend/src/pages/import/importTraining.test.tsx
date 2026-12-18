@@ -124,4 +124,97 @@ describe('nhập Excel đào tạo, bồi dưỡng', () => {
     await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Nhập dữ liệu' }));
     expect(await screen.findByText(/Cấu hình đào tạo vừa thay đổi/)).toBeInTheDocument();
   });
+
+  describe('tệp NHAP TT', () => {
+    const nhapRow = (row: number, status: string, values: Record<string, string>, errors: string[] = []) => ({ row, status, values, errors });
+    const nhapValidated = (overrides: Record<string, unknown> = {}) => validated({
+      totalRows: 3, validRows: 2, errorRows: 1, duplicateRows: 0, toCreate: 2,
+      warnings: ['2 lớp cần xác nhận hoàn thành trước khi ghi vào hồ sơ.'],
+      errors: [{ row: 5, key: 'fullName', value: 'Nguyễn Văn B', message: 'Trùng họ tên: NV002, NV003' }],
+      preview: [
+        nhapRow(3, 'OK', { matched: 'NV010 — Nguyễn Văn A — 05/03/1980', staffCode: 'NV010', className: 'Cao học QLBV', typeName: 'Đào tạo chuyên môn', startDate: '01/09/2022', endDate: '30/06/2024', scope: 'Trong nước', degree: 'Thạc sĩ (suy từ tên lớp)' }),
+        nhapRow(4, 'OK', { matched: 'NV011 — Trần Thị C — 01/01/1990', className: 'Lớp ngoại ngữ', typeName: 'Chứng chỉ khác', startDate: '01/01/2023', endDate: '01/03/2023', scope: 'Trong nước' }),
+        nhapRow(5, 'ERROR', { className: 'Lớp X', typeName: 'Chứng chỉ khác', startDate: '01/01/2023' }, ['Trùng họ tên: NV002, NV003']),
+      ],
+      ...overrides,
+    });
+
+    const chooseNhapTt = async (user: ReturnType<typeof userEvent.setup>) => {
+      renderApp('/import');
+      await user.click(await screen.findByLabelText('Đào tạo, bồi dưỡng — Tệp NHAP TT (Excel thống kê cũ)'));
+    };
+    const validate = async (user: ReturnType<typeof userEvent.setup>) => {
+      fireEvent.change(screen.getByTestId('import-file-input'), { target: { files: [xlsx()] } });
+      await user.click(screen.getByRole('button', { name: 'Kiểm tra tệp' }));
+      await screen.findByRole('heading', { name: 'Kết quả kiểm tra: dao-tao.xlsx' });
+    };
+
+    it('chọn NHAP TT: có giới thiệu, không có nút tải biểu mẫu; gửi trainingType=NHAP_TT', async () => {
+      const user = userEvent.setup();
+      const { calls } = setup({ 'POST /imports/validate': jsonResponse(200, nhapValidated()) });
+      await chooseNhapTt(user);
+      expect(screen.getByText(/sheet "NHAP TT"/)).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Tải biểu mẫu' })).not.toBeInTheDocument();
+      await validate(user);
+      const form = calls.find((c) => c.path === '/imports/validate')?.body as FormData;
+      expect(form.get('target')).toBe('training');
+      expect(form.get('trainingType')).toBe('NHAP_TT');
+    });
+
+    it('xem trước: cột Khớp với, nhãn suy từ tên lớp, Chưa khớp được, lý do trùng tên; axe', async () => {
+      const user = userEvent.setup();
+      setup({ 'POST /imports/validate': jsonResponse(200, nhapValidated()) });
+      await chooseNhapTt(user);
+      await validate(user);
+      const table = screen.getByRole('table', { name: 'Xem trước nhập tệp NHAP TT' });
+      expect(within(table).getByRole('columnheader', { name: 'Khớp với' })).toBeInTheDocument();
+      expect(within(table).getByText('theo Mã CBVC')).toBeInTheDocument();
+      expect(within(table).getByText('theo họ tên')).toBeInTheDocument();
+      expect(within(table).getByText('suy từ tên lớp')).toBeInTheDocument();
+      expect(within(table).getByText('Thạc sĩ')).toBeInTheDocument();
+      expect(within(table).getByText('Chưa khớp được')).toBeInTheDocument();
+      expect(within(table).getByText('Nguyễn Văn B')).toBeInTheDocument();
+      expect(within(table).getAllByText('Trùng họ tên: NV002, NV003').length).toBeGreaterThan(0);
+      expect(within(table).getByRole('link', { name: 'Mở hồ sơ NV010 (mở tab mới)' })).toHaveAttribute('href', '/employees/code/NV010');
+      expect(await axe(document.body)).toHaveNoViolations();
+    });
+
+    it('hơn 5 cảnh báo thì gập, bấm Xem thêm để hiện hết', async () => {
+      const user = userEvent.setup();
+      const warnings = Array.from({ length: 8 }, (_, i) => `Cảnh báo số ${i + 1}`);
+      setup({ 'POST /imports/validate': jsonResponse(200, nhapValidated({ warnings })) });
+      await chooseNhapTt(user);
+      await validate(user);
+      expect(screen.getByText('Cảnh báo số 5')).toBeInTheDocument();
+      expect(screen.queryByText('Cảnh báo số 6')).not.toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Xem thêm' }));
+      expect(screen.getByText('Cảnh báo số 8')).toBeInTheDocument();
+    });
+
+    it('xác nhận nêu "Chưa hoàn thành"; kết quả có số lớp cần xác nhận và liên kết lọc', async () => {
+      const user = userEvent.setup();
+      setup({
+        'POST /imports/validate': jsonResponse(200, nhapValidated({ errorRows: 0, errors: [], preview: [] })),
+        'POST /imports/job-9/commit': jsonResponse(200, { created: 2, updated: 0, unchanged: 0, skipped: 0, backupId: 'hr-pre-2.db' }),
+      });
+      await chooseNhapTt(user);
+      await validate(user);
+      await user.click(screen.getByRole('button', { name: 'Xác nhận nhập 2 dòng' }));
+      const dialog = await screen.findByRole('alertdialog');
+      expect(within(dialog).getByText(/"Chưa hoàn thành"/)).toBeInTheDocument();
+      await user.click(within(dialog).getByRole('button', { name: 'Nhập dữ liệu' }));
+      expect(await screen.findByText(/2 lớp cần xác nhận hoàn thành\./)).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Xem các lớp chưa hoàn thành' })).toHaveAttribute('href', '/training?completed=false');
+      expect(screen.getByText(/restore\.cmd/)).toBeInTheDocument();
+    });
+
+    it('400 TEMPLATE_MISMATCH: nêu cột còn thiếu', async () => {
+      const user = userEvent.setup();
+      setup({ 'POST /imports/validate': errorResponse(400, 'TEMPLATE_MISMATCH', 'thiếu cột "Họ tên", "Tên lớp"') });
+      await chooseNhapTt(user);
+      fireEvent.change(screen.getByTestId('import-file-input'), { target: { files: [xlsx()] } });
+      await user.click(screen.getByRole('button', { name: 'Kiểm tra tệp' }));
+      expect((await screen.findAllByText(/Tệp chưa đúng dạng NHAP TT: thiếu cột/)).length).toBeGreaterThan(0);
+    });
+  });
 });

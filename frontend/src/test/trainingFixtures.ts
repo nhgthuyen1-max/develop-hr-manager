@@ -34,6 +34,12 @@ export const courseRow = (over: Partial<TrainingCourseRow> = {}): TrainingCourse
   completed: true,
   linkStatus: 'LINKED',
   levelName: 'Thạc sĩ',
+  scope: 'DOMESTIC',
+  costOther: null,
+  note: null,
+  positionName: null,
+  professionalTitleName: null,
+  employeeTypeName: null,
   ...over,
 });
 
@@ -44,7 +50,7 @@ export const coursePage = (rows: TrainingCourseRow[], over: Partial<TrainingCour
 export const course = (over: Partial<TrainingCourse> = {}): TrainingCourse => ({
   id: 5, employeeId: 7, staffCode: 'NV001', fullName: 'Lê Thị C', type: TYPES.CHUYEN_MON, className: 'Cao học Quản lý bệnh viện',
   startDate: '2022-09-01', endDate: '2024-06-30', schoolName: 'ĐH Y tế công cộng', cost: 45000000, dossierDate: null, completed: true,
-  linkData: {}, linkStatus: 'LINKED', linkedRecord: { id: 90, functionId: 30, functionName: 'Trình độ chuyên môn' }, version: 1,
+  linkData: {}, scope: 'DOMESTIC', foreignContent: null, costOther: null, note: null, linkStatus: 'LINKED', linkedRecord: { id: 90, functionId: 30, functionName: 'Trình độ chuyên môn' }, version: 1,
   createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z', ...over,
 });
 

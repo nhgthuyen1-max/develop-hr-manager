@@ -1,5 +1,5 @@
 import { matchPath } from 'react-router-dom';
-import { BookOpen, ChartColumn, ClipboardCheck, ClipboardList, Database, FileSpreadsheet, FolderOpen, GraduationCap, History, LayoutDashboard, LayoutList, Link2, ListChecks, Scale, Server, Trash2, UserCog, Users, Wrench, type LucideIcon } from 'lucide-react';
+import { BookOpen, ChartColumn, ClipboardCheck, ClipboardList, Database, FileChartColumn, FileSpreadsheet, FolderOpen, GraduationCap, History, Layers, LayoutDashboard, LayoutList, Link2, ListChecks, Scale, Server, SlidersHorizontal, Trash2, UserCog, Users, Wrench, type LucideIcon } from 'lucide-react';
 
 export interface NavItem {
   to: string;
@@ -36,7 +36,11 @@ const PERSONNEL_ITEMS: NavItem[] = [
   { to: '/stats', label: 'Thống kê', icon: ChartColumn },
 ];
 
-const TRAINING_ITEMS: NavItem[] = [{ to: '/training', label: 'Thông tin đào tạo, bồi dưỡng', icon: GraduationCap }];
+const TRAINING_ITEMS: NavItem[] = [
+  { to: '/training', label: 'Thông tin đào tạo, bồi dưỡng', icon: GraduationCap, end: true },
+  { to: '/training/classes', label: 'Thống kê theo lớp', icon: Layers },
+  { to: '/training/reports', label: 'Báo cáo năm', icon: FileChartColumn },
+];
 
 const PLANNING_ADD_ITEM: NavItem = { to: '/planning', label: 'Thêm chức vụ quy hoạch', icon: ListChecks, end: true };
 const STANDARDS_ITEM: NavItem = { to: '/admin/position-standards', label: 'Tiêu chuẩn chức vụ', icon: Scale };
@@ -47,6 +51,7 @@ const ADMIN_ITEMS: NavItem[] = [
   { to: '/admin/catalogs', label: 'Danh mục', icon: BookOpen },
   { to: '/admin/criteria-sources', label: 'Nguồn dữ liệu tiêu chí', icon: Database },
   { to: '/admin/training-links', label: 'Liên kết đào tạo', icon: Link2 },
+  { to: '/admin/training-report-config', label: 'Cấu hình báo cáo đào tạo', icon: SlidersHorizontal },
   { to: '/library', label: 'Thư viện tệp', icon: FolderOpen },
   { to: '/admin/users', label: 'Tài khoản', icon: UserCog },
   { to: '/admin/audit', label: 'Nhật ký', icon: History },

@@ -3,6 +3,29 @@ import { apiFetch } from './client';
 import { downloadBlob, type DownloadedFile } from './download';
 import type { FunctionDefinition } from './functions';
 
+/** Phạm vi học (UI-SPEC 25.2): `null` = lớp cũ chưa ghi. */
+export type CourseScope = 'DOMESTIC' | 'FOREIGN';
+
+/** 8 nội dung bồi dưỡng ở nước ngoài, đúng thứ tự và nhãn của biểu BNV (UI-SPEC 25.2.1). */
+export const FOREIGN_CONTENT_LABELS = {
+  QL_KTXH: 'Quản lý, điều hành chương trình KT - XH',
+  QL_HCC: 'Quản lý hành chính công',
+  QLNN_CHUYEN_NGANH: 'Quản lý nhà nước, chuyên ngành, lĩnh vực',
+  PT_NGUON_NHAN_LUC: 'Xây dựng và phát triển nguồn nhân lực',
+  QL_NSNN: 'Quản lý ngân sách nhà nước',
+  PHUONG_PHAP_GIANG_DAY: 'Phương pháp giảng dạy',
+  NGOAI_NGU: 'Ngoại ngữ',
+  KHAC: 'Nội dung khác',
+} as const;
+export type ForeignContent = keyof typeof FOREIGN_CONTENT_LABELS;
+export const FOREIGN_CONTENTS = Object.keys(FOREIGN_CONTENT_LABELS) as ForeignContent[];
+export const SCOPE_LABEL: Record<CourseScope, string> = { DOMESTIC: 'Trong nước', FOREIGN: 'Nước ngoài' };
+export const NOTE_MAX = 1000;
+/** Kinh phí tối thiểu (`costMin`) tối đa 10^12. */
+export const COST_FILTER_MAX = 1_000_000_000_000;
+/** Số người tối đa khi thêm một lớp cho nhiều người (`POST /training-courses/bulk`). */
+export const BULK_MAX_EMPLOYEES = 200;
+
 export type LinkStatus = 'LINKED' | 'NOT_COMPLETED' | 'NO_LINK';
 /** Loại hình có liên kết sang hồ sơ (mã mục `LOAI_HINH_DAO_TAO` hệ thống). */
 export type LinkTypeCode = 'CHUYEN_MON' | 'LY_LUAN_CHINH_TRI' | 'CHUNG_CHI_QUAN_LY';
@@ -34,6 +57,14 @@ export interface TrainingCourseRow {
   linkStatus: LinkStatus;
   /** Tên mục mức của phần văn bằng (vd "Thạc sĩ"); null khi không liên kết hoặc chưa nhập. */
   levelName: string | null;
+  scope: CourseScope | null;
+  /** Kinh phí nguồn khác (ngoài NSNN). */
+  costOther: number | null;
+  note: string | null;
+  /** Chức vụ, chức danh nghề nghiệp, loại nhân viên theo hồ sơ hiện tại. */
+  positionName: string | null;
+  professionalTitleName: string | null;
+  employeeTypeName: string | null;
 }
 
 export interface TrainingCoursePage {
@@ -41,7 +72,7 @@ export interface TrainingCoursePage {
   total: number;
   page: number;
   pageSize: number;
-  /** Tổng kinh phí của mọi lớp khớp bộ lọc (không chỉ trang này); lớp không có kinh phí bị bỏ qua. */
+  /** Tổng kinh phí NSNN của mọi lớp khớp bộ lọc (không chỉ trang này); nguồn khác nằm ở `costOther` từng dòng. */
   totalCost: number;
 }
 
@@ -67,6 +98,10 @@ export interface TrainingCourse {
   completed: boolean;
   /** Phần văn bằng/chứng chỉ theo khóa trường của chức năng đích. */
   linkData: Record<string, unknown>;
+  scope: CourseScope | null;
+  foreignContent: ForeignContent | null;
+  costOther: number | null;
+  note: string | null;
   linkStatus: LinkStatus;
   linkedRecord: LinkedRecordRef | null;
   version: number;
@@ -86,6 +121,15 @@ export interface TrainingListParams {
   startFrom?: string;
   startTo?: string;
   includeLeft?: boolean;
+  /** Lọc theo hồ sơ nhân sự hiện tại. */
+  professionalTitleId?: number;
+  employeeTypeId?: number;
+  /** Kinh phí tối thiểu (NSNN + nguồn khác). */
+  costMin?: number;
+  planned?: boolean;
+  scope?: CourseScope;
+  /** Năm của ngày bắt đầu (2000–2100). */
+  year?: number;
   sort?: TrainingSort;
   page?: number;
   pageSize?: number;
@@ -113,7 +157,15 @@ export interface CreateCourseBody {
   dossierDate?: string | null;
   completed?: boolean;
   linkData?: Record<string, unknown>;
+  scope?: CourseScope | null;
+  /** Chỉ hợp lệ khi `scope = FOREIGN`; gửi `null` khi đổi sang Trong nước. */
+  foreignContent?: ForeignContent | null;
+  costOther?: number | null;
+  note?: string | null;
 }
+
+/** Thêm một lớp cho nhiều người: mọi trường như tạo lớp, `employeeIds` thay `employeeId`. */
+export type BulkCourseBody = Omit<CreateCourseBody, 'employeeId'> & { employeeIds: number[] };
 
 /** Dữ liệu gửi khi sửa lớp: không đổi `employeeId`; `linkData` thay toàn bộ phần văn bằng. */
 export type UpdateCourseBody = Partial<Omit<CreateCourseBody, 'employeeId'>> & { version: number };
@@ -131,6 +183,12 @@ const toQuery = (params: TrainingListParams) => ({
   startFrom: params.startFrom,
   startTo: params.startTo,
   includeLeft: params.includeLeft ? 'true' : undefined,
+  professionalTitleId: params.professionalTitleId,
+  employeeTypeId: params.employeeTypeId,
+  costMin: params.costMin,
+  planned: params.planned === undefined ? undefined : params.planned ? '1' : '0',
+  scope: params.scope,
+  year: params.year,
   sort: params.sort,
   page: params.page,
   pageSize: params.pageSize,
@@ -151,6 +209,10 @@ export const getCourse = (id: number): Promise<TrainingCourse> => apiFetch<Train
 
 export const createCourse = (body: CreateCourseBody): Promise<TrainingCourse> =>
   apiFetch<TrainingCourse>('/training-courses', { method: 'POST', body });
+
+/** Một giao dịch: lỗi một người (400 `employeeIds.<i>`) thì không lớp nào được tạo. */
+export const createCoursesBulk = (body: BulkCourseBody): Promise<{ created: number[] }> =>
+  apiFetch<{ created: number[] }>('/training-courses/bulk', { method: 'POST', body });
 
 export const updateCourse = (id: number, body: UpdateCourseBody): Promise<TrainingCourse> =>
   apiFetch<TrainingCourse>(`/training-courses/${id}`, { method: 'PATCH', body });
